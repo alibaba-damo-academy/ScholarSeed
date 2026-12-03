@@ -47,7 +47,9 @@ def register_skill_admission(
         try:
             command = SkillAdmission.model_validate(json.loads(body))
             script = Path(command.path)
-            if not script.is_absolute() or not script.is_file():
+            if not script.is_absolute() or not await activities.finish_observed_thread(
+                script.is_file
+            ):
                 raise ValueError(SKILL_UNAVAILABLE)
         except ValueError:
             return JSONResponse(

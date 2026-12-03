@@ -33,6 +33,7 @@ from scholarseed_runtime.contract.resource import (
 )
 from scholarseed_runtime.contract.sandbox import SANDBOX_STARTUP_ERRORS
 from scholarseed_runtime.contract.session import RUNTIME_TRANSIENT_ACTIVITY_BLOCKERS
+from service.chat.constants import RUNTIME_PERMISSION_MODE_UNSUPPORTED
 from service.chat.persistence.catalog import OpenState, SessionCatalogStore
 from service.chat.provenance import ModelRun
 from service.chat.runtime.live import PENDING_HIL_BLOCKER, SUSPEND_CLOSING_BLOCKER, LiveSession
@@ -62,6 +63,7 @@ ACTIVATION_SAFE_ERRORS = frozenset(
         RESOURCE_WAIT_BLOCKED,
         RESOURCE_WAIT_PENDING_HIL,
         RESOURCE_WAIT_ACTIVITY_UNAVAILABLE,
+        RUNTIME_PERMISSION_MODE_UNSUPPORTED,
         SESSION_OPEN_UNKNOWN,
         SESSION_ACTIVATION_CLOSED,
         *SANDBOX_STARTUP_ERRORS,

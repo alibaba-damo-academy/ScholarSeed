@@ -403,17 +403,18 @@ test('maps structured Assistant context failures to actionable localized message
 })
 
 test('continuation preparation refusals use preparation feedback instead of activity feedback', () => {
-  for (const error of [
-    'runtime_preparation_default_failed',
-    'runtime_resource_wait_timeout',
-    'runtime_host_busy',
-  ]) {
+  for (const error of ['runtime_preparation_default_failed', 'runtime_resource_wait_timeout']) {
     assert.deepEqual(turnAdmissionFeedback({ error, preparation_error: true }), {
       ns: 'components',
       key: 'runtimePreparation.failed',
       values: undefined,
     })
   }
+  assert.deepEqual(turnAdmissionFeedback({ error: 'runtime_host_busy', preparation_error: true }), {
+    ns: 'components',
+    key: 'runtimePreparation.retryBusy',
+    values: undefined,
+  })
 })
 
 test('localizes pending settlement reasons and never exposes raw admission errors', async () => {

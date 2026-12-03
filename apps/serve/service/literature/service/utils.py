@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from typing import Any
 
 from markdown_it import MarkdownIt
+from pydantic import TypeAdapter, ValidationError
 
 from service.platform.citations import (
     FORMULA_OPERATOR,
@@ -25,6 +27,7 @@ ASSUMPTION_REFERENCE = re.compile(r"Assumptions?\s+([\d.]+(?:\s*(?:,|and)\s*[\d.
 ASSUMPTION_TITLE = re.compile(r"^Assumption\s+(\d+(?:\.\d+)+)\b", re.I)
 READING_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})[^\n]*$", re.M)
 DYNAMIC_SECTION = re.compile(r"s[1-9][0-9]*")
+TRANSLATION_OUTPUT = TypeAdapter(dict[str, Any])
 
 
 def reading_fences(text: str) -> list[tuple[int, int]]:
@@ -96,10 +99,32 @@ def join_reading_segments(parts: list[str]) -> str:
     return joined
 
 
-def translation_text(blocks: list[dict]) -> str:
+def selection_translation_text(output: str) -> str:
+    """Project text from a model response or a streaming prefix."""
+    raw = output.strip()
+    if raw.startswith("```json"):
+        raw = raw.partition("\n")[2].removesuffix("```").strip()
+    if not raw.startswith("{"):
+        return raw
+    try:
+        result = TRANSLATION_OUTPUT.validate_json(
+            raw, experimental_allow_partial="trailing-strings"
+        )
+    except ValidationError:
+        return ""
+    text = result.get("text")
+    if isinstance(text, str) and text.strip():
+        return text.strip()
+    blocks = result.get("blocks")
+    return translation_text(blocks) if isinstance(blocks, list) else ""
+
+
+def translation_text(blocks: list) -> str:
     paragraphs: list[str] = []
     previous_heading = False
     for block in blocks:
+        if not isinstance(block, dict):
+            continue
         text = block.get("translated_text")
         if not isinstance(text, str) or not text.strip():
             continue

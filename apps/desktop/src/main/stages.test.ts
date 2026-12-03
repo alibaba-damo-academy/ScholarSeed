@@ -383,7 +383,7 @@ test('a successor only replaces the selected slot after its native receipt and a
       successorPreparing: false,
       activeReadyAlternate: alternate,
       activeSuccessorUpdater: undefined,
-      canPrepareMacUpdateWithoutInteraction: () =>
+      macInstallationWritability: () =>
         ++writabilityChecks === 1 && outcome === 'ordinary-writability-delayed'
           ? undefined
           : !interactive,
@@ -611,7 +611,7 @@ test('interactive successor refuses background work, unconfirmed withdrawal, unv
         squirrel: {},
         successorPreparing: false,
         readRetainedMacPreparation: () => ({ meta: current }),
-        canPrepareMacUpdateWithoutInteraction: () => {
+        macInstallationWritability: () => {
           probes++
           return probeUnavailable ? undefined : false
         },
@@ -1120,7 +1120,7 @@ test(
 function fixture(
   failHelper: boolean | Error = false,
   failFinalGrant = false,
-  writable = true,
+  writable: boolean | 'read-only' = true,
   zip: boolean | ((installation: InstallationProgress) => Promise<void>) = false,
   withHandoffLock: (guard: () => void) => void = (guard) => guard()
 ) {
@@ -1242,7 +1242,7 @@ function fixture(
     rejections: { load: () => ({ state: [] }), rejectedRevision: rejections.rejectedRevision },
     preparedIdentity: (meta: { id: string }) => meta.id,
     authorizeActivation: authorize,
-    canPrepareMacUpdateWithoutInteraction: () => writable,
+    macInstallationWritability: () => writable,
     app: { getVersion: () => '0.3.1' },
     Date,
     macPrepared: prepared,
@@ -1667,13 +1667,20 @@ test('an unwritable installation needs explicit preparation before native side e
   assert.equal(current.events.includes('quiesce-and-context'), false)
 })
 
+test('manual preparation on a read-only volume leaves the handoff untouched', async () => {
+  const current = fixture(false, false, 'read-only')
+  assert.equal((await current.prepare(true)).errorFallback, 'preparation_read_only_volume')
+  assert.deepEqual(current.events, [])
+  assert.equal(current.handoff.current, undefined)
+})
+
 test('the primary publication checks writability again before committing the native request', async () => {
   for (const writable of [undefined, false]) {
     const current = fixture()
     const owner = current.environment.squirrel
     let probes = 0
     Object.assign(current.environment, {
-      canPrepareMacUpdateWithoutInteraction: () => (++probes === 2 ? writable : true),
+      macInstallationWritability: () => (++probes === 2 ? writable : true),
     })
 
     const refused = await current.prepare()
@@ -1704,8 +1711,7 @@ test('silent preparation checks the canonical application and its containing dir
   let denied: string | undefined
   let code = 'EACCES'
   const writable = runInNewContext(
-    updaterFunctions(['canPrepareMacUpdateWithoutInteraction']) +
-      '\ncanPrepareMacUpdateWithoutInteraction',
+    updaterFunctions(['macInstallationWritability']) + '\nmacInstallationWritability',
     {
       process: { execPath: '/Alias.app/Contents/MacOS/ScholarSeed' },
       fsConstants: { W_OK: 2 },
@@ -1728,6 +1734,8 @@ test('silent preparation checks the canonical application and its containing dir
   for (const path of writes.slice()) {
     denied = path
     for (code of ['EACCES', 'EPERM']) assert.equal(writable(), false)
+    code = 'EROFS'
+    assert.equal(writable(), 'read-only')
     code = 'EINTR'
     assert.equal(writable(), undefined)
   }

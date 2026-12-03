@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
@@ -18,9 +19,14 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
+import httpx
+from fastapi import FastAPI
+
 from scholarseed_runtime.contract import CommandReceipt, CommandState
 from scholarseed_runtime.contract.evidence import NOOP_RUNTIME_TIMING
 from scholarseed_runtime.contract.inventory import SkillAvailability, SkillInventory, SkillView
+from service.capabilities.api.admission import register_skill_admission
+from service.capabilities.domain import SKILL_ADMISSION_ROUTE
 from service.capabilities.service import source as source_compiler
 from service.capabilities.service.dependencies import (
     _python,
@@ -46,9 +52,10 @@ from service.capabilities.service.source import compile_source_skills, write_sou
 from service.chat.runtime.composition import LiveSessionService
 from service.chat.runtime.live import LiveSession
 from service.cli.prebundle import main as prebundle_main
-from service.platform.activity import Activities
+from service.platform.activity import Activities, ActivityDomain
 from service.platform.storage import filesystem_path
 from service.platform.toolchain import ToolchainReadiness
+from service.platform.vocabulary import BRIDGE_SESSION_HEADER, BRIDGE_TOKEN_HEADER
 from tests._host import USER_ID, HostContextFixture
 
 from .contract_skill_prebundle import _inputs
@@ -1071,6 +1078,82 @@ class SkillEnablementCompositionContracts(unittest.IsolatedAsyncioTestCase):
                 identities.clear()
                 self.assertIsNone(await live.skill_identity_by_name("restricted"))
 
+    async def test_admission_projects_only_the_script_owner_while_other_requests_run(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            parent = self._manifest(root, "outer")
+            child = self._manifest(parent.parent, "inner")
+            other = self._manifest(root, "unrelated")
+            script = child.parent / "run.py"
+            script.touch()
+            inventory = SkillInventory(
+                cwd=root,
+                revision="native",
+                skills=tuple(
+                    self._view(p.parent.name, p, enabled=True) for p in (parent, other, child)
+                ),
+            )
+            runtime = object.__new__(LiveSessionService)
+            runtime._activities = Activities()
+            catalog = SkillCatalog(bundled_root=root, user_root=root / "user")
+            runtime._skills = catalog
+            caller = SimpleNamespace(
+                id="session",
+                bridge_token="secret",
+                user_id="user",
+                bridge_activity=runtime._activities.enter(ActivityDomain.TURN),
+                refresh_skills=AsyncMock(return_value=inventory),
+            )
+            self.addCleanup(caller.bridge_activity.close)
+            app = FastAPI()
+            register_skill_admission(
+                app,
+                lambda scope: caller if scope == caller.id else None,
+                runtime,
+                activities=runtime._activities,
+            )
+            loop = asyncio.get_running_loop()
+            loop_thread = threading.get_ident()
+            checking = asyncio.Event()
+            release = threading.Event()
+
+            def check_plugin(skill: SkillView) -> str:
+                self.assertEqual(skill.name, "inner")
+                self.assertNotEqual(threading.get_ident(), loop_thread)
+                loop.call_soon_threadsafe(checking.set)
+                self.assertTrue(release.wait(5), "another request could not run during validation")
+                return ""
+
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                with (
+                    patch(
+                        "service.chat.runtime.composition.load_skill_state",
+                        return_value=SkillProductState(),
+                    ),
+                    patch.object(catalog, "_plugin_error", side_effect=check_plugin) as check,
+                ):
+                    admission = asyncio.create_task(
+                        client.post(
+                            SKILL_ADMISSION_ROUTE,
+                            json={"path": str(script)},
+                            headers={
+                                BRIDGE_SESSION_HEADER: caller.id,
+                                BRIDGE_TOKEN_HEADER: caller.bridge_token,
+                            },
+                        )
+                    )
+                    try:
+                        await asyncio.wait_for(checking.wait(), timeout=3)
+                        self.assertEqual((await client.get("/openapi.json")).status_code, 200)
+                        self.assertFalse(admission.done())
+                    finally:
+                        release.set()
+                        result = await admission
+                    self.assertEqual(result.json(), {"ok": True, "skill": "inner", "builtin": True})
+                    check.assert_called_once()
+
     async def test_script_admission_rechecks_current_identity_and_preference(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -1091,6 +1174,7 @@ class SkillEnablementCompositionContracts(unittest.IsolatedAsyncioTestCase):
             identities = {"account"}
             catalog.bind_authentication(identities.__contains__)
             runtime = object.__new__(LiveSessionService)
+            runtime._activities = Activities()
             runtime._skills = catalog
             caller = SimpleNamespace(
                 user_id="account", refresh_skills=AsyncMock(return_value=inventory)

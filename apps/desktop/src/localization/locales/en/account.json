@@ -158,6 +158,7 @@
     "preparationConnectionClosed": "The update preparation connection closed. Retry preparation.",
     "preparationRestartRequired": "ScholarSeed could not verify the prepared update. Quit normally and reopen ScholarSeed to check the previous update before preparing again.",
     "preparationProbeUnavailable": "The update is downloaded. Check again to confirm it is ready to install.",
+    "preparationReadOnlyVolume": "ScholarSeed is running from a read-only volume. Quit ScholarSeed, copy it to Applications if needed, then open the installed copy and check for updates again.",
     "preparationFailed": "Could not prepare the update. Retry preparation.",
     "preflightStorageFull": "There is not enough disk space to check local import tasks. Free up space, then retry the update.",
     "preflightImportStoreUnavailable": "ScholarSeed could not check the local import task database. Check available disk space and make sure the data folder is writable, then retry the update. If it still fails, restart ScholarSeed.",

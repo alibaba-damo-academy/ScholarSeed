@@ -285,6 +285,7 @@ CONTEXT_DELTA_SUPERSEDED = "superseded"
 CONTEXT_DELTA_EVICTED = "evicted"
 
 INVALID_GLOBAL_PERMISSION_MODE_ERROR = "invalid_global_permission_mode"
+RUNTIME_PERMISSION_MODE_UNSUPPORTED = "runtime_permission_mode_unsupported"
 INVALID_WORKFLOW_ENABLED_ERROR = "invalid_workflow_enabled"
 INVALID_AUTO_REVIEW_ENABLED_ERROR = "invalid_auto_review_enabled"
 ASK_PERMISSION_MODE = "ask"

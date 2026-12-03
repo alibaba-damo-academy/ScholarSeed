@@ -695,7 +695,7 @@ class CompletionBridge:
         manual_skill_turn: Callable[[str, str], bool] | None = None,
         auto_route: Callable[[str, str], GuideDecision | None] | None = None,
         turn_ids: Callable[[str], str] | None = None,
-        content_source: Callable[[str, str], ContentSource | None] | None = None,
+        content_source: Callable[[str, str], Awaitable[ContentSource | None]] | None = None,
         source_endpoints: Sequence[str] = (),
         retryable_tool_endpoints: Mapping[str, frozenset[str]] | None = None,
         shared_ownership: bool = False,
@@ -1786,11 +1786,15 @@ class CompletionBridge:
                 ContentSource(upstream.source_text)
                 if upstream.source_text is not None
                 else (
-                    self._content_source(upstream.session_id, captured_turn_id)
+                    await self._content_source(upstream.session_id, captured_turn_id)
                     if self._content_source
                     else None
                 )
             )
+            if not upstream.active or call.revoked:
+                return JSONResponse(
+                    {"error": {"code": "model_connection_revoked"}}, status_code=410
+                )
             if source is None or not source.has_content:
                 call.diagnostic.status_code = HTTPStatus.BAD_REQUEST
                 call.diagnostic.http_error_code = SOURCE_UNAVAILABLE
