@@ -13,7 +13,15 @@ import {
   SlidersHorizontal,
   Undo2,
 } from 'lucide-react'
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -27,6 +35,7 @@ import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { openSystemPath } from '../../api'
 import { writeClipboardImage } from '../../components/primitive/clipboard'
 import { useApp } from '../../store'
+import { ModulePanelCollapseContext } from '../../contracts/layout'
 import { useTranslationBackend } from '../translation/context'
 import { TranslationPreferenceStatus } from '../translation/Preferences'
 import { useTranslationText } from '../translation/text'
@@ -364,6 +373,8 @@ export function PdfDocument({
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('pdf')
   const { set, state: appState, act: appActions } = useApp()
+  const { requestModulePanelCollapse } = appActions
+  const collapseModulePanel = useContext(ModulePanelCollapseContext)
   const [readingSplit, setReadingSplit] = useState(READING_SPLIT_SIZES)
   const [readingPanelMinimum, setReadingPanelMinimum] = useState(READING_SPLIT_MINIMUM)
   const readingGroupRef = useRef<HTMLDivElement>(null)
@@ -638,9 +649,9 @@ export function PdfDocument({
   const handleDocumentTranslationChange = useCallback(
     (open: boolean): void => {
       setTranslationLayoutOpen(open)
-      if (open) set({ modulePanelOpen: false })
+      if (open) collapseModulePanel()
     },
-    [set]
+    [collapseModulePanel]
   )
 
   useEffect(() => {
@@ -2059,16 +2070,13 @@ export function PdfDocument({
   const rightPanelOpen = Boolean(analysis.sidePanel || (activeDocumentPanelId && !analysis.panel))
   useEffect(() => {
     if (!active) return
-    set({
-      pdfSidePanelOpen: rightPanelOpen,
-      ...(rightPanelOpen ? { modulePanelOpen: false } : {}),
-    })
-  }, [active, rightPanelOpen, set])
+    requestModulePanelCollapse(rightPanelOpen)
+  }, [active, rightPanelOpen, requestModulePanelCollapse])
   useEffect(
     () => () => {
-      if (active) set({ pdfSidePanelOpen: false })
+      if (active) requestModulePanelCollapse(false)
     },
-    [active, set]
+    [active, requestModulePanelCollapse]
   )
   const encrypted = loadError?.kind === PDF_LOAD_FAILURE_KIND.encrypted
   const canOpenEncryptedExternally = Boolean(session && isLocatedDocumentSource(session.source))

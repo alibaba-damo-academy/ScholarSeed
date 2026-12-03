@@ -1204,9 +1204,11 @@ function AppMain({
         <UpdateOverlay />
         {/* 积分预警同理挂在视图分支之外：对话轮在工作台与会话视图都会发生。 */}
         <CreditsWarningToast />
-        {featureRegistry.globalSurfaces.map((surface) => (
-          <React.Fragment key={surface.id}>{surface.render()}</React.Fragment>
-        ))}
+        {featureRegistry.globalSurfaces
+          .filter((surface) => surface.scope !== 'workbench')
+          .map((surface) => (
+            <React.Fragment key={surface.id}>{surface.render()}</React.Fragment>
+          ))}
       </div>
     </MemoryProvider>
   )

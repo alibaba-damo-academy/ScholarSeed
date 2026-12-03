@@ -17,7 +17,7 @@ import { useDocumentWorkspace } from '../features/workbench/workspace'
 import { selectedProject, useApp } from '../store'
 import { PROJECT_POPOVER_CONTENT_CLASS, ProjectMenu } from './ProjectMenu'
 import { TabBar } from './TabBar'
-import { modulePanelForView } from './panels'
+import type { RouteShellLayout } from '../contracts/features'
 
 const TOPBAR_LEFT_GROUP_CLASS_NAME =
   'vds-topbar-left-group relative flex h-[var(--workbench-header-height)] w-full flex-none items-center gap-[var(--space-2)] border-y border-l border-[var(--divider-default)] bg-[var(--bg-gray-default)] [padding-left:var(--window-controls-left-space)] pr-[var(--space-1)]'
@@ -37,26 +37,25 @@ const AI_ENTRY_CLASS_NAME =
  */
 export function TopBarLeft({
   showRightBorder = true,
+  layout,
+  hasModulePanel,
 }: {
   showRightBorder?: boolean
+  layout?: RouteShellLayout
+  hasModulePanel: boolean
 }): React.JSX.Element {
   const { state, set, act } = useApp()
-  const { t } = useTranslation('shell')
+  const { t, i18n } = useTranslation('shell')
   const { t: layoutText } = useTranslation('layout')
-  const isLiteratureOverview =
-    (state.mainView === 'literature' || state.mainView === 'discovery') &&
-    !state.homeSelectedProjectId
-  const compactLiteratureHeader =
-    isLiteratureOverview && (state.mainView === 'discovery' || !state.modulePanelOpen)
+  const useOverviewHeader = Boolean(layout?.header && !state.homeSelectedProjectId)
+  const overviewTitle = useOverviewHeader ? layout?.title?.(i18n) : undefined
+  const compactOverviewHeader =
+    useOverviewHeader && (layout?.header === 'window-controls' || !state.modulePanelOpen)
   const projectLabel =
-    (state.mainView === 'home'
-      ? t('chrome.projectOverview')
-      : state.mainView === 'literature' && !state.homeSelectedProjectId
-        ? t('chrome.literatureOverview')
-        : undefined) ??
+    (state.mainView === 'home' ? t('chrome.projectOverview') : overviewTitle) ??
     selectedProject(state)?.name ??
     t('chrome.selectProject')
-  const showGlobalSearch = !isLiteratureOverview
+  const showGlobalSearch = !useOverviewHeader
   const projectNavigationLabel =
     state.mainView !== 'home' && selectedProject(state)
       ? `${layoutText('projects')} / ${projectLabel}`
@@ -64,16 +63,16 @@ export function TopBarLeft({
 
   return (
     <div
-      className={`${TOPBAR_LEFT_GROUP_CLASS_NAME}${showRightBorder && !compactLiteratureHeader ? TOPBAR_RIGHT_DIVIDER_CLASS_NAME : ''}${compactLiteratureHeader ? ' !border-t-0 !border-l-0' : ''}`}
+      className={`${TOPBAR_LEFT_GROUP_CLASS_NAME}${showRightBorder && !compactOverviewHeader ? TOPBAR_RIGHT_DIVIDER_CLASS_NAME : ''}${compactOverviewHeader ? ' !border-t-0 !border-l-0' : ''}`}
     >
-      {isLiteratureOverview ? (
+      {useOverviewHeader ? (
         state.modulePanelOpen &&
-        state.mainView !== 'discovery' && (
+        overviewTitle && (
           <h1
             className={`min-w-0 flex-1 truncate text-[length:var(--font-body-lv2)] font-[var(--fw-medium)]${window.scholarseed?.platform === 'darwin' ? ' pl-[calc(var(--layout-window-controls-end)+var(--space-3)-var(--window-controls-left-space))]' : ''}`}
             data-testid="topbar-literature-title"
           >
-            {layoutText('literature')}
+            {overviewTitle}
           </h1>
         )
       ) : (
@@ -118,7 +117,7 @@ export function TopBarLeft({
           </Tooltip>
         ) : null}
 
-        {modulePanelForView(state.mainView) && (
+        {hasModulePanel && (
           <Tooltip
             content={
               state.modulePanelOpen ? t('chrome.collapseSidebar') : t('chrome.expandSidebar')
@@ -231,24 +230,31 @@ function TopBarRight({ assistantAvailable }: { assistantAvailable: boolean }): R
 interface TopBarProps {
   leftWidth: string
   assistantAvailable: boolean
+  layout?: RouteShellLayout
+  hasModulePanel: boolean
 }
 
-export function TopBar({ leftWidth, assistantAvailable }: TopBarProps): React.JSX.Element {
+export function TopBar({
+  leftWidth,
+  assistantAvailable,
+  layout,
+  hasModulePanel,
+}: TopBarProps): React.JSX.Element {
   const { state } = useApp()
-  const compactLiteratureHeader =
-    state.mainView === 'literature' && !state.homeSelectedProjectId && !state.modulePanelOpen
+  const compactOverviewHeader =
+    layout?.header === 'overview' && !state.homeSelectedProjectId && !state.modulePanelOpen
   const leftStyle = {
     '--collapsed-sidebar-width':
-      state.mainView === 'discovery'
+      layout?.header === 'window-controls'
         ? 'var(--window-controls-left-space)'
-        : compactLiteratureHeader
+        : compactOverviewHeader
           ? 'calc(var(--window-controls-left-space) + var(--control-height-sm) + var(--space-1))'
           : leftWidth,
   } as CSSProperties
   return (
     <header className="vds-top-bar vds-top-bar-root w-full min-w-0 !gap-0 !pr-0" style={leftStyle}>
       <div className="vds-top-bar-collapsed-left transition-[width,flex-basis] duration-[var(--duration-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none">
-        <TopBarLeft />
+        <TopBarLeft layout={layout} hasModulePanel={hasModulePanel} />
       </div>
       <TopBarRight assistantAvailable={assistantAvailable} />
     </header>

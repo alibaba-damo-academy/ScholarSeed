@@ -24,7 +24,6 @@ import {
 } from '../features/resources/Dialogs'
 import { ImportDialog } from '../features/resources/ImportDialog'
 import { NodeMenu } from '../features/resources/NodeMenu'
-import { GlobalSearch } from '../features/search/GlobalSearch'
 import { searchIsBlocked, searchShortcut } from '../features/search/keyboard'
 import { HomeOverview } from '../features/home/HomeOverview'
 import { useMemory } from '../features/memory/context'
@@ -43,6 +42,8 @@ import { usePresentedModalDocument } from './Modal'
 import { connectWorkbenchToolBridge } from './workbench-tools'
 import { pageToolRegistry } from './webmcp'
 import { Workspace } from './Workspace'
+import { ModulePanelCollapseContext } from '../contracts/layout'
+import { shouldCollapseModulePanel } from './layout'
 import {
   MODULE_PANEL_DEFAULT_WIDTH,
   MODULE_PANEL_MAX_WIDTH,
@@ -274,28 +275,30 @@ export function WorkbenchShell(): React.JSX.Element {
   }, [state.mainView])
   const aiPanelWidthRef = useRef(readStoredAiPanelWidth())
 
-  const modulePanelUserOverride = useRef(false)
-  const prevPdfPanelRef = useRef(state.pdfSidePanelOpen)
-  useEffect(() => {
-    const wasOpen = prevPdfPanelRef.current
-    prevPdfPanelRef.current = state.pdfSidePanelOpen
-    if (!state.pdfSidePanelOpen) {
-      modulePanelUserOverride.current = false
-      return
-    }
-    if (wasOpen || modulePanelUserOverride.current || !state.modulePanelOpen) return
-    act.toggleModulePanel()
-  }, [state.pdfSidePanelOpen, state.modulePanelOpen, act])
+  const collapseModulePanel = useCallback(() => {
+    set((current) => (current.modulePanelOpen ? { modulePanelOpen: false } : current))
+  }, [set])
+  const previousCollapseRequest = useRef(false)
+  useLayoutEffect(() => {
+    const requested = state.modulePanelCollapseRequested
+    if (
+      shouldCollapseModulePanel(previousCollapseRequest.current, requested, state.modulePanelOpen)
+    )
+      collapseModulePanel()
+    previousCollapseRequest.current = requested
+  }, [state.modulePanelCollapseRequested, state.modulePanelOpen, collapseModulePanel])
 
   // 未选项目时整条模块面板隐藏：面板内容全都以项目为参数，留着只会展示一棵
   // 报错的树。「展开侧栏」按钮一起收掉 —— 没有面板可展开时它是个死入口。
+  const modulePanel = modulePanelForView(state.mainView)
   const panelBlocked =
-    !modulePanelForView(state.mainView) ||
-    (viewRequiresProject(state.mainView) && !hasProjectScope(state))
+    !modulePanel || (viewRequiresProject(state.mainView) && !hasProjectScope(state))
   const modulePanelVisible = state.modulePanelOpen && !panelBlocked
-  const discoverySearch =
-    state.mainView === 'discovery' &&
-    state.tabs.some((tab) => tab.id === state.activeTab && tab.kind === 'literature_search')
+  const routeLayout = featureRegistry.activityItems.find(
+    (item) => item.key === state.mainView
+  )?.shell
+  const activeTabKind = state.tabs.find((tab) => tab.id === state.activeTab)?.kind
+  const assistantAvailable = routeLayout?.assistantAvailable?.(activeTabKind) ?? true
   const assistantOpen = state.aiPanel.open
   const assistantExpanded = assistantOpen && state.aiPanel.cover
   const modulePanelWidthValue = modulePanelVisible
@@ -320,7 +323,7 @@ export function WorkbenchShell(): React.JSX.Element {
     window.localStorage.setItem(AI_PANEL_WIDTH_STORAGE_KEY, String(nextWidth))
   }
 
-  return (
+  const shell = (
     <DocumentDragProvider>
       <div
         className={`${WORKBENCH_ROOT_CLASS_NAME}${railCollapsed ? ' [--layout-rail-width:var(--layout-rail-collapsed-width)]' : ''}`}
@@ -391,7 +394,12 @@ export function WorkbenchShell(): React.JSX.Element {
           renderMainSurface(
             t('panels.resizeAssistant'),
             assistantExpanded ? null : (
-              <TopBar leftWidth={modulePanelWidthValue} assistantAvailable={!discoverySearch} />
+              <TopBar
+                leftWidth={modulePanelWidthValue}
+                assistantAvailable={assistantAvailable}
+                layout={routeLayout}
+                hasModulePanel={Boolean(modulePanel)}
+              />
             ),
             <div className="vds-workbench-body [.vds-ai-panel-resizable>.vds-resizable-split__panel--left_&]:overflow-x-auto [.vds-ai-panel-resizable>.vds-resizable-split__panel--left_&]:overflow-y-hidden">
               {assistantExpanded && modulePanelVisible ? (
@@ -399,7 +407,11 @@ export function WorkbenchShell(): React.JSX.Element {
                   className="absolute left-0 top-0 z-[var(--z-local-raised)]"
                   style={{ width: modulePanelWidthValue }}
                 >
-                  <TopBarLeft showRightBorder={false} />
+                  <TopBarLeft
+                    showRightBorder={false}
+                    layout={routeLayout}
+                    hasModulePanel={Boolean(modulePanel)}
+                  />
                 </div>
               ) : null}
               <div
@@ -417,11 +429,11 @@ export function WorkbenchShell(): React.JSX.Element {
                 className={WORKBENCH_SPLIT_CLASS_NAME}
                 isLeftCollapsed={!modulePanelVisible}
                 leftPanel={
-                  !panelBlocked ? (
+                  modulePanel && !panelBlocked ? (
                     <div
                       className={`flex min-h-0 min-w-0 flex-1${assistantExpanded ? ' pt-[var(--workbench-header-height)]' : ''}`}
                     >
-                      <ModulePanel />
+                      <ModulePanel panel={modulePanel} />
                     </div>
                   ) : null
                 }
@@ -455,7 +467,11 @@ export function WorkbenchShell(): React.JSX.Element {
         )}
 
         {state.resource.importDialog && <ImportDialog />}
-        {state.globalSearchOpen && <GlobalSearch />}
+        {featureRegistry.globalSurfaces
+          .filter((surface) => surface.scope === 'workbench')
+          .map((surface) => (
+            <React.Fragment key={surface.id}>{surface.render()}</React.Fragment>
+          ))}
         {/* 资料树菜单与弹层，各自根据切片状态自行决定是否渲染。 */}
         <NodeMenu />
         <LinkedCreateConfirm />
@@ -465,5 +481,10 @@ export function WorkbenchShell(): React.JSX.Element {
         <MoveDialog />
       </div>
     </DocumentDragProvider>
+  )
+  return (
+    <ModulePanelCollapseContext.Provider value={collapseModulePanel}>
+      {shell}
+    </ModulePanelCollapseContext.Provider>
   )
 }
