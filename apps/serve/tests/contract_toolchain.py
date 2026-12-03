@@ -36,6 +36,7 @@ from service.platform.storage import (
 from service.platform.toolchain import (
     PROBE_LIBRARIES_CODE,
     PROBE_OUTPUT_LIMIT,
+    PROBE_TEX_SOURCE,
     CompilerResources,
     ToolResource,
     ToolResources,
@@ -1547,7 +1548,7 @@ class ToolProbePdfContracts(unittest.TestCase):
 
 
 class ToolVerificationContracts(unittest.IsolatedAsyncioTestCase):
-    async def test_verification_cache_preserves_host_access_before_compiler_preparation(self):
+    async def test_verification_stays_inside_unicode_workspace_with_relative_compiler_paths(self):
         resources = ToolResources(
             parse_tool_resources(
                 json.dumps(
@@ -1564,7 +1565,8 @@ class ToolVerificationContracts(unittest.IsolatedAsyncioTestCase):
             return original(directory, name, *arguments, **keywords)
 
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary).resolve()
+            root = Path(temporary).resolve() / "中文 项目"
+            root.mkdir()
             with (
                 patch.object(DirectoryHandle, "mkdir", mkdir),
                 patch("service.platform.toolchain.open_directory", wraps=open_directory) as opened,
@@ -1575,12 +1577,25 @@ class ToolVerificationContracts(unittest.IsolatedAsyncioTestCase):
                         creations[:2], [(root / ".tool-cache", True), (verification, True)]
                     )
                     self.assertTrue(all(inherit_acl is True for _, inherit_acl in creations))
-                    artifact = next(
-                        probe.artifact for probe in probes if probe.artifact is not None
-                    )
+                    compiler = next(probe for probe in probes if probe.artifact is not None)
+                    artifact = compiler.artifact
                     assert artifact is not None
                     self.assertEqual(artifact.parent.parent, verification)
-                    self.assertTrue(artifact.parent.is_dir())
+                    source = artifact.with_suffix(".tex")
+                    self.assertEqual(source.read_text(encoding="utf-8"), PROBE_TEX_SOURCE)
+                    self.assertEqual(
+                        compiler.command[-2:],
+                        (
+                            "-output-directory=" + artifact.parent.relative_to(root).as_posix(),
+                            source.relative_to(root).as_posix(),
+                        ),
+                    )
+                    environment = dict(compiler.environment)
+                    self.assertTrue(all(value.isascii() for value in environment.values()))
+                    self.assertEqual(environment["FONTCONFIG_FILE"], "fonts.conf")
+                    self.assertTrue(
+                        (root / environment["FONTCONFIG_PATH"] / "fonts.conf").is_file()
+                    )
             self.assertFalse(artifact.parent.exists())
         self.assertTrue(opened.call_args_list)
         self.assertTrue(
