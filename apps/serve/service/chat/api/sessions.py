@@ -69,7 +69,7 @@ from service.chat.service.sessions import (
     SessionListTiming,
     SessionService,
 )
-from service.chat.service.turns import TurnService
+from service.chat.service.turns import CONTINUE_TURN_ID, TurnService
 from service.chat.utils import SESSION_LIST_CURSOR_INVALID, parse_session_list_cursor
 from service.identity.service.skill_credentials import SkillCredentialService
 from service.identity.utils import (
@@ -492,12 +492,14 @@ def mount_session_routes(
         ):
             raise PreparationError(PREPARATION_INVALID)
         model_id = model_id or sessions.model(session_id)["model_id"]
+        continuation = body.get(CONTINUE_TURN_ID)
         async with sessions.turn_admission(
             session_id,
             request_principal(request),
             actor_id=actor_id,
             model_id=model_id,
             service_instance_id=instance_id,
+            wait_for_idle=isinstance(continuation, str) and bool(continuation.strip()),
         ):
             payload, status = await turns.post(
                 session_id,

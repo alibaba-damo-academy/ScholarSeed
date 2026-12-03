@@ -2,6 +2,8 @@ import { assistantRequestFailure, AssistantRequestError } from './failure.ts'
 import type { AssistantFailure } from '../../contracts/assistant'
 import type { AnswerSource, SessionArtifact } from '../../model'
 import { getSessionFiles } from '../../api.ts'
+import { apiFetch } from '../../app/api/client.ts'
+import { reportApiFailure } from '../../app/api/diagnostics.ts'
 import type { ContextLabelFallback } from '../../contracts/assistant'
 /** HTTP client owned by the Assistant feature. */
 import type { TFunction } from 'i18next'
@@ -655,14 +657,18 @@ function contextSelection(value: unknown, sessionId: string): AssistantContextSe
 export async function getAssistantContext(
   sessionId: string
 ): Promise<AssistantContextSelection | null> {
+  const startedAt = performance.now()
+  let path = ''
+  let response: Response | undefined
   try {
-    const response = await fetch(
-      `${base()}/api/assistant/sessions/${encodeURIComponent(sessionId)}/context`,
-      { credentials: 'include', signal: AbortSignal.timeout(CONTEXT_REQUEST_TIMEOUT_MS) }
-    )
+    path = `/api/assistant/sessions/${encodeURIComponent(sessionId)}/context`
+    response = await apiFetch(path, { timeoutMs: CONTEXT_REQUEST_TIMEOUT_MS })
     if (!response.ok) return null
-    return contextSelection(await response.json(), sessionId)
-  } catch {
+    const selection = contextSelection(await response.json(), sessionId)
+    if (!selection) reportApiFailure(path, 'GET', response.status, startedAt, 'schema')
+    return selection
+  } catch (error) {
+    if (response?.ok) reportApiFailure(path, 'GET', response.status, startedAt, 'decode', error)
     return null
   }
 }

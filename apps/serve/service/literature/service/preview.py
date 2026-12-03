@@ -8,7 +8,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from service.literature.service.analysis import ActionKind, AnalysisRequest
 from service.literature.service.structure import align_translation
-from service.literature.service.utils import translation_text
+from service.literature.service.utils import selection_translation_text
 
 PARTIAL_JSON_MODE: Literal["trailing-strings"] = "trailing-strings"
 PREVIEW_ACTIONS = frozenset(
@@ -60,21 +60,15 @@ def project_preview(
 ) -> dict:
     if request.kind not in PREVIEW_ACTIONS:
         return {}
+    if request.kind == ActionKind.WORD_TRANSLATION:
+        text = selection_translation_text(output)
+        return {"text": text} if text else {}
     try:
         partial = DOCUMENT.validate_json(output, experimental_allow_partial=PARTIAL_JSON_MODE)
     except ValidationError:
         return {}
     if request.kind == ActionKind.INTERPRETATION:
         return summary_preview(partial)
-    if request.kind == ActionKind.WORD_TRANSLATION:
-        candidates = partial.get("blocks")
-        blocks = (
-            [block for block in candidates if isinstance(block, dict)]
-            if isinstance(candidates, list)
-            else []
-        )
-        selection_text = translation_text(blocks)
-        return {"text": selection_text} if selection_text else {}
     if request.kind != ActionKind.TRANSLATION:
         text = partial.get("text")
         return {"text": text} if isinstance(text, str) and text else {}

@@ -663,6 +663,7 @@
     "modeSwitchTitle": "When should “{{mode}}” take effect?",
     "modeSwitchBody": "This task is running and the change cannot be applied live. Apply now interrupts the current turn and continues in the same task with the new mode; apply next turn keeps the current task running.",
     "fullHint": "Unrestricted access to the internet and any file on your computer",
+    "permissionModeUnsupported": "This runtime does not support full access. Choose another permission mode before sending.",
     "fullConfirm": "Enable full access?",
     "fullBody": "Once enabled, subsequent task actions can access the internet and any file on your computer. Completed actions are not affected.",
     "pending": "Applies next turn",
@@ -1866,6 +1867,7 @@
   },
   "runtimePreparation": {
     "busy": "Another task is running, so you can’t switch to this model yet. Your message wasn’t sent. Try again after the task finishes.",
+    "retryBusy": "The runtime is temporarily busy. Please try again in a moment.",
     "failed": "Runtime preparation failed; your message has not been submitted. Review the runtime error details, resolve the issue, then retry manually. Messages are never resent automatically.",
     "unknown": "The runtime preparation result could not be confirmed; your message has not been submitted. Wait for confirmation. If the runtime remains unavailable, export diagnostic logs, wait for existing operations to finish, then fully quit and restart the app. Messages are never resent automatically."
   },

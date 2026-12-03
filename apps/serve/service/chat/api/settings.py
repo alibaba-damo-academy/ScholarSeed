@@ -14,6 +14,7 @@ from service.chat.constants import (
     GLOBAL_PERMISSION_MODES,
     INVALID_GLOBAL_PERMISSION_MODE_ERROR,
     RUNTIME_CAPABILITY_UNAVAILABLE,
+    RUNTIME_PERMISSION_MODE_UNSUPPORTED,
     WORKFLOW_CAPABILITY_UNAVAILABLE_ERROR,
     WORKSPACE_ROOT_NOT_FOUND_ERROR,
 )
@@ -343,10 +344,20 @@ def mount_setting_routes(
 
     @app.get("/api/serve/settings/permission-mode")
     def permission_mode() -> dict:
-        return {"mode": settings.permission_mode(), "modes": list(GLOBAL_PERMISSION_MODES)}
+        return {
+            "mode": settings.permission_mode(),
+            "modes": list(runtime.permission_modes(GLOBAL_PERMISSION_MODES)),
+        }
 
     @app.post("/api/serve/settings/permission-mode", response_model=None)
     def set_permission_mode(request: PermissionModeRequest) -> dict | JSONResponse:
+        modes = list(runtime.permission_modes(GLOBAL_PERMISSION_MODES))
+        requested = str(request.mode or "").strip()
+        if requested in GLOBAL_PERMISSION_MODES and requested not in modes:
+            return JSONResponse(
+                {"ok": False, "error": RUNTIME_PERMISSION_MODE_UNSUPPORTED, "modes": modes},
+                status_code=409,
+            )
         try:
             mode = settings.set_permission_mode(request.mode)
         except ValueError:
@@ -354,11 +365,11 @@ def mount_setting_routes(
                 {
                     "ok": False,
                     "error": INVALID_GLOBAL_PERMISSION_MODE_ERROR,
-                    "modes": list(GLOBAL_PERMISSION_MODES),
+                    "modes": modes,
                 },
                 status_code=400,
             )
-        return {"ok": True, "mode": mode, "modes": list(GLOBAL_PERMISSION_MODES)}
+        return {"ok": True, "mode": mode, "modes": modes}
 
     @app.get("/api/serve/settings/follow-up")
     def follow_up() -> dict:

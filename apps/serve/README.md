@@ -370,21 +370,26 @@ changes and deletions affect the same shared files. Independent copies retain th
 symlink and Windows reparse-point exclusions; copy failure prevents activation.
 
 <a id="external-single-file-reads--项目外单文件读取"></a>
-## External Single-File Reads
+## Turn Attachments and External Single-File Reads
 
-`resource/read-external` accepts one absolute local file path and bounded text/base64
-chunks. It uses the existing product HIL ledger: `ask` waits for a decision;
+`resource/read-attachment` selects a file reference from the active turn's user
+message by ID or exact path. The resource Bridge also recognizes the exact upload
+path on `read-external`. It reads a matching session upload through a pinned
+directory and checks the recorded digest when present. Other product-private
+paths remain protected. Registered local originals follow the external approval
+policy. Both operations support byte offsets and text/base64 pages. Native
+subtasks use the active product turn and the locator passed with their assignment.
+
+For an external original, the product HIL ledger applies. `ask` waits for a decision.
 `safe_auto` automatically approves ordinary document paths explicitly present in the
 current user message, otherwise it asks. Hidden/sensitive paths are not eligible for
 automatic document approval. Full-access mode skips the manual decision, not the
-protected-path and file-identity checks. Product-private files remain forbidden.
+protected-path and file-identity checks.
 Grants and denials bind the current execution and exact file generation; chunks
 reuse a decision, but another file, turn or restarted session does not inherit it.
 Cancellation invalidates outstanding access. No parent-directory permission, writes,
 persistent mount or unscoped source URL is created. File replacement fails closed.
 `resource/read` remains project-relative and directs absolute paths to this operation.
-
-`resource/read-external` accepts one absolute local path and reads bounded text/base64 chunks. It reuses the product HIL ledger: `ask` waits for a user decision; `safe_auto` automatically approves ordinary document paths explicitly named in the current user message and asks otherwise. Hidden or sensitive paths are not eligible for automatic document approval. Full-access mode skips manual confirmation but not protected-path or file-identity checks; product-private files remain forbidden. Grants and denials are bound to the current execution and exact file version. Chunks reuse the decision, but it is not inherited by another file, turn, or restarted session. Cancellation invalidates access. The operation grants no parent-directory or write permission, creates no persistent mount, and generates no unscoped source link. File replacement fails closed. `resource/read` retains project-relative path semantics; absolute paths should use this new operation.
 
 <a id="subtask-observation--子任务观察"></a>
 ## Subtask Observation / 子任务观察

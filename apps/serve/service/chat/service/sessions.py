@@ -37,6 +37,7 @@ from scholarseed_runtime.contract.input import InputKind
 from scholarseed_runtime.contract.mcp import McpTrustDecision
 from scholarseed_runtime.contract.permission import PermissionUpdatePreview, PermissionUpdateScope
 from scholarseed_runtime.contract.resource import (
+    RESOURCE_CANCELLED,
     RESOURCE_HOST_BUSY,
     RESOURCE_HOST_CONFIGURATION_CONFLICT,
     RESOURCE_HOST_CONFIGURATION_UNCERTAIN,
@@ -79,6 +80,7 @@ from service.chat.constants import (
     PRODUCT_TURN_OUTCOME_INTERRUPTED,
     PRODUCT_TURN_OUTCOME_UNKNOWN,
     RUNTIME_CAPABILITY_UNAVAILABLE,
+    RUNTIME_PERMISSION_MODE_UNSUPPORTED,
     SAFE_AUTO_PERMISSION_MODE,
     SESSION_ARCHIVE_POLL_SECONDS,
     SESSION_ARCHIVE_STOP_FAILED,
@@ -1299,6 +1301,13 @@ class SessionService:
                 "error": RUNTIME_CAPABILITY_UNAVAILABLE,
                 "capabilities": list(missing),
             }, HTTP_UNAVAILABLE
+        permission_mode = str(
+            body.get("permission_mode") or self._settings.permission_mode()
+        ).strip()
+        if permission_mode not in PRODUCT_PERMISSION_MODES:
+            return {"ok": False, "error": "invalid_permission_mode"}, HTTP_BAD_REQUEST
+        if permission_mode not in self._runtime.permission_modes(PRODUCT_PERMISSION_MODES):
+            return {"ok": False, "error": RUNTIME_PERMISSION_MODE_UNSUPPORTED}, HTTP_CONFLICT
         try:
             role = BuiltinProjectRole.LITERATURE
             if "project_role" in body:
@@ -1328,11 +1337,6 @@ class SessionService:
         readiness = await self._runtime.readiness(executable=executable)
         if not readiness.ready:
             return self._readiness_error(readiness), HTTP_UNAVAILABLE
-        permission_mode = str(
-            body.get("permission_mode") or self._settings.permission_mode()
-        ).strip()
-        if permission_mode not in PRODUCT_PERMISSION_MODES:
-            return {"ok": False, "error": "invalid_permission_mode"}, HTTP_BAD_REQUEST
         copied_source = None
         if fork_origin is not None:
             try:
@@ -4357,7 +4361,12 @@ class SessionService:
         selected = record.policy_id if record and record.policy_id else ASK_PERMISSION_MODE
         live = self._sessions.get(session_id)
         active = live.applied_permission_mode if live and live.runtime_session is not None else ""
-        payload = self._mode_payload(selected, active)
+        runtime_id = (
+            record.runtime_id
+            if record and record.runtime_id != LEGACY_RUNTIME_ID
+            else self._runtime.runtime_id
+        )
+        payload = self._mode_payload(selected, active, runtime_id)
         return {
             **payload,
             "next_turn_selected": bool(
@@ -4365,7 +4374,7 @@ class SessionService:
             ),
             "current_turn_modes": [
                 mode
-                for mode in PRODUCT_PERMISSION_MODES
+                for mode in payload["modes"]
                 if live
                 and isinstance(live.runtime_session, PermissionUpdatePreview)
                 and live.runtime_session.permission_update_scope(
@@ -4375,6 +4384,14 @@ class SessionService:
             ],
             "switch_warning": live.permission_switch_warning if live else "",
         }
+
+    def turn_permission_error(self, live: LiveSession) -> str:
+        record = self._access.get(live.id)
+        if record and not self._runtime.permission_modes(
+            (record.policy_id or ASK_PERMISSION_MODE,), record.runtime_id
+        ):
+            return RUNTIME_PERMISSION_MODE_UNSUPPORTED
+        return ""
 
     def model(self, session_id: str) -> dict[str, Any]:
         record = self._access.get(session_id)
@@ -4423,11 +4440,14 @@ class SessionService:
         service_instance_id: str,
         persist_default: bool = False,
         warmup_only: bool = False,
+        wait_for_idle: bool = False,
     ) -> dict[str, Any]:
         if service_instance_id != self._activities.instance_id:
             raise ValueError(PREPARATION_INSTANCE_CHANGED)
 
         def validate() -> None:
+            if self._runtime.execution_identity.scope(actor_id) is None:
+                raise ValueError(RESOURCE_CANCELLED)
             if (
                 not model_id
                 or self._runtime.selected_model_key(model_id, user_id=actor_id) != model_id
@@ -4446,6 +4466,7 @@ class SessionService:
             validate=validate,
             commit=commit if persist_default else None,
             warmup_only=warmup_only,
+            wait_for_idle=wait_for_idle,
             warm=lambda owner: self._runtime.warm_host(
                 user_id=actor_id,
                 model_id=model_id,
@@ -4473,6 +4494,7 @@ class SessionService:
         actor_id: str,
         domain: ActivityDomain,
         service_instance_id: str,
+        wait_for_idle: bool = False,
     ) -> AsyncIterator[None]:
         manager = self._runtime.reconfiguration
         while True:
@@ -4487,6 +4509,7 @@ class SessionService:
                         actor_id=actor_id,
                         request_id=str(uuid.uuid4()),
                         service_instance_id=service_instance_id,
+                        wait_for_idle=wait_for_idle,
                     )
                 except ValueError as error:
                     if str(error) != RESOURCE_HOST_BUSY or not manager.pending:
@@ -4521,6 +4544,7 @@ class SessionService:
         actor_id: str,
         model_id: str,
         service_instance_id: str | None,
+        wait_for_idle: bool = False,
     ) -> AsyncIterator[None]:
         self._access.require(session_id, principal)
         if self.is_readonly(session_id):
@@ -4549,6 +4573,7 @@ class SessionService:
             model_id,
             actor_id=actor_id,
             domain=ActivityDomain.TURN,
+            wait_for_idle=wait_for_idle,
             service_instance_id=(
                 self._activities.instance_id if service_instance_id is None else service_instance_id
             ),
@@ -4892,6 +4917,8 @@ class SessionService:
             if record is None:
                 raise SessionAccessError("session not found")
             selected_mode = record.policy_id or ASK_PERMISSION_MODE
+            if not self._runtime.permission_modes((selected_mode,), record.runtime_id):
+                raise SessionActivationError(RUNTIME_PERMISSION_MODE_UNSUPPORTED)
             roots = self._writable_roots(live.project_path or live.runtime_workdir)
             model_state = self._model_state(live.id)
             # 与 resume 同一条修复语义：登出后置灰的存量选择在每轮准入前对齐到目录
@@ -5132,15 +5159,15 @@ class SessionService:
         live.held_model_bridge_id = self._runtime.bridge_id_of(intent.transport.endpoint) or ""
         return applied.state
 
-    def _mode_payload(self, selected: str, active: str) -> dict[str, Any]:
+    def _mode_payload(self, selected: str, active: str, runtime_id: str) -> dict[str, Any]:
         """权限模式的统一投影: 用户选择 + 当前 thread 实际绑定 + 是否还没落地。"""
 
         return {
             "mode": selected,
             "active_mode": active,
             "deferred": bool(active) and active != selected,
-            "modes": list(PRODUCT_PERMISSION_MODES),
-            "backend": self._runtime.runtime_id,
+            "modes": list(self._runtime.permission_modes(PRODUCT_PERMISSION_MODES, runtime_id)),
+            "backend": runtime_id,
         }
 
     async def set_mode(
@@ -5178,6 +5205,13 @@ class SessionService:
                 "modes": list(PRODUCT_PERMISSION_MODES),
             }, HTTP_BAD_REQUEST
         self._access.require(session_id, principal)
+        mode_state = self.mode(session_id)
+        if target not in mode_state["modes"]:
+            return {
+                **mode_state,
+                "ok": False,
+                "error": RUNTIME_PERMISSION_MODE_UNSUPPORTED,
+            }, HTTP_CONFLICT
         live = self._sessions.get(session_id)
         active = ""
         warning = ""

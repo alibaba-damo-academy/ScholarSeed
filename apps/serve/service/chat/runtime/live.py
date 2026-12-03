@@ -2565,10 +2565,14 @@ class LiveSession:
             correction.offered = True
             correction.pending_calls.clear()
 
-    def content_source(self, client_turn_id: str) -> ContentSource | None:
+    async def content_source(
+        self, client_turn_id: str, activities: Activities
+    ) -> ContentSource | None:
         if client_turn_id and client_turn_id == self.auxiliary_model_request_id:
             return self.auxiliary_model_source
-        record = self._events.by_key(self.id, f"{INTERNAL_EVENT_KEY_PREFIX}:user:{client_turn_id}")
+        record = await activities.observe_thread(
+            self._events.by_key, self.id, f"{INTERNAL_EVENT_KEY_PREFIX}:user:{client_turn_id}"
+        )
         if record is None or record.payload.get("binding") != USER_MESSAGE_BINDING_ADMITTED:
             return None
         references: list[SourceReference] = []

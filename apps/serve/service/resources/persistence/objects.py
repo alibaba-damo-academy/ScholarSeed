@@ -482,9 +482,7 @@ class CasStore:
                 else:
                     self._publish_chunks(chunked)
                     self._publish_chunked(stage, object_id, len(raw), chunked)
-                _ensure_directory(target.parent, self._project_root)
-                os.replace(stage, target)
-                _fsync_directory(target.parent)
+                self._install_directory(stage, target)
             finally:
                 shutil.rmtree(stage.parent, ignore_errors=True)
             self.verify(object_id)
@@ -528,13 +526,65 @@ class CasStore:
                     raw_size_bytes,
                     chunks,
                 )
-                _ensure_directory(target.parent, self._project_root)
-                os.replace(stage, target)
-                _fsync_directory(target.parent)
+                self._install_directory(stage, target)
             finally:
                 shutil.rmtree(stage.parent, ignore_errors=True)
             self.verify(expected_object_id)
         return expected_object_id
+
+    @contextmanager
+    def preparation_directory(self) -> Iterator[Path]:
+        """Hold private worker output on the publication volume under the caller's writer."""
+        _ensure_directory(self._staging, self._project_root)
+        with tempfile.TemporaryDirectory(dir=self._staging) as directory:
+            yield Path(directory)
+
+    def prepare_stream(
+        self, stage: Path, raw: BinaryIO, *, raw_size_bytes: int, expected_object_id: str
+    ) -> None:
+        """Write durable private leaves. The caller keeps the writer until publication."""
+        if self._object_path(expected_object_id).is_dir():
+            return
+        stage.mkdir()
+        obj = stage / "object"
+        obj.mkdir()
+        if raw_size_bytes <= WHOLE_MAX_BYTES:
+            raw.seek(0)
+            payload = raw.read(raw_size_bytes + 1)
+            if len(payload) != raw_size_bytes or digest(payload) != expected_object_id:
+                raise CasCorruptError("object_digest_mismatch")
+            encoded = encode_whole(payload)
+            self._publish_whole(obj, expected_object_id, payload, encoded.codec, encoded.payload)
+            return
+        references: list[tuple[ChunkRef, bytes]] = []
+        for reference, payload in self._stream_chunks(
+            raw, raw_size_bytes=raw_size_bytes, expected_object_id=expected_object_id
+        ):
+            references.append((reference, b""))
+            target = self._chunk_path(reference.chunk_id)
+            chunk = stage / target.name
+            if not target.is_dir() and not chunk.is_dir():
+                chunk.mkdir()
+                self._write_chunk(chunk, reference, payload)
+        self._publish_chunked(obj, expected_object_id, raw_size_bytes, tuple(references))
+
+    def publish_prepared(self, stage: Path, object_id: str) -> ObjectDescriptor:
+        """Publish private chunks before their manifest, then verify the winning layout."""
+        target = self._object_path(object_id)
+        if not target.is_dir():
+            obj = stage / "object"
+            for entry in stage.iterdir():
+                if entry != obj:
+                    chunk = self._chunk_path(f"sha256:{entry.name}")
+                    if not chunk.is_dir():
+                        self._install_directory(entry, chunk)
+            self._install_directory(obj, target)
+        return self.verify(object_id)
+
+    def _install_directory(self, stage: Path, target: Path) -> None:
+        _ensure_directory(target.parent, self._project_root)
+        os.replace(stage, target)
+        _fsync_directory(target.parent)
 
     @contextmanager
     def writer(self) -> Iterator[None]:
@@ -788,18 +838,16 @@ class CasStore:
             stage = self._staging / uuid4().hex / "chunk"
             try:
                 _ensure_directory(stage, self._project_root)
-                _write_durable_files(
-                    stage,
-                    tuple(
-                        (stage / name, value)
-                        for name, value in self._chunk_files(reference, payload)
-                    ),
-                )
-                _ensure_directory(target.parent, self._project_root)
-                os.replace(stage, target)
-                _fsync_directory(target.parent)
+                self._write_chunk(stage, reference, payload)
+                self._install_directory(stage, target)
             finally:
                 shutil.rmtree(stage.parent, ignore_errors=True)
+
+    def _write_chunk(self, stage: Path, reference: ChunkRef, payload: bytes) -> None:
+        _write_durable_files(
+            stage,
+            tuple((stage / name, value) for name, value in self._chunk_files(reference, payload)),
+        )
 
     def _publish_stream_chunks(
         self,

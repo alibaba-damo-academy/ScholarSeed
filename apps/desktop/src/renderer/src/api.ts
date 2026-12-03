@@ -1018,6 +1018,12 @@ export interface SessionCatalogFailure {
   code?: string
 }
 
+export class SessionCatalogRequestError extends Error {
+  constructor(readonly failure: SessionCatalogFailure) {
+    super('Session catalog request failed')
+  }
+}
+
 export type SessionCatalogLoadResult =
   { ok: true; catalog: ServeSessionCatalog } | { ok: false; failure: SessionCatalogFailure }
 
@@ -1178,7 +1184,7 @@ export async function* sessionCatalogPages(
         cursor = undefined
         continue
       }
-      throw new Error('Session catalog request failed')
+      throw new SessionCatalogRequestError(result.failure)
     }
     for (const session of result.catalog.sessions) {
       if (!sessions.has(session.session_id)) sessions.set(session.session_id, session)
@@ -2349,6 +2355,7 @@ export interface ModeChangeResult {
   applicationFailure?: ApplicationRequestFailure
   ok: boolean
   mode?: GlobalPermissionMode
+  modes?: GlobalPermissionMode[]
   active_mode?: GlobalPermissionMode | ''
   deferred?: boolean
   switch_warning?: string

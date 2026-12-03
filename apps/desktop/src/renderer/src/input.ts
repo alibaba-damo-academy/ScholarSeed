@@ -1,10 +1,12 @@
 import { requestFailureFeedback } from './api.ts'
+import { RECONFIGURATION_ERRORS } from '../../reconfiguration.ts'
 import { formatApplicationRequestFailure } from './runtime.ts'
 import { referenceLabel } from './features/assistant/text.ts'
 import { contextLabelFallback, type ContextLabelFallback } from './contracts/assistant.ts'
 import {
   feedback,
   SESSION_OPEN_UNKNOWN,
+  RUNTIME_PERMISSION_MODE_UNSUPPORTED,
   turnAdmissionMessageKey,
   type FeedbackDescriptor,
 } from './contracts/feedback.ts'
@@ -140,7 +142,8 @@ export function isComposerSubmissionRejectedBeforeEnqueue(response: TurnResponse
   return (
     response?.submissionOutcome === 'rejected' &&
     (response.preparation_error === true ||
-      (response.code ?? response.error) === SESSION_OPEN_UNKNOWN)
+      (response.code ?? response.error) === SESSION_OPEN_UNKNOWN ||
+      (response.code ?? response.error) === RUNTIME_PERMISSION_MODE_UNSUPPORTED)
   )
 }
 
@@ -198,7 +201,12 @@ export function describeTurnAdmissionFailure(
 }
 
 export function turnAdmissionFeedback(failure: TurnAdmissionFailure): TurnAdmissionFeedback {
+  if ((failure.code ?? failure.error) === RUNTIME_PERMISSION_MODE_UNSUPPORTED)
+    return feedback('components', 'composer.permissionModeUnsupported')
   if (failure.preparation_error) {
+    if ((failure.code ?? failure.error) === RECONFIGURATION_ERRORS.hostBusy) {
+      return feedback('components', 'runtimePreparation.retryBusy')
+    }
     return feedback('components', 'runtimePreparation.failed')
   }
   return failure.applicationFailure

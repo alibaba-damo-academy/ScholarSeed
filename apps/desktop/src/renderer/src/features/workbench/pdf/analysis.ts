@@ -92,16 +92,6 @@ export interface TranslationSentence {
 }
 export interface PdfAiResult extends PdfAiContent {
   client_attempt_id?: string
-  translation_validation?: {
-    version: string
-    corrections: number
-    attempts: {
-      invocation_id: string
-      status: string
-      error_code?: string
-      response_sha256?: string
-    }[]
-  }
   structure_version?: string
   l1?: ReadingKnowledge
   metadata?: ReadingMetadata

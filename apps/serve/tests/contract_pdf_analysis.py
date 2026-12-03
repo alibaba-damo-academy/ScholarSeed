@@ -919,16 +919,22 @@ class PdfAnalysisContracts(unittest.TestCase):
                 compiled = prepare(request, repository, pdf).compiled
                 assert compiled is not None
                 target = translation_target(direction.value)
-                binding = f"translated_text 的目标语言为 {target.prompt_name}（{target.code}）"
+                binding = f"译文的目标语言为 {target.prompt_name}（{target.code}）"
                 self.assertIn(binding, compiled.instructions)
                 self.assertLess(
                     compiled.instructions.index(request.instruction),
                     compiled.instructions.index(binding),
                 )
-                self.assertEqual(compiled.prompt_version, "pdf-selection-translation/v3")
+                self.assertEqual(compiled.prompt_version, "pdf-selection-translation/v5")
                 self.assertEqual(compiled.target_language, target.code)
-                self.assertNotIn("response_language", json.loads(compiled.input_text))
-                self.assertEqual(json.loads(compiled.input_text)["target_language"], target.code)
+                self.assertEqual(
+                    json.loads(compiled.input_text),
+                    {
+                        "selected_text": source,
+                        "target_language": target.code,
+                        "target_language_name": target.prompt_name,
+                    },
+                )
 
     def test_selection_translation_distinguishes_citation_identifiers_from_translatable_text(self):
         request = self.prepared(ActionKind.WORD_TRANSLATION).request.model_copy(
@@ -937,7 +943,6 @@ class PdfAnalysisContracts(unittest.TestCase):
         policy = selection_prompt(request).split("\nSELECTION_OUTPUT_POLICY\n", 1)[1]
         self.assertIn("引用标识", policy)
         self.assertIn("题名和描述性文字仍须翻译", policy)
-        self.assertIn("不得把整段参考文献当作无需翻译的内容", policy)
 
     def test_selection_explanation_preserves_design_evidence_and_constraints(self):
         sources = (
@@ -1103,22 +1108,6 @@ class PdfAnalysisContracts(unittest.TestCase):
         }
         self.assertEqual(len(validate_result(json.dumps(result), self.prepared())["pages"]), 1)
 
-    def test_detected_source_language_accepts_mainstream_languages(self):
-        prepared = self.prepared(ActionKind.WORD_TRANSLATION)
-        prepared = replace(
-            prepared,
-            request=prepared.request.model_copy(
-                update={"text": "Bonjour", "target_language": TranslationDirection.JAPANESE}
-            ),
-        )
-        result = {
-            "source_language": "fr",
-            "target_language": "ja",
-            "text": "こんにちは",
-            "blocks": [{"source_text": "Bonjour", "translated_text": "こんにちは"}],
-        }
-        self.assertEqual(validate_result(json.dumps(result), prepared)["source_language"], "fr")
-
     def test_summary_requires_structured_content(self):
         with self.assertRaises(ValueError):
             validate_result(
@@ -1126,187 +1115,48 @@ class PdfAnalysisContracts(unittest.TestCase):
                 self.prepared(ActionKind.INTERPRETATION),
             )
 
-    def test_sentence_pairs_and_explicit_direction(self):
+    def test_selection_translation_displays_text_without_language_or_alignment_metadata(self):
         prepared = self.prepared(ActionKind.WORD_TRANSLATION)
-        prepared = replace(
-            prepared, request=prepared.request.model_copy(update={"text": "First page"})
-        )
-        value = {
-            "source_language": "en",
-            "target_language": "zh-CN",
-            "text": "第一页",
-            "blocks": [{"source_text": "First page", "translated_text": "第一页"}],
-        }
-        self.assertTrue(validate_result(json.dumps(value), prepared)["blocks"][0]["located"])
-        value["blocks"][0]["source_text"] = "fabricated source"
-        with self.assertRaises(AnalysisError) as raised:
-            validate_result(json.dumps(value), prepared)
-        self.assertEqual(raised.exception.code, AnalysisErrorCode.TRANSLATION_CONTENT_MISSING)
+        result = validate_result('{"text":"Some returned text."}', prepared)
+        self.assertEqual(result["text"], "Some returned text.")
+        self.assertEqual(result["target_language"], prepared.request.target_language.value)
 
-    def test_selection_translation_derives_summary_from_translated_blocks(self):
-        prepared = self.prepared(ActionKind.WORD_TRANSLATION)
-        prepared = replace(
-            prepared,
-            request=prepared.request.model_copy(update={"text": "First page. A reference."}),
-        )
-        for summary in ("First page. A reference.", None):
-            with self.subTest(summary=summary):
-                value = {
-                    "source_language": "en",
-                    "target_language": "zh-CN",
-                    "blocks": [
-                        {
-                            "source_text": "First page.",
-                            "translated_text": "第一页。",
-                            "paragraph_start": True,
-                        },
-                        {
-                            "source_text": "A reference.",
-                            "translated_text": "一条参考文献。",
-                            "paragraph_start": False,
-                        },
-                    ],
-                }
-                if summary is not None:
-                    value["text"] = summary
-                result = validate_result(json.dumps(value), prepared)
-                self.assertEqual(result["text"], "第一页。 一条参考文献。")
-                self.assertTrue(all(block["located"] for block in result["blocks"]))
-
-    def test_selection_translation_rejects_wrong_body_with_matching_target_label(self):
-        source = (
-            "Peter F Brown, Peter V Desouza, Robert L Mercer. 1992.\n"
-            "Class-based n-gram models of natural language.\n"
-            "Computational linguistics, 18(4):467–479."
-        )
-        chinese = source.replace(
-            "Class-based n-gram models of natural language.", "基于类别的自然语言n-gram模型。"
-        )
-        for target, translated in (
-            (TranslationDirection.ENGLISH, chinese),
-            (TranslationDirection.SIMPLIFIED_CHINESE, source),
-        ):
-            with self.subTest(target=target):
-                prepared = self.prepared(ActionKind.WORD_TRANSLATION)
-                prepared = replace(
-                    prepared,
-                    request=prepared.request.model_copy(
-                        update={"text": source, "target_language": target}
-                    ),
-                )
-                payload = {
-                    "source_language": "en",
-                    "target_language": target.value,
-                    "blocks": [{"source_text": source, "translated_text": translated}],
-                }
-                with self.assertRaises(AnalysisError) as raised:
-                    validate_result(json.dumps(payload), prepared)
-                self.assertEqual(
-                    raised.exception.code.value, "pdf_ai_translation_content_language_mismatch"
-                )
-
-    def test_selection_translation_cannot_omit_prose_and_return_only_identifiers(self):
-        prepared = self.prepared(ActionKind.WORD_TRANSLATION)
-        source = "Peter F Brown. 1992. Models of natural language."
-        prepared = replace(prepared, request=prepared.request.model_copy(update={"text": source}))
-        payload = {
-            "source_language": "en",
-            "target_language": "zh-CN",
-            "blocks": [
-                {"source_text": "Peter F Brown. 1992.", "translated_text": "Peter F Brown. 1992."}
-            ],
-        }
-        with self.assertRaises(AnalysisError) as raised:
-            validate_result(json.dumps(payload), prepared)
-        self.assertEqual(raised.exception.code, AnalysisErrorCode.TRANSLATION_CONTENT_MISSING)
-
-    def test_selection_translation_keeps_identifiers_terms_and_same_language(self):
-        samples = (
-            (
-                TranslationDirection.SIMPLIFIED_CHINESE,
-                "Peter F Brown, Vincent J Della Pietra, and Jenifer C Lai. 1992. Models of natural language. Computational linguistics, 18(4):467–479.",
-                "Peter F Brown, Vincent J Della Pietra, and Jenifer C Lai. 1992. 自然语言模型。 Computational linguistics, 18(4):467–479.",
-            ),
-            (
-                TranslationDirection.ENGLISH,
-                "An example of natural language models.",
-                "An example of natural language models.",
-            ),
-            (
-                TranslationDirection.SIMPLIFIED_CHINESE,
-                "Peter F Brown. 1992. Models of natural language.",
-                "Peter F Brown. 1992. 自然语言模型。",
-            ),
-            (TranslationDirection.SIMPLIFIED_CHINESE, "BERT", "BERT"),
-            (
-                TranslationDirection.SIMPLIFIED_CHINESE,
-                "https://example.org/10.1/model",
-                "https://example.org/10.1/model",
-            ),
-            (TranslationDirection.ENGLISH, "‘注意力’ is a term.", "‘注意力’ is a term."),
-        )
-        for target, source, translated in samples:
-            with self.subTest(source=source):
-                prepared = self.prepared(ActionKind.WORD_TRANSLATION)
-                prepared = replace(
-                    prepared,
-                    request=prepared.request.model_copy(
-                        update={"text": source, "target_language": target}
-                    ),
-                )
-                result = validate_result(
-                    json.dumps(
-                        {
-                            "source_language": "en",
-                            "target_language": target.value,
-                            "blocks": [{"source_text": source, "translated_text": translated}],
-                        }
-                    ),
-                    prepared,
-                )
-                self.assertEqual(result["text"], translated)
-
-    def test_selection_translation_summary_keeps_paragraph_and_heading_boundaries(self):
+    def test_selection_translation_displays_legacy_blocks_without_source_matching(self):
         prepared = self.prepared(ActionKind.WORD_TRANSLATION)
         value = {
-            "source_language": "en",
-            "target_language": "zh-CN",
-            "text": "Unrelated summary",
+            "source_language": "",
+            "target_language": "en",
             "blocks": [
-                {"source_text": "Title", "translated_text": "标题", "heading": True},
-                {"source_text": "First", "translated_text": "第一句。"},
-                {"source_text": "Second", "translated_text": "第二句。"},
-                {"source_text": "Section", "translated_text": "下一节", "heading": True},
-                {"source_text": "Last", "translated_text": "末句。", "paragraph_start": True},
+                {"translated_text": "标题", "heading": True},
+                {"source_text": "Outside the selection", "translated_text": "First sentence."},
+                {"translated_text": "Second sentence."},
+                {"translated_text": "下一段。", "paragraph_start": True},
             ],
         }
-        self.assertEqual(
-            validate_result(json.dumps(value), prepared)["text"],
-            "标题\n\n第一句。 第二句。\n\n下一节\n\n末句。",
-        )
+        result = validate_result(json.dumps(value), prepared)
+        self.assertEqual(result["text"], "标题\n\nFirst sentence. Second sentence.\n\n下一段。")
+        self.assertEqual(result["target_language"], prepared.request.target_language.value)
 
-    def test_selection_translation_preview_uses_partial_translated_blocks(self):
+    def test_selection_translation_displays_plain_text_and_handles_empty_output(self):
+        prepared = self.prepared(ActionKind.WORD_TRANSLATION)
+        self.assertEqual(validate_result(" 翻译正文 ", prepared)["text"], "翻译正文")
+        with self.assertRaises(AnalysisError) as raised:
+            validate_result('{"text":""}', prepared)
+        self.assertEqual(raised.exception.code, AnalysisErrorCode.RESULT_EMPTY)
+
+    def test_selection_translation_previews_without_waiting_for_source_metadata(self):
         request = self.prepared(ActionKind.WORD_TRANSLATION).request
-        self.assertEqual(project_preview('{"text":"English summary"', request), {})
         self.assertEqual(
-            project_preview('{"blocks":[{"source_text":"First","translated_text":"第一', request),
+            project_preview('{"text":"第一', request),
             {"text": "第一"},
         )
         self.assertEqual(
             project_preview(
-                json.dumps(
-                    {
-                        "text": "English summary",
-                        "blocks": [
-                            {"translated_text": "第一页。"},
-                            {"translated_text": 42},
-                            {"translated_text": "第二页。", "paragraph_start": True},
-                        ],
-                    }
-                ),
+                '{"blocks":[{"source_text":"Outside the selection","translated_text":"第一"},'
+                '{"translated_text":"第二',
                 request,
             ),
-            {"text": "第一页。\n\n第二页。"},
+            {"text": "第一 第二"},
         )
 
     def test_structured_summary(self):
@@ -1344,24 +1194,28 @@ class PdfAnalysisContracts(unittest.TestCase):
         self.assertEqual(result["modules"]["summary"]["paper_type"], "研究论文")
         self.assertFalse(result["modules"]["summary"]["contribution"]["uncertain"])
 
-    def test_explicit_target_overrides_mixed_or_same_language_detection(self):
+    def test_page_translation_requires_the_requested_target_language(self):
         for source in ("mixed", "en", "zh-CN", "fr"):
             for target in (TranslationDirection.ENGLISH, TranslationDirection.JAPANESE):
-                prepared = self.prepared(ActionKind.WORD_TRANSLATION)
+                prepared = self.prepared()
                 prepared = replace(
                     prepared,
-                    request=prepared.request.model_copy(
-                        update={"text": "温度 temperature", "target_language": target}
-                    ),
+                    request=prepared.request.model_copy(update={"target_language": target}),
                 )
                 result = {
                     "source_language": source,
                     "target_language": target.value,
-                    "text": "result",
-                    "blocks": [{"source_text": "温度 temperature", "translated_text": "result"}],
+                    "pages": [
+                        {
+                            "page": 1,
+                            "blocks": [{"source_text": "First page", "translated_text": "訳文"}],
+                        }
+                    ],
                 }
                 self.assertTrue(
-                    validate_result(json.dumps(result), prepared)["blocks"][0]["located"]
+                    validate_result(json.dumps(result), prepared)["pages"][0]["blocks"][0][
+                        "located"
+                    ]
                 )
                 result["target_language"] = "ja" if target.value == "en" else "en"
                 with self.assertRaises(AnalysisError) as raised:
@@ -1694,7 +1548,7 @@ class QueuedTranslationContracts(unittest.IsolatedAsyncioTestCase):
             "/api/literature/ai/tasks", json=request.model_dump(mode="json")
         )
 
-    async def selection_result(self, outputs, attempt):
+    async def selection_result(self, output, attempt):
         source = "Models of natural language."
         calls = []
 
@@ -1711,22 +1565,11 @@ class QueuedTranslationContracts(unittest.IsolatedAsyncioTestCase):
                 project_id="",
                 source_id="paper",
                 source_revision=self.revision,
-                prompt_version="pdf-selection-translation/v3",
+                prompt_version="pdf-selection-translation/v5",
                 status=ModelInvocationStatus.COMPLETED,
                 target_language="en",
                 model_key="selected",
-                output_text=json.dumps(
-                    {
-                        "source_language": "en",
-                        "target_language": "en",
-                        "blocks": [
-                            {
-                                "source_text": source,
-                                "translated_text": outputs[min(len(calls) - 1, len(outputs) - 1)],
-                            }
-                        ],
-                    }
-                ),
+                output_text=output,
             )
             self.tasks.claim(invocation)
             return invocation
@@ -1749,63 +1592,38 @@ class QueuedTranslationContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 202)
         return await self.terminal(attempt), calls
 
-    async def test_selection_language_failure_gets_one_source_bound_correction(self):
+    async def test_selection_displays_first_result_and_persists_request_identity(self):
+        attempt = "selection-displayed"
         terminal, calls = await self.selection_result(
-            ["自然语言模型。", "Models of natural language."], "selection-corrected"
-        )
-        self.assertEqual(terminal["status"], "completed")
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(calls[0]["compiled"].input_text, calls[1]["compiled"].input_text)
-        self.assertEqual(calls[0]["source_revision"], calls[1]["source_revision"])
-        self.assertNotEqual(calls[0]["client_attempt_id"], calls[1]["client_attempt_id"])
-        self.assertEqual(terminal["result"]["text"], "Models of natural language.")
-        self.assertEqual(terminal["result"]["translation_validation"]["corrections"], 1)
-        rejected = self.tasks.get_attempt(calls[0]["client_attempt_id"], "owner")
-        self.assertEqual(rejected.status, ModelInvocationStatus.FAILED)
-        self.assertIn(
-            "自然语言模型", json.loads(rejected.output_text)["blocks"][0]["translated_text"]
-        )
-        workflow = self.tasks.get_attempt("selection-corrected", "owner")
-        self.assertEqual(workflow.target_language, "en")
-        self.assertEqual(workflow.detected_source_language, "en")
-        self.assertNotEqual(workflow.invocation_id, rejected.invocation_id)
-        self.assertEqual(
-            (await self.client.get("/api/literature/ai/tasks/selection-corrected")).json()[
-                "result"
-            ]["text"],
-            "Models of natural language.",
-        )
-
-    async def test_selection_language_correction_is_bounded_and_never_publishes_failure(self):
-        terminal, calls = await self.selection_result(["自然语言模型。"], "selection-rejected")
-        self.assertEqual(terminal["status"], "failed")
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(terminal["error_code"], "pdf_ai_translation_content_language_mismatch")
-        self.assertIsNone(terminal.get("result"))
-        self.assertNotIn("selection_translation", self.result_store.read("paper", self.revision))
-
-    async def test_valid_selection_translation_does_not_spend_a_correction(self):
-        terminal, calls = await self.selection_result(
-            ["Models of natural language."], "selection-valid"
+            '{"target_language":"zh-CN","blocks":[{"translated_text":"自然语言模型。"}]}', attempt
         )
         self.assertEqual(terminal["status"], "completed")
         self.assertEqual(len(calls), 1)
+        self.assertEqual(terminal["result"]["text"], "自然语言模型。")
+        self.assertEqual(terminal["result"]["client_attempt_id"], attempt)
+        self.assertEqual(terminal["result"]["target_language"], "en")
+        self.assertNotIn("translation_validation", terminal["result"])
+        record = self.tasks.get_attempt(attempt, "owner")
+        self.assertEqual(record.status, ModelInvocationStatus.COMPLETED)
+        self.assertEqual(json.loads(record.output_text), terminal["result"])
+        restored = await self.client.get(f"/api/literature/ai/tasks/{attempt}")
+        self.assertEqual(restored.json()["result"], terminal["result"])
 
-    async def test_selection_correction_rechecks_source_access(self):
+    async def test_selection_completion_rechecks_source_access(self):
         with patch(
             "service.literature.api.analysis.read_source",
             side_effect=ContentError("source_forbidden"),
         ):
-            terminal, calls = await self.selection_result(["自然语言模型。"], "selection-revoked")
+            terminal, calls = await self.selection_result("自然语言模型。", "selection-revoked")
         self.assertEqual(terminal["status"], "failed")
         self.assertEqual(len(calls), 1)
         self.assertIsNone(terminal.get("result"))
 
-    async def test_selection_correction_rechecks_source_revision(self):
+    async def test_selection_completion_rechecks_source_revision(self):
         with patch(
             "service.literature.api.analysis.read_source", return_value=(b"changed source", "Paper")
         ):
-            terminal, calls = await self.selection_result(["自然语言模型。"], "selection-changed")
+            terminal, calls = await self.selection_result("自然语言模型。", "selection-changed")
         self.assertEqual(terminal["status"], "failed")
         self.assertEqual(
             terminal["error_code"], AnalysisErrorCode.SOURCE_CHANGED_DURING_GENERATION.value

@@ -2267,7 +2267,9 @@ export function macSourceVerificationPending(
 }
 
 export function canResumeMacSourceInBackground(candidate: LatestVersionMeta): boolean | undefined {
-  return macSourceVerificationPending(candidate) && canPrepareMacUpdateWithoutInteraction()
+  if (!macSourceVerificationPending(candidate)) return false
+  const writable = macInstallationWritability()
+  return writable === 'read-only' ? false : writable
 }
 
 export function observeMacSourceVerification(
@@ -2293,7 +2295,7 @@ export async function inspectMacPreparationHandoff(
   log: LogSink,
   mode: 'prepare' | 'observe' | 'preserve' | 'verify',
   candidate?: LatestVersionMeta
-): Promise<MacPreparationHandoff | 'pending' | 'probe-unavailable' | null> {
+): Promise<MacPreparationHandoff | 'pending' | 'probe-unavailable' | 'read-only' | null> {
   const home = desktopHome()
   const path = squirrelHandoffPath(home)
   if (candidate && macHandoffCommitted() && macSourceVerificationPending(candidate)) {
@@ -2309,11 +2311,13 @@ export async function inspectMacPreparationHandoff(
     if (!prior) forgetMacCancellation(path)
     if (squirrel?.installationRequested) return 'pending'
     if (macHandoffCommitted() || (prior && mode === 'preserve')) return null
+    const readOnly = macInstallationWritability() === 'read-only'
     const startup = prior
-      ? await macStartupAdmission(home, log, undefined, mode === 'prepare')
+      ? await macStartupAdmission(home, log, undefined, mode === 'prepare' && !readOnly)
       : undefined
     const record = startup?.evidence?.record
     if (startup?.status === 'installing' || startup?.status === 'restoring') return 'pending'
+    if (readOnly) return 'read-only'
     if (
       prior &&
       (startup?.admission !== 'failed' ||
@@ -2615,8 +2619,8 @@ export async function prepareMacSuccessor(
   }
 
   // Retry an inconclusive filesystem observation once. A confirmed denial still selects the interactive path.
-  const writable =
-    canPrepareMacUpdateWithoutInteraction() ?? canPrepareMacUpdateWithoutInteraction()
+  const writable = macInstallationWritability() ?? macInstallationWritability()
+  if (writable === 'read-only') return { ok: false, errorFallback: 'preparation_read_only_volume' }
   if (writable === undefined) {
     logUpdateLine(log, '[update] macOS successor installation writability is unavailable\n')
     return { ok: false, errorFallback: 'preparation_failed' }
@@ -3717,7 +3721,7 @@ export async function stageUpdate(
   return { ok: true, ready }
 }
 
-function canPrepareMacUpdateWithoutInteraction(): boolean | undefined {
+function macInstallationWritability(): boolean | 'read-only' | undefined {
   try {
     const application = realpathSync(resolve(dirname(process.execPath), '..', '..'))
     accessSync(application, fsConstants.W_OK)
@@ -3725,6 +3729,7 @@ function canPrepareMacUpdateWithoutInteraction(): boolean | undefined {
     return true
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
+    if (code === 'EROFS') return 'read-only'
     if (code === 'EACCES' || code === 'EPERM') return false
     return retryableSquirrelCopyObservation(error) ? undefined : false
   }
@@ -4057,8 +4062,9 @@ export async function prepareMacUpdate(
     !squirrel?.canRetrySourceVerification(staged.archive, handoffIdentity)
   )
     return { ok: false, errorFallback: 'activation_recovery_required' }
+  const writable = macInstallationWritability()
+  if (writable === 'read-only') return { ok: false, errorFallback: 'preparation_read_only_volume' }
   if (!allowInteraction && (!retryingVerification || verification)) {
-    const writable = canPrepareMacUpdateWithoutInteraction()
     if (writable === undefined && verification)
       return { ok: false, errorFallback: 'preparation_probe_unavailable' }
     if (!writable) {
@@ -4206,9 +4212,10 @@ export async function prepareMacUpdate(
           if (!current || !macArchiveReady(current, staged.meta))
             throw new Error('Staged artifact changed before native preparation')
           if (!allowInteraction) {
-            const writable = canPrepareMacUpdateWithoutInteraction()
+            const writable = macInstallationWritability()
             if (writable === undefined)
               throw new SquirrelPreparationProbeRetry('Mac installation writability is unavailable')
+            if (writable === 'read-only') throw new Error('Mac installation volume is read-only')
             if (!writable) throw new Error('Mac native preparation requires user interaction')
           }
           // Observe under the handoff lock and publish existing in-memory claims only after release.
