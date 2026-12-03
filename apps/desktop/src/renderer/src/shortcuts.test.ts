@@ -304,7 +304,7 @@ test('runtime consumers use the shared shortcut registry', () => {
   assert.doesNotMatch(source('./features/workbench/OfficeDocument.tsx'), /matchesShortcut/)
 })
 
-test('shortcut settings implementation remains available while its settings entry is commented out', () => {
+test('shortcut settings implementation remains available without a sidebar title', () => {
   const page = readFileSync(new URL('./components/business/Shortcuts.tsx', import.meta.url), 'utf8')
   const panel = readFileSync(
     new URL('./components/business/AccountPanel.tsx', import.meta.url),
@@ -319,9 +319,7 @@ test('shortcut settings implementation remains available while its settings entr
   assert.match(page, /clearShortcutOverride/)
   assert.match(page, /resetShortcutOverride/)
   assert.match(page, /<Dialog/)
-  assert.match(panel, /\/\/ \{ id: 'shortcuts', labelKey: null, lucideIcon: Keyboard \}/)
-  assert.match(panel, /^\s*\{activePage === 'shortcuts' && <Shortcuts \/>\}/m)
-  assert.doesNotMatch(panel, /\{\/\* \{activePage === 'shortcuts' && <Shortcuts \/>\} \*\/\}/)
+  assert.match(panel, /\{ id: 'shortcuts', order: \d+, render: \(\) => <Shortcuts \/> \}/)
 })
 
 test('shortcut message catalog is complete in both product languages', () => {

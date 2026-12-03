@@ -1,4 +1,5 @@
 import type { WorkbenchToolContribution } from './operationtools'
+import type { SettingsPageContribution } from './settings'
 import type { ForegroundMessage } from './feedback'
 import type { PublicComponentContribution } from './components'
 import type { PluginCopyContent, PluginReference } from '../../../plugins'
@@ -436,6 +437,7 @@ export interface GlobalSurfaceContribution {
  * 因此新增一个 Feature 不需要改 Shell 代码。
  */
 export interface FeatureModule {
+  settingsPages?: SettingsPageContribution[]
   /** Feature 标识，用于诊断与去重。 */
   id: string
   activityItems?: ActivityItem[]
@@ -456,6 +458,7 @@ export interface FeatureModule {
 
 /** 组合后的贡献索引。由 `app/composition.tsx` 生成，Shell 只读它。 */
 export interface FeatureRegistry {
+  settingsPages: readonly SettingsPageContribution[]
   activityItems: ActivityItem[]
   viewers: Map<string, ViewerPlugin>
   panels: PanelContribution[]
@@ -480,6 +483,8 @@ export interface FeatureRegistry {
  * 的形式出现，届时很难定位到是注册冲突。
  */
 export function composeFeatures(modules: readonly FeatureModule[]): FeatureRegistry {
+  const settingsPages = new Map<string, SettingsPageContribution>()
+  const settingsPageOwners = new Map<string, string>()
   const viewers = new Map<string, ViewerPlugin>()
   const viewerOwners = new Map<string, string>()
   const commands = new Map<string, CommandContribution>()
@@ -503,6 +508,17 @@ export function composeFeatures(modules: readonly FeatureModule[]): FeatureRegis
   const workbenchTools: WorkbenchToolContribution[] = []
 
   for (const module of modules) {
+    for (const page of module.settingsPages ?? []) {
+      const owner = settingsPageOwners.get(page.id)
+      if (owner !== undefined) {
+        console.warn(
+          `[features] settings page ${page.id} is owned by ${owner}; ignoring ${module.id}`
+        )
+        continue
+      }
+      settingsPageOwners.set(page.id, module.id)
+      settingsPages.set(page.id, page)
+    }
     if (module.workbenchTools) workbenchTools.push(module.workbenchTools)
     for (const source of module.sessionGroups ?? []) {
       if (!sessionGroups.has(source.id)) sessionGroups.set(source.id, source)
@@ -591,6 +607,7 @@ export function composeFeatures(modules: readonly FeatureModule[]): FeatureRegis
 
   activityItems.sort((a, b) => a.order - b.order)
   return {
+    settingsPages: [...settingsPages.values()].sort((a, b) => a.order - b.order),
     activityItems,
     viewers,
     panels,

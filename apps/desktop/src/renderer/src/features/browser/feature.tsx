@@ -1,14 +1,45 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Globe } from 'lucide-react'
 import type { BrowserBridge, BrowserSnapshot } from '../../../../browser'
 import { Alert, Spinner } from '../../components/ui'
 import type { FeatureModule } from '../../contracts/features'
+import type { SettingsActions, SettingsPageContribution } from '../../contracts/settings'
 import { Browser } from './Browser'
 import { useApp } from '../../store'
 import { subscribeBrowserReveal } from './reveal'
 import { browserPageTitle, subscribeBrowserPages } from './title'
 import { BrowserPages } from './pages'
 import { browserWorkbenchTools } from './tools'
+import { BrowserSettings } from './Settings'
+
+function BrowserSettingsSurface(actions: SettingsActions): React.JSX.Element {
+  const { act } = useApp()
+  return (
+    <BrowserSettings
+      section={actions.browserSettingsSection ?? undefined}
+      isSurfaceCurrent={actions.isBrowserSettingsCurrent}
+      onSection={(section) => actions.onPage('browser', section)}
+      onHistoryReopened={(browserPageId) => {
+        actions.onClose()
+        act.openWorkbenchView('browser', {
+          preserveProject: true,
+          browserPageId,
+          browserPageOwned: true,
+        })
+      }}
+    />
+  )
+}
+
+export const browserSettingsPage: SettingsPageContribution = {
+  id: 'browser',
+  order: 80,
+  title: (i) => i.t('settings.nav', { ns: 'browser' }),
+  icon: (size) => <Globe size={size} strokeWidth={1.75} />,
+  layout: 'compact',
+  render: (actions) => <BrowserSettingsSurface {...actions} />,
+}
 
 const owners = new WeakMap<BrowserBridge, BrowserPages>()
 function browserPages(): BrowserPages {
@@ -199,6 +230,7 @@ function BrowserViewer({ tabId, active }: { tabId?: string; active: boolean }): 
 export function browserFeature(): FeatureModule {
   return {
     id: 'browser',
+    settingsPages: [browserSettingsPage],
     workbenchTools: browserWorkbenchTools,
     viewerPlugins: [
       {

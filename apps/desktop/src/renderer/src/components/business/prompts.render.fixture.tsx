@@ -5,7 +5,7 @@ import { LocalizationProvider } from '../../app/localization'
 import { selectionInstruction } from '../../../../prompts'
 import { StoreProvider, useApp } from '../../store'
 import { Button, ToastProvider, Toaster } from '../ui'
-import { SettingsContent } from './AccountPanel'
+import { SettingsContent, legacySettingsPages } from './AccountPanel'
 
 let failNextSave = false
 const savePreferences = window.scholarseed.savePreferences
@@ -48,6 +48,7 @@ function Fixture(): React.JSX.Element {
       </output>
       {visible && (
         <SettingsContent
+          pages={legacySettingsPages}
           page="prompts"
           onPage={() => undefined}
           onClose={() => setVisible(false)}

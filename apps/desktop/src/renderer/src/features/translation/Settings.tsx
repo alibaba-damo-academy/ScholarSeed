@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Info, RotateCw } from 'lucide-react'
+import { ChevronDown, ChevronUp, Globe, Info, RotateCw } from 'lucide-react'
+import type { SettingsPageContribution } from '../../contracts/settings'
 import {
   Button,
   Collapsible,
@@ -27,6 +28,14 @@ import { useTranslationText } from './text'
 import { translationError } from './live'
 import { useTranslationNotice } from './Notice'
 import { TranslationPreferenceStatus } from './Preferences'
+
+export const translationSettingsPage: SettingsPageContribution = {
+  id: 'translation',
+  order: 30,
+  title: (i) => i.t('accountPanel.nav.translation', { ns: 'components' }),
+  icon: (size) => <Globe size={size} strokeWidth={1.75} />,
+  render: () => <TranslationSettings />,
+}
 
 function ServiceConfiguration({
   service,
