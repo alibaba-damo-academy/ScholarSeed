@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Clock3, FolderOpen, LibraryBig, MessageCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
@@ -106,8 +106,16 @@ export function GlobalSearch(): React.JSX.Element {
   const [loading, setLoading] = useState(false)
   const scrimRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const returnFocus = useRef<HTMLElement | null>(null)
   const resultsRef = useRef<HTMLDivElement | null>(null)
   const requestGeneration = useRef(0)
+
+  useLayoutEffect(() => {
+    const previous = document.activeElement
+    if (previous instanceof HTMLElement && !scrimRef.current?.contains(previous))
+      returnFocus.current = previous
+    inputRef.current?.focus()
+  }, [])
 
   useEffect(() => {
     const handleSearch = (event: KeyboardEvent): void => {
@@ -129,6 +137,10 @@ export function GlobalSearch(): React.JSX.Element {
 
   const filesOnly = state.globalSearchMode === 'files'
   const close = (): void => set({ globalSearchOpen: false, globalSearchMode: 'all' })
+  const dismiss = (): void => {
+    close()
+    if (returnFocus.current?.isConnected) returnFocus.current.focus({ preventScroll: true })
+  }
 
   const openRecentFile = (entry: RecentFileEntry): void => {
     openResourceTarget(act, entry)
@@ -236,14 +248,13 @@ export function GlobalSearch(): React.JSX.Element {
 
   return (
     <div className="vds-modal-scrim" data-testid="global-search" ref={scrimRef}>
-      <div className="vds-modal-backdrop" onClick={close} />
+      <div className="vds-modal-backdrop" onClick={dismiss} />
       <div
         className={`vds-search-modal relative self-start mt-[var(--global-search-panel-offset-top)] ${searchPanelClassName}`}
       >
         <label className="vds-search-field flex items-center gap-[var(--space-2)] px-[var(--space-4)] py-[var(--space-3)] border-b border-[var(--divider-menu)] text-[var(--text-placeholder)] [&>.vds-field]:min-w-0 [&>.vds-field]:flex-1">
           <Input
             ref={inputRef}
-            autoFocus
             unstyled
             className="!h-auto !min-h-0 !border-0 !p-0 bg-transparent text-[length:var(--font-body-lv2)] leading-[var(--lh-body-lv2)] font-[var(--fw-regular)] text-[var(--text-primary)] placeholder:text-[var(--text-placeholder)] focus:outline-none"
             placeholder={t(
@@ -253,7 +264,7 @@ export function GlobalSearch(): React.JSX.Element {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Escape') close()
+              if (event.key === 'Escape') dismiss()
             }}
           />
         </label>
