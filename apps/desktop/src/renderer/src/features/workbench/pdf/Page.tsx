@@ -54,7 +54,7 @@ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
 export interface PdfPassageLocation {
   page: HTMLElement
-  outline: HTMLElement | null
+  outlines: readonly HTMLElement[]
 }
 
 function flashReveal(node: HTMLElement): Animation {
@@ -76,8 +76,8 @@ export function revealPdfPassages(
   locations: readonly PdfPassageLocation[],
   onComplete: () => void
 ): void {
-  const outlines = locations.flatMap(({ outline }) => (outline ? [outline] : []))
-  const bounds = enclosingRectangle(outlines.map((outline) => outline.getBoundingClientRect()))
+  const outlines = locations.flatMap(({ outlines }) => outlines)
+  const bounds = outlines[0]?.getBoundingClientRect()
   const target = bounds ?? locations[0]?.page.getBoundingClientRect()
   if (!target) return
   const visible = viewport.getBoundingClientRect()
@@ -231,10 +231,12 @@ export function PdfPage({
   const [readingMatches, setReadingMatches] = useState<number[][]>([])
   const [passageMatch, setPassageMatch] = useState<{
     sequence: number
-    bounds?: Rectangle
-    lineStart?: number
-    lineEnd?: number
-    locator: 'lines' | 'text'
+    matches: {
+      bounds?: Rectangle
+      lineStart?: number
+      lineEnd?: number
+      locator: 'lines' | 'text'
+    }[]
   }>()
   const [links, setLinks] = useState<PdfInternalLink[]>([])
   const [externalLinks, setExternalLinks] = useState<ExternalPdfLink[]>([])
@@ -517,26 +519,31 @@ export function PdfPage({
 
   useEffect(() => {
     if (!ready || !text.current || focus?.kind !== 'passage') return
-    const segment = focus.segments.find((item) => item.page === page.pageNumber)
-    if (!segment) return
-    const quads =
-      segment.quads !== undefined
-        ? segment.quads.map((quad) => ({ quad }))
-        : searchQuads(text.current, segment.text, matchPassageText)
+    const layer = text.current
+    const segments = focus.segments.filter((item) => item.page === page.pageNumber)
+    if (!segments.length) return
     setPassageMatch({
       sequence: focus.sequence,
-      lineStart: segment.line_start,
-      lineEnd: segment.line_end,
-      locator: segment.quads !== undefined ? 'lines' : 'text',
-      bounds: enclosingRectangle(
-        quads.map(({ quad: [left, top, right, bottom] }) => ({ left, top, right, bottom }))
-      ),
+      matches: segments.map((segment) => {
+        const quads =
+          segment.quads !== undefined
+            ? segment.quads.map((quad) => ({ quad }))
+            : searchQuads(layer, segment.text, matchPassageText)
+        return {
+          lineStart: segment.line_start,
+          lineEnd: segment.line_end,
+          locator: segment.quads !== undefined ? 'lines' : 'text',
+          bounds: enclosingRectangle(
+            quads.map(({ quad: [left, top, right, bottom] }) => ({ left, top, right, bottom }))
+          ),
+        }
+      }),
     })
   }, [ready, focus, page.pageNumber, scale])
-  const passageBounds =
+  const passageMatches =
     focus?.kind === 'passage' && passageMatch?.sequence === focus.sequence
-      ? passageMatch?.bounds
-      : undefined
+      ? passageMatch.matches
+      : []
 
   const searchMarks = matches.map(({ quad, ordinal }, index) => ({
     key: `search-${index}`,
@@ -593,9 +600,11 @@ export function PdfPage({
       if (passageMatch?.sequence !== focus.sequence) return
       const pageHost = host.current
       if (!pageHost) return
-      const outline = pageHost.querySelector<HTMLElement>('[data-testid="pdf-passage-outline"]')
+      const outlines = [
+        ...pageHost.querySelectorAll<HTMLElement>('[data-testid="pdf-passage-outline"]'),
+      ]
       consumedFocus.current = focus.sequence
-      focus.onLocate(focus.sequence, page.pageNumber, { page: pageHost, outline })
+      focus.onLocate(focus.sequence, page.pageNumber, { page: pageHost, outlines })
       return
     }
     if (focus.kind === 'page' || (focus.kind === 'citation' && !citationQuads.length)) {
@@ -984,21 +993,24 @@ export function PdfPage({
                 }
               />
             ))}
-            {passageBounds ? (
-              <span
-                data-testid="pdf-passage-outline"
-                data-pdf-passage-locator={passageMatch?.locator}
-                data-pdf-line-start={passageMatch?.lineStart}
-                data-pdf-line-end={passageMatch?.lineEnd}
-                className="pointer-events-none absolute border-[length:var(--border-width-2)] border-dashed border-[var(--notice-border-default)] opacity-0"
-                style={{
-                  left: `${passageBounds.left * 100}%`,
-                  top: `${passageBounds.top * 100}%`,
-                  width: `${(passageBounds.right - passageBounds.left) * 100}%`,
-                  height: `${(passageBounds.bottom - passageBounds.top) * 100}%`,
-                }}
-              />
-            ) : null}
+            {passageMatches.map(({ bounds, locator, lineStart, lineEnd }, index) =>
+              bounds ? (
+                <span
+                  key={index}
+                  data-testid="pdf-passage-outline"
+                  data-pdf-passage-locator={locator}
+                  data-pdf-line-start={lineStart}
+                  data-pdf-line-end={lineEnd}
+                  className="pointer-events-none absolute border-[length:var(--border-width-2)] border-dashed border-[var(--notice-border-default)] opacity-0"
+                  style={{
+                    left: `${bounds.left * 100}%`,
+                    top: `${bounds.top * 100}%`,
+                    width: `${(bounds.right - bounds.left) * 100}%`,
+                    height: `${(bounds.bottom - bounds.top) * 100}%`,
+                  }}
+                />
+              ) : null
+            )}
             {searchMarks.map((mark) => (
               <span
                 key={mark.key}

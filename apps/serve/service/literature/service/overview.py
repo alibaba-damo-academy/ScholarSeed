@@ -1,873 +1,348 @@
-"""Generate an evidence-based literature-version overview through the model gateway."""
+"""Compare original PDF files and publish only independently locatable quotations."""
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import re
-from collections import Counter
-from collections.abc import Mapping, Sequence
-from textwrap import wrap
 from time import perf_counter
-from typing import Annotated, Literal, NotRequired, TypedDict
+from typing import Annotated, Any, Literal, TypeVar
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from scholarseed_runtime.contract import ModelThinking
-from service.literature.service.comparison import (
-    ANALYSIS_EVIDENCE,
-    CROSS_REFERENCE,
-    DIFF_SENTENCE_BREAK,
-    REPRODUCIBILITY_EVIDENCE,
-    SENTENCE_BREAK,
-    Impact,
-    Preview,
-    VersionDifference,
-    body_page_lines,
-    normalize_pdf_text,
-    reference_passages,
-    version_abstract,
-    version_differences,
-)
+from service.literature.schema import PDF_MEDIA_TYPE
+from service.literature.service.positions import position_preview
 from service.platform.inference import (
+    ModelAttachment,
     ModelInvocationLimits,
     ModelInvocationRequest,
     ModelInvocationStatus,
     OneShotModelProvider,
 )
+from service.platform.pdf import PdfDocumentError, pdf_document_info, pdf_document_lines
 
 logger = logging.getLogger(__name__)
-OVERVIEW_OUTPUT_TOKENS = 1_600
-MAX_FINDINGS = 7
-MAX_BATCH_DIFFERENCES = 16
-MAX_FINDING_LENGTH = 70
-ENGLISH_WORD = re.compile(r"[^\W_]+(?:['’\u2010\u2011-][^\W_]+)*")
-HAN_CHARACTER = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
-MIN_PASSAGE_CHARS = 18
-MAX_LOCATION_UNITS = 6
-REVIEW_CONTEXT_CHARS = 650
-REVIEW_RELATED_PASSAGES = 2
-MIN_RELATED_TERM_LENGTH = 4
-RELATED_TERM_PREFIX_CHARS = 5
-SCOPE_CONTEXT_CHARS = 1_800
-CASE_SCOPE = re.compile(
-    r"(?:^|(?<=[.!?])\s+)(?:In (?:the|our|this) (?:(?:first|second|former|latter) )?"
-    r"(?:case|experiment|study|comparison)|When|If|For (?:the|this|these|our) (?:experiment|case|study|dataset|data set))\b",
-    re.IGNORECASE,
-)
-RESULT_CLAIM = re.compile(
-    r"\b(?:performance|outperform\w*|errors?|results?|powerful|significant)\b", re.IGNORECASE
-)
-LINK_CLAIM = re.compile(r"\b(?:links?|urls?|websites?)\b|链接|网址", re.IGNORECASE)
-REFERENCE = re.compile(r"(d[1-9]\d*)\.([on])\.([1-9]\d*)(?:-([1-9]\d*))?")
-STATEMENT = r"(?:Definition|Theorem|Lemma|Proposition|Corollary)\s+\d+(?:\.\d+)*(?:\s+\([^)]*\))?\."
-ALGORITHM = r"Algorithm\s+\d+\b"
-BLOCK_START = re.compile(rf"\s+(?={STATEMENT}|{ALGORITHM})")
-FORMAL_STATEMENT = re.compile(STATEMENT)
-ALGORITHM_START = re.compile(ALGORITHM)
-ALGORITHM_STEP = re.compile(r"\s+(?=\d{1,2}:\s+[A-Za-z])|(?<=:)\s+(?=[`ℓA-Za-z]\s*=)")
-NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-COMPARISON_SCOPE = re.compile(
-    r"\bonly (?:report|include|consider|evaluate|analy[sz]e|compare)\b|"
-    r"\b(?:restricted|limited) to\b|(?:仅|只)(?:报告|纳入|分析|评估|比较)",
-    re.IGNORECASE,
-)
-FIGURE_CAPTION = re.compile(r"\b(?:Figure|Fig\.)\s+\d+[a-z]?\s*:", re.IGNORECASE)
-PSEUDOCODE_SOURCE = re.compile(r"\bend (?:if|for|while)\b", re.IGNORECASE)
-NOVELTY_CLAIM = re.compile(
-    r"新增|首次|正式定义|\b(?:introduc\w*|add(?:ed|s)?|newly)\b|\bnew (?:method|algorithm|definition)\b",
-    re.IGNORECASE,
-)
-WITHDRAWAL_CLAIM = re.compile(
-    r"(?:移除|删除|删去|撤回|撤销|回撤).{0,24}(?:结论|主张|判断|论断)|"
-    r"(?:结论|主张|判断).{0,16}(?:撤回|失效|不再成立|收紧|缩小|缩减)|"
-    r"新版(?:仅|只)(?:确认|证实|验证).{0,24}(?:有效|成立)|"
-    r"\b(?:retract\w*|withdraw\w*|remov\w*|drop\w*).{0,45}\b(?:claim|conclusion|finding)s?\b",
-    re.IGNORECASE,
-)
-EXPLICIT_DENIAL = re.compile(
-    r"\b(?:not|never|cannot|invalid|incorrect|disprov\w*)\b|\b(?:no longer|only|limited to|restricted to)\b|"
-    r"不成立|无效|不正确|否定|撤销|撤回|不再(?:适用|有效|支持)",
-    re.IGNORECASE,
-)
-OLD_PLANNED_ONLY_CLAIM = re.compile(
-    r"旧版.{0,12}(?:仅|只).{0,32}(?:待研究|展望|设想|未来|潜在)|"
-    r"\b(?:old|previous|original) version.{0,35}\bonly (?:proposed|hypothesized|planned)\b",
-    re.IGNORECASE,
-)
-OLD_ACTUAL_USE = re.compile(
-    r"\bwe (?:set|use[ds]?|adopt(?:ed)?|implement(?:ed)?|perform(?:ed)?|conduct(?:ed)?)\b|"
-    r"已(?:采用|实现|进行|验证)",
-    re.IGNORECASE,
-)
-COMPLETION_CLAIM = re.compile(
-    r"(?:由|从).{0,24}(?:展望|计划|未来|设想).{0,24}(?:变|转|实现)|\bfrom (?:a )?(?:future|planned|proposed|hypothetical).{0,80}\bto\b",
-    re.IGNORECASE,
-)
-COMPLETION_EVIDENCE = re.compile(
-    r"\b(?:implemented|performed|conducted|tested|evaluated|observed|proved|proven|confirmed|demonstrated|released|available)\b|完成|实现|验证|发布",
-    re.IGNORECASE,
-)
-FORMALIZATION_CLAIM = re.compile(r"正式定义|形式定义|\bformal definition\b", re.IGNORECASE)
-DEFINITION_EVIDENCE = re.compile(
-    r"(?:^|[.!?]\s+)Definition\s+\d+|\b(?:defined as|we(?: may)? define|if and only if|iff)\b|定义为|当且仅当",
-    re.IGNORECASE,
-)
 PREVIEW_PURPOSE = "literature_version_preview"
 PREVIEW_MODEL = "qwen3.8-max"
-FindingCategory = Literal["method", "result", "conclusion"]
-OUTPUT_LANGUAGE_INSTRUCTIONS = {
-    "zh": (
-        "以简体中文撰写每一点的标题和概括，即使论文是英文。专业缩写、算法名和变量可保留原样。"
-        f"标题以 6–12 字为宜，概括尽量控制在 50 字内，两者合计最多 {MAX_FINDING_LENGTH} 个字符，"
-        "含标点、字母、数字和空格。概括用中文句号「。」结束。"
-        "先给必要条件留出长度，再写新版的方法或结果；旧版对照由两侧原文呈现。"
-        "条件较多时，不要再写一遍“旧版称……，新版改为……”。"
-        "建议标题与概括合计控制在55字左右，给英文变量和标点留出余量。"
-        "可用句式“在[必要条件]下，[对象][变化]。”；删除背景、重复的旧版说明和机制解释，保留条件。"
-    ),
-    "en": (
-        "Write every finding title and summary in English, regardless of the language of the papers. "
-        "Keep technical identifiers and abbreviations. "
-        f"Use at most {MAX_FINDING_LENGTH} words across the title and summary together. "
-        "Count contractions and hyphenated words as one word each. Exclude standalone punctuation. "
-        "End the summary with a period."
-    ),
+EVIDENCE_AUDIT_MODEL = "deepseek-v4.1-flash"
+PREVIEW_INPUT_FORMAT = "pdf"
+PREVIEW_EVIDENCE_FORMAT = "native_lines"
+MAX_FINDINGS = 7
+TARGET_FINDING_LENGTH = 70
+MAX_FINDING_LENGTH = 200
+MAX_QUOTATION_LENGTH = 2400
+MAX_SOURCE_SEGMENTS = 3
+OVERVIEW_OUTPUT_TOKENS = 8000
+ORIGINAL_FILE = "original.pdf"
+UPDATED_FILE = "updated.pdf"
+ENGLISH_WORD = re.compile(r"[^\W_]+(?:['’\u2010\u2011-][^\W_]+)*")
+HAN_CHARACTER = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+EXPLICIT_TIME_SCOPE = re.compile(
+    r"\b(?:in|during|as\s+of)\s+(?:[a-z]+\s+){0,3}((?:19|20)\d{2})\b|((?:19|20)\d{2})\s*年",
+    re.IGNORECASE,
+)
+COHORT_CONDITION = re.compile(
+    r"\b(?:for|among|only\s+(?:report|include|consider|compare)(?:\s+on)?)\b"
+    r"[^.!?]{0,80}\b(?:frameworks?|models?|systems?|participants?|subjects?|samples?|tasks?)\b"
+    r"[^.!?]{0,180}\b(?:evaluat\w*|assess\w*|test\w*)\b"
+    r"|(?:仅|只|对于|针对)[^。；!?]{0,160}(?:评测|评估|测试)",
+    re.IGNORECASE,
+)
+QUALIFIED_FEATURE_THRESHOLD = re.compile(
+    r"\b(?P<size>small|large)\s+number\s+of\s+(?:instances|samples)\b"
+    r"[^.;!?]{0,240}?\b(?:more\s+than|greater\s+than|over)\s+"
+    r"(?P<threshold>\d[\d,]*)\s+(?:features|dimensions)\b",
+    re.IGNORECASE,
+)
+NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Impact = Literal["core", "extension", "uncertain"]
+
+INSTRUCTIONS = """比较附件original.pdf（旧版）与updated.pdf（新版），为读过旧版的研究者报告有证据的重要更新。两份PDF是完整证据，必须同时查阅；不要根据差异候选或被选中的旧版句子推断旧版全文没有相关内容。
+比较正文、附录、脚注中的文字，忽略图片、图内文字和行间公式。先核对同一主题在旧版全文中的已有方法、结果及资源，再判断新版改变了什么。跨页、章节搬移、算法或图表插页分隔的旧版内容仍属于已有内容。
+只报告方法、实验、结果、结论或适用范围的实质改变。新增实验验证及资源从计划公开到实际可用可以入选。仅重述、改名、版本号、地址更换不等于新方法或新资源；已有网站或产物换地址只能描述链接更新，并从两版实际脚注引用网址。原文删去某句不代表回撤，只有新版明确否定才可报告回撤。
+结果概括必须保留会改变解读的实验条件：分布与均值/方差关系、比较对象、组别、年份及预算。每个“更好/更差/显著”等比较必须明确写出与谁比较，不能让读者从引文中自行补全基线。默认规则、例外和优先级关系必须保留：原文“除非另有指定”不能写成无条件默认，也不能只并列提到默认项与指定项而不说明何时采用哪项。只比较同时满足多个条件的同一批对象时，保留对象交集，不能改写成泛指两种条件的比较。概括只写新版已确认的事实，保留原文的可能性和趋势，不复述旧版，也不把观察值写成强制上限。
+优先报告实测结果和结论变化，再考虑实现或链接细节；不要用实验流程、重复次数替代已报告的比较结果。全篇检查实验与附录后按重要性返回0至7条，允许没有实质变化、允许没有core。同一结论及支持它的实验合为一条；不同主题不要为凑条数合并，例如依赖升级与资源地址变更各自独立，低优先级内容可省略。
+每条包括title、summary（一个完整句子的字符串，不是数组）、category（method/result/conclusion）、sources。original与updated各有segments，提供1至3段逐字引文：每段包含物理页码page（PDF第一张页面为1，不是论文印刷页码）与text。每段必须是连续引文；同页不连续的文字用不同segments，跨页也拆成不同segments。引文须完整包含当前概括所需条件和结果，不省略、不用省略号、不翻译。不要返回行号、坐标、片段编号。旧版引文可用同主题背景支持真正新增的研究，但先查清旧版已有的同一内容，不能把背景说成旧版仅有的内容。
+根对象仅包含findings和impact；impact只能为core、extension或uncertain。不要输出JSON Schema、代码围栏或额外说明，只输出符合output_schema的结果JSON。"""
+NATIVE_REVIEW_INSTRUCTIONS = """独立核验PDF发现的candidate_topics候选主题，给读过旧版的研究者返回有原文证据的实质更新。候选标题可能有错，只作为查阅线索；必须重新阅读两版原文后写摘要，不能据标题推断结论。documents包含两版完整原生文本的所有物理页和行号，不是差异候选、检索片段或模型转写。先在旧版全文主动寻找同一方法、实验和资源，不能把搬移、重述、改名或旧版已有内容写成新增。比较正文、附录及脚注；忽略图片、图内文字与行间公式。单纯删除不算回撤，只有新版明确否定才能写成回撤。
+逐条依据两版原文核实是否存在实质更新及其完整适用条件。只写新版已确认的事实，不复述旧版，不根据框架介绍、表格名称或背景句推断旧版仅有某种实验配置。原版本框选必须落在相关实验配置、方法或结论的正文；真正新增的研究可引用同主题背景，但摘要不能据此断言旧版仅有或缺少某项能力。新增评测已有配置与新增配置能力要区分：只有评测覆盖增加时，标题和摘要均明确是新增评测，不得声称模式或配置本身首次出现。资源改地址只能称为链接更新，并核对两版实际脚注。
+每条更新必须独立可读，不能依赖其他更新点提供实验年份或限制。概括必须保留影响解读的比较对象、方向、对象交集、年份、预算、默认规则和例外条件。每个“更好/更差/显著”必须明确与谁比较。原文“除非另有指定”不能写成无条件默认；只比较同时满足多个条件的对象时不能扩大范围。重要条件在前后句时需合并读取。保留原文的可能性与趋势，不把观察值写成强制上限。
+优先报告重要的真实结果，补充候选主题遗漏的重要更新，删除候选中不成立或非实质的变化。返回0至7条，允许0条，允许没有core。每条只写一个主题；同一结论与支持它的实验合并，不把无关升级和链接凑成一条。
+为每条提供sources.original和sources.updated，各包含1至3个segments。每段只返回已提供的物理页码page、起止行号line_start和line_end（均含端点），不要转写原句、返回text或计算坐标。同页不连续证据分段，跨页也分段。选择覆盖必要条件与结论的最小完整行范围；不能只框同关键词、标题、目录或仅列名称的表格行。每侧最直接支持摘要变化的片段必须放在首位；不要在直接证据之前附上泛泛背景，也不要选择无关的额外片段。行号由原生PDF解析器提供，不能自行重新编号或猜测。
+每条包括title、summary（完整句子的字符串）、category（method/result/conclusion）和sources。根对象只包含findings和impact（core/extension/uncertain），网址可通过原文行号证据呈现，摘要可概括链接变更。只返回符合output_schema的JSON，不输出审阅过程或JSON Schema。"""
+LANGUAGE_INSTRUCTIONS = {
+    "zh": f"标题和概括使用简体中文，专业标识可保留。每条标题与概括合计以{TARGET_FINDING_LENGTH}字符为建议目标；保留必要事实和适用条件时可超过建议目标，但绝不能超过{MAX_FINDING_LENGTH}字符。英文字母、数字、标点和空格逐个计入。年份及数量用阿拉伯数字，概括以中文句号结束。事实和条件的完整性优先于建议字数。",
+    "en": f"Write titles and summaries in English. Aim for about {TARGET_FINDING_LENGTH} words per title and summary combined. This is guidance: exceed it when needed to preserve facts and scientific conditions, but never exceed {MAX_FINDING_LENGTH} words combined. Describe updated-version facts; preserve comparison objects, defaults, exceptions, and conditional relationships. Do not infer original-version restrictions from background evidence. End the summary with a period.",
 }
-INSTRUCTIONS = f"""你为读过旧版论文的研究者写更新前瞻。只比较正文与附录中的文字，跳过行间公式、图片、图内文字。正文用文字报告的方法、实验和结果可以采用。
-先选证据，再写概括：
-1. 对照编号片段及同主题上下文，确认两版讨论的对象、实验和配置。old_nearby、new_nearby、new_setup_context用于理解；引用只能从original_locations、updated_locations逐字复制。每条只陈述一项变化，选同主题的双边原文，优先选同时包含设定和结果的完整片段。
-实验有明确的文字比较结果时，优先写得到了什么结果，不要只列重复次数、统计量或检验名称。若设定句与结果句分开，选择列表中覆盖两句的连续范围编号；概括说A比B更强时，选中的出处必须包含这个比较，不能只选报告平均值或重复次数的句子。
-2. 方法、主要结果、结论或适用条件实际改变才入选。新实验验证、代码或材料从计划公开到实际可用属于更新。样本量与维数、训练时间与推理时间是不同变量，变量或方向的修正不能当成同义改写；概括要明确新版采用的变量。已有算法重述、公式等价改写、章节搬移、语气改变和术语命名变化不算新增；把数学对象称呼得更具体而没有改变计算、适用对象或结论，也不算更新。讨论不能写成正式定义。仅发现某句被删时，不能生成“删除某设定”“不再声明某做法”等条目；这只描述文字缺失，不能证明研究做法已变。回撤必须有新版明确否定。
-同一观察在笼统指标与统计术语之间改写，若没有新实验、数值、方向或范围变化，不算新结果。例如仅将“差异不显著”改述为“表现相近或竞争力接近”，不能单列更新。
-依赖或框架版本号更新本身不算方法变化，除非正文明确报告它引起了新的方法、行为或实验结果。不要把同一种方法附上新版本号后报成新方法。
-3. 把每个结果限定到它自己的子实验：分布、组别、数据范围、年份、时间预算及比较对象中会改变解读的条件必须进入概括。一个算例有多种设置时，不能把某一设置的结果写成全部设置的结论。原文筛选同一对象同时满足多个条件时，必须保留交集关系。例如“仅比较同年同时完成A、B两档预算的框架”可概括为“同年均完成A、B评估的框架中……”，不能概括为“同年A、B预算对比中……”；后者也可能包含只参加一档预算的框架。原文同时限定均值与方差关系时，概括也必须写全两者，例如“异均值、等方差”，仅写“均值差异的高斯实验”仍缺少方差条件。年份、预算及数量用阿拉伯数字。保留可能性和趋势强度。
-4. 概括只陈述新版已确认的正面事实，不概述旧版内容。新旧对照已经由双边引文呈现，不要再写“旧版仅/未/不再”、whereas the old version、previously only、instead of等旧版对照。真正新增的研究允许旧版引文作为同主题背景，但背景不能被说成旧版仅有的内容。当前实现的代码量、耗时或内存观察值不等于强制上限；除非原文有明确规范性要求，否则只能描述观察到的量级，不能写成必须或上限。
-PDF抽取可能把页尾脚注拼在下一页正文前。工具、依赖版本和数值须有明确的归属；不能仅因版本脚注与下一段方法相邻，就声称该方法采用了这个版本。脚注编号或正文没有明确对应时，不作这种归属。
-5. 两版都有同一种材料、只是地址变化时写链接更新；两边都引用实际含网址的句子，脚注也有效，不选附近版本表。
-按重要性返回0–{MAX_FINDINGS}个独立变化。优先保留条件、方向或实证发生变化的发现，再考虑实现与链接细节。already_reported是已确认的条目，只补充独立变化；同一结论与支撑它的实验合为一点，不要换个出处再报一次。无可确认变化时返回空findings。
-输出JSON：impact为core（核心方法、关键结果或主张变化）、extension（补充实验或实现）或uncertain；不要求core。每条包含title、sentences（仅一句完整概括）、category（method/result/conclusion）、locations（original和updated编号）。original只能取original_locations中的一个完整字符串，例如d3.o.2-4；updated只能取updated_locations中的一个完整字符串，例如d3.n.1。不要输出页码、行号、数组下标或自行拼接编号。按主要变化选择类别。输出前检查长度及双边编号。"""
-REVIEW_INSTRUCTIONS = """核对drafts，纠正初稿并补回有充分证据的重要遗漏。先看original_context、original_related和updated_context，确认同一实验，找旧版反例。updated_scope若限定当前结果，摘要和新版出处都要包含对应条件，尤其年份、组别与预算；不要拿另一子实验的设定限制当前结果。优先缩短标题和旧版复述，保留条件及结果。
-original_matches单列了旧版直接命中的原句，先逐句与新版方法和结果对照。正文可能被跨页、算法或图表插页分隔；只要这些旧句已说明相同流程、条件、参数或结果，就不能报为新增。不能只看选中的旧版背景句而忽略这些原句，也不要把跨页后续正文当作新版才有。
-先区分方法重述与新实验结果：旧版介绍同一检验、理论性质或研究设想，不等于已实际报告同一数据、配置和对照下的实测结果。新增实验的实测比较可以入选；不要让重复次数、统计量或检验名称替代正文已明确给出的比较结果。出处同时覆盖设定与结果时，优先选完整范围。
-删除摘要里对旧版内容的概述，只保留新版正面事实；双边原文承担版本对照。旧版已有方法的重述、搬移或语气变化不能报为新增；新实验对旧方法的验证可以入选。检查新旧变量和方向，不把样本量与维数等不同变量的修正当成术语变化。只保留双边原文可核对的变化，无有效条目则返回空findings。"""
-REPAIR_INSTRUCTIONS = f"""drafts 中仅包含未通过定位或格式校验的条目。只修复这些条目，不要重复 retained 中已保留的更新。
-结果涉及 updated_scope 时，概括和新版选中的出处都必须覆盖其中限定的年份、时间预算和组别。保留具体数值，不要仅写“更高预算”或“部分框架”。
-位置必须逐字复制原文位置列表中的编号。简体中文标题和完整一句合计不得超过 {MAX_FINDING_LENGTH} 字符，出现适用范围时优先缩短标题及其他描述。
-drafts中的length是当前标题与概括长度，length_unit标明字符数或单词数，max_length是硬上限。先把每条压缩到55字左右，再检查必要条件。保留条件和结果，删掉旧版复述、背景与解释；不能只略微缩短已经超限的长句。
-无法同时满足原文、适用范围及格式要求时，省略该条。"""
-VERIFICATION_INSTRUCTIONS = """核验唯一一条draft，只返回supported、substantive、scope_covered三个布尔值，不改写。
-supported：概括是否只陈述新版引文明确支持的方法、结果及数值。摘要若概述旧版内容，返回false，交修复步骤改写为新版正面事实；尤其不能从旧版选中片段仅有某内容推出旧版全篇仅有该内容。original_context、original_related、updated_context帮助确认主题与反例。真正新增的实验可用旧版同主题背景作对照，但摘要不概述旧版。
-概括只陈述新版引文逐字明确报告的比较结果时，旧版出处仅为同主题背景不能成为supported=false的理由。旧版是否已有同一实验由substantive独立判断，不能把这个判断混入supported。
-跨页相邻不代表语义归属。若概括把页尾的依赖版本脚注用于限定下一页的方法，而正文或脚注编号没有明确对应，supported=false；即使抽取文本把两者连在一起也不成立。
-substantive：两版是否有实际的方法、实验、结果、适用范围或可复现性变化。已有方法新增实验验证、实现从计划提供到实际可用可以为true。样本量与维数、训练与推理时间等是不同变量，变量或方向的修正也会改变含义。数学对象称呼更具体但计算、适用对象及结论未变时为false。重述、术语命名、同义改写、公式等价表示、章节搬移、语气改变及单纯删除为false。“删除某设定”“不再声明某做法”若仅由旧句在新版缺失得出，substantive=false，即使这句话准确描述了删文。回撤需要新版明确否定。
-先逐句检查original_matches中的旧版原句。标题写“新增”而旧版原句已说明同一流程、操作条件及阈值时，substantive=false，即使摘要只写“推荐”而没有“新增”二字。算法插页导致旧版正文分隔在不相邻的页面，仍然属于旧版已有内容；新版连在一起或改成更清楚的文字不是新增算法。
-对于实测结果，只有旧版也实际报告了同一数据、配置及对照下的实验结果，才按重复处理。旧版已有检验方法或理论描述而新版新增实证验证时，准确报告新实验及其结果仍可substantive=true。
-同一观察只在笼统指标和统计术语间改写，没有新实验、数值、方向或范围变化时，substantive=false；例如“差异不显著”改为“表现相近或竞争力接近”，准确转述新版措辞仍不能证明新结果。
-依赖或框架版本号变化但方法、行为及实验结果未变时，substantive=false。同一种方法只附上新的依赖版本号，不能算新方法。
-scope_covered：概括是否保留当前结果的必要适用条件。逐一核对所选引文和updated_context中同一子实验的分布、组别、数据范围、比较对象、年份和预算。省略条件若会让结论被用于另一子实验或另一组数据，则为false。原文只比较“同年同时完成A、B两档评估的框架”时，摘要“同年A、B预算对比中”必须判false；必须明确“同年均完成A、B评估的框架中”这一对象交集。原文同时限定均值与方差关系时，摘要必须两者写全；“均值差异的高斯实验”没有说明方差关系，必须判false，即使另有样本量、维数等数字；“异均值、等方差的高斯实验”才覆盖这两个条件。不能用“在实验中”代替具体条件。其他子实验设定、不会改变结论含义的常规实现细节无需全部写入。
-原文对当前实现代码量、耗时或内存的观察不能概括成强制上限、必须或不得超过；只有明确的规范性要求才支持这类概括。
-一个判断成立不代表其他判断成立。准确描述措辞编辑可以supported=true但substantive=false。保留原文的可能性、趋势和比较方向，忽略图片与行间公式差异。"""
+EVIDENCE_AUDIT_INSTRUCTIONS = """逐条核对draft中的结论与documents提供的两版原生原文。documents包含旧版完整原文，以及新版引用页和相邻页的完整文字，保留实际物理页码与行号。凡称新增、首次或旧版没有，必须主动在旧版全文寻找同一方法、结果、资源及已引用的相关文献；不能把重述或旧版已有引用说成新增，不能依据旧版被选片段判断旧版没有。这一轮同时核对每个分句的证据与完整适用范围。
+重点找遗漏的父级条件与条件交集。结果可能只在上一句、上一个分支或上一页给定的人群、样本数、维度、年份、预算内成立；不能只保留其中一个条件。默认规则必须明确“未另行指定时”及指定后的例外。核对比较对象、方向和数值，作者的may/could/suspect不得写成确定因果。
+逐句核对后返回修正后的完整findings和impact，不要只照抄或只换措辞。只写有证据的新版事实；省略不必要的分支细节，保留最重要的结论及其必要条件。无充分支持的发现可删除，允许0至7条且没有core。来源使用给定的物理页码、原生起止行号，范围必须存在并覆盖必要条件；可修正上一轮的行号、拆开同页不连续证据。每侧直接证据排首位。返回与output_schema一致的JSON。"""
+EVIDENCE_COMPLETENESS_INSTRUCTIONS = """最后分别检查摘要范围与每一侧引用的语义：
+1. 摘要若报告渐近速率、局部备择、收敛或检验能力，必须回查正文和脚注给出的样本增长及分布前提。尤其用总样本量表示速率时，不能遗漏各组样本量需以可比速度增长、比例远离零或无穷等前提；这些是结果的适用条件，不是可省略的推导细节。不能完整保留必要前提时，省略该细节而不要报告无条件的速率。
+2. 两侧每个引用段都须与当前科学主题有实际关系。作者单位、邮箱、版权、编辑及出版信息不能充当方法、实验或资源的证据；资源网址脚注本身可以是有效证据。真正新增内容在旧版没有直接对应句时，选择旧版同一方法或实验的相关正文背景，不要随意选一个存在的行号充数。无法找到相关旧版背景则删除这一发现。核实首段是该侧最直接的相关证据，删除不相关的额外段。
+3. 核对每个属性究竟修饰哪个对象。多个代码产物、模型或实现共用一个网址，不代表它们具有相同语言、用途或可用状态；分别保留原文归属，不要把算法实现与模拟模型代码合写成同一种语言。无法确定的属性不要写入摘要。
+4. 因果归因须保留作者的认识程度。can only guess、assume、likely、hypothesize或类似表述是推测，不是已证实机制；即使原因名词正确，也不能改为无条件的“归因于/源于/is due to/are attributed to”。可明确写“作者推测可能与……有关”，或省略不影响更新的猜测性背景。相邻数字或错误计数的确定性不能转移给其推测原因。
+5. 只报告正文明确说明的关系，不从行间公式推导额外结论。“可使用更简单的替代估计量”不能自行改写为代数等价或化简关系。不同估计量或算法变体的性质须分别保留其适用条件；省略解释本次更新不需要的未变更背景性质。
+"""
+SCOPE_AUDIT_INSTRUCTIONS = """只核对draft中已有发现的科学适用范围与指标，documents为两侧引用页及相邻页的原生正文。全篇新增性已由前一轮核验；不要添加新主题或凭当前窗口判断旧版全文缺少内容。
+逐条把摘要中的比较或数值对应回原文，检查：指标是否按时间、梯度计算、样本或其他量归一化，单位、分母及比较对象是否写明；所述子分支是否继承了上一句、父节点或相邻页的人群、样本数、维度条件。树的叶节点必须保留从根到该叶的全部条件交集，不能只写最后一次划分的阈值。总体趋势或另一支的例外不能代替当前支路的条件。
+保留比值与增幅的区别：原文factor of或times给出相对比值时，中文写“是对方的……倍”，不能改成“比对方高……倍”或增加百分比。归一化指标的比较必须在当前条目写出分母，不能只沿用未归一化的指标名。
+只报告能写全必要条件的结论。可省略不重要的树节点、阈值或分支细节，不能省略条件而保留该支的具体结果。保留默认规则、例外、年份预算、单位、比较对象和原文不确定性；核对不同实现或资源的属性归属。超过70建议长度可接受，但每条标题和摘要合计不能超过200。
+返回核对并修正后的完整findings与impact，使用已给物理页/行号，不输出核对过程。可删除无充分支持的发现，允许0至7条及没有core。"""
 
 
-class PreviewModelUnavailable(RuntimeError):
-    """Stop this preview when the provider cannot complete a model request."""
+class PdfQuotation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    page: int = Field(ge=1)
+    text: NonEmptyText = Field(max_length=MAX_QUOTATION_LENGTH)
 
 
-class SourceLocations(BaseModel):
+class PdfEvidence(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    original: NonEmptyText = Field(pattern=r"^d[1-9]\d*\.o\.[1-9]\d*(?:-[1-9]\d*)?$")
-    updated: NonEmptyText = Field(pattern=r"^d[1-9]\d*\.n\.[1-9]\d*(?:-[1-9]\d*)?$")
+    segments: list[PdfQuotation] = Field(min_length=1, max_length=MAX_SOURCE_SEGMENTS)
 
 
-class PreviewFinding(BaseModel):
+class PdfSources(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    original: PdfEvidence
+    updated: PdfEvidence
+
+
+class PdfFinding(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: NonEmptyText
-    sentences: list[NonEmptyText] = Field(min_length=1, max_length=1)
-    category: FindingCategory
-    locations: SourceLocations
+    summary: NonEmptyText
+    category: Literal["method", "result", "conclusion"]
+    sources: PdfSources
 
 
 class VersionOverview(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    findings: list[PreviewFinding] = Field(max_length=MAX_FINDINGS)
+    findings: list[PdfFinding] = Field(max_length=MAX_FINDINGS)
     impact: Impact
 
 
-class VerificationVerdict(BaseModel):
+class NativeReference(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    supported: bool
-    substantive: bool
-    scope_covered: bool
+    page: int = Field(ge=1)
+    line_start: int = Field(ge=1)
+    line_end: int = Field(ge=1)
 
 
-class PreviewLineRange(TypedDict, total=False):
-    line_start: int
-    line_end: int
+class NativeEvidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    segments: list[NativeReference] = Field(min_length=1, max_length=MAX_SOURCE_SEGMENTS)
 
 
-class PreviewSegment(PreviewLineRange):
-    page: int
-    text: str
-
-
-class PreviewPassage(PreviewSegment):
-    segments: NotRequired[list[PreviewSegment]]
-
-
-class PreviewSources(TypedDict):
-    original: PreviewPassage | None
-    updated: PreviewPassage | None
-
-
-class PreviewSection(TypedDict):
-    title: str
-    sentences: list[str]
-    category: FindingCategory
-    sources: PreviewSources
-
-
-class GeneratedPreview(TypedDict):
-    sections: list[PreviewSection]
-    preview: str
-    impact: Impact
-    state: NotRequired[Literal["unchanged"]]
-
-
-class NumberedDifference(TypedDict):
-    section: str
-    old: dict[str, str]
-    new: dict[str, str]
-    old_context: NotRequired[dict[str, str]]
-    new_context: NotRequired[dict[str, str]]
-    old_nearby: NotRequired[str]
-    new_nearby: NotRequired[str]
-
-
-def _numbered_units(fragment: str, prefix: str) -> dict[str, str]:
-    units: list[str] = []
-    for block in BLOCK_START.split(fragment.strip()):
-        if ALGORITHM_START.match(block):
-            parts = ALGORITHM_STEP.split(block)
-        elif FORMAL_STATEMENT.match(block):
-            parts = [block]
-        else:
-            parts = DIFF_SENTENCE_BREAK.split(block)
-        units.extend(part.strip() for part in parts if part.strip())
-    return {f"{prefix}.{index}": unit for index, unit in enumerate(units, 1)}
-
-
-def _numbered_difference(identifier: str, change: VersionDifference) -> NumberedDifference:
-    old, new = f"{identifier}.o", f"{identifier}.n"
-    numbered: NumberedDifference = {
-        "section": change["section"],
-        "old": _numbered_units(change["old"], old),
-        "new": _numbered_units(change["new"], new),
-    }
-    if context := change.get("old_context"):
-        if numbered["old"]:
-            numbered["old_nearby"] = context
-        else:
-            numbered["old_context"] = _numbered_units(context, old)
-    if context := change.get("new_context"):
-        if numbered["new"]:
-            numbered["new_nearby"] = context
-        else:
-            numbered["new_context"] = _numbered_units(context, new)
-    return numbered
-
-
-def _location_excerpt(
-    changes: Mapping[str, NumberedDifference], location: str, side: Literal["o", "n"]
-) -> str:
-    match = REFERENCE.fullmatch(location)
-    if not match:
-        return ""
-    identifier, referenced_side, first, last = match.groups()
-    change = changes.get(identifier)
-    if referenced_side != side or change is None:
-        return ""
-    start, end = int(first), int(last or first)
-    units = (
-        change["old"] or change.get("old_context", {})
-        if side == "o"
-        else (change["new"] or change.get("new_context", {}))
+class NativeSources(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    original: NativeEvidence = Field(
+        description="Cite the actual related original experiment, method or result; a framework description does not establish its evaluated configuration."
     )
-    if end < start or end - start >= MAX_LOCATION_UNITS:
-        return ""
-    excerpts = [units.get(f"{identifier}.{side}.{index}", "") for index in range(start, end + 1)]
-    return " ".join(excerpts) if all(excerpts) else ""
+    updated: NativeEvidence
 
 
-class PassageIndex:
-    def __init__(self, pages: Sequence[str]) -> None:
-        self.pages = [normalize_pdf_text(page) for page in pages]
-        self.line_ranges: list[list[tuple[int, int, int]]] = []
-        for page in pages:
-            ranges, offset = [], 0
-            for number, line in enumerate(page.split("\n"), 1):
-                value = normalize_pdf_text(line)
-                if value:
-                    ranges.append((offset, offset + len(value), number))
-                    offset += len(value) + 1
-            self.line_ranges.append(ranges)
-        body_pages = [" ".join(lines) for lines in body_page_lines(pages)]
-        self.boundaries = [
-            (number, len(first), f"{first} {second}")
-            for number, (first, second) in enumerate(zip(body_pages, body_pages[1:]), 1)
-            if first and second
-        ]
+class ReviewedFinding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: NonEmptyText
+    summary: NonEmptyText = Field(
+        description="Updated-version facts only. Name every comparator and preserve default/exception conditions and object intersections. Do not infer an original restriction from background evidence."
+    )
+    category: Literal["method", "result", "conclusion"]
+    sources: NativeSources
 
-    def _lines(self, page: int, start: int, end: int) -> PreviewLineRange:
-        numbers = [
-            number
-            for left, right, number in self.line_ranges[page - 1]
-            if left < end and right > start
-        ]
-        return {"line_start": min(numbers), "line_end": max(numbers)} if numbers else {}
 
-    def find(self, fragment: str) -> PreviewPassage | None:
-        passage = normalize_pdf_text(fragment)
-        if len(passage) < MIN_PASSAGE_CHARS:
+class ReviewedOverview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    findings: list[ReviewedFinding] = Field(max_length=MAX_FINDINGS)
+    impact: Impact
+
+
+class SingleFindingRepair(ReviewedOverview):
+    findings: list[ReviewedFinding] = Field(max_length=1)
+
+
+def _repair_index(errors: list[dict[str, Any]], count: int) -> int | None:
+    indices = set()
+    for error in errors:
+        index = error.get("finding")
+        if type(index) is not int and error.get("code") == "invalid_evidence":
+            match = re.search(r"\bfinding=(\d+):", str(error.get("detail", "")))
+            index = int(match[1]) if match else None
+        if type(index) is not int or not 0 <= index < count:
             return None
-        pattern = re.compile(re.escape(passage), re.IGNORECASE)
-        matches: list[PreviewPassage] = [
-            {
-                "page": number,
-                "text": match.group(),
-                **self._lines(number, match.start(), match.end()),
-            }
-            for number, full in enumerate(self.pages, 1)
-            for match in pattern.finditer(full)
+        indices.add(index)
+    return next(iter(indices)) if len(indices) == 1 else None
+
+
+def _audit_documents(
+    documents: list[dict], answer: ReviewedOverview, *, complete_original: bool = True
+) -> list[dict]:
+    windows = []
+    for side, document in zip(("original", "updated"), documents, strict=True):
+        if side == "original" and complete_original:
+            windows.append(document)
+            continue
+        requested = {
+            reference.page + offset
+            for finding in answer.findings
+            for reference in getattr(finding.sources, side).segments
+            for offset in (-1, 0, 1)
+        }
+        pages = [page for page in document["pages"] if page["page"] in requested]
+        windows.append({**document, "pages": pages or document["pages"]})
+    return windows
+
+
+Output = TypeVar("Output", bound=BaseModel)
+
+
+def _decode(schema: type[Output], raw: str) -> tuple[Output | None, list[dict[str, Any]]]:
+    try:
+        return schema.model_validate_json(raw), []
+    except ValidationError as error:
+        return None, [
+            {"code": "invalid_output_schema", "field": list(item["loc"]), "reason": item["type"]}
+            for item in error.errors(include_input=False, include_context=False, include_url=False)
         ]
-        for number, boundary, joined in self.boundaries:
-            for match in pattern.finditer(joined):
-                if not match.start() < boundary < match.end() - 1:
-                    continue
-                first = joined[match.start() : boundary]
-                second = joined[boundary + 1 : match.end()]
-                if (
-                    min(len(first), len(second)) < MIN_PASSAGE_CHARS
-                    or self.pages[number - 1].casefold().count(first.casefold()) != 1
-                    or self.pages[number].casefold().count(second.casefold()) != 1
-                ):
-                    continue
-                matches.append(
+
+
+def _missing_branch_scopes(summary: str, evidence: str) -> list[dict[str, str]]:
+    """Check sample-count scope on explicitly qualified feature-threshold claims."""
+    claims = re.split(r"[;；。！？]|\.(?=\s+[A-Z])", summary)
+    missing = []
+    for source in QUALIFIED_FEATURE_THRESHOLD.finditer(evidence):
+        threshold = source["threshold"].replace(",", "")
+        number = r"(?<!\d)" + r"[, ]?".join(threshold) + r"(?!\d)"
+        size = source["size"].lower()
+        size_word = r"(?:small|few)" if size == "small" else r"(?:large|many)"
+        chinese_size = r"(?:小|少)" if size == "small" else r"(?:大|多)"
+        for claim in claims:
+            if not re.search(number, claim) or not re.search(
+                r"features?|dimension|特征|维度", claim, re.IGNORECASE
+            ):
+                continue
+            qualitative = re.search(
+                rf"\b{size_word}\b.{{0,40}}\b(?:instances?|samples?|data\s*sets?)\b"
+                rf"|{chinese_size}.{{0,6}}(?:样本|实例|数据集)"
+                rf"|(?:样本|实例)(?:数量|数|量)?.{{0,6}}{chinese_size}",
+                claim,
+                re.IGNORECASE,
+            )
+            explicit_count = re.search(
+                r"\b\d[\d,]*\s+(?:instances?|samples?)\b"
+                r"|\b(?:instances?|samples?)\b.{0,18}\d"
+                r"|(?:样本|实例)(?:数量|数|量)?.{0,10}\d"
+                r"|\bn\s*(?:[<>]=?|[≤≥])\s*\d",
+                claim,
+                re.IGNORECASE,
+            )
+            if not qualitative and not explicit_count:
+                missing.append(
                     {
-                        "page": number,
-                        "text": match.group(),
-                        "segments": [
-                            {
-                                "page": number,
-                                "text": first,
-                                **self._lines(
-                                    number,
-                                    self.pages[number - 1].find(first),
-                                    self.pages[number - 1].find(first) + len(first),
-                                ),
-                            },
-                            {
-                                "page": number + 1,
-                                "text": second,
-                                **self._lines(
-                                    number + 1,
-                                    self.pages[number].find(second),
-                                    self.pages[number].find(second) + len(second),
-                                ),
-                            },
-                        ],
+                        "sample_scope": size,
+                        "source_condition": source[0],
+                        "feature_threshold": threshold,
+                        "claim": claim.strip(),
                     }
                 )
-        return matches[0] if len(matches) == 1 else None
+    return missing
 
 
-def _has_display_math(pages: Sequence[str], passage: PreviewPassage) -> bool:
-    for segment in passage.get("segments") or [passage]:
-        lines = [normalize_pdf_text(line) for line in pages[segment["page"] - 1].splitlines()]
-        lines = [line for line in lines if line]
-        start = " ".join(lines).find(segment["text"])
-        if start < 0:
-            continue
-        end = start + len(segment["text"])
-        offset = 0
-        for line in lines:
-            line_end = offset + len(line)
-            if offset < end and line_end > start:
-                if re.search(r"[=∑∫←]", line) and not re.search(
-                    r"\b[A-Za-z]{3,}\b|[\u3400-\u9fff]{2}", line
-                ):
-                    return True
-            offset = line_end + 1
-    return False
-
-
-def _available_locations(
-    index: PassageIndex,
-    changes: Mapping[str, NumberedDifference],
-    identifier: str,
-    side: Literal["o", "n"],
-    units: Mapping[str, str],
-    pages: Sequence[str],
-) -> dict[str, PreviewPassage]:
-    locations = {}
-    for start in range(1, len(units) + 1):
-        for end in range(start, min(start + MAX_LOCATION_UNITS, len(units) + 1)):
-            label = f"{identifier}.{side}.{start}"
-            if end > start:
-                label = f"{label}-{end}"
-            if passage := index.find(_location_excerpt(changes, label, side)):
-                if (
-                    not _has_display_math(pages, passage)
-                    and not FIGURE_CAPTION.search(passage["text"])
-                    and not PSEUDOCODE_SOURCE.search(passage["text"])
-                ):
-                    locations[label] = passage
-    return locations
-
-
-def _visible_units(
-    units: Mapping[str, str], locations: Mapping[str, PreviewPassage]
-) -> dict[str, str]:
-    covered: set[str] = set()
-    for label in locations:
-        if match := REFERENCE.fullmatch(label):
-            identifier, side, first, last = match.groups()
-            covered.update(
-                f"{identifier}.{side}.{index}"
-                for index in range(int(first), int(last or first) + 1)
+def _project(answer: ReviewedOverview, previous: bytes, updated: bytes, language: str) -> dict:
+    sections: list[dict[str, Any]] = []
+    for index, finding in enumerate(answer.findings):
+        text = f"{finding.title} {finding.summary}"
+        size = (
+            len(finding.title) + len(finding.summary)
+            if language == "zh"
+            else len(ENGLISH_WORD.findall(text))
+        )
+        if size > MAX_FINDING_LENGTH:
+            title_size = (
+                len(finding.title) if language == "zh" else len(ENGLISH_WORD.findall(finding.title))
             )
-    return {label: text for label, text in units.items() if label in covered}
-
-
-def _result_excerpt(index: PassageIndex, passage: PreviewPassage) -> PreviewPassage | None:
-    if passage.get("segments") or ANALYSIS_EVIDENCE.search(passage["text"]):
-        return None
-    full = index.pages[passage["page"] - 1]
-    start = full.find(passage["text"])
-    if start < 0:
-        return None
-    following = DIFF_SENTENCE_BREAK.split(full[start + len(passage["text"]) :].strip())[0]
-    if len(following) > REVIEW_CONTEXT_CHARS or not ANALYSIS_EVIDENCE.search(following):
-        return None
-    return index.find(passage["text"] + " " + following)
-
-
-def _scope_excerpt(index: PassageIndex, passage: PreviewPassage) -> PreviewPassage | None:
-    if passage.get("segments") or not RESULT_CLAIM.search(passage["text"]):
-        return None
-    full = index.pages[passage["page"] - 1]
-    start = full.find(passage["text"])
-    if start < 0:
-        return None
-    before = full[max(0, start - SCOPE_CONTEXT_CHARS) : start]
-    matches = list(CASE_SCOPE.finditer(before))
-    if not matches:
-        return None
-    prefix = before[matches[0].start() :].lstrip()
-    return index.find(
-        prefix + passage["text"] if prefix.endswith(" ") else prefix + " " + passage["text"]
-    )
-
-
-def _grounding(
-    previous: Sequence[str], updated: Sequence[str], changes: Mapping[str, NumberedDifference]
-) -> tuple[list[dict], dict[str, PreviewPassage], dict[str, PreviewPassage]]:
-    original_index, updated_index = PassageIndex(previous), PassageIndex(updated)
-    model_changes: list[dict] = []
-    original: dict[str, PreviewPassage] = {}
-    revised: dict[str, PreviewPassage] = {}
-    for identifier, change in changes.items():
-        old = _available_locations(
-            original_index,
-            changes,
-            identifier,
-            "o",
-            change["old"] or change.get("old_context", {}),
-            previous,
-        )
-        new = _available_locations(
-            updated_index,
-            changes,
-            identifier,
-            "n",
-            change["new"] or change.get("new_context", {}),
-            updated,
-        )
-        # A separate complete unit makes unchanged experimental setup citable as well.
-        contexts = {
-            scoped["text"]: scoped
-            for passage in new.values()
-            if (scoped := _scope_excerpt(updated_index, passage)) is not None
-            and not _has_display_math(updated, scoped)
-        }
-        scoped = max(contexts.values(), key=lambda passage: len(passage["text"]), default=None)
-        if scoped and scoped["text"] not in change["new"].values():
-            label = f"{identifier}.n.{len(change['new']) + 1}"
-            change["new"][label] = scoped["text"]
-            new[label] = scoped
-        # Keep one-sided contexts available so the model can compare related excerpts across IDs.
-        if old or new:
-            model_changes.append(
+            raise ValueError(
                 {
-                    "id": identifier,
-                    **change,
-                    "old": _visible_units(change["old"], old),
-                    "new": _visible_units(change["new"], new),
-                    "old_context": _visible_units(change.get("old_context", {}), old),
-                    "new_context": _visible_units(change.get("new_context", {}), new),
-                    "new_setup_context": (
-                        _review_context(updated, next(iter(new.values()), None))
-                        if not change["old"]
-                        else ""
-                    ),
-                    "original_locations": list(old),
-                    "updated_locations": list(new),
+                    "code": "finding_too_long",
+                    "finding": index,
+                    "finding_title": finding.title,
+                    "unit": "characters" if language == "zh" else "words",
+                    "title_length": title_size,
+                    "summary_length": size - title_size,
+                    "total_length": size,
+                    "maximum_total": MAX_FINDING_LENGTH,
+                    "maximum_summary_with_current_title": max(0, MAX_FINDING_LENGTH - title_size),
+                    "instruction": "Shorten this title/summary below the exact budget while retaining comparison objects, scope, defaults and exceptions. Count Latin letters, digits, spaces and punctuation individually in Chinese. The 70-unit target is guidance only; the stated maximum_total is the hard cap.",
                 }
             )
-            original.update(old)
-            revised.update(new)
-    return model_changes, original, revised
-
-
-def _review_context(pages: Sequence[str], passage: PreviewPassage | None) -> str:
-    if passage is None:
-        return ""
-    contexts = []
-    for segment in passage.get("segments") or [passage]:
-        page_index = segment["page"] - 1
-        preceding = normalize_pdf_text(pages[page_index - 1]) if page_index else ""
-        current = normalize_pdf_text(pages[page_index])
-        following = normalize_pdf_text(pages[page_index + 1]) if page_index + 1 < len(pages) else ""
-        text = " ".join((preceding, current, following))
-        excerpt = segment["text"]
-        offset = current.find(excerpt)
-        start = len(preceding) + 1 + offset
-        if offset >= 0:
-            before = max(0, start - REVIEW_CONTEXT_CHARS)
-            after = start + len(excerpt) + REVIEW_CONTEXT_CHARS
-            contexts.append(text[before:after].strip())
-    return "\n".join(contexts)
-
-
-def _related_original_passages(
-    pages: Sequence[str], passage: PreviewPassage | None
-) -> list[tuple[str, str]]:
-    if passage is None:
-        return []
-
-    def terms(text: str) -> set[str]:
-        # Approximate morphology is for retrieval only; the model still checks exact prose.
-        return {
-            word[:RELATED_TERM_PREFIX_CHARS]
-            for word in re.findall(r"[^\W\d_]+", text.casefold())
-            if len(word) >= MIN_RELATED_TERM_LENGTH
-        }
-
-    words = terms(passage["text"])
-    excerpts = [
-        excerpt
-        for page in pages
-        for sentence in DIFF_SENTENCE_BREAK.split(normalize_pdf_text(page))
-        for excerpt in wrap(
-            sentence, REVIEW_CONTEXT_CHARS, break_long_words=False, break_on_hyphens=False
+        if language == "en" and HAN_CHARACTER.search(text):
+            raise ValueError(
+                {"code": "wrong_language", "finding": index, "required_language": language}
+            )
+        sources = {}
+        for side in ("original", "updated"):
+            evidence = getattr(finding.sources, side)
+            parts = [segment.model_dump() for segment in evidence.segments]
+            source = dict(parts[0])
+            if len(parts) > 1:
+                source["segments"] = parts
+            sources[side] = source
+        sections.append(
+            {
+                "title": finding.title,
+                "sentences": [finding.summary],
+                "category": finding.category,
+                "sources": sources,
+            }
         )
-        if len(excerpt) >= MIN_PASSAGE_CHARS
-    ]
-    frequency = Counter(word for excerpt in excerpts for word in terms(excerpt))
-    remaining = set(words)
-    related: list[str] = []
-    available = list(dict.fromkeys(excerpts))
-    for _ in range(REVIEW_RELATED_PASSAGES):
-        selected = max(
-            available,
-            key=lambda excerpt: sum(1 / frequency[word] for word in remaining & terms(excerpt)),
-            default="",
-        )
-        if not selected or not remaining & terms(selected):
-            break
-        related.append(selected)
-        available.remove(selected)
-        remaining -= terms(selected)
-    index = PassageIndex(pages)
-    return [
-        (excerpt, _review_context(pages, index.find(excerpt)) or excerpt) for excerpt in related
-    ]
-
-
-def _related_original_text(pages: Sequence[str], passage: PreviewPassage | None) -> list[str]:
-    return [context for _, context in _related_original_passages(pages, passage)]
-
-
-def _review_draft(
-    finding: PreviewFinding,
-    previous: Sequence[str],
-    updated: Sequence[str],
-    original_locations: Mapping[str, PreviewPassage],
-    updated_locations: Mapping[str, PreviewPassage],
-) -> dict:
-    updated_passage = updated_locations.get(finding.locations.updated)
-    updated_context = _review_context(updated, updated_passage)
-    related = _related_original_passages(previous, updated_passage)
-    return {
-        **finding.model_dump(),
-        "length": (
-            len(finding.title) + len(finding.sentences[0])
-            if HAN_CHARACTER.search(finding.title)
-            else len(ENGLISH_WORD.findall(f"{finding.title} {finding.sentences[0]}"))
-        ),
-        "length_unit": "characters" if HAN_CHARACTER.search(finding.title) else "words",
-        "max_length": MAX_FINDING_LENGTH,
-        "original_matches": [text for text, _ in related],
-        "original_context": _review_context(
-            previous, original_locations.get(finding.locations.original)
-        ),
-        "original_related": [context for _, context in related],
-        "updated_context": updated_context,
-        "updated_scope": [
-            sentence
-            for sentence in DIFF_SENTENCE_BREAK.split(updated_context)
-            if COMPARISON_SCOPE.search(sentence)
-        ],
+    result = {
+        "state": "changed" if sections else "unchanged",
+        "sections": sections,
+        "impact": answer.impact if sections else "uncertain",
+        "preview": "\n\n".join(f"{s['title']}\n{s['sentences'][0]}" for s in sections),
+        "input_format": PREVIEW_INPUT_FORMAT,
+        "evidence_format": PREVIEW_EVIDENCE_FORMAT,
     }
-
-
-def _supported_findings(
-    answer: VersionOverview, changes: Mapping[str, NumberedDifference], language: str
-) -> list[PreviewFinding]:
-    chinese = language == "zh"
-    period = "。" if chinese else "."
-    findings: dict[str, PreviewFinding] = {}
-    for item in answer.findings:
-        sentence = item.sentences[0]
-        length = (
-            len(item.title) + len(sentence)
-            if chinese
-            else len(ENGLISH_WORD.findall(f"{item.title} {sentence}"))
+    grounded = position_preview(result, previous, updated)
+    for index, section in enumerate(grounded["sections"]):
+        native_text = section["sources"]["updated"]["text"]
+        years = {
+            next(value for value in match.groups() if value)
+            for sentence in re.split(r"[;；。！？]|\.(?=\s+[A-Z])", native_text)
+            if COHORT_CONDITION.search(sentence)
+            for match in EXPLICIT_TIME_SCOPE.finditer(sentence)
+        }
+        description = section["title"] + " " + section["sentences"][0]
+        missing = sorted(
+            year for year in years if not re.search(r"(?<!\d)" + year + r"(?!\d)", description)
         )
-        body = sentence[:-1].rstrip()
-        if (
-            length > MAX_FINDING_LENGTH
-            or not sentence.endswith(period)
-            or bool(HAN_CHARACTER.search(item.title)) != chinese
-            or bool(HAN_CHARACTER.search(body)) != chinese
-            or not any(char.isalpha() for char in body)
-            or body.endswith((".", "…"))
-            or any(mark in body for mark in "。！？!?\r\n")
-            or SENTENCE_BREAK.search(sentence)
-        ):
-            logger.info(
-                "%s finding_format_rejected title=%s length=%d", PREVIEW_PURPOSE, item.title, length
-            )
-            continue
-        old = _location_excerpt(changes, item.locations.original, "o")
-        new = _location_excerpt(changes, item.locations.updated, "n")
-        old_prose = " ".join(_prose_identity(old))
-        new_prose = " ".join(_prose_identity(new))
-        if (
-            not old
-            or not new
-            or normalize_pdf_text(old).casefold() == normalize_pdf_text(new).casefold()
-            or FIGURE_CAPTION.search(old)
-            or FIGURE_CAPTION.search(new)
-            or PSEUDOCODE_SOURCE.search(old)
-            or PSEUDOCODE_SOURCE.search(new)
-            or (
-                WITHDRAWAL_CLAIM.search(f"{item.title} {sentence}")
-                and not EXPLICIT_DENIAL.search(new)
-            )
-            or f" {new_prose} " in f" {old_prose} "
-            or (
-                COMPLETION_CLAIM.search(f"{item.title} {sentence}")
-                and not COMPLETION_EVIDENCE.search(new)
-            )
-            or (
-                FORMALIZATION_CLAIM.search(f"{item.title} {sentence}")
-                and not DEFINITION_EVIDENCE.search(new)
-            )
-        ):
-            logger.info(
-                "%s finding_evidence_rejected title=%s old_chars=%d new_chars=%d",
-                PREVIEW_PURPOSE,
-                item.title,
-                len(old),
-                len(new),
-            )
-            continue
-        findings.setdefault(item.title.casefold(), item)
-    return list(findings.values())
-
-
-def _prose_identity(text: str) -> tuple[str, ...]:
-    """Ignore punctuation and modal-only wording changes in otherwise identical prose."""
-    text = re.sub(r"(?<=[a-z])[-\u2010\u2011](?=[a-z])", "", normalize_pdf_text(text).casefold())
-    text = re.sub(CROSS_REFERENCE.pattern, "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\balgorithm\s+\d+(?:\.\d+)*", "", text)
-    verbs = {"permits": "permit", "defines": "define"}
-    return tuple(
-        verbs.get(word, word)
-        for word in re.findall(r"\w+", text)
-        if word not in {"can", "could", "would"}
-    )
-
-
-def _reference_span(index: PassageIndex, excerpts: Sequence[str]) -> PreviewPassage | None:
-    located = [passage for text in excerpts if (passage := index.find(text)) is not None]
-    if len(located) != len(excerpts) or len({p["page"] for p in located}) != 1:
-        return None
-    full = index.pages[located[0]["page"] - 1]
-    start = min(full.find(p["text"]) for p in located)
-    end = max(full.find(p["text"]) + len(p["text"]) for p in located)
-    return index.find(full[start:end])
-
-
-def reference_sources(
-    previous: Sequence[str],
-    updated: Sequence[str],
-    description: str,
-    original: PreviewPassage | None,
-    revised: PreviewPassage | None,
-) -> PreviewSources | None:
-    if not LINK_CLAIM.search(description) or not original or not revised:
-        return None
-    old_links, new_links = reference_passages(previous), reference_passages(updated)
-    pairs = [
-        (old_links[key][0], reference[0])
-        for key, reference in new_links.items()
-        if key in old_links and reference[1] in revised["text"].replace(" ", "")
-    ]
-    if not pairs:
-        return None
-    old_span = _reference_span(PassageIndex(previous), [pair[0] for pair in pairs])
-    new_span = _reference_span(PassageIndex(updated), [pair[1] for pair in pairs])
-    if old_span is None or new_span is None:
-        return None
-    return {"original": old_span, "updated": new_span}
-
-
-def _grounded_sections(
-    answer: VersionOverview,
-    changes: Mapping[str, NumberedDifference],
-    language: str,
-    original_locations: Mapping[str, PreviewPassage],
-    updated_locations: Mapping[str, PreviewPassage],
-    updated_pages: Sequence[str] = (),
-    previous_pages: Sequence[str] = (),
-) -> list[PreviewSection]:
-    sections: list[PreviewSection] = []
-    previous_prose = f" {' '.join(_prose_identity(' '.join(previous_pages)))} "
-    for finding in _supported_findings(answer, changes, language):
-        original = original_locations.get(finding.locations.original)
-        updated = updated_locations.get(finding.locations.updated)
-        if original and updated:
-            if finding.category == "result" and updated_pages:
-                index = PassageIndex(updated_pages)
-                complete = _result_excerpt(index, updated)
-                if complete and not _has_display_math(updated_pages, complete):
-                    updated = complete
-                scoped = _scope_excerpt(index, updated)
-                if scoped and not _has_display_math(updated_pages, scoped):
-                    updated = scoped
-            aligned = reference_sources(
-                previous_pages,
-                updated_pages,
-                f"{finding.title} {finding.sentences[0]}",
-                original,
-                updated,
-            )
-            if aligned is not None:
-                original, updated = aligned["original"], aligned["updated"]
-                if not original or not updated:
-                    continue
-            updated_prose = " ".join(_prose_identity(updated["text"]))
-            if previous_pages and f" {updated_prose} " in previous_prose:
-                logger.info("%s repeated_evidence title=%s", PREVIEW_PURPOSE, finding.title)
-                continue
-            if previous_pages and NOVELTY_CLAIM.search(f"{finding.title} {finding.sentences[0]}"):
-                related = _related_original_text(previous_pages, updated)
-                terms = set(_prose_identity(updated["text"])) - {
-                    "a",
-                    "an",
-                    "the",
-                    "this",
-                    "that",
-                    "these",
-                    "those",
-                    "in",
-                    "on",
-                    "at",
-                    "to",
-                    "of",
-                    "for",
-                    "from",
-                    "by",
-                    "with",
-                    "as",
-                }
-                numbers = re.findall(r"\d+(?:\.\d+)?", updated_prose)
-                if any(
-                    terms.issubset(_prose_identity(prior))
-                    and _ordered_values_present(
-                        numbers, re.findall(r"\d+(?:\.\d+)?", " ".join(_prose_identity(prior)))
-                    )
-                    for prior in [*related, " ".join(related)]
-                ):
-                    continue
-            scopes = (
-                [
-                    sentence
-                    for sentence in DIFF_SENTENCE_BREAK.split(
-                        _review_context(updated_pages, updated)
-                    )
-                    if COMPARISON_SCOPE.search(sentence)
-                ]
-                if updated_pages and finding.category == "result"
-                else []
-            )
-            required = _scope_numbers(" ".join(scopes))
-            if not required.issubset(_scope_numbers(finding.sentences[0])):
-                logger.info(
-                    "%s missing_summary_scope title=%s required=%s",
-                    PREVIEW_PURPOSE,
-                    finding.title,
-                    sorted(required),
-                )
-                continue
-            if not required.issubset(_scope_numbers(updated["text"])):
-                logger.info(
-                    "%s missing_evidence_scope title=%s required=%s",
-                    PREVIEW_PURPOSE,
-                    finding.title,
-                    sorted(required),
-                )
-                continue
-            sections.append(
+        if missing:
+            raise ValueError(
                 {
-                    "title": finding.title,
-                    "sentences": finding.sentences,
-                    "category": finding.category,
-                    "sources": {"original": original, "updated": updated},
+                    "code": "missing_explicit_time_scope",
+                    "finding": index,
+                    "finding_title": section["title"],
+                    "required_values": missing,
+                    "instruction": "This finding must state its own explicit time scope from the updated evidence. Do not rely on the year being mentioned in another finding. Preserve the population intersection, budgets and comparison object as well.",
                 }
             )
-    return sections
-
-
-def _scope_numbers(text: str) -> set[str]:
-    """Compare numeric scope qualifiers across English and Chinese summaries."""
-    number_words = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
-    normalized = text.casefold()
-    for number, word in enumerate(number_words, 1):
-        normalized = re.sub(rf"\b{word}\b", str(number), normalized)
-    return set(re.findall(r"\d+(?:\.\d+)?", normalized))
-
-
-def _ordered_values_present(values: Sequence[str], prior: Sequence[str]) -> bool:
-    position = 0
-    for value in prior:
-        if position < len(values) and value == values[position]:
-            position += 1
-    return position == len(values)
+        branch_scopes = _missing_branch_scopes(section["sentences"][0], native_text)
+        if branch_scopes:
+            raise ValueError(
+                {
+                    "code": "missing_conjunctive_scope",
+                    "finding": index,
+                    "finding_title": section["title"],
+                    "claims": branch_scopes,
+                    "instruction": "Rewrite this whole finding using only supported updated evidence. Each sentence naming the feature threshold must retain the sample-count condition of that same branch, or an explicit supported instance-count bound. A small/large condition in another sentence or another branch does not supply this scope. Do not transfer conditions from the original tree or invent conditions for an incomplete passage; drop optional unsupported branch detail instead. Keep other valid findings.",
+                }
+            )
+    return grounded
 
 
 async def _request(
@@ -876,36 +351,46 @@ async def _request(
     owner: str,
     user: str,
     language: str,
+    attachments: tuple[ModelAttachment, ...],
     data: dict,
-    review: bool = False,
-) -> VersionOverview | VerificationVerdict | None:
-    input_text = json.dumps(data, ensure_ascii=False)
-    instructions = f"{OUTPUT_LANGUAGE_INSTRUCTIONS[language]}\n\n{INSTRUCTIONS}"
-    if review:
-        instructions = f"{instructions}\n\n{REVIEW_INSTRUCTIONS}"
-    if "retained" in data:
-        instructions = f"{instructions}\n\n{REPAIR_INSTRUCTIONS}"
-    if data.get("focus") == "evidence_recall":
-        instructions += "\n前几批可能遗漏了这些证据。请独立核对这组明确报告实验检验或实现发布的正文，优先查找旧版仅提出思路、新版实际报告的验证方法、比较结果或可复现性改善。只列有双边原文支持的发现，允许空结果。"
-    if data.get("claim_repair"):
-        instructions += "\n该唯一初稿涉及实质变化，review_verdict指出未通过的维度。只根据changes中的这一对实际引文修正标题与一句概括，位置固定为d1.o.1和d1.n.1。scope_covered=false时，先找出新版引文中限定结果的子实验、组别、年份与预算，将会改变结论解读的条件写进句首，再写结果；不能仅换标题或重复原概括。supported=false时核对事实和方向。只正面陈述新版已确认的变化，不再复述旧版，不使用“旧版未/仅”等判断。条件与结果均须在所选引文内。不要另找主题，只返回这一条或空findings。"
-    if data.get("verification_only"):
-        instructions = VERIFICATION_INSTRUCTIONS
-    response_model = VerificationVerdict if data.get("verification_only") else VersionOverview
-    output_schema = response_model.model_json_schema()
-    if response_model is VersionOverview:
-        properties = output_schema["$defs"]["SourceLocations"]["properties"]
-        for side, key in (("original", "original_locations"), ("updated", "updated_locations")):
-            locations = list(
-                dict.fromkeys(
-                    location
-                    for change in data.get("changes", [])
-                    for location in change.get(key, [])
-                )
-            )
-            if locations:
-                properties[side]["enum"] = locations
-    output_tokens = 128 if data.get("verification_only") else OVERVIEW_OUTPUT_TOKENS
+    phase: str,
+    schema: type[BaseModel],
+) -> str:
+    model_key = PREVIEW_MODEL if phase in ("generate", "scope", "repair") else EVIDENCE_AUDIT_MODEL
+    instructions = f"{LANGUAGE_INSTRUCTIONS[language]}\n" + {
+        "generate": INSTRUCTIONS,
+        "audit": EVIDENCE_AUDIT_INSTRUCTIONS,
+        "scope": SCOPE_AUDIT_INSTRUCTIONS,
+    }.get(phase, NATIVE_REVIEW_INSTRUCTIONS)
+    if phase == "repair":
+        instructions += "\nvalidation_errors列出上一版输出的事实范围、措辞、格式、长度或原生行号错误。按错误所指标题及数组索引逐项修正，返回完整结果并保留正确的独立发现，不要直接重发上一版。"
+    instructions += "\n" + EVIDENCE_COMPLETENESS_INSTRUCTIONS
+    if phase == "repair" and "repair_target" in data:
+        instructions += "\n本次仅纠正draft中的一条发现，其他已验证条目由服务端保留。只能返回0或1条，不添加其他主题。validation_errors中的source_condition为真实原文条件，必须明确应用到所指claim和阈值，不能用其他句子或分支的条件代替。无法支持该条时可返回空findings，但不要重写未提供的其他条目。"
+    input_data = {
+        **data,
+        "phase": phase,
+        "output_schema": schema.model_json_schema(),
+        "final_check": "Write each summary as updated-version facts only; do not retell what the original version said, omitted, measured or preferred. The original sources are for counterevidence and navigation, not an extra old-version summary. State every interpretation-changing year, budget, comparison object, population intersection, default and exception in that finding itself. Preserve may/could/suspect as uncertainty, never an established cause. A deleted sentence or shortened list alone is not a substantive change or a retraction. Keep each finding on one topic. For native review, use supplied page/line IDs and choose direct supporting evidence first; do not transcribe quotations. Check every clause against its supporting text before returning JSON.",
+    }
+    if phase in ("scope", "repair"):
+        input_data["final_check"] = (
+            "Independently correct each finding's scientific scope using the provided native pages. "
+            "Keep metric denominators/normalization in the finding itself, not only in the sources. "
+            "Distinguish a ratio from an increase; retain all inherited branch conditions and uncertainty. "
+            "Every comparative claim must explicitly name its comparator; comparisons against baselines "
+            "must not be mixed with comparisons among evaluated systems. Drop an optional comparison "
+            "rather than leaving its object implicit. "
+            "Do not derive extra relationships from displayed equations: permission to use a simpler "
+            "alternative does not establish algebraic equivalence or reduction. State only relationships "
+            "explicitly supported by the body text. Keep each property attached to its estimator or "
+            "algorithm variant and its conditions; omit unchanged background properties that are not "
+            "needed to explain the update. "
+            "Do not add topics or infer global novelty from these windows. Return the complete corrected JSON."
+        )
+    if phase == "repair":
+        input_data["validation_errors"] = input_data.pop("validation_errors", [])
+    input_text = json.dumps(input_data, ensure_ascii=False)
     started = perf_counter()
     result = await model.invoke(
         ModelInvocationRequest(
@@ -914,432 +399,188 @@ async def _request(
             user_id=user,
             project_id="",
             purpose=PREVIEW_PURPOSE,
-            model_key=PREVIEW_MODEL,
+            model_key=model_key,
             instructions=instructions,
             input_text=input_text,
-            limits=ModelInvocationLimits(len(input_text) + len(instructions), output_tokens),
+            attachments=attachments,
+            limits=ModelInvocationLimits(
+                len(input_text) + len(instructions), OVERVIEW_OUTPUT_TOKENS
+            ),
             json_output=True,
-            output_schema=output_schema,
+            # The domain owns validation and bounded repair of complete JSON responses.
             require_tool_free=True,
             exact_model=True,
             thinking=ModelThinking(enabled=False),
         )
     )
     logger.info(
-        "%s model=%s status=%s elapsed_ms=%d input_tokens=%d output_tokens=%d error_code=%s",
+        "%s phase=%s model=%s status=%s attachments=%d elapsed_ms=%d input_tokens=%d output_tokens=%d error_code=%s",
         PREVIEW_PURPOSE,
-        PREVIEW_MODEL,
+        phase,
+        model_key,
         result.status.value,
+        len(attachments),
         (perf_counter() - started) * 1000,
         result.usage.input_tokens,
         result.usage.output_tokens,
         result.error_code,
     )
     if result.status != ModelInvocationStatus.COMPLETED:
-        raise PreviewModelUnavailable(result.error_code or result.status.value)
-    try:
-        return response_model.model_validate_json(result.output_text)
-    except ValidationError:
-        logger.info("%s invalid_model_output", PREVIEW_PURPOSE)
-        return None
-
-
-async def _verify_sections(
-    sections: Sequence[PreviewSection],
-    previous: Sequence[str],
-    updated: Sequence[str],
-    model: OneShotModelProvider,
-    *,
-    owner: str,
-    user: str,
-    language: str,
-    allow_repair: bool = True,
-) -> list[PreviewSection] | None:
-    accepted: list[PreviewSection] = []
-    unavailable = False
-    for section in sections:
-        original, revised = section["sources"]["original"], section["sources"]["updated"]
-        if original is None or revised is None:
-            unavailable = True
-            continue
-        finding = PreviewFinding(
-            title=section["title"],
-            sentences=section["sentences"],
-            category=section["category"],
-            locations=SourceLocations(original="d1.o.1", updated="d1.n.1"),
-        )
-        verdict = await _request(
-            model,
-            owner=owner,
-            user=user,
-            language=language,
-            data={
-                "language": language,
-                "verification_only": True,
-                "changes": [
-                    {
-                        "id": "d1",
-                        "section": "",
-                        "old": {"d1.o.1": original["text"]},
-                        "new": {"d1.n.1": revised["text"]},
-                        "original_locations": ["d1.o.1"],
-                        "updated_locations": ["d1.n.1"],
-                    }
-                ],
-                "drafts": [
-                    _review_draft(
-                        finding, previous, updated, {"d1.o.1": original}, {"d1.n.1": revised}
-                    )
-                ],
-            },
-        )
-        if (
-            isinstance(verdict, VerificationVerdict)
-            and OLD_PLANNED_ONLY_CLAIM.search(f"{section['title']} {section['sentences'][0]}")
-            and OLD_ACTUAL_USE.search(original["text"])
-        ):
-            verdict.supported = False
-        if isinstance(verdict, VerificationVerdict) and not verdict.scope_covered:
-            verdict.supported = False
-        if not isinstance(verdict, VerificationVerdict):
-            unavailable = True
-        elif verdict.supported and verdict.substantive:
-            accepted.append(section)
-        else:
-            logger.info(
-                "%s statement_rejected supported=%s substantive=%s scope_covered=%s title=%s summary=%s original_page=%d updated_page=%d updated_lines=%d-%d updated_chars=%d",
-                PREVIEW_PURPOSE,
-                verdict.supported,
-                verdict.substantive,
-                verdict.scope_covered,
-                section["title"],
-                section["sentences"][0],
-                original["page"],
-                revised["page"],
-                revised.get("line_start", 0),
-                revised.get("line_end", 0),
-                len(revised["text"]),
-            )
-            if (
-                allow_repair
-                and not verdict.supported
-                and (verdict.substantive or not verdict.scope_covered)
-            ):
-                change: NumberedDifference = {
-                    "section": "",
-                    "old": {"d1.o.1": original["text"]},
-                    "new": {"d1.n.1": revised["text"]},
-                }
-                repaired = await _request(
-                    model,
-                    owner=owner,
-                    user=user,
-                    language=language,
-                    data={
-                        "language": language,
-                        "claim_repair": True,
-                        "review_verdict": verdict.model_dump(),
-                        "changes": [
-                            {
-                                "id": "d1",
-                                **change,
-                                "original_locations": ["d1.o.1"],
-                                "updated_locations": ["d1.n.1"],
-                            }
-                        ],
-                        "drafts": [
-                            _review_draft(
-                                finding,
-                                previous,
-                                updated,
-                                {"d1.o.1": original},
-                                {"d1.n.1": revised},
-                            )
-                        ],
-                    },
-                    review=True,
-                )
-                if isinstance(repaired, VersionOverview):
-                    corrected = _grounded_sections(
-                        repaired,
-                        {"d1": change},
-                        language,
-                        {"d1.o.1": original},
-                        {"d1.n.1": revised},
-                        updated,
-                        previous,
-                    )[:1]
-                    if corrected:
-                        checked = await _verify_sections(
-                            corrected,
-                            previous,
-                            updated,
-                            model,
-                            owner=owner,
-                            user=user,
-                            language=language,
-                            allow_repair=False,
-                        )
-                        if checked is None:
-                            unavailable = True
-                        else:
-                            accepted.extend(checked)
-                else:
-                    unavailable = True
-    logger.info(
-        "%s statement_review checked=%d accepted=%d", PREVIEW_PURPOSE, len(sections), len(accepted)
-    )
-    return None if unavailable and not accepted else accepted
+        raise RuntimeError(result.error_code or result.status.value)
+    return result.output_text
 
 
 async def generate_preview(
-    previous: Sequence[str],
-    updated: Sequence[str],
-    local: Preview,
+    previous: bytes,
+    updated: bytes,
     model: OneShotModelProvider,
     *,
     owner: str,
     user: str,
     language: str,
-) -> GeneratedPreview | None:
-    if local["state"] != "changed":
-        return None
-    started = perf_counter()
-    candidates = await run_in_threadpool(version_differences, previous, updated)
-    logger.info(
-        "literature_version_diff_local elapsed_ms=%d candidates=%d",
-        (perf_counter() - started) * 1000,
-        len(candidates),
+) -> dict | None:
+    attachments = (
+        ModelAttachment(PDF_MEDIA_TYPE, base64.b64encode(previous).decode("ascii"), ORIGINAL_FILE),
+        ModelAttachment(PDF_MEDIA_TYPE, base64.b64encode(updated).decode("ascii"), UPDATED_FILE),
     )
-    if not candidates:
-        return {"state": "unchanged", "sections": [], "preview": "", "impact": "uncertain"}
-
-    sections: list[PreviewSection] = []
-    impacts: set[Impact] = set()
-    seen_sources: set[str] = set()
-    failed_batch = False
-    model_unavailable = False
-    for start in range(0, len(candidates), MAX_BATCH_DIFFERENCES):
-        try:
-            batch = await _generate_batch(
-                candidates[start : start + MAX_BATCH_DIFFERENCES],
-                previous,
-                updated,
-                model,
-                owner=owner,
-                user=user,
-                language=language,
-                already_reported=sections,
+    try:
+        documents = await run_in_threadpool(
+            lambda: tuple(
+                pdf_document_lines(payload, range(1, pdf_document_info(payload).page_count + 1))
+                for payload in (previous, updated)
             )
-        except PreviewModelUnavailable:
-            failed_batch = model_unavailable = True
-            logger.warning("%s model_unavailable; stopped remaining preview calls", PREVIEW_PURPOSE)
-            break
-        if batch is None:
-            failed_batch = True
-            logger.info("%s batch_unverified start=%d", PREVIEW_PURPOSE, start)
-            continue
-        impacts.add(batch["impact"])
-        for section in batch["sections"]:
-            identity = json.dumps(section["sources"], sort_keys=True, ensure_ascii=False)
-            if identity not in seen_sources:
-                seen_sources.add(identity)
-                sections.append(section)
-    # Check explicit evidence omitted from the broad batches even when other findings survived.
-    recovery = (
-        []
-        if model_unavailable
-        else [
-            candidate
-            for candidate in candidates
-            if (
-                ANALYSIS_EVIDENCE.search(candidate["new"])
-                or REPRODUCIBILITY_EVIDENCE.search(candidate["new"])
-            )
-            and not any(
-                source is not None
-                and normalize_pdf_text(source["text"]).casefold()
-                in normalize_pdf_text(candidate["new"]).casefold()
-                for section in sections
-                for source in [section["sources"]["updated"]]
-            )
-        ]
-    )
-    # Keep an experiment's setup and findings together, including chunks without result cues.
-    recovery_groups: dict[str, list[VersionDifference]] = {}
-    for anchor in recovery:
-        if anchor["section"] not in recovery_groups:
-            recovery_groups[anchor["section"]] = [
-                candidate for candidate in candidates if candidate["section"] == anchor["section"]
-            ]
-    for group in recovery_groups.values():
-        if model_unavailable or len(sections) >= MAX_FINDINGS:
-            break
-        logger.info("%s evidence_recall candidates=%d", PREVIEW_PURPOSE, len(group))
-        for start in range(0, len(group), MAX_BATCH_DIFFERENCES):
-            try:
-                recovered = await _generate_batch(
-                    group[start : start + MAX_BATCH_DIFFERENCES],
-                    previous,
-                    updated,
-                    model,
-                    owner=owner,
-                    user=user,
-                    language=language,
-                    focus="evidence_recall",
-                    already_reported=sections,
-                )
-            except PreviewModelUnavailable:
-                failed_batch = model_unavailable = True
-                logger.warning(
-                    "%s model_unavailable; stopped remaining preview calls", PREVIEW_PURPOSE
-                )
-                break
-            if recovered:
-                impacts.add(recovered["impact"])
-                for section in recovered["sections"]:
-                    identity = json.dumps(section["sources"], sort_keys=True, ensure_ascii=False)
-                    if identity not in seen_sources:
-                        seen_sources.add(identity)
-                        sections.append(section)
-    sections = sections[:MAX_FINDINGS]
-    if not sections and failed_batch:
+        )
+    except PdfDocumentError as error:
+        logger.warning("%s pdf_unavailable error=%s", PREVIEW_PURPOSE, error)
         return None
-    if not sections:
-        return {"state": "unchanged", "sections": [], "preview": "", "impact": "uncertain"}
-    separator = "" if language == "zh" else " "
-    impact: Impact = (
-        "core" if "core" in impacts else ("extension" if "extension" in impacts else "uncertain")
-    )
-    return {
-        "sections": sections,
-        "preview": "\n\n".join(
-            f"{section['title']}\n{separator.join(section['sentences'])}" for section in sections
-        ),
-        "impact": impact,
-    }
-
-
-async def _generate_batch(
-    candidates: Sequence[VersionDifference],
-    previous: Sequence[str],
-    updated: Sequence[str],
-    model: OneShotModelProvider,
-    *,
-    owner: str,
-    user: str,
-    language: str,
-    focus: str = "",
-    already_reported: Sequence[PreviewSection] = (),
-) -> GeneratedPreview | None:
-    changes: dict[str, NumberedDifference] = {}
-    for index, change in enumerate(candidates, 1):
-        identifier = f"d{index}"
-        changes[identifier] = _numbered_difference(identifier, change)
-    model_changes, original_locations, updated_locations = await run_in_threadpool(
-        _grounding, previous, updated, changes
-    )
-    if not model_changes:
-        return {"state": "unchanged", "sections": [], "preview": "", "impact": "uncertain"}
-    if not original_locations or not updated_locations:
-        logger.info("%s no_locatable_evidence", PREVIEW_PURPOSE)
-        return None
-    evidence = {
-        "language": language,
-        "focus": focus,
-        "already_reported": [
-            {"title": section["title"], "summary": section["sentences"][0]}
-            for section in already_reported
-        ],
-        "old_abstract": version_abstract(previous),
-        "new_abstract": version_abstract(updated),
-        "changes": model_changes,
-    }
-    overview = await _request(model, owner=owner, user=user, language=language, data=evidence)
-    if not isinstance(overview, VersionOverview):
-        return None
-    if focus == "evidence_recall":
-        reviewed: VersionOverview | VerificationVerdict | None = overview
-    else:
-        reviewed = await _request(
+    metadata = [
+        {"name": name, "role": side, "physical_pages": len(pages)}
+        for name, side, pages in zip(
+            (ORIGINAL_FILE, UPDATED_FILE), ("original", "updated"), documents, strict=True
+        )
+    ]
+    native_documents = [
+        {
+            **metadata[index],
+            "pages": [
+                {
+                    "page": page.page,
+                    "line_count": len(page.lines),
+                    "lines": [{"line": line.number, "text": line.text} for line in page.lines],
+                }
+                for page in pages
+            ],
+        }
+        for index, pages in enumerate(documents)
+    ]
+    try:
+        raw = await _request(
             model,
             owner=owner,
             user=user,
             language=language,
-            data={
-                **evidence,
-                "drafts": [
-                    _review_draft(finding, previous, updated, original_locations, updated_locations)
-                    for finding in overview.findings
-                ],
-            },
-            review=True,
+            attachments=attachments,
+            data={"language": language, "documents": metadata},
+            phase="generate",
+            schema=VersionOverview,
         )
-    if not isinstance(reviewed, VersionOverview):
-        return None
-    if not reviewed.findings:
-        return {"state": "unchanged", "sections": [], "preview": "", "impact": "uncertain"}
-
-    sections = _grounded_sections(
-        reviewed, changes, language, original_locations, updated_locations, updated, previous
-    )
-    if len(sections) != len(reviewed.findings):
-        logger.info(
-            "literature_version_preview insufficient_grounded_findings returned=%d grounded=%d",
-            len(reviewed.findings),
-            len(sections),
-        )
-        retained = {section["title"].casefold() for section in sections}
-        rejected = [
-            _review_draft(finding, previous, updated, original_locations, updated_locations)
-            for finding in reviewed.findings
-            if finding.title.casefold() not in retained
-        ]
-        if rejected:
-            repaired = await _request(
+        draft, errors = _decode(VersionOverview, raw)
+        data: dict[str, Any] = {
+            "language": language,
+            "documents": native_documents,
+            "candidate_topics": (
+                [
+                    {"title": finding.title, "category": finding.category}
+                    for finding in draft.findings
+                ]
+                if draft
+                else []
+            ),
+            "validation_errors": errors,
+        }
+        reviewed = None
+        repair_base: ReviewedOverview | None = None
+        repair_index: int | None = None
+        for phase in ("review", "audit", "scope", "repair"):
+            response_schema: type[ReviewedOverview] = ReviewedOverview
+            if phase in ("audit", "scope") and reviewed is not None:
+                data["documents"] = _audit_documents(
+                    native_documents, reviewed, complete_original=phase == "audit"
+                )
+            elif phase == "repair":
+                data["documents"] = native_documents
+                if reviewed is not None:
+                    repair_index = _repair_index(errors, len(reviewed.findings))
+                    if repair_index is not None:
+                        repair_base = reviewed
+                        target = ReviewedOverview(
+                            findings=[reviewed.findings[repair_index]], impact=reviewed.impact
+                        )
+                        data["draft"] = target.model_dump()
+                        data["candidate_topics"] = [
+                            {
+                                "title": target.findings[0].title,
+                                "category": target.findings[0].category,
+                            }
+                        ]
+                        data["documents"] = _audit_documents(
+                            native_documents, target, complete_original=False
+                        )
+                        data["validation_errors"] = [
+                            {**error, "finding": 0, "original_finding_index": repair_index}
+                            for error in errors
+                        ]
+                        data["repair_target"] = {"original_finding_index": repair_index}
+                        response_schema = SingleFindingRepair
+                        logger.info("%s focused_repair finding=%d", PREVIEW_PURPOSE, repair_index)
+            raw = await _request(
                 model,
                 owner=owner,
                 user=user,
                 language=language,
-                data={
-                    **evidence,
-                    "drafts": rejected,
-                    "retained": [
-                        {"title": section["title"], "summary": section["sentences"][0]}
-                        for section in sections
-                    ],
-                },
-                review=True,
+                attachments=(),
+                data=data,
+                phase=phase,
+                schema=response_schema,
             )
-            if isinstance(repaired, VersionOverview):
-                additions = _grounded_sections(
-                    repaired,
-                    changes,
-                    language,
-                    original_locations,
-                    updated_locations,
-                    updated,
-                    previous,
+            reviewed, errors = _decode(response_schema, raw)
+            if (
+                phase == "repair"
+                and reviewed is not None
+                and repair_base is not None
+                and repair_index is not None
+            ):
+                combined = repair_base.findings.copy()
+                combined[repair_index : repair_index + 1] = reviewed.findings
+                logger.info(
+                    "%s focused_repair_merged finding=%d replacements=%d retained=%d",
+                    PREVIEW_PURPOSE,
+                    repair_index,
+                    len(reviewed.findings),
+                    len(repair_base.findings) - 1,
                 )
-                sections.extend(
-                    section for section in additions if section["title"].casefold() not in retained
+                reviewed = ReviewedOverview(
+                    findings=combined,
+                    impact=repair_base.impact if reviewed.findings else "uncertain",
                 )
-                sections = sections[:MAX_FINDINGS]
-    if not sections:
-        return None
-    verified = await _verify_sections(
-        sections, previous, updated, model, owner=owner, user=user, language=language
-    )
-    if verified is None:
-        return None
-    sections = verified
-    if not sections:
-        return {"state": "unchanged", "sections": [], "preview": "", "impact": "uncertain"}
-    separator = "" if language == "zh" else " "
-    return {
-        "sections": sections,
-        "preview": "\n\n".join(
-            f"{section['title']}\n{separator.join(section['sentences'])}" for section in sections
-        ),
-        "impact": reviewed.impact,
-    }
+            data["draft"] = reviewed.model_dump() if reviewed else raw
+            if phase in ("review", "audit") and (reviewed is None or reviewed.findings):
+                data["validation_errors"] = errors
+                continue
+            if reviewed is not None:
+                try:
+                    return await run_in_threadpool(_project, reviewed, previous, updated, language)
+                except (ValueError, PdfDocumentError) as error:
+                    errors = [
+                        (
+                            error.args[0]
+                            if error.args and isinstance(error.args[0], dict)
+                            else {"code": "invalid_evidence", "detail": str(error)}
+                        )
+                    ]
+            data["validation_errors"] = errors
+            logger.info("%s validation_failed phase=%s errors=%s", PREVIEW_PURPOSE, phase, errors)
+        logger.warning("%s validation_failed errors=%s", PREVIEW_PURPOSE, errors)
+    except RuntimeError as error:
+        logger.warning("%s model_unavailable error=%s", PREVIEW_PURPOSE, error)
+    return None
