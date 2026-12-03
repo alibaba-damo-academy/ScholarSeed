@@ -1,8 +1,6 @@
 import { perception } from './contracts/perception'
 import { registeredProjects } from './project'
-import { CITATION_VIEW_STATE_KEY, type CitationFocus } from './contracts/citations'
 import { reconcileReferenceOrder } from './reference'
-import { ANNOTATION_VIEW_STATE_KEY, type AnnotationFocus } from './contracts/workbench'
 import { availabilityPolicy } from './app/policy'
 import type { ComposerReference } from './contracts/assistant'
 import { previewFormat } from './features/workbench/preview/routing'
@@ -247,12 +245,13 @@ import type {
   SearchScope,
 } from './contracts/assistant'
 import type { AssistantSourceContribution } from './contracts/features'
-import type { LiteratureDetail, LiteratureSearchTask } from './contracts/literature'
+import type { LiteratureSearchTask } from './contracts/literature'
 import type { FindTextReveal, SelectionReveal } from './contracts/workbench'
 import {
-  LITERATURE_EXCERPT_SOURCE_KIND,
-  LITERATURE_EXCERPT_VIEW_STATE_KEY,
-} from './contracts/resources'
+  createLiteratureAttachmentActions,
+  type LiteratureAttachmentOptions,
+  type LiteratureComparisonOptions,
+} from './features/literature/attachment'
 import type { ImportSourceKind } from './features/literature/api'
 import {
   batchLiterature,
@@ -350,11 +349,9 @@ import {
 } from './features/workbench/api'
 import { pageProjectRole, resolveDocumentWorkspaceProject } from './features/workbench/scope'
 import {
-  DOCUMENT_PANEL_REQUEST_KEY,
   documentWorkspaces,
   documentNavigationView,
   type DocumentNavigationView,
-  type DocumentPanelRequest,
   type DocumentTab,
 } from './features/workbench/workspace'
 import type { WorkbenchTab } from './features/workbench/tabs'
@@ -1759,25 +1756,13 @@ export interface Actions extends AssistantIngress {
     id: string,
     attachmentId?: string,
     page?: number,
-    options?: {
-      projectId?: string | null
-      authorizedProject?: string
-      stillCurrent?: (openedTabId?: string) => boolean
-      citation?: Omit<CitationFocus, 'sequence'>
-      annotation?: Omit<AnnotationFocus, 'sequence'>
-      selection?: SelectionReveal
-      openReading?: boolean
-      onOpenedTab?: (tabId: string) => void
-    }
+    options?: LiteratureAttachmentOptions
   ) => Promise<boolean>
   openLiteratureComparison: (
     id: string,
     original: string,
     revised: string,
-    options?: {
-      documentPanel: string
-      onOpenedTabs: (originalTab: string, revisedTab: string) => void
-    }
+    options?: LiteratureComparisonOptions
   ) => Promise<boolean>
   /** 附件被删除后收掉它已打开的文档标签，避免界面继续显示已不存在的全文。 */
   closeLiteratureAttachment: (id: string, attachmentId: string) => void
@@ -2100,6 +2085,17 @@ export function StoreProvider({
     if (state.homeSelectedProjectId) rememberedProjectId.current = state.homeSelectedProjectId
   }, [state.homeSelectedProjectId])
   stateRef.current = state
+  const attachmentProject = resolveDocumentWorkspaceProject(
+    state.homeSelectedProjectId,
+    assistantProject(state).projectId
+  )
+  const attachmentScope = useRef({ projectId: attachmentProject, revision: 0 })
+  if (attachmentScope.current.projectId !== attachmentProject) {
+    attachmentScope.current = {
+      projectId: attachmentProject,
+      revision: attachmentScope.current.revision + 1,
+    }
+  }
   const navigationRequest = useRef(0)
   const navigationRestoreStarted = useRef(false)
   const navigationRecoveryEpoch = useRef(0)
@@ -3261,6 +3257,52 @@ export function StoreProvider({
       })
     },
     [resourceReadSignal]
+  )
+
+  const literatureTextRef = useRef(literatureText)
+  literatureTextRef.current = literatureText
+  const literatureAttachments = useMemo(
+    () =>
+      createLiteratureAttachmentActions({
+        scope: () => attachmentScope.current,
+        readDetail: getLiterature,
+        workspace: (projectId) => documentWorkspaces.forProject(projectId),
+        dismissMenu: () => actRef.current.patchLiterature({ rowMenu: null }),
+        notice: (failure) => {
+          const text = {
+            metadata_unavailable: '全文 PDF 当前不可用：metadata_unavailable',
+            attachment_unavailable: '附件当前不可用：attachment_unavailable',
+            open_failed: literatureTextRef.current('attachment.openFailed'),
+          }
+          actRef.current.noticeLiterature('error', text[failure])
+        },
+        navigate: (projectId, tabId, authorized, current) => {
+          if (!current()) return
+          const workspace = documentWorkspaces.forProject(projectId)
+          workspace.setTabNavigationView(
+            tabId,
+            stateRef.current.mainView === 'literature' && !authorized ? 'literature' : 'resource'
+          )
+          setState((state) => {
+            const scopedProject = resolveDocumentWorkspaceProject(
+              state.homeSelectedProjectId,
+              assistantProject(state).projectId
+            )
+            if (!current() || scopedProject !== projectId) return state
+            return {
+              ...state,
+              activeTab: tabId,
+              ...(authorized
+                ? {
+                    mainView: 'resource',
+                    workbenchLayout: { ...state.workbenchLayout, open: true, taskTab: false },
+                  }
+                : {}),
+            }
+          })
+        },
+      }),
+    [setState]
   )
 
   const act = useMemo<Actions>(
@@ -7241,185 +7283,7 @@ export function StoreProvider({
         }
         await actRef.current.reloadLiterature()
       },
-      openLiteratureAttachment: async (id, attachmentId, page, options) => {
-        // stateRef 在 React 批处理下滞后于 setState；链式调用时用调用方
-        // 显式传入的作用域，避免守卫拿旧值误判「项目已切换」而静默返回。
-        const current = stateRef.current
-        const project = resolveDocumentWorkspaceProject(
-          current.homeSelectedProjectId,
-          assistantProject(current).projectId,
-          options?.projectId
-        )
-        actRef.current.patchLiterature({ rowMenu: null })
-        let detail: LiteratureDetail
-        try {
-          detail = await getLiterature(id, options?.authorizedProject ?? undefined)
-        } catch {
-          actRef.current.noticeLiterature('error', '全文 PDF 当前不可用：metadata_unavailable')
-          return false
-        }
-        if (options?.stillCurrent && !options.stillCurrent()) return false
-        const attachment = attachmentId
-          ? detail.attachments.find((candidate) => candidate.id === attachmentId)
-          : detail.primary_attachment
-        const latest = stateRef.current
-        if (
-          resolveDocumentWorkspaceProject(
-            latest.homeSelectedProjectId,
-            assistantProject(latest).projectId
-          ) !== project
-        )
-          return false
-        if (!attachment) {
-          actRef.current.noticeLiterature('error', '附件当前不可用：attachment_unavailable')
-          return false
-        }
-        if (options?.authorizedProject && attachment.media_type !== 'application/pdf') return false
-        const attachmentTitle = resourceNameParts(attachment.name, 'file').basename
-        // 附件统一由 Workbench 打开；文献域只附带稳定的条目/附件身份。
-        // PDF 选区组件会使用该身份，图片和不支持格式则由各自 viewer 处理。
-        const workspace = documentWorkspaces.forProject(project)
-        try {
-          const tabId = await workspace.open(
-            {
-              kind: 'literature',
-              literatureId: id,
-              attachmentId: attachment.id,
-              recordTarget: attachment.record_target,
-              path: attachment.name,
-              mediaType: attachment.media_type,
-            },
-            'edit',
-            attachmentTitle,
-            undefined,
-            undefined,
-            {},
-            options?.stillCurrent
-          )
-          const latest = stateRef.current
-          if (
-            resolveDocumentWorkspaceProject(
-              latest.homeSelectedProjectId,
-              assistantProject(latest).projectId
-            ) !== project
-          )
-            return false
-          if (options?.stillCurrent && !options.stillCurrent(tabId)) return false
-          workspace.setTabNavigationView(
-            tabId,
-            latest.mainView === 'literature' && !options?.authorizedProject
-              ? 'literature'
-              : 'resource'
-          )
-          setState((current) => ({
-            ...current,
-            activeTab: tabId,
-            ...(options?.authorizedProject
-              ? {
-                  mainView: 'resource',
-                  workbenchLayout: { ...current.workbenchLayout, open: true, taskTab: false },
-                }
-              : {}),
-          }))
-          if (!options?.selection) workspace.clearSelectionReveal(tabId)
-          const snapshot = workspace.getSnapshot()
-          const tab = snapshot.tabs[tabId]
-          const sourceRevision = snapshot.sessions[tab.sessionId]?.revision || ''
-          if (
-            options?.citation &&
-            sourceRevision.replace(/^sha256:/, '') !==
-              options.citation.revision.replace(/^sha256:/, '')
-          )
-            throw new Error('source_revision_changed')
-          const previousCitation = tab?.viewState?.[CITATION_VIEW_STATE_KEY] as
-            CitationFocus | undefined
-          if (options?.annotation && sourceRevision !== options.annotation.revision)
-            throw new Error('source_revision_changed')
-          const previousAnnotation = tab?.viewState?.[ANNOTATION_VIEW_STATE_KEY] as
-            AnnotationFocus | undefined
-          workspace.setTabViewState(tabId, {
-            ...tab?.viewState,
-            ...(options?.openReading ? { openReading: true } : {}),
-            ...(page ? { page } : {}),
-            ...(options?.annotation
-              ? {
-                  [ANNOTATION_VIEW_STATE_KEY]: {
-                    ...options.annotation,
-                    sequence: (previousAnnotation?.sequence ?? 0) + 1,
-                  },
-                }
-              : {}),
-            ...(options?.citation
-              ? {
-                  [CITATION_VIEW_STATE_KEY]: {
-                    ...options.citation,
-                    revision: sourceRevision,
-                    sequence: (previousCitation?.sequence ?? 0) + 1,
-                  },
-                }
-              : {}),
-            [LITERATURE_EXCERPT_VIEW_STATE_KEY]: {
-              kind: LITERATURE_EXCERPT_SOURCE_KIND,
-              literatureId: id,
-              title: detail.title,
-            },
-          })
-          if (options?.selection) workspace.revealSelection(tabId, options.selection)
-          options?.onOpenedTab?.(tabId)
-          return true
-        } catch (error) {
-          if (options?.stillCurrent && !options.stillCurrent()) return false
-          actRef.current.noticeLiterature('error', literatureText('attachment.openFailed'))
-          console.error('[literature] attachment open failed', {
-            attachmentId: attachment.id,
-            error,
-            literatureId: id,
-            projectId: project,
-          })
-          return false
-        }
-      },
-      openLiteratureComparison: async (id, original, revised, options) => {
-        const current = stateRef.current
-        const project = resolveDocumentWorkspaceProject(
-          current.homeSelectedProjectId,
-          assistantProject(current).projectId
-        )
-        const open = async (attachmentId: string): Promise<string | undefined> => {
-          let openedTab: string | undefined
-          const opened = await actRef.current.openLiteratureAttachment(
-            id,
-            attachmentId,
-            undefined,
-            {
-              projectId: project,
-              onOpenedTab: (tabId) => {
-                openedTab = tabId
-              },
-            }
-          )
-          return opened ? openedTab : undefined
-        }
-        const left = await open(original)
-        if (!left) return false
-        const right = await open(revised)
-        const workspace = documentWorkspaces.forProject(project)
-        if (!right || !(await workspace.showSideBySide(left, right))) return false
-        if (options) {
-          options.onOpenedTabs(left, right)
-          const viewState = workspace.getSnapshot().tabs[right]?.viewState
-          const request = viewState?.[DOCUMENT_PANEL_REQUEST_KEY] as
-            DocumentPanelRequest | undefined
-          workspace.setTabViewState(right, {
-            ...viewState,
-            [DOCUMENT_PANEL_REQUEST_KEY]: {
-              id: options.documentPanel,
-              sequence: (request?.sequence ?? 0) + 1,
-            },
-          })
-        }
-        return true
-      },
+      ...literatureAttachments,
       closeLiteratureAttachment: (id, attachmentId) => {
         // 标签可能开在别的项目工作区里(文献是全库维度), 交给注册表全量收口。
         documentWorkspaces.closeLiteratureAttachment(id, attachmentId)
@@ -7823,7 +7687,7 @@ export function StoreProvider({
       beginNavigation,
       cancelStartupTask,
       scopeRecoveryPredicate,
-      literatureText,
+      literatureAttachments,
       persistAssistantContext,
       prepareModel,
       rememberEffort,
