@@ -6,7 +6,6 @@ import json
 import logging
 import shutil
 from collections.abc import Awaitable
-from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -28,6 +27,8 @@ from service.capabilities.domain import SKILL_MANIFEST_NAME
 from service.capabilities.service.candidates import Candidates
 from service.capabilities.service.components import ComponentConflict
 from service.capabilities.service.delivery import (
+    INSTALLATION_CLOSED,
+    REVISION_CHANGED,
     InstallationStatus,
     installation_result,
     read_delivery,
@@ -71,7 +72,7 @@ from service.capabilities.service.skills import (
     skill_state_record,
 )
 from service.capabilities.service.ui import UI_INITIALIZATION_FAILED, read_ui
-from service.chat.persistence.catalog import SessionPrincipal
+from service.chat.persistence.catalog import HilStatus, SessionHilRecord, SessionPrincipal
 from service.identity.utils import request_owner_id, request_user_id, require_host_process
 from service.paths import SERVICE_BUNDLED_UI, SERVICE_SKILLS_DIR
 from service.platform.activity import Activities, ActivityDomain
@@ -276,6 +277,56 @@ def register_capability_routes(
             return {"valid": False, "authorized": False, "error": "component_submission_invalid"}
         return {"valid": True, "authorized": False}
 
+    def delivery_state(interaction: SessionHilRecord) -> tuple[dict, str | None]:
+        report = interaction.payload["questions"][0]["plugin_installation"]
+        previous = interaction.payload.get("installation_state", {})
+        name = report["descriptor"]["id"]
+        root = SERVICE_SKILLS_DIR / name
+        snapshot = None
+        if root.exists() or root.is_symlink():
+            snapshot = installed_snapshot(
+                root, host_version=candidates.host_version, capabilities=PLUGIN_CAPABILITIES
+            )
+        state = installation_result(
+            report,
+            previous,
+            snapshot,
+            name not in load_skill_state().disabled_skills,
+            allow_upgrade=(
+                interaction.status is HilStatus.PENDING
+                and previous.get("status")
+                not in {InstallationStatus.SKIPPED, InstallationStatus.INSTALLED}
+            ),
+        )
+        if previous.get("status") == InstallationStatus.SKIPPED and state["status"] in {
+            InstallationStatus.UPGRADE_AVAILABLE,
+            InstallationStatus.BLOCKED,
+        }:
+            return {
+                **state,
+                "status": InstallationStatus.SKIPPED,
+                "error": INSTALLATION_CLOSED,
+            }, snapshot["fingerprint"]
+        # The documented "not now" path can retry a first installation after cancellation.
+        # Terminal requests cannot replace an existing installation or reinstall a past receipt.
+        if snapshot is None and (
+            previous.get("receipt")
+            or (
+                previous.get("status") == InstallationStatus.SKIPPED
+                and previous.get("installed_version")
+            )
+            or (
+                interaction.status is not HilStatus.PENDING
+                and (
+                    interaction.status is not HilStatus.RESOLVED
+                    or interaction.decision != {"cancelled": True}
+                    or report.get("update")
+                )
+            )
+        ):
+            state = {"status": InstallationStatus.BLOCKED, "error": INSTALLATION_CLOSED}
+        return state, snapshot["fingerprint"] if snapshot is not None else None
+
     @router.post(
         "/api/capabilities/skills/plugins/delivery", dependencies=[Depends(require_host_process)]
     )
@@ -295,30 +346,39 @@ def register_capability_routes(
             raise HTTPException(422, "plugin_delivery_operation_invalid")
         root = SERVICE_SKILLS_DIR / report["descriptor"]["id"]
         async with component_change():
-            previous = records.hil(request_id).payload.get("installation_state", {})
+            interaction = records.hil(request_id)
+            previous = interaction.payload.get("installation_state", {})
+            fingerprint = None
             try:
-                snapshot = (
-                    installed_snapshot(
-                        root, host_version=candidates.host_version, capabilities=PLUGIN_CAPABILITIES
-                    )
-                    if root.exists()
-                    else None
-                )
-                state = installation_result(
-                    report,
-                    previous,
-                    snapshot,
-                    report["descriptor"]["id"] not in load_skill_state().disabled_skills,
-                )
+                state, fingerprint = delivery_state(interaction)
             except (ValueError, OSError, KeyError) as exc:
                 state = {"status": InstallationStatus.UNKNOWN, "error": str(exc)}
             if operation == "skip" and state["status"] not in {
                 InstallationStatus.INSTALLED,
                 InstallationStatus.UNKNOWN,
             }:
-                state = {"status": InstallationStatus.SKIPPED}
-            records.installation_state(request_id, state)
-            if operation == "check" and state["status"] == InstallationStatus.UNKNOWN:
+                state = {
+                    key: state[key]
+                    for key in ("installed_version", "target_version")
+                    if key in state
+                }
+                state["status"] = InstallationStatus.SKIPPED
+            if (
+                state != previous
+                and not previous.get("receipt")
+                and previous.get("status") != InstallationStatus.SKIPPED
+                and (interaction.status is HilStatus.PENDING or not fingerprint)
+            ):
+                records.installation_state(request_id, state)
+            if operation == "check" and (
+                state["status"]
+                in {
+                    InstallationStatus.UNKNOWN,
+                    InstallationStatus.BLOCKED,
+                    InstallationStatus.INSTALLED,
+                }
+                or (fingerprint and state["status"] == InstallationStatus.SKIPPED)
+            ):
                 return state
             if operation in {"check", "directory"}:
                 if operation == "directory" and state["status"] == InstallationStatus.INSTALLED:
@@ -335,14 +395,19 @@ def register_capability_routes(
                             "directory": str((workspace / path).parent),
                             "location": "generated",
                         }
-                    fresh = catalog.installation_report(workspace, path, report["sha256"])
+                    fresh = catalog.installation_report(
+                        workspace,
+                        path,
+                        report["sha256"],
+                        request_id=request_id,
+                        installed_fingerprint=fingerprint,
+                    )
                     if not fresh["valid"]:
                         return {**state, "report": fresh}
                     candidate = candidates.get(fresh["candidate"], fresh["sha256"])
                     preview = preview_skill_upload(candidate.payload, path)
-                    candidates.entries[fresh["candidate"]] = replace(
-                        candidate, delivery_request=request_id
-                    )
+                    if state["status"] == InstallationStatus.UPGRADE_AVAILABLE:
+                        fresh["installed_version"] = state["installed_version"]
                     return {**state, "report": fresh, "preview": preview}
                 except (ValueError, OSError) as exc:
                     raise HTTPException(409, str(exc)) from exc
@@ -390,18 +455,34 @@ def register_capability_routes(
         if body.get("confirmed") is not True:
             raise HTTPException(422, "plugin_confirmation_required")
         delivery_request = None
+
+        def record_failure(error: ValueError) -> None:
+            if delivery_request:
+                records = app.state.session_catalog
+                state = records.hil(delivery_request).payload.get("installation_state", {})
+                if not state.get("receipt") and not (
+                    state.get("status") == InstallationStatus.SKIPPED
+                    and state.get("installed_version")
+                ):
+                    records.installation_state(
+                        delivery_request, {"status": InstallationStatus.FAILED, "error": str(error)}
+                    )
+
         try:
             grants = body.get("grants")
             if not isinstance(grants, list) or any(not isinstance(item, str) for item in grants):
                 raise ValueError("plugin_consent_invalid")
             token, digest = str(body.get("candidate", "")), str(body.get("sha256", ""))
             candidate = candidates.get(token, digest)
-            delivery_request = candidate.delivery_request
             if sorted(grants) != sorted(candidate.report["descriptor"]["capabilities"]):
                 raise ValueError("plugin_consent_mismatch")
             enabled, update = body.get("enable", True), body.get("update", False)
             if not isinstance(enabled, bool) or not isinstance(update, bool):
                 raise ValueError("plugin_install_options_invalid")
+            if candidate.source is not None and update != (
+                candidate.installed_fingerprint is not None
+            ):
+                raise ValueError("plugin_consent_mismatch")
             if candidate.result is not None:
                 if candidate.result["enabled"] != enabled:
                     raise ValueError("plugin_consent_mismatch")
@@ -416,23 +497,13 @@ def register_capability_routes(
                     if candidate.result["enabled"] != enabled:
                         raise ValueError("plugin_consent_mismatch")
                     return candidate.result
+                discovered = await inventory(request, force_reload=True)
+                delivery_request = candidate.delivery_request
                 candidates.validate_dependencies(candidate)
                 if delivery_request:
-                    root = SERVICE_SKILLS_DIR / package.name
-                    if root.exists():
-                        snapshot = installed_snapshot(
-                            root,
-                            host_version=candidates.host_version,
-                            capabilities=PLUGIN_CAPABILITIES,
-                        )
-                        reconciled = installation_result(
-                            candidate.report,
-                            {},
-                            snapshot,
-                            package.name not in load_skill_state().disabled_skills,
-                        )
-                        if reconciled["status"] != InstallationStatus.INSTALLED:
-                            raise ValueError("plugin_revision_changed")
+                    records = app.state.session_catalog
+                    reconciled, fingerprint = delivery_state(records.hil(delivery_request))
+                    if reconciled["status"] == InstallationStatus.INSTALLED:
                         result = {
                             "installed": {"name": package.name},
                             "enabled": reconciled["receipt"]["enabled"],
@@ -441,10 +512,18 @@ def register_capability_routes(
                         candidates.complete(token, digest, result)
                         app.state.session_catalog.installation_state(delivery_request, reconciled)
                         return result
-                    app.state.session_catalog.installation_state(
+                    if fingerprint != candidate.installed_fingerprint:
+                        raise HTTPException(409, REVISION_CHANGED)
+                    if (
+                        fingerprint and reconciled["status"] != InstallationStatus.UPGRADE_AVAILABLE
+                    ) or (
+                        reconciled["status"]
+                        in {InstallationStatus.BLOCKED, InstallationStatus.UNKNOWN}
+                    ):
+                        raise HTTPException(409, reconciled.get("error", INSTALLATION_CLOSED))
+                    records.installation_state(
                         delivery_request, {"status": InstallationStatus.INSTALLING}
                     )
-                discovered = await inventory(request, force_reload=True)
                 previous = load_skill_state()
                 if components is None:
                     raise HTTPException(503, "component_registry_unavailable")
@@ -522,16 +601,10 @@ def register_capability_routes(
                     )
                 return result
         except ComponentConflict as exc:
-            if delivery_request:
-                app.state.session_catalog.installation_state(
-                    delivery_request, {"status": InstallationStatus.FAILED, "error": str(exc)}
-                )
+            record_failure(exc)
             raise HTTPException(409, exc.detail) from exc
         except ValueError as exc:
-            if delivery_request:
-                app.state.session_catalog.installation_state(
-                    delivery_request, {"status": InstallationStatus.FAILED, "error": str(exc)}
-                )
+            record_failure(exc)
             raise HTTPException(422, str(exc)) from exc
 
     @router.post(
