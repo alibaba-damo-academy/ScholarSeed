@@ -5421,6 +5421,30 @@ class SessionCatalogStore:
             )
         return self.hil(request_id)
 
+    def has_later_hil(
+        self, record: SessionHilRecord, matches: Callable[[dict[str, Any]], bool]
+    ) -> bool:
+        """Check later publications of this interaction method, including settled history."""
+        with (
+            closing(self._connect()) as connection,
+            journal.Journal(connection, self._database) as bodies,
+        ):
+            connection.execute("BEGIN")
+            rows = connection.execute(
+                f"""
+                SELECT payload, payload_ref FROM {SESSION_HIL_TABLE}
+                WHERE session_id = ? AND method = ? AND rowid > (
+                    SELECT rowid FROM {SESSION_HIL_TABLE} WHERE product_request_id = ?
+                ) ORDER BY rowid
+                """,
+                (record.session_id, record.method, record.product_request_id),
+            )
+            for row in rows:
+                (later,) = _materialize_rows(connection, [row], bodies=bodies)
+                if matches(json.loads(later["payload"])):
+                    return True
+        return False
+
     def installation_state(self, request_id: str, state: dict[str, Any]) -> None:
         with closing(self._connect()) as connection, connection:
             row = connection.execute(
