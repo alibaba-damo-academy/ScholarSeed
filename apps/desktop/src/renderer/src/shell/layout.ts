@@ -35,3 +35,11 @@ export const TAB_BAR_HEIGHT = 40
  * CSS，因此在父元素上写 `color` 不会生效。
  */
 export const ON_DARK_ICON_COLOR = '#ffffff'
+
+export function shouldCollapseModulePanel(
+  wasRequested: boolean,
+  requested: boolean,
+  modulePanelOpen: boolean
+): boolean {
+  return requested && !wasRequested && modulePanelOpen
+}

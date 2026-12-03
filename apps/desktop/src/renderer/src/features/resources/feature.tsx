@@ -85,6 +85,7 @@ export function resourcesFeature(): FeatureModule {
         key: 'resource-tree',
         title: (i18n) => i18n.getFixedT(null, 'resources')('panel.title'),
         slot: 'module',
+        route: 'resource',
         render: () => <ResourcePanel />,
       },
     ],

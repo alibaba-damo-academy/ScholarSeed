@@ -1,7 +1,6 @@
 import React from 'react'
 
-import { useApp } from '../store'
-import { modulePanelForView } from './panels'
+import type { PanelContribution } from '../contracts/features'
 
 /**
  * 第二栏宿主：渲染当前视图对应的模块面板。
@@ -11,10 +10,6 @@ import { modulePanelForView } from './panels'
  * 新增视图靠 Feature 增加贡献项完成，不必再改本文件。
  */
 
-export function ModulePanel(): React.JSX.Element | null {
-  const { state } = useApp()
-  const panel = modulePanelForView(state.mainView)
-  if (!panel) return null
-
+export function ModulePanel({ panel }: { panel: PanelContribution }): React.JSX.Element {
   return <div className="vds-module-panel">{panel.render()}</div>
 }

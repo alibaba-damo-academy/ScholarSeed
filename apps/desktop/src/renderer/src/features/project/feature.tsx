@@ -35,6 +35,7 @@ export function projectFeature(): FeatureModule {
         key: 'project-manage',
         title: (i18n) => i18n.getFixedT(null, 'project')('title'),
         slot: 'module',
+        route: 'projects',
         render: () => <ProjectPanel />,
       },
     ],

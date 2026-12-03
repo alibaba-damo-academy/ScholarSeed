@@ -101,6 +101,7 @@ export type RouteKey =
  * 决定了，活动栏无法保证视觉一致。给名字让 Shell 掌握呈现。
  */
 export interface ActivityItem {
+  shell?: RouteShellLayout
   key: RouteKey
   /** 在渲染时解析名称，语言切换不重建贡献注册表。 */
   label: (i18n: i18n, context: { hasProject: boolean }) => string
@@ -154,6 +155,12 @@ export interface ViewerPlugin {
   }) => ReactNode
 }
 
+export interface RouteShellLayout {
+  header?: 'overview' | 'window-controls'
+  title?: (localization: i18n) => string
+  assistantAvailable?: (activeTabKind: string | undefined) => boolean
+}
+
 export type ViewerQuery = (kind: string) => ViewerPlugin | undefined
 
 export interface DocumentContributions {
@@ -164,6 +171,7 @@ export interface DocumentContributions {
 /** 侧栏/底部面板贡献。 */
 export interface PanelContribution {
   key: string
+  route?: RouteKey
   title: (i18n: i18n) => string
   /** 挂载位置。module = 二级侧栏，dock = 右侧停靠区。 */
   slot:
@@ -427,6 +435,7 @@ export interface InteractionPolicyContribution {
 
 export interface GlobalSurfaceContribution {
   id: string
+  scope?: 'workbench'
   render: () => ReactNode
 }
 

@@ -347,28 +347,10 @@ function sessionDraftHarness() {
 
 test('discovery starts collapsed but an explicit paper discussion reveals its seeded draft', () => {
   const harness = sessionDraftHarness()
-  const shellSource = readFileSync(new URL('./shell/WorkbenchShell.tsx', import.meta.url), 'utf8')
-  const panelVisibility = (): boolean =>
-    runInNewContext(
-      `${block(shellSource, 'const discoverySearch =', 'const modulePanelWidthValue =')}
-       assistantOpen`,
-      {
-        state: { ...harness.state, activeTab: 'discovery', tabs: [] },
-      }
-    )
 
   harness.navigate(() => harness.result.openWorkbenchView('discovery'))
   assert.equal(harness.state.mainView, 'discovery')
   assert.equal(harness.state.aiPanel.open, false)
-  assert.equal(panelVisibility(), false)
-  assert.equal(
-    runInNewContext(
-      `${block(shellSource, 'const discoverySearch =', 'const modulePanelWidthValue =')} !discoverySearch`,
-      { state: { ...harness.state, activeTab: 'discovery', tabs: [] } }
-    ),
-    true,
-    'the collapsed discovery overview keeps the AI entry available'
-  )
 
   const composerText = 'Discuss this paper: Does Reasoning Improve Psychological Depth?'
   harness.navigate(() => harness.result.startPanelDraft({ composerText }))
@@ -376,7 +358,7 @@ test('discovery starts collapsed but an explicit paper discussion reveals its se
   assert.equal(harness.state.activeSession, null)
   assert.equal(harness.composerDraft.getSnapshot(), composerText)
   assert.equal(harness.state.composerSubmitRequested, false)
-  assert.equal(panelVisibility(), true)
+  assert.equal(harness.state.aiPanel.open, true)
 })
 
 test('a project-scoped prefill survives restoring a stale scope draft', () => {
@@ -2326,7 +2308,7 @@ test('initial state starts with an empty composer, the overview tab and closed o
   assert.match(initialBlock, /projectForm: null/)
   // 模块面板是唯一默认展开的常驻面板；PDF 侧栏默认收起。
   assert.match(initialBlock, /modulePanelOpen: true/)
-  assert.match(initialBlock, /pdfSidePanelOpen: false/)
+  assert.match(initialBlock, /modulePanelCollapseRequested: false/)
 })
 
 test('permission, collaboration and usage defaults initialize consistently', () => {

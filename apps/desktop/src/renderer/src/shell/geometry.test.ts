@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { shouldCollapseModulePanel } from './layout.ts'
+
+test('sidebar collapse applies on entry and respects a manual reopen until the next request', () => {
+  assert.equal(shouldCollapseModulePanel(false, true, true), true)
+  assert.equal(shouldCollapseModulePanel(true, true, true), false)
+  assert.equal(shouldCollapseModulePanel(true, false, true), false)
+  assert.equal(shouldCollapseModulePanel(false, true, false), false)
+})
 
 import {
   MODULE_PANEL_DEFAULT_WIDTH,

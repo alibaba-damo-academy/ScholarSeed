@@ -6,8 +6,21 @@ import { catalogue, useCatalogue } from './catalog'
 import { literatureJoinTasks, runLiteratureJoinTask } from './admission'
 import { searchResultPapers } from './result'
 
-import { createLiteratureSearch, fetchArxivFulltext, getLiterature, getLiteratureProjects, linkLiteraturesToProject, listLiteratureSearches } from './api'
-import { discoveryWorkbenchTools, fulltextWorkbenchTools, literatureListWorkbenchTools, literatureWorkbenchTools, projectLiteratureWorkbenchTools } from './tools'
+import {
+  createLiteratureSearch,
+  fetchArxivFulltext,
+  getLiterature,
+  getLiteratureProjects,
+  linkLiteraturesToProject,
+  listLiteratureSearches,
+} from './api'
+import {
+  discoveryWorkbenchTools,
+  fulltextWorkbenchTools,
+  literatureListWorkbenchTools,
+  literatureWorkbenchTools,
+  projectLiteratureWorkbenchTools,
+} from './tools'
 import type { FeatureModule } from '../../contracts/features'
 import { LiteratureList } from './LiteratureList'
 import { Discovery } from './Discovery'
@@ -52,7 +65,9 @@ function LiteratureScope({ children }: { children: React.ReactNode }): React.JSX
 
 async function readDiscoveryResults(searchId: string) {
   const tasks = await listLiteratureSearches()
-  const search = tasks.find(task => task.id === searchId && task.origin === 'discovery' && task.status === 'completed')
+  const search = tasks.find(
+    (task) => task.id === searchId && task.origin === 'discovery' && task.status === 'completed'
+  )
   return search ? searchResultPapers(search.result?.papers ?? []) : undefined
 }
 
@@ -66,18 +81,26 @@ export function literatureFeature(): FeatureModule {
         submitSearch: createLiteratureSearch,
         readResults: readDiscoveryResults,
         async saveResult(searchId, paperId, projectId, stillCurrent) {
-          const [papers, projects] = await Promise.all([readDiscoveryResults(searchId), getLiteratureProjects()])
-          const paper = papers?.find(item => item.paper_id === paperId)
-          const project = projects.projects.find(item => item.id === projectId)
+          const [papers, projects] = await Promise.all([
+            readDiscoveryResults(searchId),
+            getLiteratureProjects(),
+          ])
+          const paper = papers?.find((item) => item.paper_id === paperId)
+          const project = projects.projects.find((item) => item.id === projectId)
           if (!paper || !project || !stillCurrent()) return
-          const outcome = await runLiteratureJoinTask([paper], 'metadata', {
-            projectId,
-            path: [project.name],
-          }, project.name)
+          const outcome = await runLiteratureJoinTask(
+            [paper],
+            'metadata',
+            {
+              projectId,
+              path: [project.name],
+            },
+            project.name
+          )
           const [id] = outcome.ids
           if (!id) return
           const saved = await getLiterature(id, projectId)
-          if (saved.id !== id || !saved.projects.some(item => item.id === projectId)) return
+          if (saved.id !== id || !saved.projects.some((item) => item.id === projectId)) return
           catalogue.reload()
           return id
         },
@@ -90,12 +113,20 @@ export function literatureFeature(): FeatureModule {
     activityItems: [
       {
         key: 'discovery',
+        shell: {
+          header: 'window-controls',
+          assistantAvailable: (kind) => kind !== 'literature_search',
+        },
         label: (i18n) => i18n.getFixedT(null, 'literature')('discovery.title'),
         icon: 'search',
         order: 20,
       },
       {
         key: 'literature',
+        shell: {
+          header: 'overview',
+          title: (i18n) => i18n.getFixedT(null, 'layout')('literature'),
+        },
         label: (i18n) => i18n.getFixedT(null, 'layout')('literature'),
         icon: 'books',
         order: 30,
@@ -104,6 +135,7 @@ export function literatureFeature(): FeatureModule {
     panels: [
       {
         key: 'literature-filters',
+        route: 'literature',
         title: (i18n) => i18n.getFixedT(null, 'literature')('navigation.overview'),
         slot: 'module',
         render: () => (

@@ -34,6 +34,7 @@ import { skillsFeature } from '../features/skills/feature'
 import { schedulesFeature } from '../features/schedules/feature'
 import { resourcesFeature } from '../features/resources/feature'
 import { workbenchFeature } from '../features/workbench/feature'
+import { searchFeature } from '../features/search/feature'
 
 /**
  * 装配顺序即优先级：靠前的 Feature 先注册，冲突时保留它的贡献。
@@ -51,6 +52,7 @@ const MODULES: readonly FeatureModule[] = [
   resourcesFeature(),
   literatureFeature(),
   workbenchFeature(),
+  searchFeature(),
   assistantFeature(),
   canvasFeature(),
   { id: 'memory', workbenchTools: memoryWorkbenchTools },
