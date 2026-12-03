@@ -966,7 +966,7 @@ function AppMain({
     let cancelled = false
     void getGlobalPermissionMode().then((preference) => {
       if (!cancelled && preference) {
-        set({ globalPermissionMode: preference.mode })
+        set({ globalPermissionMode: preference.mode, globalPermissionModes: preference.modes })
       }
     })
     return () => {

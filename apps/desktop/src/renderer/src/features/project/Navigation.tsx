@@ -13,6 +13,7 @@ import {
 
 import {
   listAllSessions,
+  SessionCatalogRequestError,
   sessionCatalogPages,
   detachSession,
   reorderSession,
@@ -50,7 +51,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { ProjectMenu } from '../../shell/ProjectMenu'
-import { selectedProject, useApp } from '../../store'
+import { selectedProject, useApp, type AppState } from '../../store'
 import { findSessionNode, projectSessionNodes, serveSessionNode } from '../../tree'
 import { Tasks } from './Tasks'
 import { projectLibraryNavigation, tabMatchesProject } from '../workbench/tabs'
@@ -69,6 +70,7 @@ import type { SessionGroup, SessionGroupSource } from '../../contracts/features'
 import { groupSessions, unrepresentedGroups } from './grouping'
 
 const PROJECT_PAGE_SIZE = 60
+const EMPTY_TASKS: ServeSession[] = []
 const PANEL_PERCENTAGE_TOTAL = 100
 const ARCHIVE_MAX_PERCENTAGE = 50
 const SESSION_CHANGE_MESSAGES = {
@@ -86,6 +88,16 @@ const SESSION_CHANGE_MESSAGES = {
 } as const
 type SessionChangeMessages = (typeof SESSION_CHANGE_MESSAGES)[keyof typeof SESSION_CHANGE_MESSAGES]
 
+function currentTaskCatalog(state: AppState): AppState['projectTaskCatalog'] {
+  const project = selectedProject(state)
+  const catalog = state.projectTaskCatalog
+  return catalog?.projectId === project?.id &&
+    catalog?.projectPath === project?.path &&
+    catalog?.serviceInstanceId === state.serviceInstanceId
+    ? (catalog ?? null)
+    : null
+}
+
 export function ProjectNavigation({
   actions,
   sessionGroups,
@@ -93,7 +105,7 @@ export function ProjectNavigation({
   actions?: React.ReactNode
   sessionGroups?: SessionGroupSource[]
 }): React.JSX.Element {
-  const { state, set, act } = useApp()
+  const { state, getSnapshot, set, act } = useApp()
   const { t } = useTranslation('layout')
   const { t: shellText } = useTranslation('shell')
   const { toast } = useToast()
@@ -102,6 +114,7 @@ export function ProjectNavigation({
   const project = selectedProject(state)
   const projectPath = project?.path
   const projectId = project?.id
+  const serviceInstanceId = state.serviceInstanceId
   const [projectMenuOpen, setProjectMenuOpen] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [archiveSizes, setArchiveSizes] = useState<number[] | null>(null)
@@ -147,7 +160,7 @@ export function ProjectNavigation({
   const [restoring, setRestoring] = useState<string | null>(null)
   const selectedArchive = useRef(state.archivedSession?.session_id)
   selectedArchive.current = state.archivedSession?.session_id
-  const [rows, setRows] = useState<ServeSession[]>([])
+  const rows = currentTaskCatalog(state)?.rows ?? EMPTY_TASKS
   const viewportRef = useRef<HTMLDivElement>(null)
   const moreButton = useRef<HTMLButtonElement>(null)
   const loadMore = useRef<(() => void) | null>(null)
@@ -197,13 +210,12 @@ export function ProjectNavigation({
     setChangeFeedback(null)
     setArchiveOpen(false)
     setArchiveSizes(null)
-    loadedPages.current = 1
-    setRows([])
+    loadedPages.current = currentTaskCatalog(getSnapshot())?.pages ?? 1
     setGroups([])
     return () => {
       projectEpoch.current += 1
     }
-  }, [project?.path])
+  }, [projectId, projectPath, serviceInstanceId, getSnapshot])
   useEffect(() => {
     let alive = true
     const epoch = ++catalogEpoch.current
@@ -235,11 +247,24 @@ export function ProjectNavigation({
           [...taskActions.current].find(([, button]) => button === document.activeElement)?.[0] ??
           null
         loadedPages.current = pageNumber
-        setRows([...page.value.rows.values()])
+        set({
+          projectTaskCatalog: {
+            projectId,
+            projectPath,
+            serviceInstanceId,
+            rows: [...page.value.rows.values()],
+            pages: pageNumber,
+          },
+        })
         setGroups(loadedGroups.flat())
         setHasMore(page.value.hasMore)
-      } catch {
-        if (active()) setFailed(true)
+      } catch (error) {
+        if (active()) {
+          if (error instanceof SessionCatalogRequestError && !error.failure.retryable) {
+            set((current) => (currentTaskCatalog(current) ? { projectTaskCatalog: null } : {}))
+          }
+          setFailed(true)
+        }
       } finally {
         busy = false
         if (active()) {
@@ -261,10 +286,12 @@ export function ProjectNavigation({
   }, [
     projectPath,
     projectId,
+    serviceInstanceId,
     state.activeSession,
     state.sessionCatalogRevision,
     revision,
     sessionGroups,
+    set,
   ])
   useEffect(() => {
     const button = moreButton.current
@@ -298,11 +325,18 @@ export function ProjectNavigation({
     }
     if (taskActions.current.get(row.session_id) === document.activeElement)
       restoreTaskFocus.current = row.session_id
-    setRows((current) =>
-      current.map((item) =>
-        item.session_id === row.session_id ? { ...item, pinned: result.pinned } : item
-      )
-    )
+    set((current) => {
+      const catalog = currentTaskCatalog(current)
+      if (!catalog) return {}
+      return {
+        projectTaskCatalog: {
+          ...catalog,
+          rows: catalog.rows.map((item) =>
+            item.session_id === row.session_id ? { ...item, pinned: result.pinned } : item
+          ),
+        },
+      }
+    })
     catalogEpoch.current += 1
     setRevision((value) => value + 1)
   }

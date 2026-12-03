@@ -12,14 +12,22 @@ from scholarseed_runtime.contract.permission import RuntimePermissionMode
 from service.chat.constants import PRODUCT_DECISION_SOURCE, PRODUCT_INTERACTION_HOST_RESPONSE
 from service.chat.persistence.catalog import SessionStateConflictError
 from service.chat.runtime.live import LiveSession
+from service.chat.service.attachments import (
+    ATTACHMENT_CHANGED,
+    ATTACHMENT_NOT_FOUND,
+    AttachmentService,
+    TurnFile,
+)
 from service.content.domain.model import ContentError
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import (
     RESOURCE_READ_ENCODING_TEXT,
+    ResourceAttachmentRead,
     ResourceExternalRead,
     ResourceExternalReadResult,
 )
 from service.platform.content import ContentPort
+from service.platform.files import guess_media_type
 
 EXTERNAL_READ_PREFIX = "external-read:"
 EXTERNAL_READ_HEADER = "external_file_read"
@@ -47,13 +55,46 @@ def explicitly_requested(path: str, text: str) -> bool:
     )
 
 
-async def read_external(
+def _encoded_chunk(payload: bytes, encoding: str) -> str:
+    if encoding == RESOURCE_READ_ENCODING_TEXT:
+        try:
+            return payload.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise ContentError("not_text_file") from error
+    return base64.b64encode(payload).decode("ascii")
+
+
+def _upload_page(
+    file: TurnFile, query: ResourceExternalRead | ResourceAttachmentRead
+) -> ResourceExternalReadResult:
+    payload = file.read_upload()
+    digest = hashlib.sha256(payload).hexdigest()
+    if file.digest and file.digest != digest:
+        raise ContentError(ATTACHMENT_CHANGED)
+    if query.offset > len(payload):
+        raise ContentError("external_offset_out_of_range")
+    chunk = payload[query.offset : query.offset + query.limit]
+    return ResourceExternalReadResult(
+        scope="turn_attachment",
+        path=str(file.path),
+        offset=query.offset,
+        size=len(payload),
+        media_type=guess_media_type(file.path.name) or "application/octet-stream",
+        revision=digest,
+        encoding=query.encoding,
+        content=_encoded_chunk(chunk, query.encoding),
+        eof=query.offset + len(chunk) == len(payload),
+    )
+
+
+async def read_scoped_file(
     live: LiveSession,
-    query: ResourceExternalRead,
+    query: ResourceExternalRead | ResourceAttachmentRead,
     content: ContentPort,
     activities: Activities,
     active: Callable[[], bool],
     user_message: Callable[[str, str], str] | None,
+    attachments: AttachmentService | None = None,
 ) -> ResourceExternalReadResult:
     turn_id = live.ledger.active_turn_id
     generation = (
@@ -79,6 +120,30 @@ async def read_external(
 
     if not current():
         raise ExternalReadDenied(EXTERNAL_READ_STALE)
+    file = None
+    if attachments is not None:
+        locator = query.reference_id if isinstance(query, ResourceAttachmentRead) else query.path
+        file = await activities.to_thread(
+            ActivityDomain.BRIDGE,
+            attachments.turn_file,
+            live.id,
+            turn_id,
+            locator,
+            path_only=isinstance(query, ResourceExternalRead),
+        )
+    if not current():
+        raise ExternalReadDenied(EXTERNAL_READ_STALE)
+    if file is not None and file.upload_directory is not None:
+        result = await activities.to_thread(ActivityDomain.BRIDGE, _upload_page, file, query)
+        if not current():
+            raise ExternalReadDenied(EXTERNAL_READ_STALE)
+        return result
+    if isinstance(query, ResourceAttachmentRead):
+        if file is None:
+            raise ExternalReadDenied(ATTACHMENT_NOT_FOUND)
+        query = ResourceExternalRead(
+            path=str(file.path), offset=query.offset, limit=query.limit, encoding=query.encoding
+        )
     snapshot = await activities.to_thread(
         ActivityDomain.BRIDGE, content.external_file_snapshot, query.path
     )
@@ -137,13 +202,7 @@ async def read_external(
     )
     if not current():
         raise ExternalReadDenied(EXTERNAL_READ_STALE)
-    if query.encoding == RESOURCE_READ_ENCODING_TEXT:
-        try:
-            value = payload.decode("utf-8")
-        except UnicodeDecodeError as error:
-            raise ContentError("not_text_file") from error
-    else:
-        value = base64.b64encode(payload).decode("ascii")
+    value = _encoded_chunk(payload, query.encoding)
     await live.publish(
         EXTERNAL_READ_EVENT,
         {

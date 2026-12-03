@@ -4169,7 +4169,8 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
             },
         )
         await self.live.record_user_history("", references=references, turn_id="attachment-only")
-        source = self.live.content_source("attachment-only")
+        activities = Activities()
+        source = await self.live.content_source("attachment-only", activities)
         self.assertIsNotNone(source)
         self.assertEqual(source.text, "")
         self.assertTrue(source.has_content)
@@ -4177,7 +4178,7 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([reference.kind for reference in source.references], ["file", "file"])
         self.assertNotIn("/private", repr(source))
         self.assertNotIn("selected-file", repr(source))
-        self.assertIsNone(self.live.content_source("wrong-turn"))
+        self.assertIsNone(await self.live.content_source("wrong-turn", activities))
         event = self.events.by_key(
             PRODUCT_SESSION_ID, f"{live_module.INTERNAL_EVENT_KEY_PREFIX}:user:attachment-only"
         )
@@ -4186,8 +4187,9 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
 
     async def test_content_source_preserves_text_and_rejects_implicit_only(self) -> None:
         original = "  原始文字\n"
+        activities = Activities()
         await self.live.record_user_history(original, turn_id="original")
-        self.assertEqual(self.live.content_source("original").text, original)
+        self.assertEqual((await self.live.content_source("original", activities)).text, original)
         await self.live.record_user_history(
             "",
             references=(
@@ -4201,8 +4203,8 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
             ),
             turn_id="implicit",
         )
-        self.assertFalse(self.live.content_source("implicit").has_content)
-        self.assertIsNone(self.live.content_source(""))
+        self.assertFalse((await self.live.content_source("implicit", activities)).has_content)
+        self.assertIsNone(await self.live.content_source("", activities))
 
     async def test_offline_history_uses_durable_product_messages(self) -> None:
         await self.live.record_user_history("Saved question", turn_id="turn-1", item_id="user-1")

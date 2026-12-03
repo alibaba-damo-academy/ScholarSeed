@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import sqlite3
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import ExitStack, contextmanager
 from contextvars import copy_context
+from dataclasses import dataclass
 from difflib import unified_diff
 from hashlib import sha256
 from itertools import batched
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+from time import perf_counter
 from typing import BinaryIO, Generator, Iterator
 from unicodedata import category
 
@@ -85,6 +88,17 @@ VERSION_ALIAS_MAX_LENGTH = 80
 VERSION_ALIAS_ACTOR = "user"
 VERSION_HISTORY_ORDERS = frozenset({"newest", "oldest"})
 AGENT_CAPTURE_WORKERS = 4
+INITIAL_VERSION_BATCH_SIZE = 64
+INITIAL_PREPARE_WORKERS = 8
+INITIAL_PROGRESS_INTERVAL_SECONDS = 10
+_timing_log = logging.getLogger(__name__)
+
+
+@dataclass
+class _InitialScanTiming:
+    prepare_seconds: float = 0.0
+    publish_seconds: float = 0.0
+    commit_seconds: float = 0.0
 
 
 class ResourceVersionService:
@@ -204,19 +218,131 @@ class ResourceVersionService:
                 result = store.initialize_first(snapshot, descriptor, plan=recovery)
             except VersionStoreConflict as exc:
                 raise ResourceVersionError(exc.code) from exc
-            if result is not None and not result.unchanged:
-                emit(
-                    _log,
-                    ResourceVersionEvent.VERSION_CREATED,
-                    project_id=project_id,
-                    file_id=result.version.file_id,
-                    version_id=result.version.id,
-                    revision=snapshot.revision,
-                    object_id=result.version.object_id,
-                    size_bytes=stable.size,
-                    result_code=result.version.origin.value,
-                )
+            self._emit_initial(project_id, result, descriptor)
             return result
+
+    @staticmethod
+    def _emit_initial(
+        project_id: str, result: SealResult | None, descriptor: ObjectDescriptor
+    ) -> None:
+        if result is not None and not result.unchanged:
+            emit(
+                _log,
+                ResourceVersionEvent.VERSION_CREATED,
+                project_id=project_id,
+                file_id=result.version.file_id,
+                version_id=result.version.id,
+                revision=descriptor.object_id,
+                object_id=result.version.object_id,
+                size_bytes=descriptor.raw_size_bytes,
+                result_code=result.version.origin.value,
+            )
+
+    def _prepare_initial(
+        self, project_id: str, path: str, cas: CasStore, stage: Path
+    ) -> StableContentCapture | None:
+        if self._git_managed(project_id, path):
+            return None
+        with cas.spool() as spool:
+            stable = self._content.capture_stable(project_id, path, VERSION_MAX_BYTES, spool)
+            cas.prepare_stream(
+                stage, spool, raw_size_bytes=stable.size, expected_object_id=stable.revision
+            )
+        return stable
+
+    def _prepare_initial_wave(
+        self,
+        project_id: str,
+        paths: tuple[str, ...],
+        cas: CasStore,
+        workers: ThreadPoolExecutor,
+        records: list[tuple[SnapshotVersion, ObjectDescriptor]],
+        timing: _InitialScanTiming,
+    ) -> int:
+        failed = 0
+        with cas.preparation_directory() as directory:
+            before = perf_counter()
+            futures = {}
+            try:
+                for index, path in enumerate(paths):
+                    stage = directory / str(index)
+                    futures[path, stage] = workers.submit(
+                        copy_context().run, self._prepare_initial, project_id, path, cas, stage
+                    )
+            finally:
+                # A submission failure must not remove staging under an active worker.
+                wait(futures.values())
+            prepared = perf_counter()
+            timing.prepare_seconds += prepared - before
+            for (path, stage), future in futures.items():
+                try:
+                    stable = future.result()
+                    if stable is None:
+                        continue
+                    descriptor = cas.publish_prepared(stage, stable.revision)
+                    snapshot = self._complete_snapshot(
+                        path, stable, descriptor.object_id, VersionOrigin.INITIAL_SCAN
+                    )
+                    records.append((snapshot, descriptor))
+                except (ContentError, OSError):
+                    failed += 1
+            timing.publish_seconds += perf_counter() - prepared
+        return failed
+
+    def initialize_scan(self, project_id: str, paths: tuple[str, ...]) -> tuple[int, int]:
+        """Prepare private objects in bounded waves and commit ordered groups of v1 rows."""
+        if not paths:
+            return 0, 0
+        cas, store = self._cas(project_id), self._store(project_id)
+        created = failed = processed = commits = 0
+        timing = _InitialScanTiming()
+        started = last_report = perf_counter()
+        with ThreadPoolExecutor(max_workers=INITIAL_PREPARE_WORKERS) as workers:
+            for batch in batched(paths, INITIAL_VERSION_BATCH_SIZE):
+                with cas.writer():
+                    required = store.required_initial_paths(batch)
+                    records: list[tuple[SnapshotVersion, ObjectDescriptor]] = []
+                    for wave in batched(required, INITIAL_PREPARE_WORKERS):
+                        failed += self._prepare_initial_wave(
+                            project_id, wave, cas, workers, records, timing
+                        )
+                    if records:
+                        before = perf_counter()
+                        try:
+                            results = store.initialize_first_batch(records)
+                        except VersionStoreConflict as exc:
+                            raise ResourceVersionError(exc.code) from exc
+                        timing.commit_seconds += perf_counter() - before
+                        commits += 1
+                        for (_, descriptor), result in zip(records, results, strict=True):
+                            self._emit_initial(project_id, result, descriptor)
+                            created += int(result is not None and not result.unchanged)
+                processed += len(batch)
+                now = perf_counter()
+                if (
+                    processed == len(paths)
+                    or now - last_report >= INITIAL_PROGRESS_INTERVAL_SECONDS
+                ):
+                    _timing_log.info(
+                        "resources.versions.initial.timing %s",
+                        json.dumps(
+                            dict(
+                                project_id=project_id,
+                                candidates=len(paths),
+                                processed=processed,
+                                created=created,
+                                failed=failed,
+                                commits=commits,
+                                workers=min(len(paths), INITIAL_PREPARE_WORKERS),
+                                prepare_ms=round(timing.prepare_seconds * 1000, 3),
+                                publish_ms=round(timing.publish_seconds * 1000, 3),
+                                commit_ms=round(timing.commit_seconds * 1000, 3),
+                                total_ms=round((now - started) * 1000, 3),
+                            )
+                        ),
+                    )
+                    last_report = now
+        return created, failed
 
     def seal(
         self,

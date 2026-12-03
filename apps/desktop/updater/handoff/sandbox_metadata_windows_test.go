@@ -414,6 +414,98 @@ func TestSandboxMetadataExistingLog(t *testing.T) {
 	}
 }
 
+func TestSandboxMetadataRetiresStaleLogonReader(t *testing.T) {
+	fixture := sandboxMetadataTestFixture(t)
+	log := fixture.changes[1]
+	const currentLogon = "S-1-5-5-1-2"
+	const previousLogon = "S-1-5-5-3-4"
+
+	withCurrent, err := sandboxAppendDirectoryGrant(log.before.acl, currentLogon, toolReadExecute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := log.before
+	current.acl = withCurrent
+	expected, err := sandboxMetadataACL(current, fixture.user, fixture.group, false, currentLogon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withPrevious, err := sandboxAppendDirectoryGrant(withCurrent, previousLogon, toolReadExecute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sandboxMetadataTestACL(t, log.handle, withPrevious)
+	log.before, err = sandboxObjectSnapshot(log.handle, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log.acl, err = sandboxMetadataACL(log.before, fixture.user, fixture.group, false, currentLogon)
+	if err != nil {
+		failure := sandboxFailure(sandboxStageMetadata, sandboxMetadataFailure(sandboxObjectLog, err))
+		diagnostic := SandboxDiagnostic(failure)
+		t.Fatalf("historical daily log rejected: %s / %s / %s (exit %d)",
+			diagnostic.Stage, diagnostic.Object, diagnostic.Rule, SandboxExitCode(failure))
+	}
+	if !bytes.Equal(log.acl, expected) {
+		t.Fatal("daily log plan changed other entries")
+	}
+	if err := sandboxMetadataWrite(log.handle, log.before, log.acl, false); err != nil {
+		t.Fatal(err)
+	}
+	after, err := sandboxObjectSnapshot(log.handle, false)
+	if err != nil || !bytes.Equal(after.acl, expected) {
+		t.Fatalf("retained daily log ACL differs after native write: %v", err)
+	}
+	again, err := sandboxMetadataACL(after, fixture.user, fixture.group, false, currentLogon)
+	if err != nil || !bytes.Equal(again, after.acl) {
+		t.Fatalf("daily log recovery is not idempotent: %v", err)
+	}
+	if err := fixture.closeLog(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(fixture.log)
+	if err != nil || string(got) != sandboxMetadataFixtureContent {
+		t.Fatalf("daily log contents changed: %v", err)
+	}
+	t.Log("Previous logon RX removed; current logon access and log contents preserved")
+}
+
+func TestSandboxMetadataRetainsUnknownLogGrantRejection(t *testing.T) {
+	fixture := sandboxMetadataTestFixture(t)
+	for _, test := range []struct {
+		name, sid string
+		mask      uint32
+		directory bool
+	}{
+		{"foreign account", "S-1-5-21-1-2-3-1003", toolReadExecute, false},
+		{"previous logon with write access", "S-1-5-5-3-4", sandboxDenyMask, false},
+		{"previous logon on metadata directory", "S-1-5-5-3-4", toolReadExecute, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			change := fixture.changes[1]
+			if test.directory {
+				change = fixture.changes[0]
+			}
+			withGrant, err := sandboxAppendDirectoryGrant(change.before.acl, test.sid, test.mask)
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := change.before
+			before.acl = withGrant
+			_, err = sandboxMetadataACL(before, fixture.user, fixture.group, test.directory)
+			if err == nil {
+				t.Fatal("unknown grant unexpectedly accepted")
+			}
+			failure := sandboxFailure(sandboxStageMetadata, sandboxMetadataFailure(change.object, err))
+			diagnostic := SandboxDiagnostic(failure)
+			if diagnostic.Object != change.object || diagnostic.Rule != sandboxRulePrincipal ||
+				SandboxExitCode(failure) != 4102 {
+				t.Fatalf("unexpected rejection: %+v", diagnostic)
+			}
+		})
+	}
+}
+
 func TestSandboxMetadataPreparation(t *testing.T) {
 	user := metadataTestUser(t)
 	profile := filepath.Join(t.TempDir(), "profile")
@@ -470,6 +562,8 @@ func TestSandboxBinExistingDirectory(t *testing.T) {
 	}
 }
 
+const sandboxMetadataFixtureContent = "metadata fixture\n"
+
 // Native fixtures deliberately change security after planning, without a global
 // syscall hook or a race whose timing decides whether the regression runs.
 type sandboxMetadataFixture struct {
@@ -509,7 +603,7 @@ func sandboxMetadataTestFixture(t *testing.T) sandboxMetadataFixture {
 	// Complete native auto-inheritance normalization before the planned snapshot.
 	sandboxMetadataTestACL(t, dir, before.acl)
 	fixture.log = filepath.Join(target, "sandbox.2026-11-20.log")
-	if err = os.WriteFile(fixture.log, []byte("metadata fixture\n"), 0600); err != nil {
+	if err = os.WriteFile(fixture.log, []byte(sandboxMetadataFixtureContent), 0600); err != nil {
 		t.Fatal(err)
 	}
 	name, _ := syscall.UTF16PtrFromString(fixture.log)

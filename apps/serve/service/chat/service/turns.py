@@ -294,6 +294,7 @@ class TurnService:
         activities: Activities,
         auto_accounts=None,
         prepare: TurnPreparation | None = None,
+        permission_error: Callable[[LiveSession], str] | None = None,
         context_source: AssistantTurnContextSource | None = None,
         deliveries: ResourceDeliveryService | None = None,
         catalog: SessionCatalogStore | None = None,
@@ -314,6 +315,7 @@ class TurnService:
         self._memory_prepare = None
         self._memory_tasks: dict[str, set[asyncio.Task]] = {}
         self._prepare = prepare
+        self._permission_error = permission_error
         self._context_source = context_source
         self._deliveries = deliveries
         self._catalog = catalog
@@ -601,6 +603,8 @@ class TurnService:
                 return {"ok": False, "error": SESSION_TERMINATED}, HTTP_CONFLICT
             if side:
                 return await self._steer(live, body)
+            if self._permission_error and (error := self._permission_error(live)):
+                return {"ok": False, "error": error}, HTTP_CONFLICT
             continuation = body.get(CONTINUE_TURN_ID)
             startup = self._startup_continuation(live, continuation)
             if (
@@ -1874,6 +1878,8 @@ class TurnService:
                         return self._queue_receipt(live, queued), HTTP_ACCEPTED
                 if queued is None:
                     return {"ok": False, "error": QUEUED_MESSAGE_NOT_SENDABLE}, HTTP_CONFLICT
+                if self._permission_error and (error := self._permission_error(live)):
+                    return {"ok": False, "error": error}, HTTP_CONFLICT
                 task = self._schedule_locked(live, queued_message_id, retry_failed=True)
                 if task is None:
                     return {

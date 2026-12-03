@@ -17,6 +17,8 @@ import (
 
 const sandboxMetadata = ".sandbox"
 const sandboxMaximumAllowed = 0x02000000
+const sandboxLogonSIDPrefix = "S-1-5-5-"
+const sandboxLogonSIDSubAuthorities = 3
 
 // A plan retains the no-delete handles and the exact policy qualified for each
 // bounded metadata object. The directory is always first.
@@ -48,25 +50,28 @@ func sandboxBinACL(before sandboxSecurity, user string) ([]byte, error) {
 }
 
 func sandboxMaintenanceACL(before sandboxSecurity, user, group string, directory bool, mode sandboxACLMode, readers ...string) ([]byte, error) {
-	// Validate framing first, then recognize only the native metadata group's
-	// existing RWX/DELETE allowance. Never add or expand a sandbox-group ACE.
-	normalized := before
-	normalized.acl = bytes.Clone(before.acl)
-	if len(normalized.acl) < toolACLHeaderBytes {
+	// Keep the write plan separate from the ACL used to review the native
+	// group's existing RWX/DELETE allowance. Retained entries stay byte-exact.
+	original := before.acl
+	if len(original) < toolACLHeaderBytes {
 		return nil, sandboxCheckFailure(sandboxRuleACL, errors.New("sandbox metadata ACL truncated"))
 	}
-	count := int(binary.LittleEndian.Uint16(normalized.acl[4:6]))
-	position, insert := toolACLHeaderBytes, len(normalized.acl)
+	retained := bytes.Clone(original[:toolACLHeaderBytes])
+	normalized := before
+	normalized.acl = bytes.Clone(retained)
+	count := int(binary.LittleEndian.Uint16(original[4:6]))
+	position, insert := toolACLHeaderBytes, -1
+	kept := 0
 	mask := uint32(sandboxDenyMask)
 	if directory {
 		mask = toolFullAccess
 	}
 	sufficient := false
 	for index := 0; index < count; index++ {
-		if position+toolACEHeaderBytes+toolSIDMinimumBytes > len(normalized.acl) {
+		if position+toolACEHeaderBytes+toolSIDMinimumBytes > len(original) {
 			return nil, sandboxCheckFailure(sandboxRuleACE, errors.New("sandbox metadata ACE truncated"))
 		}
-		ace := normalized.acl[position:]
+		ace := original[position:]
 		size := int(binary.LittleEndian.Uint16(ace[2:4]))
 		if size < toolACEHeaderBytes+toolSIDMinimumBytes || size > len(ace) || int(ace[9])*4+toolACEHeaderBytes+toolSIDMinimumBytes != size {
 			return nil, sandboxCheckFailure(sandboxRuleACE, errors.New("sandbox metadata policy is not reviewed"))
@@ -81,7 +86,8 @@ func sandboxMaintenanceACL(before sandboxSecurity, user, group string, directory
 		if err != nil {
 			return nil, err
 		}
-		access := toolMask(binary.LittleEndian.Uint32(ace[4:8]))
+		rawAccess := binary.LittleEndian.Uint32(ace[4:8])
+		access := toolMask(rawAccess)
 		if sid == sandboxOwnerSID && access != toolFullAccess {
 			return nil, sandboxCheckFailure(sandboxRuleOwnerRights, errors.New("sandbox metadata owner-rights policy is not reviewed"))
 		}
@@ -94,13 +100,28 @@ func sandboxMaintenanceACL(before sandboxSecurity, user, group string, directory
 			}
 		}
 		if !recognized {
-			return nil, sandboxCheckFailure(sandboxRulePrincipal, errors.New("sandbox metadata principal is not reviewed"))
+			// Only a direct daily log owned by the original user may drop
+			// an explicit RX grant for a logon outside the current token.
+			if directory || mode != sandboxAncestorACL || before.owner != user ||
+				ace[1] != 0 || rawAccess != toolReadExecute ||
+				ace[9] != sandboxLogonSIDSubAuthorities || !strings.HasPrefix(sid, sandboxLogonSIDPrefix) {
+				return nil, sandboxCheckFailure(sandboxRulePrincipal, errors.New("sandbox metadata principal is not reviewed"))
+			}
+			position += size
+			continue
 		}
+		if ace[1]&toolInheritedACE != 0 && insert < 0 {
+			insert = len(retained)
+		}
+		retained = append(retained, ace[:size]...)
+		offset := len(normalized.acl)
+		normalized.acl = append(normalized.acl, ace[:size]...)
+		kept++
 		if sid == group && group != "" {
 			if access&^uint32(sandboxDenyMask) != 0 {
 				return nil, sandboxCheckFailure(sandboxRuleGroupMask, errors.New("sandbox metadata grants native group excess authority"))
 			}
-			binary.LittleEndian.PutUint32(ace[4:8], access&uint32(toolReadExecute))
+			binary.LittleEndian.PutUint32(normalized.acl[offset+4:offset+8], access&uint32(toolReadExecute))
 		}
 		required := mask
 		if directory && before.owner == sandboxAdminSID {
@@ -109,19 +130,20 @@ func sandboxMaintenanceACL(before sandboxSecurity, user, group string, directory
 		if sid == sandboxAdminSID && ace[1]&toolInheritOnly == 0 && access&required == required {
 			sufficient = true
 		}
-		if ace[1]&toolInheritedACE != 0 && insert == len(normalized.acl) {
-			insert = position
-		}
 		position += size
 	}
-	if position != len(normalized.acl) || int(binary.LittleEndian.Uint16(normalized.acl[2:4])) != position {
+	if position != len(original) || int(binary.LittleEndian.Uint16(original[2:4])) != position {
 		return nil, sandboxCheckFailure(sandboxRuleACL, errors.New("sandbox metadata ACL has trailing data"))
+	}
+	for _, acl := range [][]byte{normalized.acl, retained} {
+		binary.LittleEndian.PutUint16(acl[2:4], uint16(len(acl)))
+		binary.LittleEndian.PutUint16(acl[4:6], uint16(kept))
 	}
 	if err := validateSandboxACL(normalized, user, group, mode, readers...); err != nil {
 		return nil, err
 	}
 	if sufficient {
-		return bytes.Clone(before.acl), nil
+		return retained, nil
 	}
 	if before.owner != user {
 		return nil, sandboxCheckFailure(sandboxRuleMaintenance, errors.New("sandbox metadata maintenance requires the original owner"))
@@ -136,13 +158,16 @@ func sandboxMaintenanceACL(before sandboxSecurity, user, group string, directory
 	binary.LittleEndian.PutUint32(ace[4:8], mask)
 	copyBytes := unsafe.Slice((*byte)(unsafe.Pointer(sid)), sid.Len())
 	copy(ace[8:], copyBytes)
-	if len(before.acl)+len(ace) > 65535 || count == 65535 {
+	if len(retained)+len(ace) > 65535 || kept == 65535 {
 		return nil, sandboxCheckFailure(sandboxRuleACLBound, errors.New("sandbox metadata ACL exceeds bound"))
 	}
-	result := append(bytes.Clone(before.acl[:insert]), ace...)
-	result = append(result, before.acl[insert:]...)
+	if insert < 0 {
+		insert = len(retained)
+	}
+	result := append(bytes.Clone(retained[:insert]), ace...)
+	result = append(result, retained[insert:]...)
 	binary.LittleEndian.PutUint16(result[2:4], uint16(len(result)))
-	binary.LittleEndian.PutUint16(result[4:6], uint16(count+1))
+	binary.LittleEndian.PutUint16(result[4:6], uint16(kept+1))
 	return result, nil
 }
 

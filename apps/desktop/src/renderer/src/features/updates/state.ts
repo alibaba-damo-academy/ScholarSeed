@@ -516,6 +516,8 @@ export function updateFailureText(
     return accountText('update.preparationRestartRequired')
   if (failure.fallback === 'preparation_probe_unavailable')
     return accountText('update.preparationProbeUnavailable')
+  if (failure.fallback === 'preparation_read_only_volume')
+    return accountText('update.preparationReadOnlyVolume')
   if (failure.fallback === 'preparation_failed') return accountText('update.preparationFailed')
   if (failure.fallback === 'download_failed') return t('update.downloadFailed')
   if (failure.fallback === 'storage_exhausted') return t('update.insufficientSpace')

@@ -306,6 +306,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     squirrelPublisherExited,
     macLaunchObserver: undefined as
       { abandonPreparation(configuration: string): boolean } | undefined,
+    macInstallationWritability: (): boolean | 'read-only' => true,
     verifySquirrelReplacement: async () => undefined,
     systemCacheDir: () => home,
     resolve,
@@ -1386,11 +1387,32 @@ test(
       })
     )
     assert.equal(written, true)
+    const failed = { ...active, state: 'failed', sourcePid: publisher.pid }
+    writeFileSync(fixture.path, JSON.stringify(failed))
+    const original = readFileSync(fixture.path)
+    updaterScope.macInstallationWritability = () => 'read-only'
+    assert.equal(await inspect(), 'read-only')
+    assert.deepEqual(readFileSync(fixture.path), original)
+    updaterScope.macInstallationWritability = () => true
+    const nativeSlot = join(fixture.home, squirrelJobLabel('fixture', false))
+    mkdirSync(nativeSlot, { recursive: true })
+    const statePath = join(nativeSlot, 'ShipItState.plist')
+    writeFileSync(statePath, 'unconfirmed request')
+    assert.equal(await inspect(), null)
+    assert.deepEqual(readFileSync(fixture.path), original)
+    rmSync(statePath)
+    const reopened = await inspect()
+    assert.ok(reopened && typeof reopened === 'object')
+    assert.equal(reopened.startup?.admission, 'failed')
+    assert.equal(
+      reopened.publish(() => {}),
+      true
+    )
     const sibling = fixture.path + '.replacement'
     writeFileSync(sibling, readFileSync(fixture.path), { mode: 0o600 })
     renameSync(sibling, fixture.path)
     assert.equal(
-      recovered.publish(() => assert.fail('record was replaced while staging')),
+      reopened.publish(() => assert.fail('record was replaced while staging')),
       false
     )
     rmSync(fixture.path)

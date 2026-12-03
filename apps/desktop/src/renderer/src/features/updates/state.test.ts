@@ -46,6 +46,7 @@ test('temporarily unavailable prepared update offers a check before restart', ()
   for (const errorFallback of [
     'activation_pending',
     'activation_recovery_required',
+    'preparation_read_only_volume',
     'preparation_restart_required',
   ] as const)
     assert.equal(updateActionOf({ ...snapshot, errorFallback }), 'none')
@@ -808,6 +809,7 @@ test('update preparation and activation failures use current-language resources 
     ['preparation_failed', 'preparationFailed', 'preparation'],
     ['preparation_restart_required', 'preparationRestartRequired', 'preparation'],
     ['preparation_probe_unavailable', 'preparationProbeUnavailable', 'preparation'],
+    ['preparation_read_only_volume', 'preparationReadOnlyVolume', 'preparation'],
     ['activation_candidate_changed', 'activationCandidateChanged', 'check'],
     ['activation_unavailable', 'activationUnavailable', 'install'],
     ['activation_recovery_required', 'activationRecoveryRequired', 'install'],

@@ -4408,6 +4408,26 @@ class VersionStore:
         deferred = cls._initialization_deferred(connection, path)
         return InitialVersionState(file_id, None, not (deferred and file_id is not None), deferred)
 
+    def required_initial_paths(self, paths: tuple[str, ...]) -> tuple[str, ...]:
+        self.ensure()
+        with closing(connect(self._database)) as connection:
+            connection.execute("BEGIN")
+            return tuple(
+                path for path in paths if self.initial_version_state_rows(connection, path).required
+            )
+
+    def initialize_first_batch(
+        self, records: list[tuple[SnapshotVersion, ObjectDescriptor]]
+    ) -> list[SealResult | None]:
+        """Recheck first-version fences and commit one ordered group atomically."""
+        with transaction(self._database, immediate=True) as connection:
+            return [
+                self.initialize_first_rows(
+                    connection, snapshot, descriptor, plan=InitialVersionPlan.fresh(_now_ms())
+                )
+                for snapshot, descriptor in records
+            ]
+
     def initialize_first(
         self,
         snapshot: SnapshotVersion,
