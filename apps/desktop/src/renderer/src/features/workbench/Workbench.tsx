@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { featureRegistry } from '../../app/composition'
+import { useViewerQuery } from '../../contracts/viewers'
 import { availabilityPolicy } from '../../app/policy'
 import { Pending } from '../../shell/Pending'
 import { useApp } from '../../store'
@@ -21,8 +21,9 @@ export function Workbench(): React.JSX.Element {
   const { state, set } = useApp()
   const documents = useDocumentWorkspace()
   const workspace = useWorkspaceController()
+  const findViewer = useViewerQuery()
   const pageTabs = state.tabs.filter((tab) => {
-    const dockable = featureRegistry.viewers.get(tab.kind)?.dockable
+    const dockable = findViewer(tab.kind)?.dockable
     return (
       availabilityPolicy.tabAvailable(tab) &&
       tabMatchesProject(tab, state.homeSelectedProjectId) &&
@@ -66,7 +67,7 @@ export function Workbench(): React.JSX.Element {
     !closedProjectWorkbench && !activeTab && !documents.tabs[state.activeTab]
   const tab = activeTab ?? (activeTabNeedsSync && !focusedDocument ? fallbackTab : undefined)
   const kind = tab?.kind === 'file' ? viewerForPath(tab.id) : (tab?.kind ?? 'new_tab')
-  const viewer = featureRegistry.viewers.get(kind)
+  const viewer = findViewer(kind)
   const contributedViewActive = Boolean(tab && tab.kind !== 'file' && viewer)
   useEffect(() => {
     if (!activeTabNeedsSync || !fallbackTabId) return

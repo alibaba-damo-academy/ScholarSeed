@@ -1,12 +1,12 @@
 import { documentDisplayTitle } from '../../delivery'
 import { useDocumentFailureText } from './failure'
 import { openSystemPath } from '../../api'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { History, Save } from 'lucide-react'
 
-import { featureRegistry } from '../../app/composition'
+import { DocumentContributionsContext, useViewerQuery } from '../../contracts/viewers'
 import {
   Alert,
   AlertDialog,
@@ -158,10 +158,11 @@ function TabStrip({ leaf }: { leaf: DockLeaf }): React.JSX.Element {
 }
 
 function DocumentToolbarActions({ session }: { session: DocumentSession }): React.JSX.Element {
+  const { toolbarItems } = useContext(DocumentContributionsContext)
   const projectId = session.source.kind === 'project' ? (session.source.project ?? null) : null
   return (
     <>
-      {featureRegistry.documentToolbarItems.map((item) => (
+      {toolbarItems.map((item) => (
         <React.Fragment key={item.id}>
           {item.render({
             path: session.source.path,
@@ -352,6 +353,8 @@ export function DocumentView({
   showBreadcrumb?: boolean
   modeControlHost?: HTMLElement | null
 }): React.JSX.Element {
+  const findViewer = useViewerQuery()
+  const { panels: documentPanels } = useContext(DocumentContributionsContext)
   const { t } = useTranslation('workbench')
   const { t: conversation } = useTranslation('conversation')
   const { t: uiText } = useTranslation('ui')
@@ -445,9 +448,9 @@ export function DocumentView({
       </div>
     )
   }
-  const viewer = featureRegistry.viewers.get(session.viewer)
+  const viewer = findViewer(session.viewer)
   const panelContext: DocumentPanelContext = documentPanelContext(session, tab, workspace.projectId)
-  const panels = featureRegistry.documentPanels.filter((panel) => panel.matches(panelContext))
+  const panels = documentPanels.filter((panel) => panel.matches(panelContext))
   const activePanel = panels.find((panel) => panel.id === activePanelId) ?? null
   const toolbarPanels = panels.filter((panel) => panel.placement !== 'viewer')
   const viewerPanels = panels.filter((panel) => panel.placement === 'viewer')
@@ -614,6 +617,7 @@ function LeafView({
   const state = useDocumentWorkspace()
   const drag = useDocumentDrag()
   const { state: appState } = useApp()
+  const findViewer = useViewerQuery()
   return (
     <section
       className={`vds-dock-leaf !bg-[var(--bg-gray-default)]${state.focusedLeaf?.area === area && state.focusedLeaf.leafId === leaf.id ? ' is-focused' : ''}${showTabs ? ' !grid-rows-[auto_minmax(0,1fr)]' : ' is-tabless'}`}
@@ -661,7 +665,7 @@ function LeafView({
       {leaf.tabIds.length ? (
         leaf.tabIds.map((tabId) => {
           const page = appState.tabs.find((entry) => entry.id === tabId)
-          const viewer = page ? featureRegistry.viewers.get(page.kind) : undefined
+          const viewer = page ? findViewer(page.kind) : undefined
           const active = tabId === leaf.activeTabId
           const dockable = viewer?.dockable
           if (page && viewer && (typeof dockable === 'function' ? dockable(tabId) : dockable)) {

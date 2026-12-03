@@ -18,6 +18,14 @@ import { assistantProject, StoreProvider, useApp } from '../store'
 import { NavigationRecoveryContext } from '../contracts/navigation'
 import { ScheduleCreationProvider } from '../features/schedules/Creation'
 import { CanvasProvider } from '../features/canvas/Scope'
+import { DocumentContributionsContext, ViewerQueryContext } from '../contracts/viewers'
+import type { DocumentContributions, ViewerQuery } from '../contracts/features'
+
+const findViewer: ViewerQuery = (kind) => featureRegistry.viewers.get(kind)
+const documentContributions: DocumentContributions = {
+  toolbarItems: featureRegistry.documentToolbarItems,
+  panels: featureRegistry.documentPanels,
+}
 
 function ProjectWorkspaceProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
   const { state } = useApp()
@@ -60,7 +68,13 @@ export function RendererProviders({ children }: { children: React.ReactNode }): 
                           <AnswerCopyContext.Provider value={copyAnswer}>
                             <CanvasProvider>
                               <ScheduleCreationProvider sources={featureRegistry.assistantSources}>
-                                {children}
+                                <ViewerQueryContext.Provider value={findViewer}>
+                                  <DocumentContributionsContext.Provider
+                                    value={documentContributions}
+                                  >
+                                    {children}
+                                  </DocumentContributionsContext.Provider>
+                                </ViewerQueryContext.Provider>
                               </ScheduleCreationProvider>
                             </CanvasProvider>
                           </AnswerCopyContext.Provider>

@@ -53,19 +53,13 @@ for (const modulePanelOpen of [false, true]) {
         'react-i18next': { useTranslation: () => ({ t: (key: string) => key }) },
         'lucide-react': { Folder: 'folder' },
         '../../contracts/onboarding': { PROJECT_GUIDE_ANCHORS },
-        '../../app/composition': {
-          featureRegistry: {
-            viewers: {
-              get: (kind: string) => {
-                return {
-                  render: ({ active }: { active: boolean }) => {
-                    if (active) viewer = kind
-                    return null
-                  },
-                }
-              },
+        '../../contracts/viewers': {
+          useViewerQuery: () => (kind: string) => ({
+            render: ({ active }: { active: boolean }) => {
+              if (active) viewer = kind
+              return null
             },
-          },
+          }),
         },
         '../../components/business/Library': {
           LibraryToolbarTarget: React.createContext(null),

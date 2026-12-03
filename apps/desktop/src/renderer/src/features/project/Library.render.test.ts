@@ -52,7 +52,6 @@ test(
               resolveId(source) {
                 if (source === '/__toolbar.tsx') return source
                 if (source === '../../store') return '\0toolbar-store'
-                if (source === '../../app/composition') return '\0toolbar-composition'
                 if (source === '../workbench/workspace') return '\0toolbar-workspace'
               },
               load(id) {
@@ -61,9 +60,6 @@ test(
             export function useApp(){const [state,setState]=useState({activeTab:'files',tabs:[{id:'files',kind:'library'}]});return {state,set:patch=>setState(current=>({...current,...(typeof patch==='function'?patch(current):patch)}))}}`
                 if (id === '\0toolbar-workspace')
                   return `export const useWorkspaceController=()=>({pageTabsInLeaf:()=>[],tabLocation:()=>({leafId:'leaf'}),openPageTab:()=>true})`
-                if (id === '\0toolbar-composition')
-                  return `import React from 'react';import {Viewer} from '/__toolbar.tsx';
-            export const featureRegistry={viewers:{get:()=>({render:({active,path})=>React.createElement(Viewer,{active,category:path})})}}`
                 if (id !== '/__toolbar.tsx') return
                 return `import React,{useContext,useEffect,useState} from 'react';
             import {createRoot} from 'react-dom/client';
@@ -72,6 +68,7 @@ test(
             import {createLocalization} from '/../../localization/engine';
             import {resources} from '/../../localization/resources';
             import {Library} from '/features/project/Library';
+            import {ViewerQueryContext} from '/contracts/viewers';
             import {Groups} from '/features/literature/Groups';
             import {LibraryToolbar,LibraryAction,LibrarySelectionChange,LibraryToolbarTarget} from '/components/business/Library';
             import {Button} from '/components/ui';
@@ -87,7 +84,9 @@ test(
                 </LibraryToolbar>}</>
             }
             createRoot(document.getElementById('root')).render(<I18nextProvider i18n={createLocalization('zh',resources)}>
-              <div data-testid="pane" style={{width:300,height:240}}><Library tabId="files"/></div>
+              <ViewerQueryContext.Provider value={()=>({render:({active,path})=><Viewer active={active} category={path}/>})}>
+                <div data-testid="pane" style={{width:300,height:240}}><Library tabId="files"/></div>
+              </ViewerQueryContext.Provider>
               <div data-testid="standalone"><LibraryToolbar query="" onQuery={()=>{}} placeholder="独立搜索" refreshing onRefresh={()=>{}}/></div>
             </I18nextProvider>);`
               },

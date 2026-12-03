@@ -3,7 +3,7 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { MessageCirclePlus } from 'lucide-react'
 
-import { featureRegistry } from '../../app/composition'
+import { useViewerQuery } from '../../contracts/viewers'
 import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '../../components/ui'
 import { PRODUCT_MENU_CONTENT_CLASS } from '../../components/primitive/menu'
 import { useApp } from '../../store'
@@ -76,7 +76,8 @@ export function WorkbenchTabMenu({
   const documents = useDocumentWorkspace()
   const workspace = useWorkspaceController()
   const page = state.tabs.find((tab) => tab.id === tabId)
-  const viewer = page ? featureRegistry.viewers.get(page.kind) : undefined
+  const findViewer = useViewerQuery()
+  const viewer = page ? findViewer(page.kind) : undefined
   const splitActions = (['right', 'bottom'] as const).filter(
     (direction) => viewer?.duplicable !== false && workspace.canSplitTab(tabId, direction, false)
   )
