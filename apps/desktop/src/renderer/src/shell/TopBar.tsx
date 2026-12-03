@@ -100,7 +100,7 @@ export function TopBarLeft({
       )}
 
       <div
-        className={`flex h-[var(--control-height-md)] shrink-0 items-center gap-[var(--space-1)]${compactLiteratureHeader ? '' : ' ml-auto'}`}
+        className={`flex h-[var(--control-height-md)] shrink-0 items-center gap-[var(--space-1)]${compactOverviewHeader ? '' : ' ml-auto'}`}
       >
         {showGlobalSearch ? (
           <Tooltip content={t('chrome.search')} side="bottom">
