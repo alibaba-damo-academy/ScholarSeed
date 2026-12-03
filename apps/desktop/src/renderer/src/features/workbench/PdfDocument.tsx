@@ -1010,7 +1010,8 @@ export function PdfDocument({
           },
         ]
     let cancelled = false
-    void Promise.all(expected.map((segment) => loadPage(segment.page))).then((loaded) => {
+    const expectedPages = [...new Set(expected.map((segment) => segment.page))]
+    void Promise.all(expectedPages.map(loadPage)).then((loaded) => {
       const viewState = controller.getSnapshot().tabs[tabId]?.viewState
       if (
         cancelled ||
@@ -1031,10 +1032,14 @@ export function PdfDocument({
         onLocate(sequence, matchedPage, location) {
           locations.set(matchedPage, location)
           const viewport = viewportRef.current
-          if (!viewport || locations.size !== expected.length) return
-          revealPdfPassages(viewport, [...locations.values()], () => {
-            setFocus((current) => (current?.sequence === sequence ? undefined : current))
-          })
+          if (!viewport || locations.size !== expectedPages.length) return
+          revealPdfPassages(
+            viewport,
+            expectedPages.map((page) => locations.get(page)!),
+            () => {
+              setFocus((current) => (current?.sequence === sequence ? undefined : current))
+            }
+          )
         },
       })
     })

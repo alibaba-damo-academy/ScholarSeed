@@ -56,6 +56,51 @@ Literature material extraction and AI reading share the block contract, parser, 
 
 Cross-domain protocols live in `platform/`, and implementations are injected by the composition root. Project paths are resolved through `ContentPort`; project business databases are opened uniformly through `persistence/project.py`.
 
+## Literature Version Previews
+
+Version previews send both original PDF attachments to the tool-free model with
+thinking disabled to identify candidate changes. A separate review receives only
+candidate topics and independently compares both complete PDF-native documents
+with physical page and line
+numbers. A novelty audit retains the entire original document for
+counterevidence and checks updated cited pages and adjacent pages for
+parent conditions, intersections, exceptions and uncertainty before publication.
+One focused scope check then reads both sides' cited and adjacent pages to verify
+inherited branch conditions, metric units and normalization denominators without
+reopening global novelty decisions or adding topics.
+PDF discovery, the independent scope check and bounded correction use Qwen 3.8
+Max; complete-text composition and the novelty audit use DeepSeek V4.1 Flash.
+Every phase explicitly disables thinking.
+Nonempty results normally use four calls, with one bounded correction at most;
+an empty independent review can finish after two.
+The review returns native line ranges rather than transcribing PDF
+quotations or generating coordinates. Serve validates the selected ranges and
+materializes their actual text and quads for the two-column reader. Separate
+same-page quotations retain separate ranges; navigation reveals the first
+supporting passage rather than the midpoint between distant sources.
+
+The review checks old counterevidence, comparison objects, experiment scope and
+default/exception conditions. It can return zero to seven findings; core changes
+are optional. Summaries state updated-version facts; original-version sources
+provide counterevidence and navigation rather than an additional old summary.
+Source-verified old/new values may be contrasted; wording alone is not a
+validation failure. A quoted year is required in a finding when it belongs to an
+explicit evaluation-cohort condition, not merely nearby background text.
+Each title and summary together targets 70 Chinese characters or
+English words, with a hard cap of 200; necessary scientific conditions take
+priority over the target. Invalid output receives one bounded correction. An
+identified finding is corrected alone using its native cited/adjacent pages and
+exact validation feedback; other verified findings are retained unchanged. The
+model may explicitly omit an unsupported target. Unidentifiable malformed output
+uses the complete native documents. Unresolved output fails generation rather than returning an
+unverified highlight. Earlier text-only and PDF-quotation cache entries remain in
+storage and require regeneration before use by the native-line review pipeline.
+An explicit sample-count condition joined to a feature threshold in the native
+quotation is checked in the same summary claim; a condition in another branch
+cannot stand in for it. Omission enters that existing bounded correction.
+The prompts require explicit comparison objects and body-stated relationships
+between variants, rather than algebraic inference from displayed equations.
+
 ## Project-Scoped Scheduled Tasks
 
 Serve owns project-scoped scheduled tasks under `/api/serve/projects/{project_id}/schedules`. The API lists, saves, deletes, and manually runs schedules, and exposes their conversation groups and history. Requests are scoped to the authenticated owner and an available, non-archived project. Schedule revisions prevent stale updates; a task cannot be deleted while it is running.
