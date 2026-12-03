@@ -578,7 +578,9 @@ export function PdfDocument({
         )
       : -1
   const focusSequence = useRef(0)
+  const readingAnchorRef = useRef<PdfZoomAnchor | undefined>(undefined)
   const requestFocus = useCallback((target: PdfFocusTarget): void => {
+    readingAnchorRef.current = undefined
     setFocus({ ...target, sequence: ++focusSequence.current })
   }, [])
   const [hits, setHits] = useState<SearchHit[]>([])
@@ -757,24 +759,30 @@ export function PdfDocument({
     }
   }, [active, session?.documentId, session?.revision])
 
+  const readingPosition = useCallback(
+    (pageNumber = readingRef.current?.page): PdfZoomAnchor | undefined => {
+      const viewport = viewportRef.current
+      if (!viewport || typeof pageNumber !== 'number') return
+      const page = viewport.querySelector<HTMLElement>(`[data-testid="pdf-page-${pageNumber}"]`)
+      if (!page) return
+      const frame = viewport.getBoundingClientRect()
+      const bounds = page.getBoundingClientRect()
+      if (bounds.width <= 0 || bounds.height <= 0) return
+      const clientX = Math.max(bounds.left, Math.min(bounds.right, frame.left + frame.width / 2))
+      const clientY = Math.max(bounds.top, Math.min(bounds.bottom, frame.top + frame.height / 3))
+      return {
+        page: pageNumber,
+        x: (clientX - bounds.left) / bounds.width,
+        y: (clientY - bounds.top) / bounds.height,
+        clientX,
+        clientY,
+      }
+    },
+    []
+  )
   const preserveReadingPosition = useCallback((): void => {
-    const viewport = viewportRef.current
-    const pageNumber = readingRef.current?.page
-    const page = viewport?.querySelector<HTMLElement>(`[data-testid="pdf-page-${pageNumber}"]`)
-    if (!viewport || !page || typeof pageNumber !== 'number') return
-    const frame = viewport.getBoundingClientRect()
-    const bounds = page.getBoundingClientRect()
-    if (bounds.width <= 0 || bounds.height <= 0) return
-    const clientX = Math.max(bounds.left, Math.min(bounds.right, frame.left + frame.width / 2))
-    const clientY = Math.max(bounds.top, Math.min(bounds.bottom, frame.top + frame.height / 3))
-    zoomAnchorRef.current = {
-      page: pageNumber,
-      x: (clientX - bounds.left) / bounds.width,
-      y: (clientY - bounds.top) / bounds.height,
-      clientX,
-      clientY,
-    }
-  }, [])
+    zoomAnchorRef.current = readingPosition()
+  }, [readingPosition])
 
   useLayoutEffect(() => {
     const host = viewportRef.current
@@ -847,6 +855,8 @@ export function PdfDocument({
   const navigate = useCallback(
     (target: number, user = false): void => {
       readingIntent.current = 0
+      readingAnchorRef.current = undefined
+      zoomAnchorRef.current = undefined
       readingObserver?.change(
         'page',
         { page: Number(readingRef.current?.page) || 1 },
@@ -912,48 +922,31 @@ export function PdfDocument({
     )
   }, [returnPosition, update])
 
-  // Restore page after tab remount or geometry changes. Scrolling itself does not trigger this effect.
+  // A geometry change preserves the viewport. Only an explicit action issues a new focus sequence.
   useLayoutEffect(() => {
     if (translationResize.current || navigationAnchorRef.current) return
-    const zoomAnchor = zoomAnchorRef.current
-    if (zoomAnchor) {
-      zoomAnchorRef.current = undefined
-      const page = viewportRef.current?.querySelector<HTMLElement>(
-        `[data-testid="pdf-page-${zoomAnchor.page}"]`
-      )
-      if (page) {
-        const bounds = page.getBoundingClientRect()
-        viewportRef.current?.scrollBy({
-          left: bounds.left + bounds.width * zoomAnchor.x - zoomAnchor.clientX,
-          top: bounds.top + bounds.height * zoomAnchor.y - zoomAnchor.clientY,
-        })
-        return
-      }
-    }
-    if (focus?.kind === 'passage') return
-    if (focus && focus.kind !== 'citation') {
-      requestFocus(focus)
-      return
-    }
-    if (citationPages?.length) {
-      requestFocus(
-        focus?.kind === 'citation' && citationPages.some((target) => target.page === focus.page)
-          ? focus
-          : { kind: 'citation', page: citationPages[0].page }
-      )
-      return
-    }
     const viewport = viewportRef.current
-    if (viewport && viewport !== restoredViewportRef.current && pageCount > 0) {
+    if (!viewport || !pageCount) return
+    if (viewport !== restoredViewportRef.current) {
       const page = viewport.querySelector<HTMLElement>(`[data-testid="pdf-page-${currentPage}"]`)
       if (page) {
         restoredViewportRef.current = viewport
-        page.scrollIntoView({ block: 'start', inline: 'center' })
+        if (!focus && !citationPages?.length) {
+          page.scrollIntoView({ block: 'start', inline: 'center' })
+        }
       }
+      return
     }
-    if (focus?.kind === 'citation' && focus.page === currentPage) {
-      requestFocus({ kind: 'citation', page: currentPage, region: focus.region })
-    }
+    const anchor = zoomAnchorRef.current ?? readingAnchorRef.current
+    zoomAnchorRef.current = undefined
+    if (!anchor) return
+    const page = viewport.querySelector<HTMLElement>(`[data-testid="pdf-page-${anchor.page}"]`)
+    if (!page) return
+    const bounds = page.getBoundingClientRect()
+    viewport.scrollBy({
+      left: bounds.left + bounds.width * anchor.x - anchor.clientX,
+      top: bounds.top + bounds.height * anchor.y - anchor.clientY,
+    })
   }, [pageCount, scale, sidebar, translationLayoutOpen])
 
   useLayoutEffect(() => {
@@ -1649,11 +1642,12 @@ export function PdfDocument({
   const zoom = useCallback(
     (value: number, user = false): void => {
       const next = Math.max(MIN_SCALE, Math.min(MAX_SCALE, value))
+      if (!zoomAnchorRef.current && next !== scaleRef.current) preserveReadingPosition()
       readingIntent.current = 0
       readingObserver?.change('zoom', { scale: scaleRef.current }, { scale: next }, user)
       update({ mode: 'custom', scale: next })
     },
-    [update, readingObserver]
+    [preserveReadingPosition, update, readingObserver]
   )
   useEffect(() => {
     const host = viewportRef.current
@@ -1862,6 +1856,7 @@ export function PdfDocument({
     }
     readingObserver?.change('scroll', readingPrevious.current, position, userScroll)
     readingPrevious.current = position
+    readingAnchorRef.current = readingPosition(position.page)
     if (page && page !== readingRef.current?.page) update({ page })
     syncSelectionViewport()
   }
