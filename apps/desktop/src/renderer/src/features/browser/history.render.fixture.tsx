@@ -20,10 +20,12 @@ import { AccountPanel, legacySettingsPages } from '../../components/business/Acc
 import { browserSettingsPage } from './feature'
 import { composeFeatures } from '../../contracts/features'
 import { BrowserSettings } from './Settings'
+import { translationSettingsPage } from '../translation/Settings'
 
 const { settingsPages } = composeFeatures([
   { id: 'settings', settingsPages: legacySettingsPages },
   { id: 'browser', settingsPages: [browserSettingsPage] },
+  { id: 'translation', settingsPages: [translationSettingsPage] },
 ])
 
 const localization = createLocalization('zh', resources, { report: () => undefined })
