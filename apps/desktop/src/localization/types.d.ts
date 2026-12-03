@@ -11907,8 +11907,20 @@ declare module 'i18next' {
             "installedDirectory": "安装目录",
             "retry": "重试安装",
             "reconcile": "核对安装状态",
+            "upgrade": "审阅升级",
+            "confirmUpgrade": "授权并升级",
+            "deferUpgrade": "暂不升级",
+            "versions": "已安装 {{installed}} · 安装包 {{target}}",
+            "conflicts": {
+                "sameVersion": "已安装插件与安装包版本相同，但内容不同。请使用更高版本重新打包。",
+                "downgrade": "已安装较新版本，此安装包无法替换它。",
+                "uncomparable": "无法比较已安装版本与安装包版本。请检查版本号后重新打包。",
+                "closed": "本次安装请求已结束。如需更改已安装的插件，请使用新的安装卡。"
+            },
             "states": {
                 "pending": "尚未安装",
+                "upgrade_available": "可升级",
+                "blocked": "安装受阻",
                 "skipped": "已跳过安装",
                 "failed": "安装失败",
                 "installed": "安装成功",
