@@ -201,7 +201,9 @@ interface MarkdownToolbarAction {
 const SLASH_MENU_SELECTOR = '.milkdown-slash-menu'
 const MARKDOWN_SLASH_MENU_CLASS =
   '[&_.milkdown-slash-menu]:!z-[var(--z-markdown-slash-menu)] [&_.milkdown-slash-menu]:!w-[var(--markdown-slash-menu-width)] [&_.milkdown-slash-menu]:!max-h-[var(--markdown-slash-menu-max-height)] [&_.milkdown-slash-menu]:!overflow-y-auto [&_.milkdown-slash-menu]:!border [&_.milkdown-slash-menu]:!border-[var(--divider-default)] [&_.milkdown-slash-menu]:!rounded-[var(--radius-5)] [&_.milkdown-slash-menu]:!bg-[var(--bg-page)] [&_.milkdown-slash-menu]:!px-[calc(var(--space-1)+var(--space-half))] [&_.milkdown-slash-menu]:!py-[var(--space-2)] [&_.milkdown-slash-menu]:!text-[var(--text-primary)] [&_.milkdown-slash-menu]:!shadow-[var(--markdown-slash-menu-shadow)] [&_.milkdown-slash-menu]:[scrollbar-width:thin] [&_.milkdown-slash-menu]:[scrollbar-color:var(--markdown-slash-menu-scrollbar-color)_transparent] [&_.milkdown-slash-menu_.tab-group]:!hidden [&_.milkdown-slash-menu_.menu-groups]:!p-0 [&_.milkdown-slash-menu_.menu-group+.menu-group]:!mt-[var(--markdown-slash-menu-group-gap)] [&_.milkdown-slash-menu_.menu-group+.menu-group]:!border-t [&_.milkdown-slash-menu_.menu-group+.menu-group]:!border-[var(--divider-default)] [&_.milkdown-slash-menu_.menu-group+.menu-group]:!pt-[var(--markdown-slash-menu-group-gap)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!block [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!px-[calc(var(--space-2)+var(--space-half))] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!pb-[var(--space-1)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!pt-[calc(var(--space-1)+var(--space-half))] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!text-[var(--text-tertiary)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!text-[length:var(--markdown-slash-menu-heading-font-size)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!font-[var(--fw-medium)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!leading-[var(--space-5)] [&_.milkdown-slash-menu_.menu-groups_.menu-group_h6]:!normal-case [&_.milkdown-slash-menu_li]:!relative [&_.milkdown-slash-menu_li]:!flex [&_.milkdown-slash-menu_li]:!h-[var(--markdown-slash-menu-item-height)] [&_.milkdown-slash-menu_li]:!box-border [&_.milkdown-slash-menu_li]:!items-center [&_.milkdown-slash-menu_li]:!rounded-[var(--radius-3)] [&_.milkdown-slash-menu_li]:!px-[calc(var(--space-2)+var(--space-half))] [&_.milkdown-slash-menu_li]:!text-[length:var(--font-body-lv1)] [&_.milkdown-slash-menu_li:is(:hover,.hover)]:!bg-[var(--bg-white-default)]'
-const EDITOR_ACTION_SELECTOR = 'button,[role="button"],[role="menuitem"]'
+const LINK_EDITOR_INPUT_SELECTOR = '.milkdown-link-edit input'
+const EDITOR_ACTION_SELECTOR =
+  'button,[role="button"],[role="menuitem"],.milkdown-link-edit .confirm'
 const TOGGLE_INLINE_MATH_COMMAND = 'ToggleLatex'
 const MARKDOWN_DELETION_KEYS = new Set(['Backspace', 'Delete'])
 const MARKDOWN_FORMAT_SHORTCUTS: Partial<Record<ShortcutCommandId, string>> = {
@@ -1934,6 +1936,14 @@ function MarkdownVisualEditor({
         onMouseUp={captureSelection}
         onKeyUp={captureSelection}
         onKeyDownCapture={(event) => {
+          if (
+            event.key === 'Enter' &&
+            event.target instanceof Element &&
+            event.target.matches(LINK_EDITOR_INPUT_SELECTOR)
+          ) {
+            // Mark the link mutation when Milkdown confirms it, after earlier edits may have flushed.
+            markUserEdit()
+          }
           if (event.key === 'Escape' && hoveredLink) {
             event.preventDefault()
             event.stopPropagation()
