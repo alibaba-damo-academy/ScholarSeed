@@ -3,11 +3,13 @@ import { RECONFIGURATION_ERRORS } from '../../../reconfiguration.ts'
 import { ASSISTANT_CONTEXT_REVISION_CONFLICT } from './assistant.ts'
 
 export const SESSION_OPEN_UNKNOWN = 'runtime_session_open_unknown'
+export const RUNTIME_PERMISSION_MODE_UNSUPPORTED = 'runtime_permission_mode_unsupported'
 const INTERRUPT_FAILURE_CODE = 'harness_interrupt_failed'
 const PREVIOUS_TURN_ACTIVITY_UNAVAILABLE = 'previous_turn_activity_unavailable'
 const RUNTIME_PREPARATION_BUSY_KEY = 'runtimePreparation.busy'
 
 const TURN_ADMISSION_MESSAGE_KEYS = {
+  [RUNTIME_PERMISSION_MODE_UNSUPPORTED]: 'composer.permissionModeUnsupported',
   [ASSISTANT_CONTEXT_REVISION_CONFLICT]: 'composer.contextChanged',
   previous_turn_pending_hil: 'composer.previousTurnPendingHil',
   previous_turn_background_active: 'composer.previousTurnBackgroundActive',
@@ -60,6 +62,7 @@ const FEEDBACK_KEYS = {
   components: {
     'followUp.failed': 'none',
     [RUNTIME_PREPARATION_BUSY_KEY]: 'none',
+    'runtimePreparation.retryBusy': 'none',
     'runtimePreparation.failed': 'none',
     'runtimePreparation.unknown': 'none',
     'composer.sandboxSetupFailed': 'none',
@@ -74,6 +77,7 @@ const FEEDBACK_KEYS = {
     'composer.autoPermission': 'none',
     'composer.fullPermission': 'none',
     'composer.modeSelected': 'mode',
+    'composer.permissionModeUnsupported': 'none',
     'composer.terminating': 'none',
     'composer.stopFailed': 'error',
     'composer.unknownError': 'none',

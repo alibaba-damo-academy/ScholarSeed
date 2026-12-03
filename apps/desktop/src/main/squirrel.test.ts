@@ -1298,7 +1298,7 @@ for (const outcome of [
           desktopHome: () => directory,
           squirrelHandoffPath: () => record,
           macHandoffCommitted: () => owner.committed,
-          canPrepareMacUpdateWithoutInteraction: () => writable,
+          macInstallationWritability: () => writable,
           logUpdateLine: () => {},
           readSquirrelHandoff: () => read('handoff', handoff),
           readStagedRecord: (strict: boolean) => {

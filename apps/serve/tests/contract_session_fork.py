@@ -841,7 +841,7 @@ class ForkTests(unittest.TestCase):
             activities=Activities(),
             access=self.catalog,
             events=self.events,
-            runtime=SimpleNamespace(runtime_id="codex"),
+            runtime=SimpleNamespace(runtime_id="codex", permission_modes=lambda modes: modes),
             workspaces=SimpleNamespace(),
             artifacts=SessionArtifactStore(self.catalog.database),
             settings=SimpleNamespace(),

@@ -4745,6 +4745,7 @@ def _compose_app(
         message = app.state.product_events.original_user_message_for_turn(session_id, turn_id)
         return str(message.payload.get("text") or "") if message else ""
 
+    attachments = AttachmentService(app.state.session_catalog, app.state.product_events)
     resource_bridge_router = register_resource_bridge(
         app,
         app.state.session_service,
@@ -4753,6 +4754,7 @@ def _compose_app(
         snapshot_by_id=assistant_store.snapshot_by_id,
         context_provider=content_context,
         user_message=external_read_user_message,
+        attachments=attachments,
     )
     agent_imports = ResourceAgentImportCatalog(content)
     content.bind_relocation_sink(agent_imports.relocate)
@@ -4763,7 +4765,7 @@ def _compose_app(
         project_for_session,
         content,
         library_projection,
-        AttachmentService(app.state.session_catalog, app.state.product_events),
+        attachments,
         events=app.state.product_events,
         assistant=assistant_store,
         answers=answer_source,

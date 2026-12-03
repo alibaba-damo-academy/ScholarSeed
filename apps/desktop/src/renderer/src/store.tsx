@@ -139,6 +139,7 @@ import type {
   PersonalApiProfilesResp,
   Project,
   RuntimePreparation,
+  ServeSession,
   SubscriptionGroup,
 } from './api'
 import {
@@ -630,6 +631,7 @@ export interface AppState {
   draftGeneration: number
   collaborationMode: CollaborationMode
   globalPermissionMode: GlobalPermissionMode
+  globalPermissionModes: GlobalPermissionMode[] | null
   defaultWorkflowEnabled: boolean
   defaultAutoReviewEnabled: boolean
   workdir: string | null
@@ -687,6 +689,14 @@ export interface AppState {
   /** Full listing invalidations. File event details arrive through the Content stream. */
   resourceListingRevision: number
   sessionCatalogRevision: number
+  /** Last successful project task list in the current local service instance. */
+  projectTaskCatalog: {
+    projectId: string
+    projectPath: string
+    serviceInstanceId: string | null
+    rows: ServeSession[]
+    pages: number
+  } | null
   backendReady: boolean
   runtimeQuiescing: boolean
   workbenchReady: boolean
@@ -955,6 +965,7 @@ const INITIAL: AppState = {
   draftGeneration: 0,
   collaborationMode: 'default',
   globalPermissionMode: DEFAULT_GLOBAL_PERMISSION_MODE,
+  globalPermissionModes: null,
   defaultWorkflowEnabled: true,
   defaultAutoReviewEnabled: true,
   workdir: DEFAULT_WORKDIR.name,
@@ -997,6 +1008,7 @@ const INITIAL: AppState = {
   resourceRevision: 0,
   resourceListingRevision: 0,
   sessionCatalogRevision: 0,
+  projectTaskCatalog: null,
   backendReady: false,
   runtimeQuiescing: false,
   workbenchReady: false,

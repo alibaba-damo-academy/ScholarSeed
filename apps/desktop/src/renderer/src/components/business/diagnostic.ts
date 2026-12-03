@@ -52,6 +52,8 @@ const ERROR_KEYS = {
     'reading.errors.translation_content_language_mismatch',
   pdf_ai_translation_incomplete: 'reading.errors.translation_incomplete',
   pdf_ai_translation_content_missing: 'reading.errors.translation_content_missing',
+  pdf_ai_selection_translation_coverage_mismatch:
+    'reading.errors.selection_translation_coverage_mismatch',
   pdf_ai_interpretation_incomplete: 'reading.errors.interpretation_incomplete',
   pdf_ai_reading_citations_invalid: 'reading.errors.reading_citations_invalid',
   pdf_ai_summary_fields_missing: 'reading.errors.summary_fields_missing',
@@ -79,7 +81,14 @@ export function pdfAiCaughtFailure(cause: unknown): PdfAiFailure {
   return pdfAiFailure(cause) ?? { diagnostic: String(cause) }
 }
 
-export function pdfAiFailureText(failure: PdfAiFailure, t: TFunction<'pdf'>): string {
+export function pdfAiFailureText(
+  failure: PdfAiFailure,
+  t: TFunction<'pdf'>,
+  selectionTranslation = false
+): string {
+  if (selectionTranslation && failure.code === 'pdf_ai_translation_content_missing') {
+    return t('reading.errors.selection_translation_coverage_mismatch')
+  }
   const key =
     failure.code && Object.prototype.hasOwnProperty.call(ERROR_KEYS, failure.code)
       ? ERROR_KEYS[failure.code as keyof typeof ERROR_KEYS]

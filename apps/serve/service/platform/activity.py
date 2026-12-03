@@ -202,7 +202,12 @@ class Activities:
                 self._observer_stop_waiters.discard(future)
 
     def enter(
-        self, domain: ActivityDomain, *, root: bool = False, allow_startup_probe: bool = True
+        self,
+        domain: ActivityDomain,
+        *,
+        root: bool = False,
+        allow_startup_probe: bool = True,
+        diagnostic_origin: str | None = None,
     ) -> ActivityLease:
         with self._lock:
             parent = self._current.get()
@@ -253,7 +258,12 @@ class Activities:
                 raise MaintenanceActive("update_maintenance")
             identity = uuid4().hex
             self._leases[identity] = domain
-            self._record_resource(identity, domain, parent if continuing else None)
+            self._record_resource(
+                identity,
+                domain,
+                parent if continuing else None,
+                diagnostic_origin=diagnostic_origin,
+            )
             return ActivityLease(
                 self,
                 identity,
@@ -262,33 +272,17 @@ class Activities:
             )
 
     def _record_resource(
-        self, identity: str, domain: ActivityDomain, parent: ActivityLease | None
+        self,
+        identity: str,
+        domain: ActivityDomain,
+        parent: ActivityLease | None,
+        *,
+        diagnostic_origin: str | None = None,
     ) -> None:
         """Called under the admission lock; retain code identity, never frames/data."""
-        if domain not in (ActivityDomain.RESOURCE, ActivityDomain.TURN):
+        if domain not in (ActivityDomain.RESOURCE, ActivityDomain.TURN, ActivityDomain.RUNTIME):
             return
-        origin = RESOURCE_ORIGIN_UNKNOWN
-        frame = inspect.currentframe()
-        try:
-            for _ in range(RESOURCE_ORIGIN_DEPTH):
-                frame = frame.f_back if frame is not None else None
-                if frame is None:
-                    break
-                module = frame.f_globals.get("__name__", "")
-                if module == __name__:
-                    continue
-                # Only application code names: no filenames, locals, arguments,
-                # callback reprs or arbitrary third-party module names.
-                if isinstance(module, str) and module.startswith("service."):
-                    name = frame.f_code.co_name
-                    if (
-                        all(part.isidentifier() for part in module.split("."))
-                        and name.isidentifier()
-                    ):
-                        origin = f"{module}.{name}"[:RESOURCE_ORIGIN_LIMIT]
-                break
-        finally:
-            del frame
+        origin = (diagnostic_origin or self._resource_origin())[:RESOURCE_ORIGIN_LIMIT]
         self._resources[identity] = ResourceDiagnostic(
             time.monotonic(),
             parent._identity if parent is not None else None,
@@ -307,6 +301,34 @@ class Activities:
                 origin,
             )
 
+    @staticmethod
+    def _resource_origin() -> str:
+        # Start at the recorder so the code-search depth excludes this helper.
+        frame = inspect.currentframe()
+        if frame is not None:
+            frame = frame.f_back
+        try:
+            for _ in range(RESOURCE_ORIGIN_DEPTH):
+                frame = frame.f_back if frame is not None else None
+                if frame is None:
+                    break
+                module = frame.f_globals.get("__name__", "")
+                if module == __name__:
+                    continue
+                # Only application code names: no filenames, locals, arguments,
+                # callback reprs or arbitrary third-party module names.
+                if isinstance(module, str) and module.startswith("service."):
+                    name = frame.f_code.co_name
+                    if (
+                        all(part.isidentifier() for part in module.split("."))
+                        and name.isidentifier()
+                    ):
+                        return f"{module}.{name}"
+                break
+        finally:
+            del frame
+        return RESOURCE_ORIGIN_UNKNOWN
+
     def resource_diagnostics(self) -> dict[str, Any]:
         """Bounded oldest-live sample; observational only, never a drain receipt."""
         with self._lock:
@@ -320,6 +342,7 @@ class Activities:
             for domain, key, prefix in (
                 (ActivityDomain.RESOURCE, "resources", ""),
                 (ActivityDomain.TURN, "turns", "turn_"),
+                (ActivityDomain.RUNTIME, "runtimes", "runtime_"),
             ):
                 entries = (
                     (identity, detail)
@@ -486,6 +509,27 @@ class Activities:
             self._phase = ActivityPhase.DRAINING
             self._notify_drain_waiters()
             return self._generation
+
+    async def wait_begin_if_idle(self, timeout: float) -> str | None:
+        """Wait for live work to finish before claiming the maintenance gate."""
+        try:
+            async with asyncio.timeout(timeout):
+                while True:
+                    with self._lock:
+                        if self._phase is not ActivityPhase.OPEN or not self.workbench_ready:
+                            return None
+                        generation = self.begin_if_idle()
+                        if generation is not None:
+                            return generation
+                        future = asyncio.get_running_loop().create_future()
+                        self._drain_waiters.add(future)
+                    try:
+                        await future
+                    finally:
+                        with self._lock:
+                            self._drain_waiters.discard(future)
+        except TimeoutError:
+            return None
 
     def _notify_drain_waiters(self) -> None:
         """Called under the registry lock; consumers recheck the condition."""

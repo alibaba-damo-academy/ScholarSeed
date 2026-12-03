@@ -472,6 +472,7 @@ class SkillCatalog:
         *,
         available_mcp_tools: Iterable[str] = (),
         surface: str | None = None,
+        script_path: Path | None = None,
         user_id: str = "",
         locale: str | None = None,
     ) -> list[dict[str, Any]]:
@@ -479,11 +480,25 @@ class SkillCatalog:
         errors = {
             str(error.path.expanduser().resolve()): error.message for error in inventory.errors
         }
+        skills = [
+            skill
+            for skill in self.surface_skills(inventory, surface)
+            if not (
+                skill.name in state.deleted_skills and self.source(skill.path) == SKILL_SOURCE_USER
+            )
+        ]
+        if script_path is not None:
+            # Resolve ownership before reading fingerprints or validating plugin packages.
+            by_directory: dict[Path, list[SkillView]] = {}
+            for skill in skills:
+                directory = filesystem_path(self.manifest(skill.path)).resolve().parent
+                by_directory.setdefault(directory, []).append(skill)
+            script = filesystem_path(script_path.expanduser()).resolve()
+            skills = next(
+                (by_directory[p] for p in (script, *script.parents) if p in by_directory), []
+            )
         rows: list[dict[str, Any]] = []
-        for skill in self.surface_skills(inventory, surface):
-            source = self.source(skill.path)
-            if source == SKILL_SOURCE_USER and skill.name in state.deleted_skills:
-                continue
+        for skill in skills:
             rows.append(
                 self._payload(
                     skill,

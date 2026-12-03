@@ -1247,7 +1247,9 @@ export function usePdfAnalysis({
             className="p-[var(--space-4)] text-[length:var(--font-body-lv2)] text-[var(--text-secondary)]"
           >
             <p className="whitespace-pre-wrap">
-              {error ? pdfAiFailureText(error, t) : t('reading.failed')}
+              {error
+                ? pdfAiFailureText(error, t, kind === 'selection_translation')
+                : t('reading.failed')}
             </p>
             <div className="mt-[var(--space-2)] flex gap-[var(--space-2)]">
               {recovery.configure && (
@@ -1510,15 +1512,6 @@ export function usePdfAnalysis({
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {feedback(selectionResultKind)}
-        {floatingResult?.translation_validation?.corrections ? (
-          <p
-            role="status"
-            data-testid="pdf-selection-translation-corrected"
-            className="px-[var(--space-3)] text-[length:var(--font-body-lv1)] text-[var(--text-placeholder)]"
-          >
-            {t('reading.translationCorrected')}
-          </p>
-        ) : null}
         <ScrollArea
           overlay
           shadow="auto"

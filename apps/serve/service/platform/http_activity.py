@@ -91,12 +91,14 @@ class HttpActivityMiddleware:
 
 def execution_admission(
     activities: Activities, domain: ActivityDomain
-) -> Callable[[], AsyncIterator[None]]:
+) -> Callable[[Request], AsyncIterator[None]]:
     """Admit a public root in the event-loop context, independently of HTTP ancestry."""
 
-    async def admit() -> AsyncIterator[None]:
+    async def admit(request: Request) -> AsyncIterator[None]:
+        route_template = getattr(request.scope.get("route"), "path", None)
+        diagnostic_origin = f"{request.method} {route_template}" if route_template else None
         try:
-            lease = activities.enter(domain, root=True)
+            lease = activities.enter(domain, root=True, diagnostic_origin=diagnostic_origin)
         except MaintenanceActive as error:
             raise HTTPException(503, "update_maintenance", headers={"Retry-After": "1"}) from error
         with lease:
