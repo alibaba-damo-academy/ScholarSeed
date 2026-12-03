@@ -1610,6 +1610,77 @@ test(
   }
 )
 
+test('generated upgrades require a fresh review of both versions', async (context) => {
+  const fixture = await renderFixture(ROOT, {
+    launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
+  })
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  const url = new URL(
+    '/components/business/plugin.render.fixture.html?mode=installation&installed-version=0.9.0',
+    fixture.url
+  )
+  await page.goto(url.href)
+  const card = page.getByTestId('plugin-installation-card')
+  await expect(card).toContainText('已安装 0.9.0 · 安装包 1.0.0')
+  await card.getByRole('button', { name: '审阅升级' }).click()
+  const review = page.getByTestId('skill-add-modal')
+  await expect(review).toContainText('已安装 0.9.0 · 安装包 1.0.0')
+  await review.getByRole('button', { name: '取消', exact: true }).click()
+  await expect(review).toHaveCount(0)
+  assert.equal(
+    await page.evaluate('window.fixture.requests.some(r => r.operation === "plugin-confirm")'),
+    false
+  )
+  await card.getByRole('button', { name: '审阅升级' }).click()
+  await review.getByRole('button', { name: '授权并升级' }).click()
+  await expect(card.getByRole('status')).toHaveText('安装成功')
+  assert.deepEqual(
+    await page.evaluate(
+      'window.fixture.requests.filter(r => r.operation === "plugin-confirm").map(r => [r.update, r.grants])'
+    ),
+    [[true, ['interaction.answer']]]
+  )
+})
+
+test('blocked deliveries explain the conflict and cannot authorize an update', async (context) => {
+  const fixture = await renderFixture(ROOT, {
+    launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
+  })
+  context.after(() => fixture.close())
+  const page = await fixture.page(context)
+  for (const [reason, installed, message] of [
+    ['plugin_version_conflict', '1.0.0', '内容不同'],
+    ['plugin_downgrade', '2.0.0', '已安装较新版本'],
+    ['plugin_version_uncomparable', '1.0-custom', '无法比较'],
+    ['plugin_delivery_closed', '0.9.0', '安装请求已结束'],
+  ]) {
+    const url = new URL('/components/business/plugin.render.fixture.html', fixture.url)
+    url.search = new URLSearchParams({
+      mode: 'installation',
+      'installed-version': installed,
+      'installation-block': reason,
+    }).toString()
+    await page.goto(url.href)
+    const card = page.getByTestId('plugin-installation-card')
+    await expect(card.getByRole('status')).toHaveText('安装受阻')
+    await expect(card.getByRole('alert')).toContainText(message)
+    await expect(card).toContainText(`已安装 ${installed} · 安装包 1.0.0`)
+    await expect(card.getByRole('button', { name: /审阅升级|安装到书深|重试安装/ })).toHaveCount(0)
+    if (reason === 'plugin_delivery_closed') {
+      await expect(card.getByRole('button', { name: '暂不安装' })).toHaveCount(0)
+    } else {
+      await card.getByRole('button', { name: '暂不安装' }).click()
+      await expect(card.getByRole('status')).toHaveText('已跳过安装')
+      await expect(card.getByRole('button', { name: /审阅升级|安装到书深/ })).toHaveCount(0)
+    }
+    assert.equal(
+      await page.evaluate('window.fixture.requests.some(r => r.operation === "plugin-confirm")'),
+      false
+    )
+  }
+})
+
 test(
   'skipped installation remains actionable and failed installation can retry without another answer',
   { timeout: 60_000 },

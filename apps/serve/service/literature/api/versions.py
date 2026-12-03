@@ -32,7 +32,11 @@ from service.literature.service.arxiv import (
 )
 from service.literature.service.attachment import LiteratureAttachmentContent
 from service.literature.service.comparison import content_changes
-from service.literature.service.overview import generate_preview
+from service.literature.service.overview import (
+    PREVIEW_EVIDENCE_FORMAT,
+    PREVIEW_INPUT_FORMAT,
+    generate_preview,
+)
 from service.literature.service.positions import position_preview
 from service.paths import SERVICE_LITERATURE_FILES_DIR
 from service.platform.activity import Activities, ActivityDomain, MaintenanceActive
@@ -237,7 +241,19 @@ def register_version_routes(
         key = VersionPreviewKey(
             owner, source_id, target_id, language, revisions["original"], revisions["updated"]
         )
-        return position_preview(repository.version_preview(key), previous, updated)
+        saved = repository.version_preview(key)
+        if (
+            not saved
+            or saved.get("input_format") != PREVIEW_INPUT_FORMAT
+            or saved.get("evidence_format") != PREVIEW_EVIDENCE_FORMAT
+        ):
+            return None
+        try:
+            return position_preview(saved, previous, updated)
+        except PdfDocumentError as error:
+            raise HTTPException(
+                502, detail={"code": "LITERATURE_VERSION_PREVIEW_FAILED"}
+            ) from error
 
     @app.post(f"{base}/{{source_id}}/{{target_id}}/preview")
     async def preview_version(
@@ -260,18 +276,29 @@ def register_version_routes(
                 return content_changes((), ())
             key = VersionPreviewKey(*pair, revisions["original"], revisions["updated"])
             saved = await run_in_threadpool(repository.version_preview, key)
-            if saved is not None and not body.regenerate:
-                return await run_in_threadpool(position_preview, saved, previous_pdf, updated_pdf)
+            current = (
+                saved is not None
+                and saved.get("input_format") == PREVIEW_INPUT_FORMAT
+                and saved.get("evidence_format") == PREVIEW_EVIDENCE_FORMAT
+            )
+            if current and not body.regenerate:
+                try:
+                    return await run_in_threadpool(
+                        position_preview, saved, previous_pdf, updated_pdf
+                    )
+                except PdfDocumentError as error:
+                    raise HTTPException(
+                        502, detail={"code": "LITERATURE_VERSION_PREVIEW_FAILED"}
+                    ) from error
             previous, updated = await run_in_threadpool(comparison_text, previous_pdf, updated_pdf)
             local = await run_in_threadpool(content_changes, previous, updated)
             generated = None
-            if model is not None and activities is not None and local["state"] == "changed":
+            if model is not None and activities is not None:
                 try:
                     with activities.enter(ActivityDomain.ACTION, root=True):
                         generated = await generate_preview(
-                            previous,
-                            updated,
-                            local,
+                            previous_pdf,
+                            updated_pdf,
                             model,
                             owner=owner,
                             user=request_user_id(request),
@@ -279,12 +306,12 @@ def register_version_routes(
                         )
                 except MaintenanceActive:
                     pass
-            if generated is None and local["state"] != "unchanged":
-                if body.regenerate:
-                    raise HTTPException(502, detail={"code": "LITERATURE_VERSION_PREVIEW_FAILED"})
-                return local
+            if generated is None:
+                raise HTTPException(502, detail={"code": "LITERATURE_VERSION_PREVIEW_FAILED"})
             result = {**local, **(generated or {}), "revisions": revisions, "saved": True}
-            result = await run_in_threadpool(position_preview, result, previous_pdf, updated_pdf)
             return await run_in_threadpool(
-                repository.save_version_preview, key, result, regenerate=body.regenerate
+                repository.save_version_preview,
+                key,
+                result,
+                regenerate=body.regenerate or (saved is not None and not current),
             )

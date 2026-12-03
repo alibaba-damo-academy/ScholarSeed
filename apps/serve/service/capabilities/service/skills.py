@@ -358,10 +358,24 @@ class SkillCatalog:
     def installed_inventory(self, cwd: Path) -> SkillInventory:
         return installed_inventory(self._bundled_root, self._user_root, cwd)
 
-    def installation_report(self, workspace: Path, path: str, sha256: str) -> dict[str, Any]:
+    def installation_report(
+        self,
+        workspace: Path,
+        path: str,
+        sha256: str,
+        *,
+        request_id: str | None = None,
+        installed_fingerprint: str | None = None,
+    ) -> dict[str, Any]:
         if self.candidates is None:
             raise ValueError("plugin_installation_unavailable")
-        report = self.candidates.delivery(workspace, path, sha256)
+        report = self.candidates.delivery(
+            workspace,
+            path,
+            sha256,
+            request_id=request_id,
+            installed_fingerprint=installed_fingerprint,
+        )
         name = (report.get("descriptor") or {}).get("id", "")
         if name and (self._bundled_root / name).exists():
             if report.get("candidate"):

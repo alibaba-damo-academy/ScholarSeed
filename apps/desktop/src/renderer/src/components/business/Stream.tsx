@@ -5046,7 +5046,7 @@ function HilCard({
           <PluginInstallation
             key={question.id}
             report={question.installation!}
-            done={false}
+            done={done || item.installationHandled === true}
             busy={Boolean(controller.readOnly)}
             session={sid}
             request={item.requestId ?? ''}
