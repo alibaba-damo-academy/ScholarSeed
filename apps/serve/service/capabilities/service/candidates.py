@@ -32,6 +32,7 @@ class Candidate:
     source: tuple[Path, str] | None = None
     result: dict[str, Any] | None = None
     delivery_request: str | None = None
+    installed_fingerprint: str | None = None
 
 
 class Candidates:
@@ -47,7 +48,14 @@ class Candidates:
         self.entries: dict[str, Candidate] = {}
         self.components = components
 
-    def check(self, payload: bytes) -> dict[str, Any]:
+    def check(
+        self,
+        payload: bytes,
+        *,
+        source: tuple[Path, str] | None = None,
+        delivery_request: str | None = None,
+        installed_fingerprint: str | None = None,
+    ) -> dict[str, Any]:
         package = read_archive(payload)
         if ORIGIN_FILE_NAME in package.files:
             raise ValueError("plugin_reserved_origin")
@@ -109,6 +117,9 @@ class Candidates:
                 candidate.result is None
                 and candidate.report["sha256"] == report["sha256"]
                 and candidate.snapshot == snapshot
+                and candidate.source == source
+                and candidate.delivery_request == delivery_request
+                and candidate.installed_fingerprint == installed_fingerprint
             ):
                 return candidate.report
         if len(self.entries) >= CANDIDATE_LIMIT:
@@ -117,7 +128,13 @@ class Candidates:
         token = secrets.token_urlsafe(CANDIDATE_TOKEN_BYTES)
         report["candidate"] = token
         self.entries[token] = Candidate(
-            bytes(payload), report, time.monotonic() + CANDIDATE_LIFETIME_SECONDS, snapshot
+            bytes(payload),
+            report,
+            time.monotonic() + CANDIDATE_LIFETIME_SECONDS,
+            snapshot,
+            source=source,
+            delivery_request=delivery_request,
+            installed_fingerprint=installed_fingerprint,
         )
         return report
 
@@ -133,14 +150,24 @@ class Candidates:
     def discard(self, token: str) -> None:
         self.entries.pop(token, None)
 
-    def delivery(self, workspace: Path, path: str, sha256: str) -> dict[str, Any]:
-        report = self.check(read_delivery(workspace, path, sha256))
+    def delivery(
+        self,
+        workspace: Path,
+        path: str,
+        sha256: str,
+        *,
+        request_id: str | None = None,
+        installed_fingerprint: str | None = None,
+    ) -> dict[str, Any]:
+        report = self.check(
+            read_delivery(workspace, path, sha256),
+            source=(workspace, path),
+            delivery_request=request_id,
+            installed_fingerprint=installed_fingerprint,
+        )
         if report.get("kind") == "ui":
             self.discard(report["candidate"])
             raise ValueError("ui_desktop_distribution_only")
-        if report.get("valid"):
-            token = report["candidate"]
-            self.entries[token] = replace(self.entries[token], source=(workspace, path))
         return report
 
     def complete(self, token: str, sha256: str, result: dict[str, Any]) -> None:

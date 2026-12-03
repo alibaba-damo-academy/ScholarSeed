@@ -49,6 +49,30 @@ class CandidateContract(unittest.TestCase):
         self.assertEqual(result["status"], "installed")
         self.assertFalse(result["receipt"]["enabled"])
 
+    def test_generated_updates_use_semver_precedence_and_require_distinct_content(self):
+        for old, new, error in (
+            ("0.1.0", "0.2.0", None),
+            ("1.0.9", "1.0.10", None),
+            ("1.0.0-rc.2", "1.0.0-rc.10", None),
+            ("1.0.0-rc.foo", "1.0.0", None),
+            ("1.0.0-alpha.1", "1.0.0-alpha.foo", None),
+            ("1.0.0-alpha", "1.0.0-alpha.1", None),
+            ("1.0.0", "1.0.0+b", "plugin_version_conflict"),
+            ("1.0.0", "1.0.0", "plugin_version_conflict"),
+            ("1.0.0", "1.0.0-rc.1", "plugin_downgrade"),
+            ("1.10.0", "1.2.0", "plugin_downgrade"),
+            ("01.0.0", "2.0.0", "plugin_version_uncomparable"),
+            ("1.0.0", "2.0.0-a.01", "plugin_version_uncomparable"),
+            ("1.0.0", "2.0.0+b..c", "plugin_version_uncomparable"),
+        ):
+            with self.subTest(old=old, new=new):
+                report = {"descriptor": {"id": "test", "version": new}, "fingerprint": "new"}
+                installed = {"descriptor": {"id": "test", "version": old}, "fingerprint": "old"}
+                state = installation_result(report, {}, installed, True, allow_upgrade=True)
+                self.assertEqual(state["status"], "blocked" if error else "upgrade_available")
+                self.assertEqual(state.get("error"), error)
+                self.assertEqual((state["installed_version"], state["target_version"]), (old, new))
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)

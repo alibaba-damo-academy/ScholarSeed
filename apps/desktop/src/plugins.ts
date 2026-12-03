@@ -306,6 +306,7 @@ export interface PluginReport {
   kind?: 'ui'
   valid: boolean
   update?: boolean
+  installed_version?: string
   candidate?: string
   sha256: string
   descriptor: PluginDescriptor | null
