@@ -985,7 +985,8 @@ export class DocumentWorkspace {
     area?: DockArea,
     titleFallback?: DocumentTab['titleFallback'],
     options: Pick<DocumentTab, 'embedded' | 'hostTabId'> = {},
-    canCommit?: () => boolean
+    canCommit?: () => boolean,
+    validateRevision?: (revision: string) => void
   ): Promise<string> {
     if (canCommit && !canCommit()) throw new Error('context_changed')
     const openingKey = JSON.stringify([documentIdFor(source), options.hostTabId ?? null])
@@ -996,6 +997,7 @@ export class DocumentWorkspace {
       const tab = this.state.tabs[tabId]
       const session = tab ? this.state.sessions[tab.sessionId] : undefined
       if (tab && session) {
+        validateRevision?.(session.revision)
         const requestedViewKind = canonicalViewKind(
           session.viewer,
           viewKind,
@@ -1019,7 +1021,9 @@ export class DocumentWorkspace {
       if (!options.embedded) this.setTabEmbedded(tabId, false)
       return tabId
     }
-    if (this.sessionFor(source)) {
+    const existing = this.sessionFor(source)
+    if (existing) {
+      validateRevision?.(existing.revision)
       const tabId = await this.openDocument(source, viewKind, title, area, titleFallback, options)
       if (!options.embedded) this.setTabEmbedded(tabId, false)
       return tabId
@@ -1028,7 +1032,8 @@ export class DocumentWorkspace {
       const loaded = await this.loader.load(source)
       if (!canCommit()) throw new Error('context_changed')
       if (isDocumentLoadFailure(loaded)) throw new Error(loaded.code)
-      if (!this.openings.has(openingKey)) {
+      if (!this.openings.has(openingKey) && !this.sessionFor(source)) {
+        validateRevision?.(loaded.revision)
         const tabId = await this.openDocument(
           source,
           viewKind,
@@ -1041,7 +1046,16 @@ export class DocumentWorkspace {
         if (!options.embedded) this.setTabEmbedded(tabId, false)
         return tabId
       }
-      return this.open(source, viewKind, title, area, titleFallback, options, canCommit)
+      return this.open(
+        source,
+        viewKind,
+        title,
+        area,
+        titleFallback,
+        options,
+        canCommit,
+        validateRevision
+      )
     }
     const opening = this.openDocument(source, viewKind, title, area, titleFallback, options)
     this.openings.set(openingKey, opening)
@@ -1880,7 +1894,12 @@ export class DocumentWorkspace {
     return target ? this.moveTab(tabId, target.area, target.leaf.id, 'center') : false
   }
 
-  async showSideBySide(leftTabId: string, rightTabId: string): Promise<boolean> {
+  async showSideBySide(
+    leftTabId: string,
+    rightTabId: string,
+    canCommit?: () => boolean
+  ): Promise<boolean> {
+    if (canCommit && !canCommit()) return false
     const left = this.locationForTab(leftTabId)
     const right = this.locationForTab(rightTabId)
     if (!left || !right || leftTabId === rightTabId) return false
@@ -1902,6 +1921,7 @@ export class DocumentWorkspace {
     } else if (!(await this.moveTab(rightTabId, left.area, left.leafId, 'right'))) {
       return false
     }
+    if (canCommit && !canCommit()) return false
     this.focusTab(leftTabId)
     this.focusTab(rightTabId)
     return true

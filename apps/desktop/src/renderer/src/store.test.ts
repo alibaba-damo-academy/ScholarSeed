@@ -43,6 +43,7 @@ import {
 } from './features/workbench/workspace.ts'
 import { pageProjectRole, resolveDocumentWorkspaceProject } from './features/workbench/scope.ts'
 import { LITERATURE_EXCERPT_VIEW_STATE_KEY } from './contracts/resources.ts'
+import { createLiteratureAttachmentActions } from './features/literature/attachment.ts'
 import { documentIdFor, isDocumentLoadFailure } from './features/workbench/api.ts'
 import { expandedResourceAncestors } from './features/resources/lifecycle.ts'
 import { observeNavigation, navigationDiagnostic, type NavigationCause } from './navigation.ts'
@@ -1091,52 +1092,56 @@ test('attachment opening refreshes reused navigation without losing page, view s
   const stateRef = {
     current: { mainView: 'literature', activeTab: 'literature', homeSelectedProjectId: 'project' },
   }
-  const action = block(storeSource, 'openLiteratureAttachment: async', 'closeLiteratureAttachment:')
-  const compiled = transformSync(
-    `const actions = {${action}}; result.promise = actions.openLiteratureAttachment('paper', 'supplement', page)`,
-    { loader: 'ts' }
-  ).code
+  const actionsSource = block(storeSource, 'const literatureAttachments =', 'const act = useMemo')
+  const compiled = transformSync(`${actionsSource}; result.actions = literatureAttachments`, {
+    loader: 'ts',
+  }).code
   let metadataGate: Promise<void> = Promise.resolve()
   workspace.synchronizePageTabs(['library'])
   const activatedTabs: string[] = []
-  const open = async (page?: number) => {
-    const result: { promise?: Promise<boolean> } = {}
-    runInNewContext(compiled, {
-      result,
-      page,
-      stateRef,
-      resolveDocumentWorkspaceProject,
-      LITERATURE_EXCERPT_VIEW_STATE_KEY,
-      LITERATURE_EXCERPT_SOURCE_KIND: 'literature',
-      CITATION_VIEW_STATE_KEY: 'citationFocus',
-      ANNOTATION_VIEW_STATE_KEY: 'annotationFocus',
-      OVERVIEW_TAB: { id: 'overview' },
-      assistantProject: () => ({ projectId: 'project' }),
-      actRef: { current: { patchLiterature: () => {}, noticeLiterature: () => {} } },
-      getLiterature: async () => {
-        await metadataGate
-        return {
-          title: 'Paper',
-          attachments: [
-            {
-              id: 'supplement',
-              name: 'supplement.pdf',
-              record_target: literatureSource.recordTarget,
-              media_type: 'application/pdf',
-            },
-          ],
-        }
+  const notices: string[] = []
+  const result: { actions?: ReturnType<typeof createLiteratureAttachmentActions> } = {}
+  runInNewContext(compiled, {
+    result,
+    useMemo: (factory: () => unknown) => factory(),
+    createLiteratureAttachmentActions,
+    stateRef,
+    attachmentScope: {
+      get current() {
+        return { projectId: stateRef.current.homeSelectedProjectId, revision: 0 }
       },
-      resourceNameParts: (name: string) => ({ basename: name }),
-      literatureText: (key: string) => key,
-      documentWorkspaces: { forProject: () => workspace },
-      setState: (update: (state: typeof stateRef.current) => typeof stateRef.current) => {
-        stateRef.current = update(stateRef.current)
-        activatedTabs.push(stateRef.current.activeTab)
+    },
+    resolveDocumentWorkspaceProject,
+    assistantProject: () => ({ projectId: 'project' }),
+    actRef: {
+      current: {
+        patchLiterature: () => {},
+        noticeLiterature: (_tone: string, text: string) => notices.push(text),
       },
-    })
-    return result.promise!
-  }
+    },
+    getLiterature: async () => {
+      await metadataGate
+      return {
+        title: 'Paper',
+        attachments: [
+          {
+            id: 'supplement',
+            name: 'supplement.pdf',
+            record_target: literatureSource.recordTarget,
+            media_type: 'application/pdf',
+          },
+        ],
+      }
+    },
+    literatureTextRef: { current: (key: string) => key },
+    documentWorkspaces: { forProject: () => workspace },
+    setState: (update: (state: typeof stateRef.current) => typeof stateRef.current) => {
+      stateRef.current = update(stateRef.current)
+      activatedTabs.push(stateRef.current.activeTab)
+    },
+  })
+  const open = (page?: number) =>
+    result.actions!.openLiteratureAttachment('paper', 'supplement', page)
   assert.equal(await open(3), true)
   const id = stateRef.current.activeTab
   assert.deepEqual(activatedTabs, [id])
@@ -1172,6 +1177,33 @@ test('attachment opening refreshes reused navigation without losing page, view s
       'paper'
     )
   }
+  workspace.focusTab('library')
+  const rejectedRevision = await result.actions!.openLiteratureAttachment(
+    'paper',
+    'supplement',
+    8,
+    {
+      annotation: { revision: 'outdated', page: 8, markId: 'mark' },
+      onOpenedTab: () => assert.fail('mismatched revision must not invoke the completion callback'),
+    }
+  )
+  assert.equal(rejectedRevision, false)
+  assert.equal(workspace.getSnapshot().focusedTabId, 'library')
+  assert.equal(workspace.getSnapshot().tabs[id].viewState?.page, 3)
+  assert.deepEqual(notices, ['attachment.openFailed'])
+
+  let finishOlder!: () => void
+  metadataGate = new Promise<void>((resolve) => {
+    finishOlder = resolve
+  })
+  const older = result.actions!.openLiteratureAttachment('paper', 'supplement', 7, {
+    onOpenedTab: () => assert.fail('superseded requests must not invoke the completion callback'),
+  })
+  metadataGate = Promise.resolve()
+  assert.equal(await open(3), true)
+  finishOlder()
+  assert.equal(await older, false)
+  assert.equal(workspace.getSnapshot().tabs[id].viewState?.page, 3)
   let release!: () => void
   metadataGate = new Promise<void>((resolve) => {
     release = resolve
@@ -1211,9 +1243,7 @@ test('attachment opening refreshes reused navigation without losing page, view s
   assert.equal(stateRef.current.activeTab, 'other-list')
   assert.equal(stateRef.current.mainView, 'resource')
   const oldWorkspace = workspace.getSnapshot()
-  const oldTab = oldWorkspace.tabs[oldWorkspace.focusedTabId!]
-  assert.equal(oldTab.navigationView, undefined)
-  assert.equal(oldTab.viewState, undefined)
+  assert.deepEqual(Object.keys(oldWorkspace.tabs), [])
 })
 
 test('foreground split focus, moves and close fallback synchronize once without stealing business tabs', async () => {

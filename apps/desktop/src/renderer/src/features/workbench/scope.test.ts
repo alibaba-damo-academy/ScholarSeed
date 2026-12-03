@@ -248,17 +248,15 @@ test('renderer selects one real document workspace controller per project withou
 
 test('literature attachment opening shares the rendered workspace scope and reports open failures', () => {
   assert.match(mainSource, /resolveDocumentWorkspaceProject\(/)
-  const action = storeSource.slice(
-    storeSource.indexOf('openLiteratureAttachment: async'),
-    storeSource.indexOf(
-      'closeLiteratureAttachment:',
-      storeSource.indexOf('openLiteratureAttachment: async')
-    )
+  const action = readFileSync(new URL('../literature/attachment.ts', import.meta.url), 'utf8')
+  assert.match(storeSource, /const attachmentProject = resolveDocumentWorkspaceProject\(/)
+  assert.match(storeSource, /scope: \(\) => attachmentScope\.current/)
+  assert.match(
+    storeSource,
+    /workspace: \(projectId\) => documentWorkspaces\.forProject\(projectId\)/
   )
-  assert.equal(action.match(/resolveDocumentWorkspaceProject\(/g)?.length, 3)
-  assert.doesNotMatch(action, /stateRef\.current\.homeSelectedProjectId !== project/)
   assert.match(action, /catch \(error\)/)
-  assert.match(action, /noticeLiterature\('error'/)
+  assert.match(action, /ports\.notice\('open_failed'\)/)
   assert.match(action, /console\.error\('\[literature\] attachment open failed'/)
 })
 

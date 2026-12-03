@@ -1105,7 +1105,7 @@ test('document translation pairs every PDF page with a same-scale translation pa
   assert.match(documentSource, /size\.outerWidth - PDF_WIDE_TRANSLATION_GUTTER/)
   assert.match(documentSource, /data-testid=\{`pdf-translation-resize-\$\{number\}`\}/)
   documentExpressions(
-    '(open: boolean): void => { setTranslationLayoutOpen(open); if (open) set({ modulePanelOpen: false }) }',
+    '(open: boolean): void => { setTranslationLayoutOpen(open); if (open) collapseModulePanel() }',
     'handleDocumentTranslationChange'
   )
   assert.match(documentSource, /onDocumentTranslationChange: handleDocumentTranslationChange/)
@@ -1931,11 +1931,12 @@ test('literature PDF tabs expose the reusable multi-selection resource import co
   const pdf = readFileSync(new URL('./PdfDocument.tsx', import.meta.url), 'utf8')
   const feature = readFileSync(new URL('./feature.tsx', import.meta.url), 'utf8')
   const store = readFileSync(new URL('../../store.tsx', import.meta.url), 'utf8')
+  const attachment = readFileSync(new URL('../literature/attachment.ts', import.meta.url), 'utf8')
   const component = readFileSync(
     new URL('../../components/business/Excerpts.tsx', import.meta.url),
     'utf8'
   )
-  assert.match(store, /LITERATURE_EXCERPT_VIEW_STATE_KEY/)
+  assert.match(attachment, /LITERATURE_EXCERPT_VIEW_STATE_KEY/)
   assert.match(store, /activeTab: OVERVIEW_TAB\.id/)
   assert.match(pdf, /<LiteratureExcerptImport/)
   assert.match(pdf, /documentRevision=\{session\.revision\}/)
@@ -1962,7 +1963,7 @@ test('literature PDF tabs expose the reusable multi-selection resource import co
 })
 
 test('literature PDF opening preserves attachment identity and record ownership', () => {
-  const store = readFileSync(new URL('../../store.tsx', import.meta.url), 'utf8')
+  const attachment = readFileSync(new URL('../literature/attachment.ts', import.meta.url), 'utf8')
   const detail = readFileSync(
     new URL('../literature/LiteratureDetail.tsx', import.meta.url),
     'utf8'
@@ -1972,14 +1973,14 @@ test('literature PDF opening preserves attachment identity and record ownership'
     detail,
     /openLiteratureAttachment\(item\.id, readingAttachment\.id, undefined, \{\s*openReading: true/
   )
-  assert.match(store, /options\?\.openReading \? \{ openReading: true \}/)
+  assert.match(attachment, /options\?\.openReading \? \{ openReading: true \}/)
   assert.match(
-    store,
+    attachment,
     /detail\.attachments\.find\(\(candidate\) => candidate\.id === attachmentId\)/
   )
-  assert.match(store, /attachmentId: attachment\.id/)
-  assert.match(store, /recordTarget: attachment\.record_target/)
-  assert.match(store, /\.\.\.\(page \? \{ page \} : \{\}\)/)
+  assert.match(attachment, /attachmentId: attachment\.id/)
+  assert.match(attachment, /recordTarget: attachment\.record_target/)
+  assert.match(attachment, /\.\.\.\(page \? \{ page \} : \{\}\)/)
   assert.match(detail, /act\.openLiteratureAttachment\(item\.id, attachment\.id\)/)
   assert.match(detail, /act\.openLiteratureAttachment\(currentItem\.id, attachment\.id\)/)
   assert.match(detail, /<AttachmentMarks\s+source=\{attachmentSource\}/)
