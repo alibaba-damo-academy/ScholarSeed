@@ -28,6 +28,8 @@ from service.capabilities.service.candidates import Candidates
 from service.capabilities.service.components import ComponentConflict
 from service.capabilities.service.delivery import (
     INSTALLATION_CLOSED,
+    INSTALLATION_FIELD,
+    INSTALLATION_SUPERSEDED,
     REVISION_CHANGED,
     InstallationStatus,
     installation_result,
@@ -277,6 +279,17 @@ def register_capability_routes(
             return {"valid": False, "authorized": False, "error": "component_submission_invalid"}
         return {"valid": True, "authorized": False}
 
+    def delivery_superseded(interaction: SessionHilRecord) -> bool:
+        plugin_id = interaction.payload["questions"][0][INSTALLATION_FIELD]["descriptor"]["id"]
+        return app.state.session_catalog.has_later_hil(
+            interaction,
+            lambda payload: any(
+                (question.get(INSTALLATION_FIELD) or {}).get("descriptor", {}).get("id")
+                == plugin_id
+                for question in payload.get("questions", ())
+            ),
+        )
+
     def delivery_state(interaction: SessionHilRecord) -> tuple[dict, str | None]:
         report = interaction.payload["questions"][0]["plugin_installation"]
         previous = interaction.payload.get("installation_state", {})
@@ -347,6 +360,10 @@ def register_capability_routes(
         root = SERVICE_SKILLS_DIR / report["descriptor"]["id"]
         async with component_change():
             interaction = records.hil(request_id)
+            if delivery_superseded(interaction):
+                if operation == "directory":
+                    raise HTTPException(409, INSTALLATION_SUPERSEDED)
+                return {"status": InstallationStatus.BLOCKED, "error": INSTALLATION_SUPERSEDED}
             previous = interaction.payload.get("installation_state", {})
             fingerprint = None
             try:
@@ -502,7 +519,10 @@ def register_capability_routes(
                 candidates.validate_dependencies(candidate)
                 if delivery_request:
                     records = app.state.session_catalog
-                    reconciled, fingerprint = delivery_state(records.hil(delivery_request))
+                    interaction = records.hil(delivery_request)
+                    if delivery_superseded(interaction):
+                        raise HTTPException(409, INSTALLATION_SUPERSEDED)
+                    reconciled, fingerprint = delivery_state(interaction)
                     if reconciled["status"] == InstallationStatus.INSTALLED:
                         result = {
                             "installed": {"name": package.name},

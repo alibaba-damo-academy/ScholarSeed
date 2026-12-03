@@ -651,15 +651,24 @@ class SessionInteractions:
         )
 
     async def publish_product_input(
-        self, question: Mapping[str, Any], *, turn_id: str
+        self, question: Mapping[str, Any], *, turn_id: str, previous: SessionHilRecord | None = None
     ) -> dict[str, Any]:
         async with self._lock:
-            record = self.prepare_product_input(question, turn_id=turn_id, blocking=False)
+            key = f"product:callback:{question['id']}"
+            if (
+                previous is not None
+                and self._events is not None
+                and self._events.by_key(self._session_id, key)
+            ):
+                return interaction_snapshot(previous)
+            record = previous or self.prepare_product_input(
+                question, turn_id=turn_id, blocking=False
+            )
             await self._publish(
                 PRODUCT_EVENT_HIL_REQUESTED,
                 record.payload,
                 turn_id=turn_id,
-                idempotency_key=f"product:callback:{record.product_request_id}",
+                idempotency_key=key,
             )
             return interaction_snapshot(record)
 

@@ -127,6 +127,7 @@ import {
   hilPermissionScope,
   hilSubmissionFailure,
   isQuestionHil,
+  latestInstallationItems,
   pendingHilItems,
   isFeedbackQuestion,
   permissionDecisionOptions,
@@ -2002,7 +2003,9 @@ export function ConversationControls({
   const thread = activeThread(state)
   const interactionPolicies = useInteractionPolicies()
   const confirmations = pendingConversationConfirmations(thread)
-  const installations = thread.readOnly ? [] : thread.conversation.filter(isDockedInstallation)
+  const installations = thread.readOnly
+    ? []
+    : latestInstallationItems(thread.conversation).filter(isDockedInstallation)
   const hasPendingHil = confirmations.length > 0
   const hasInstallations = installations.length > 0
   const requiresCard = confirmations.some(
