@@ -416,8 +416,20 @@
     "installedDirectory": "Installation directory",
     "retry": "Retry installation",
     "reconcile": "Check installation status",
+    "upgrade": "Review upgrade",
+    "confirmUpgrade": "Authorize and upgrade",
+    "deferUpgrade": "Skip upgrade",
+    "versions": "Installed {{installed}} · Package {{target}}",
+    "conflicts": {
+      "sameVersion": "The installed plugin has the same version but different contents. Create the package with a higher version.",
+      "downgrade": "A newer version is already installed. This package cannot replace it.",
+      "uncomparable": "The installed and package versions could not be compared. Check the version numbers before creating a new package.",
+      "closed": "This installation request has ended. Use a new installation card to change the installed plugin."
+    },
     "states": {
       "pending": "Not installed",
+      "upgrade_available": "Upgrade available",
+      "blocked": "Installation blocked",
       "skipped": "Installation skipped",
       "failed": "Installation failed",
       "installed": "Installation successful",

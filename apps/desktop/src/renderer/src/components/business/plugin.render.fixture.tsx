@@ -42,7 +42,13 @@ const listeners = new Set<(lease: string) => void>()
 const released: string[] = []
 const created: string[] = []
 const requests: unknown[] = []
-let installationStatus = 'pending'
+const installedVersion = new URLSearchParams(location.search).get('installed-version')
+const installationBlock = new URLSearchParams(location.search).get('installation-block')
+let installationStatus = installationBlock
+  ? 'blocked'
+  : installedVersion
+    ? 'upgrade_available'
+    : 'pending'
 let installationFailure = new URLSearchParams(location.search).has('fail-install')
 let validationFailure = new URLSearchParams(location.search).has('fail-validation')
 const installationReceipt = {
@@ -56,6 +62,7 @@ const installationReport: PluginReport = {
   candidate: 'candidate',
   sha256: 'a'.repeat(64),
   issues: [],
+  ...(installedVersion ? { update: true, installed_version: installedVersion } : {}),
   dependencies: {},
   descriptor: {
     id: 'generated-plugin',
@@ -208,6 +215,10 @@ Object.assign(window, {
           status: 200,
           body: JSON.stringify({
             status: installationStatus,
+            ...(installedVersion && installationStatus !== 'installed'
+              ? { installed_version: installedVersion, target_version: '1.0.0' }
+              : {}),
+            ...(installationStatus === 'blocked' ? { error: installationBlock } : {}),
             ...(installationStatus === 'installed' ? { receipt: installationReceipt } : {}),
             ...(request.action === 'check'
               ? {
