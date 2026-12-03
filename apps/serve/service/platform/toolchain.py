@@ -13,7 +13,7 @@ from contextlib import ExitStack, asynccontextmanager, closing
 from dataclasses import dataclass, replace
 from enum import Enum
 from hashlib import sha256
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from time import monotonic
 from typing import Any, AsyncIterator, Mapping
 from uuid import uuid4
@@ -113,6 +113,7 @@ PROBE_ELECTRON_CODE = "const path=require('node:path');let root=path.dirname(pro
 PROBE_TEX_SOURCE = (
     r"\documentclass[fontset=fandol]{ctexart}\begin{document}书深 ACL 2026\end{document}"
 )
+PROBE_TEX_JOB = "scholarseed-probe"
 PROBE_TEX_TEXT = ("书深", "2026")
 PROBE_TEX_PACKAGES = ("ctexart.cls", "FandolSong-Regular.otf")
 DIAGNOSTIC_ARGUMENT = "--diagnostic-v1"
@@ -309,9 +310,10 @@ class CompilerResources:
         SubElement(SubElement(alias, "prefer"), "family").text = "sans-serif"
         return tostring(root, encoding=COMPILER_CONFIGURATION_ENCODING, xml_declaration=True)
 
-    def environment(self, workdir: Path) -> dict[str, str]:
+    def environment(self, workdir: Path, *, workspace_relative: bool = False) -> dict[str, str]:
         """Keep compiler writes inside the admitted session, never in product Home."""
-        cache = workdir / TOOL_CACHE_DIRECTORY / RESOURCE_TEXLIVE
+        root = PurePosixPath() if workspace_relative else workdir
+        cache = root / TOOL_CACHE_DIRECTORY / RESOURCE_TEXLIVE
         fonts = cache / TEXLIVE_CONFIG_DIRECTORY / sha256(self.configuration).hexdigest()
         return {
             "TEXMFVAR": str(cache / TEXLIVE_VARIABLE_DIRECTORY),
@@ -322,11 +324,17 @@ class CompilerResources:
             "XE_FC_CACHEDIR": str(cache / TEXLIVE_FONT_CACHE_DIRECTORY),
             "XE_FONTCONFIG_PATH": str(fonts),
             "FONTCONFIG_PATH": str(fonts),
-            "FONTCONFIG_FILE": str(fonts / TEXLIVE_FONT_CONFIG_FILE),
+            "FONTCONFIG_FILE": (
+                TEXLIVE_FONT_CONFIG_FILE
+                if workspace_relative
+                else str(fonts / TEXLIVE_FONT_CONFIG_FILE)
+            ),
         }
 
-    def prepare_environment(self, workdir: Path) -> dict[str, str]:
-        environment = self.environment(workdir)
+    def prepare_environment(
+        self, workdir: Path, *, workspace_relative: bool = False
+    ) -> dict[str, str]:
+        environment = self.environment(workdir, workspace_relative=workspace_relative)
         root = canonical_root(workdir)
         fingerprint = sha256(self.configuration).hexdigest()
         for suffix in (
@@ -390,9 +398,15 @@ class ToolResources:
         compiler = CompilerResources.from_tool_resources(self)
         return compiler.environment(workdir) if compiler is not None else {}
 
-    def prepare_environment(self, workdir: Path) -> dict[str, str]:
+    def prepare_environment(
+        self, workdir: Path, *, workspace_relative: bool = False
+    ) -> dict[str, str]:
         compiler = CompilerResources.from_tool_resources(self)
-        return compiler.prepare_environment(workdir) if compiler is not None else {}
+        return (
+            compiler.prepare_environment(workdir, workspace_relative=workspace_relative)
+            if compiler is not None
+            else {}
+        )
 
     @asynccontextmanager
     async def verification(
@@ -502,7 +516,19 @@ class ToolResources:
                     stack.callback(parent.close)
                 output = output_root.joinpath(*parts)
                 output_identity = parent.identity()
-                environment = tuple(sorted(self.prepare_environment(cwd).items()))
+                # The probe runs from the admitted workspace. Legacy Windows TeX
+                # cannot encode every absolute path or Unicode command-line string.
+                input_name = PROBE_TEX_JOB + ".tex"
+                publish_exact_bytes(
+                    output_root,
+                    (*parts, input_name),
+                    PROBE_TEX_SOURCE.encode(COMPILER_CONFIGURATION_ENCODING),
+                    COMPILER_FILE_MODE,
+                )
+                relative_output = PurePosixPath(*parts)
+                environment = tuple(
+                    sorted(self.prepare_environment(cwd, workspace_relative=True).items())
+                )
                 probes.append(
                     SandboxProbe(
                         RESOURCE_TEXLIVE,
@@ -511,12 +537,12 @@ class ToolResources:
                             "-no-shell-escape",
                             "-interaction=nonstopmode",
                             "-halt-on-error",
-                            "-jobname=scholarseed-probe",
-                            "-output-directory=" + str(output),
-                            PROBE_TEX_SOURCE,
+                            "-jobname=" + PROBE_TEX_JOB,
+                            "-output-directory=" + str(relative_output),
+                            str(relative_output / input_name),
                         ),
                         environment=environment,
-                        artifact=output / "scholarseed-probe.pdf",
+                        artifact=output / (PROBE_TEX_JOB + ".pdf"),
                     )
                 )
             try:
