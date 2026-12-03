@@ -12,6 +12,7 @@ import { ErrorBoundary } from '../src/renderer/src/app/Error'
 import { rendererLocalization } from '../src/renderer/src/app/localization'
 import { SettingsContent } from '../src/renderer/src/components/business/AccountPanel'
 import { Browser } from '../src/renderer/src/features/browser/Browser'
+import { browserSettingsPage } from '../src/renderer/src/features/browser/feature'
 import { LanguageSwitchDialog } from '../src/renderer/src/components/business/Preferences'
 import {
   Button,
@@ -83,6 +84,7 @@ rendererLocalization.addResourceBundle('zh', 'preview', zh, true, true)
 rendererLocalization.addResourceBundle('en', 'preview', en, true, true)
 
 const PREVIEW_CLOSE_REPLY_DELAY_MS = 3_000
+const PREVIEW_BROWSER_SETTINGS_PAGES = [browserSettingsPage]
 type CloseSimulation = NonNullable<PreviewScenario['simulation']>['close']
 
 function PreviewDirectoryDialog(): React.JSX.Element {
@@ -370,7 +372,7 @@ function HiddenSettings({ page }: { page: AccountSettingsPage }): React.JSX.Elem
     <Page padding="none" className="h-full overflow-hidden" data-testid="preview-settings-host">
       <SettingsContent
         page={page}
-        pages={featureRegistry.settingsPages}
+        pages={page === 'browser' ? PREVIEW_BROWSER_SETTINGS_PAGES : featureRegistry.settingsPages}
         browserSettingsSection={page === 'browser' ? browserSection : undefined}
         onPage={(nextPage, section) => {
           if (page === 'browser' && nextPage === page && section) setBrowserSection(section)
