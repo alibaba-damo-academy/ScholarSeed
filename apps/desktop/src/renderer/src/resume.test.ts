@@ -3,6 +3,7 @@ import test, { type TestContext } from 'node:test'
 import { flushApiDiagnostics } from './app/api/diagnostics.ts'
 import type { Thread } from './model.ts'
 import { prepareStartupSession, projectResumedSession } from './resume.ts'
+import { planElapsedMilliseconds, stepElapsedMilliseconds } from './todo.ts'
 
 const SESSION_ID = 'saved-session'
 const INITIAL_THREAD: Thread = {
@@ -160,6 +161,71 @@ test(
     ])
   }
 )
+
+test('reopening an inactive plan uses only its recorded activity even with a pending card', async (context) => {
+  const turnId = 'old-turn'
+  const step = { id: 'step', content: 'Read', status: 'in_progress' }
+  let running = false
+  let completedAt: number | undefined
+  useTestRequests(context, async (input) =>
+    Response.json(
+      String(input).endsWith('/open')
+        ? {
+            ...OPENED,
+            last_turn_id: null,
+            running,
+            active_turn_id: running ? turnId : null,
+            pending_hil: [{ request_id: 'approval', kind: 'permission', turn_id: turnId }],
+          }
+        : {
+            ...HISTORY,
+            todos: [step],
+            todo_turn_id: turnId,
+            turn_activity: [
+              { turn_id: turnId, started_at: 10, completed_at: completedAt, last_activity_at: 18 },
+            ],
+            activity_events: [
+              {
+                v: 2,
+                seq: 1,
+                ts: 12,
+                type: 'plan_snapshot',
+                session_id: SESSION_ID,
+                turn_id: turnId,
+                data: {
+                  items: [step],
+                  plan: { plan_id: 'plan', timing_policy: 'leaf-execution-v1' },
+                },
+              },
+            ],
+          }
+    )
+  )
+  async function reopen(thread: Thread, now: number) {
+    const snapshot = await prepareStartupSession(SESSION_ID, new AbortController().signal)
+    assert.ok(snapshot)
+    return projectResumedSession(thread, {
+      ...snapshot,
+      serviceInstanceId: 'instance',
+      timestamp: now,
+    })
+  }
+  let restored = INITIAL_THREAD
+  for (const now of [150_000_000, 250_000_000]) {
+    restored = await reopen(restored, now)
+    assert.equal(planElapsedMilliseconds(restored, turnId, now), 8_000)
+    assert.equal(stepElapsedMilliseconds(restored, { ...step, status: 'running' }, now), 6_000)
+    assert.equal(planElapsedMilliseconds({ ...restored, planSnapshots: [] }, turnId, now), 8_000)
+    assert.equal(restored.turnTimings?.[turnId].completedAt, undefined)
+  }
+  running = true
+  restored = await reopen(restored, 30_000)
+  assert.equal(planElapsedMilliseconds(restored, turnId, 30_000), 20_000)
+  running = false
+  completedAt = 20
+  restored = await reopen(restored, 300_000_000)
+  assert.equal(planElapsedMilliseconds(restored, turnId, 300_000_000), 10_000)
+})
 
 test('canceling startup invalidates the history body even if the transport returns late', async (context) => {
   const controller = new AbortController()

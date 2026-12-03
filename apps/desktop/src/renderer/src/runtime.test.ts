@@ -375,6 +375,33 @@ test('unknown turn continuation blocks pending recovery and subsequent messages'
     conversation: [interrupted],
   }
   assert.equal(canContinueFailedTurn(current, interrupted), true)
+  const expired: ConvItem = {
+    kind: 'hil',
+    requestId: 'old-authorization',
+    hilKind: 'question',
+    turnId: 'previous-turn',
+    hilState: 'stale',
+    lifetime: 'session',
+  }
+  const reopened = { ...current, conversation: [interrupted, expired] }
+  assert.equal(canContinueFailedTurn(reopened, interrupted), true)
+  assert.equal(
+    canContinueFailedTurn(
+      { ...reopened, conversation: [interrupted, { ...expired, hilState: 'pending' }] },
+      interrupted
+    ),
+    false
+  )
+  assert.equal(
+    canContinueFailedTurn(
+      {
+        ...reopened,
+        conversation: [interrupted, { kind: 'user', turnId: 'next', text: 'next' }, expired],
+      },
+      interrupted
+    ),
+    false
+  )
   assert.equal(canContinueFailedTurn({ ...current, recoveryPending: true }, interrupted), false)
   assert.equal(
     canContinueFailedTurn(current, { ...interrupted, actionState: 'outcome_unknown' }),
@@ -2575,6 +2602,35 @@ test('Electron reload projects unknown TURN and HIL once without replaying a req
   )
 })
 
+test('reopening an unknown turn preserves a live session authorization until it expires', () => {
+  const pending = {
+    request_id: 'authorization',
+    kind: 'question',
+    turn_id: 'turn',
+    lifetime: 'session' as const,
+  }
+  const snapshot = {
+    sessionId: 'session-1',
+    running: false,
+    activeTurnId: null,
+    unknownOutcome: true,
+    pendingHil: [pending],
+    uncertainOperations: [uncertain('turn', 'unknown', 'turn')],
+    timestamp: 1,
+  }
+  const initial: Thread = { ...thread(), running: false, status: 'abandon' }
+  const waiting = { ...initial, ...projectSessionRecovery(initial, snapshot) }
+  const notice = waiting.conversation.find((item) => item.kind === 'error')
+  assert.ok(notice && notice.kind === 'error')
+  assert.equal(canContinueFailedTurn(waiting, notice), false)
+  const settled = {
+    ...waiting,
+    ...projectSessionRecovery(waiting, { ...snapshot, pendingHil: [] }),
+  }
+  assert.equal(canContinueFailedTurn(settled, notice), true)
+  assert.equal(settled.conversation.find((item) => item.kind === 'hil')?.hilState, 'stale')
+})
+
 test('Serve restart projects stale operation terminally and preserves exact card ownership', () => {
   const initial: Thread = {
     ...thread(),
@@ -2638,6 +2694,7 @@ test('active_turn_id restores running ownership and a late TURN_UNKNOWN stays id
 test('unknown turn clears running command and native review without altering another turn', () => {
   const active: Thread = {
     ...thread(),
+    turnTimings: { 'turn-unknown': { startedAt: 1_000, observedThrough: 5_000 } },
     running: true,
     status: 'running',
     conversation: [
@@ -2659,6 +2716,10 @@ test('unknown turn clears running command and native review without altering ano
     ...active,
     ...reportTurnUnknown(active, { sessionId: 'session-1', turnId: 'turn-unknown' }),
   }
+  assert.equal(
+    updated.conversation[0]?.kind === 'tool' && updated.conversation[0].completedAt,
+    5_000
+  )
   assert.equal(
     updated.conversation[0]?.kind === 'tool' ? updated.conversation[0].status : undefined,
     'cancelled'

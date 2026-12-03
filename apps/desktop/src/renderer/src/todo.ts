@@ -114,7 +114,7 @@ function snapshotEnd(
     snapshot.timestamp,
     Math.min(
       next?.timestamp ?? Infinity,
-      timing?.completedAt ?? (terminal ? snapshot.timestamp : now)
+      timing?.completedAt ?? timing?.observedThrough ?? (terminal ? snapshot.timestamp : now)
     )
   )
 }
@@ -293,7 +293,7 @@ export function planElapsedMilliseconds(
   }
   const timing = turnId ? thread.turnTimings?.[turnId] : undefined
   if (!timing) return null
-  const end = Math.max(timing.startedAt, timing.completedAt ?? now)
+  const end = Math.max(timing.startedAt, timing.completedAt ?? timing.observedThrough ?? now)
   return executionMilliseconds(thread, turnId, timing.startedAt, end)
 }
 
