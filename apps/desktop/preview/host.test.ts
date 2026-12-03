@@ -68,7 +68,8 @@ test('hidden settings reuse real content and providers while production navigati
           if (query.has('production')) {
             const { mountRenderer } = await import(${JSON.stringify(source('src/renderer/src/app/mount.tsx'))});
             const { AccountPanel } = await import(${JSON.stringify(source('src/renderer/src/components/business/AccountPanel.tsx'))});
-            mountRenderer(React.createElement(AccountPanel, { embedded: true, page: query.get('settingsPage') ?? page.replace('settings-', ''), onPage() {}, onClose() {}, onLogin() {}, onLogout: async () => ({ok:true,data:{local_cleared:true}}) }));
+            const { featureRegistry } = await import(${JSON.stringify(source('src/renderer/src/app/composition.tsx'))});
+            mountRenderer(React.createElement(AccountPanel, { embedded: true, pages: featureRegistry.settingsPages, page: query.get('settingsPage') ?? page.replace('settings-', ''), onPage() {}, onClose() {}, onLogin() {}, onLogout: async () => ({ok:true,data:{local_cleared:true}}) }));
           } else {
             const { mountPreviewHost } = await import(${JSON.stringify(source('preview/host.tsx'))});
             mountPreviewHost(page);
