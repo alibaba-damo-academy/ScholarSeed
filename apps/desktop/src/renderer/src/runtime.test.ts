@@ -2638,6 +2638,7 @@ test('active_turn_id restores running ownership and a late TURN_UNKNOWN stays id
 test('unknown turn clears running command and native review without altering another turn', () => {
   const active: Thread = {
     ...thread(),
+    turnTimings: { 'turn-unknown': { startedAt: 1_000, observedThrough: 5_000 } },
     running: true,
     status: 'running',
     conversation: [
@@ -2659,6 +2660,10 @@ test('unknown turn clears running command and native review without altering ano
     ...active,
     ...reportTurnUnknown(active, { sessionId: 'session-1', turnId: 'turn-unknown' }),
   }
+  assert.equal(
+    updated.conversation[0]?.kind === 'tool' && updated.conversation[0].completedAt,
+    5_000
+  )
   assert.equal(
     updated.conversation[0]?.kind === 'tool' ? updated.conversation[0].status : undefined,
     'cancelled'
