@@ -573,6 +573,9 @@ class DisplayCardContract(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "plugin_installation_request_conflict"):
                 asyncio.run(publish(first.model_copy(update={"sha256": second.sha256})))
             updated = asyncio.run(publish(second))
+            live._catalog.installation_state(receipt["request_id"], {"status": "skipped"})
+            self.assertEqual(asyncio.run(publish(first)), receipt)
+            self.assertEqual(inspect.call_args_list[0].kwargs["request_id"], receipt["request_id"])
             self.assertEqual(inspect.call_count, 2)
         self.assertEqual(live._catalog.pending_hil(SESSION_ID), ())
         self.assertEqual(live.pending_hil_snapshot(), [])

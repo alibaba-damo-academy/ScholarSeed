@@ -26,6 +26,7 @@ import {
   hilPermissionScope,
   hilSubmissionFailure,
   pendingHilItems,
+  latestInstallationItems,
   projectHilCard,
   reviseHilCard,
   settlePendingHil,
@@ -377,6 +378,47 @@ test('independent installation stays in transcript without blocking the composer
     running: false,
     status: 'done',
   })
+})
+
+test('only the last published installation survives in the dock and history for each plugin', () => {
+  const publication = (plugin: string, version: string, sequence: number) =>
+    projectHilCard(
+      {
+        kind: 'question',
+        request_id: `card-${sequence}`,
+        blocking: false,
+        questions: [
+          {
+            id: `card-${sequence}`,
+            question: plugin,
+            options: [],
+            plugin_installation: {
+              valid: true,
+              sha256: String(sequence),
+              issues: [],
+              dependencies: {},
+              descriptor: { id: plugin, version, capabilities: [], components: [] },
+            },
+          },
+        ],
+      },
+      sequence,
+      'turn',
+      undefined,
+      sequence
+    )
+  const first = publication('meeting', '0.2.1', 1)
+  const other = publication('notes', '1.0.0', 2)
+  const interim = publication('meeting', '0.2.2', 3)
+  const final = publication('meeting', '0.2.1', 4)
+  const text: ConvItem = { kind: 'agent', text: 'Published' }
+  const items = [first, other, text, interim, final]
+  assert.deepEqual(latestInstallationItems(items), [other, text, final])
+  const handled = { ...final, installationHandled: true }
+  const replay = [other, text, handled, interim, { ...first, eventSeq: undefined }]
+  assert.deepEqual(latestInstallationItems(replay), [other, text, handled])
+  assert.deepEqual(transcriptPresentationItems(replay), [other, text, handled])
+  assert.deepEqual(latestInstallationItems([first]), [first])
 })
 
 test('browser approval preserves scoped request and sends only a structured decision', () => {
