@@ -12,7 +12,7 @@ import {
 } from '../../../updates'
 import { UpdateEntry } from './business/UpdateEntry'
 import { UpdateOverlay } from './business/UpdateOverlay'
-import { AccountPanel } from './business/AccountPanel'
+import { AccountPanel, legacySettingsPages } from './business/AccountPanel'
 import { StoreProvider } from '../store'
 import { Button, Dialog, DialogContent, DialogPortal, ToastProvider } from './ui'
 import '../browser'
@@ -129,6 +129,7 @@ createRoot(document.getElementById('root')!).render(
       <ToastProvider>
         <StoreProvider assistantSources={[]}>
           <AccountPanel
+            pages={legacySettingsPages}
             embedded
             page="about"
             onPage={() => undefined}

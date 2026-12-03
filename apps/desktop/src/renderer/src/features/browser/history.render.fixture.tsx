@@ -16,8 +16,15 @@ import '../../styles.css'
 import { Button, ToastProvider, Toaster } from '../../components/ui'
 import { SettingsSurface } from '../../navigation'
 import { StoreProvider, useApp } from '../../store'
-import { AccountPanel } from '../../components/business/AccountPanel'
+import { AccountPanel, legacySettingsPages } from '../../components/business/AccountPanel'
+import { browserSettingsPage } from './feature'
+import { composeFeatures } from '../../contracts/features'
 import { BrowserSettings } from './Settings'
+
+const { settingsPages } = composeFeatures([
+  { id: 'settings', settingsPages: legacySettingsPages },
+  { id: 'browser', settingsPages: [browserSettingsPage] },
+])
 
 const localization = createLocalization('zh', resources, { report: () => undefined })
 const requests: BrowserHistoryRequest[] = []
@@ -142,6 +149,7 @@ function StoreFixture(): React.JSX.Element {
       <output data-testid="store-close-count">{closed}</output>
       {state.accountSettingsPage && (
         <AccountPanel
+          pages={settingsPages}
           embedded
           page={state.accountSettingsPage}
           browserSettingsSection={state.browserSettingsSection}

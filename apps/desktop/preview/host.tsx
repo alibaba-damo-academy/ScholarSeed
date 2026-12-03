@@ -3,6 +3,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Root } from 'react-dom/client'
 import { useTranslation } from 'react-i18next'
 import { mountRenderer } from '../src/renderer/src/app/mount'
+import { featureRegistry } from '../src/renderer/src/app/composition'
 import { App } from '../src/renderer/src/App'
 import { PdfeMaterialsProvider } from './Materials'
 import { DiscoveryFeedContext } from '../src/renderer/src/features/literature/feed'
@@ -369,6 +370,7 @@ function HiddenSettings({ page }: { page: AccountSettingsPage }): React.JSX.Elem
     <Page padding="none" className="h-full overflow-hidden" data-testid="preview-settings-host">
       <SettingsContent
         page={page}
+        pages={featureRegistry.settingsPages}
         browserSettingsSection={page === 'browser' ? browserSection : undefined}
         onPage={(nextPage, section) => {
           if (page === 'browser' && nextPage === page && section) setBrowserSection(section)

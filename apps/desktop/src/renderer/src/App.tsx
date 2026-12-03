@@ -1164,6 +1164,7 @@ function AppMain({
                 {state.accountSettingsPage && (
                   <AccountPanel
                     embedded
+                    pages={featureRegistry.settingsPages}
                     page={state.accountSettingsPage}
                     browserSettingsSection={state.browserSettingsSection}
                     isBrowserSettingsCurrent={act.captureSettingsSurface()}

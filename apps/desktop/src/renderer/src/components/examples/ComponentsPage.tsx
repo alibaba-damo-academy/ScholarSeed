@@ -101,6 +101,7 @@ import {
 } from '../../store'
 import { useThemeEffect } from '../../theme'
 import { AccountPanel } from '../business/AccountPanel'
+import { featureRegistry } from '../../app/composition'
 import { Chrome } from '../business/Chrome'
 import { Composer } from '../business/Composer'
 import { Message } from '../primitive/Message'
@@ -1274,6 +1275,7 @@ export function AccountPanelExample({
     <div className="min-w-0 rounded-[var(--radius-6)] bg-[image:var(--component-stage-background)] bg-cover bg-center p-[var(--space-5)]">
       <div className="h-[620px] min-w-0 overflow-hidden rounded-[var(--radius-8)] shadow-[var(--shadow-2-center)]">
         <AccountPanel
+          pages={featureRegistry.settingsPages}
           embedded
           page={page}
           onClose={() => undefined}

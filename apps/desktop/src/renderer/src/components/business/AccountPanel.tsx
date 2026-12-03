@@ -1,7 +1,5 @@
 import { MemorySettings } from '../../features/memory/Settings'
 import { useMemory } from '../../features/memory/context'
-import { availabilityPolicy } from '../../app/policy'
-import { TranslationSettings } from '../../features/translation/Settings'
 import { GeneralSettings } from './General'
 import { markAllAttentionRead } from '../../features/assistant/attention'
 
@@ -52,7 +50,6 @@ import {
   Copy,
   CircleQuestionMark,
   Files,
-  Globe,
   HardDrive,
   // Keyboard,
   RotateCw,
@@ -62,13 +59,16 @@ import {
   Trash2,
   UserShield,
   X,
-  type LucideIcon,
 } from 'lucide-react'
 // 暂时隐藏「账号」「偏好设置」入口，恢复时一并恢复 UserRound / Palette
 // import { Bell, BrainCircuit, Mail, Palette, UserRound, Zap, type LucideIcon } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
+import {
+  canonicalSettingsPage,
+  type SettingsActions,
+  type SettingsPageContribution,
+} from '../../contracts/settings'
 
 import type {
   SystemPermissionId,
@@ -120,8 +120,7 @@ import {
 import { CODE_LENGTH, RESET_PASSWORD_DIALOG, resetPasswordSubmitReady } from '../../dialogs'
 import type { IconName } from '../../icons'
 import { Icon } from '../../icons'
-import type { AccountSettingsPage } from '../../store'
-import type { BrowserSettingsSection } from '../../../../navigation'
+import type { AccountSettingsPage } from '../../../../navigation'
 import { useApp } from '../../store'
 import { PREPARATION_SUPERSEDED_ERROR } from '../../preparation'
 import { UpdateAction, UpdateRecoveryFeedback } from './UpdateAction'
@@ -211,7 +210,6 @@ import { cx } from '../ui/utils'
 import { writeClipboard } from '../primitive/clipboard'
 import { PreferenceControls } from './Preferences'
 import { Skills } from './Skills'
-import { BrowserSettings } from '../../features/browser/Settings'
 import { Shortcuts } from './Shortcuts'
 import { SettingsGroup, SettingsPage } from './Settings'
 import { createArchiveReader, type ArchiveReader } from './archives'
@@ -265,112 +263,6 @@ function formatUpdateDiagnosis(diagnosis: RendererUpdateDiagnosis): string {
   ]
   if (diagnosis.error) lines.push(`error: ${diagnosis.error}`)
   return lines.join('\n')
-}
-
-type AccountPanelNavKey =
-  | 'memory'
-  | 'general'
-  | 'translation'
-  | 'prompts'
-  | 'account'
-  | 'preferences'
-  | 'notifications'
-  | 'models'
-  | 'skills'
-  | 'developer'
-  | 'browser'
-  | 'files'
-  | 'storage'
-  | 'archives'
-  | 'about'
-
-function accountPanelNavLabel(
-  key: AccountPanelNavKey,
-  t: TFunction<'components'>,
-  browserText: TFunction<'browser'>
-): string {
-  switch (key) {
-    case 'memory':
-      return t('accountPanel.nav.memory')
-    case 'general':
-      return t('followUp.general')
-    case 'translation':
-      return t('accountPanel.nav.translation')
-    case 'prompts':
-      return t('accountPanel.nav.prompts')
-    case 'account':
-      return t('accountPanel.nav.account')
-    case 'preferences':
-      return t('accountPanel.nav.preferences')
-    case 'notifications':
-      return t('accountPanel.nav.notifications')
-    case 'models':
-      return t('accountPanel.nav.models')
-    case 'skills':
-      return t('accountPanel.nav.skills')
-    case 'developer':
-      return t('accountPanel.nav.developer')
-    case 'browser':
-      return browserText('settings.nav')
-    case 'files':
-      return t('accountPanel.nav.files')
-    case 'storage':
-      return t('accountPanel.nav.storage')
-    case 'archives':
-      return t('accountPanel.nav.archives')
-    case 'about':
-      return t('accountPanel.nav.about')
-  }
-}
-
-const NAV_ITEMS: {
-  id: AccountSettingsPage
-  labelKey: AccountPanelNavKey | null
-  icon?: IconName
-  lucideIcon?: LucideIcon
-  showInSidebar?: boolean
-}[] = [
-  { id: 'general', labelKey: 'general', icon: 'settings' },
-  // TODO: 暂时隐藏「账号」「偏好设置」入口，后续恢复
-  // { id: 'account', labelKey: 'account', lucideIcon: UserRound },
-  // { id: 'preferences', labelKey: 'preferences', lucideIcon: Palette },
-  { id: 'notifications', labelKey: 'notifications', lucideIcon: Bell },
-  { id: 'translation', labelKey: 'translation', lucideIcon: Globe },
-  { id: 'prompts', labelKey: 'prompts', icon: 'sparkle' },
-  { id: 'memory', labelKey: 'memory', lucideIcon: Brain },
-  { id: 'models', labelKey: 'models', lucideIcon: BrainCircuit },
-  { id: 'developer', labelKey: 'developer', lucideIcon: UserShield },
-  { id: 'browser', labelKey: 'browser', lucideIcon: Globe },
-  { id: 'files', labelKey: 'files', lucideIcon: Files },
-  { id: 'storage', labelKey: 'storage', lucideIcon: HardDrive },
-  // TODO: 暂时隐藏「键盘快捷键」页面，恢复时一并恢复 Keyboard / Shortcuts。
-  // { id: 'shortcuts', labelKey: null, lucideIcon: Keyboard },
-  { id: 'archives', labelKey: 'archives', lucideIcon: Archive },
-  { id: 'about', labelKey: 'about', lucideIcon: CircleQuestionMark },
-]
-
-const VISIBLE_NAV_ITEMS = NAV_ITEMS.filter((item) => availabilityPolicy.settingsAvailable(item.id))
-
-function visiblePage(page: AccountSettingsPage, memoryAvailable = false): AccountSettingsPage {
-  const items = VISIBLE_NAV_ITEMS.filter((item) => item.id !== 'memory' || memoryAvailable)
-  if (page === 'model-settings') return 'models'
-  // 隐藏页与未知页统一回落到第一个可见入口，保证侧栏选中项与右侧内容一致
-  return items.some((item) => item.id === page) ? page : (items[0]?.id ?? 'account')
-}
-
-function SettingsNavIcon({
-  icon,
-  lucideIcon: LucideIconComponent,
-  size,
-}: {
-  icon?: IconName
-  lucideIcon?: LucideIcon
-  size: number
-}): React.JSX.Element | null {
-  if (LucideIconComponent) {
-    return <LucideIconComponent size={size} strokeWidth={1.75} />
-  }
-  return icon ? <Icon name={icon} size={size} /> : null
 }
 
 function SettingsPageHeader({
@@ -5121,31 +5013,124 @@ function PermissionsPage(): React.JSX.Element {
   )
 }
 
-export interface SettingsContentProps {
+function SkillsSettings(): React.JSX.Element {
+  const { t } = useTranslation('components')
+  return (
+    <Page
+      padding="none"
+      className={`${SETTINGS_CONTENT_CLASS_NAME} flex h-full min-h-0 flex-col py-[var(--layout-page-padding)]`}
+      data-testid="account-settings-skills"
+    >
+      <PageHeader
+        title={t('accountPanel.skills.title')}
+        description={t('accountPanel.skills.description')}
+      />
+      <PageBody className="min-h-0 flex-1">
+        <Skills />
+      </PageBody>
+    </Page>
+  )
+}
+
+export const legacySettingsPages: SettingsPageContribution[] = [
+  {
+    id: 'general',
+    order: 10,
+    title: (i) => i.t('followUp.general', { ns: 'components' }),
+    icon: (size) => <Icon name="settings" size={size} />,
+    render: () => <GeneralSettings />,
+  },
+  {
+    id: 'notifications',
+    order: 20,
+    title: (i) => i.t('accountPanel.nav.notifications', { ns: 'components' }),
+    icon: (size) => <Bell size={size} strokeWidth={1.75} />,
+    render: () => <NotificationsPage />,
+  },
+  {
+    id: 'prompts',
+    order: 40,
+    title: (i) => i.t('accountPanel.nav.prompts', { ns: 'components' }),
+    icon: (size) => <Icon name="sparkle" size={size} />,
+    render: () => <PromptsPage />,
+  },
+  {
+    id: 'memory',
+    order: 50,
+    title: (i) => i.t('accountPanel.nav.memory', { ns: 'components' }),
+    icon: (size) => <Brain size={size} strokeWidth={1.75} />,
+    available: ({ memory }) => memory,
+    render: () => <MemorySettings />,
+  },
+  {
+    id: 'models',
+    order: 60,
+    title: (i) => i.t('accountPanel.nav.models', { ns: 'components' }),
+    icon: (size) => <BrainCircuit size={size} strokeWidth={1.75} />,
+    render: () => <ModelConfigurationPage />,
+  },
+  {
+    id: 'developer',
+    order: 70,
+    title: (i) => i.t('accountPanel.nav.developer', { ns: 'components' }),
+    icon: (size) => <UserShield size={size} strokeWidth={1.75} />,
+    render: () => <DeveloperPage />,
+  },
+  {
+    id: 'files',
+    order: 90,
+    title: (i) => i.t('accountPanel.nav.files', { ns: 'components' }),
+    icon: (size) => <Files size={size} strokeWidth={1.75} />,
+    render: () => <FileVersionPage />,
+  },
+  {
+    id: 'storage',
+    order: 100,
+    title: (i) => i.t('accountPanel.nav.storage', { ns: 'components' }),
+    icon: (size) => <HardDrive size={size} strokeWidth={1.75} />,
+    render: () => <DataStoragePage />,
+  },
+  {
+    id: 'archives',
+    order: 110,
+    title: (i) => i.t('accountPanel.nav.archives', { ns: 'components' }),
+    icon: (size) => <Archive size={size} strokeWidth={1.75} />,
+    render: () => <ArchivedProjectsPage />,
+  },
+  {
+    id: 'about',
+    order: 120,
+    title: (i) => i.t('accountPanel.nav.about', { ns: 'components' }),
+    icon: (size) => <CircleQuestionMark size={size} strokeWidth={1.75} />,
+    render: () => <AboutPage />,
+  },
+  { id: 'preferences', order: 130, render: () => <PreferencesPage /> },
+  {
+    id: 'account',
+    order: 140,
+    render: ({ onLogin, onLogout }) => <AccountPage onLogin={onLogin} onLogout={onLogout} />,
+  },
+  { id: 'skills', order: 150, layout: 'padded', render: () => <SkillsSettings /> },
+  { id: 'shortcuts', order: 160, render: () => <Shortcuts /> },
+  { id: 'permissions', order: 170, render: () => <PermissionsPage /> },
+]
+
+export interface SettingsContentProps extends SettingsActions {
   page: AccountSettingsPage
-  browserSettingsSection?: BrowserSettingsSection | null
-  isBrowserSettingsCurrent?: () => boolean
-  onPage: (page: AccountSettingsPage, browserSection?: BrowserSettingsSection) => void
-  onClose: () => void
-  onLogin: () => void
-  onLogout: () => Promise<AccountLogoutResult>
+  pages: readonly SettingsPageContribution[]
 }
 
 export function AccountPanel({
   embedded = false,
   page,
-  browserSettingsSection,
-  isBrowserSettingsCurrent,
-  onPage,
-  onClose,
-  onLogin,
-  onLogout,
+  pages,
+  ...actions
 }: SettingsContentProps & { embedded?: boolean }): React.JSX.Element {
-  const { t } = useTranslation('components')
-  const { t: browserText } = useTranslation('browser')
-  const { t: shortcutText } = useTranslation('shortcuts')
-  const memory = useMemory()
-  const activePage = visiblePage(page, Boolean(memory))
+  const { t, i18n } = useTranslation(['components', 'browser'])
+  const memory = Boolean(useMemory())
+  const visiblePages = pages.filter((item) => item.title && (item.available?.({ memory }) ?? true))
+  const activePage =
+    visiblePages.find((item) => item.id === canonicalSettingsPage(page)) ?? visiblePages[0]
   return (
     <div
       className={embedded ? SETTINGS_DIALOG_SHELL_CLASS_NAME : SETTINGS_SHELL_CLASS_NAME}
@@ -5169,19 +5154,15 @@ export function AccountPanel({
             variant="ghost"
             className={SETTINGS_BACK_CLASS_NAME}
             data-testid="account-settings-back"
-            onClick={onClose}
+            onClick={actions.onClose}
           >
             <Icon name="chevron-right" size={13} />
             {t('accountPanel.backToApp')}
           </Button>
         )}
         <nav className={SETTINGS_NAV_LIST_CLASS_NAME} aria-label={t('accountPanel.navLabel')}>
-          {VISIBLE_NAV_ITEMS.filter(
-            (item) => item.showInSidebar !== false && (item.id !== 'memory' || memory)
-          ).map((item) => {
-            const label = item.labelKey
-              ? accountPanelNavLabel(item.labelKey, t, browserText)
-              : shortcutText('nav')
+          {visiblePages.map((item) => {
+            const label = item.title?.(i18n)
             return (
               <Button
                 type="button"
@@ -5190,19 +5171,15 @@ export function AccountPanel({
                   SETTINGS_NAV_BUTTON_CLASS_NAME,
                   'focus-visible:!shadow-none',
                   embedded ? SETTINGS_DIALOG_NAV_BUTTON_CLASS_NAME : undefined,
-                  activePage === item.id ? SETTINGS_NAV_BUTTON_ACTIVE_CLASS_NAME : undefined
+                  activePage === item ? SETTINGS_NAV_BUTTON_ACTIVE_CLASS_NAME : undefined
                 )}
-                data-active={activePage === item.id ? 'true' : undefined}
+                data-active={activePage === item ? 'true' : undefined}
                 data-testid={`account-settings-nav-${item.id}`}
                 aria-label={label}
                 key={item.id}
-                onClick={() => onPage(item.id)}
+                onClick={() => actions.onPage(item.id)}
               >
-                <SettingsNavIcon
-                  icon={item.icon}
-                  lucideIcon={item.lucideIcon}
-                  size={embedded ? 15 : 14}
-                />
+                {item.icon?.(embedded ? 15 : 14)}
                 <span className={cx('min-w-0 truncate', embedded && 'max-[760px]:sr-only')}>
                   {label}
                 </span>
@@ -5211,91 +5188,36 @@ export function AccountPanel({
           })}
         </nav>
       </aside>
-      <SettingsContent
-        page={activePage}
-        browserSettingsSection={browserSettingsSection}
-        isBrowserSettingsCurrent={isBrowserSettingsCurrent}
-        onPage={onPage}
-        onClose={onClose}
-        onLogin={onLogin}
-        onLogout={onLogout}
-      />
+      {activePage && <SettingsContent page={activePage.id} pages={visiblePages} {...actions} />}
     </div>
   )
 }
 
 export function SettingsContent({
   page,
-  browserSettingsSection,
-  isBrowserSettingsCurrent,
-  onPage,
-  onClose,
-  onLogin,
-  onLogout,
+  pages,
+  ...actions
 }: SettingsContentProps): React.JSX.Element {
-  const { t } = useTranslation('components')
-  const { act } = useApp()
-  const activePage = page === 'model-settings' ? 'models' : page
+  const activePage = canonicalSettingsPage(page)
+  const contribution = pages.find((item) => item.id === activePage)
   return (
     <main
       data-account-settings-page={activePage}
       className={cx(
         SETTINGS_MAIN_CLASS_NAME,
         '[&>[data-slot=page]]:!overflow-visible [&>[data-slot=page]>[data-slot=page-body]]:mr-[calc(-1*var(--settings-scroll-inset))] [&>[data-slot=page]>[data-slot=page-body]]:pr-[var(--settings-scroll-inset)]',
-        activePage === 'browser'
+        contribution?.layout === 'compact'
           ? '[--settings-scroll-inset:var(--space-4)]'
           : '[--settings-scroll-inset:var(--space-8)] max-[760px]:[--settings-scroll-inset:calc(var(--space-4)+var(--space-half))]',
-        activePage === 'browser' ? 'px-[var(--space-4)]' : SETTINGS_MAIN_PADDING_CLASS_NAME,
-        activePage === 'skills'
+        contribution?.layout === 'compact'
+          ? 'px-[var(--space-4)]'
+          : SETTINGS_MAIN_PADDING_CLASS_NAME,
+        contribution?.layout === 'padded'
           ? '!overflow-hidden !pb-[calc(var(--space-6)*2)]'
           : 'min-h-0 !overflow-hidden !pb-0'
       )}
     >
-      {activePage === 'memory' && <MemorySettings />}
-      {activePage === 'prompts' && <PromptsPage />}
-      {activePage === 'translation' && <TranslationSettings />}
-      {activePage === 'general' && <GeneralSettings />}
-      {activePage === 'preferences' && <PreferencesPage />}
-      {activePage === 'account' && <AccountPage onLogin={onLogin} onLogout={onLogout} />}
-      {activePage === 'models' && <ModelConfigurationPage />}
-      {activePage === 'skills' && (
-        <Page
-          padding="none"
-          className={`${SETTINGS_CONTENT_CLASS_NAME} flex h-full min-h-0 flex-col py-[var(--layout-page-padding)]`}
-          data-testid="account-settings-skills"
-        >
-          <PageHeader
-            title={t('accountPanel.skills.title')}
-            description={t('accountPanel.skills.description')}
-          />
-          <PageBody className="min-h-0 flex-1">
-            <Skills />
-          </PageBody>
-        </Page>
-      )}
-      {activePage === 'developer' && <DeveloperPage />}
-      {activePage === 'browser' && (
-        <BrowserSettings
-          section={browserSettingsSection ?? undefined}
-          isSurfaceCurrent={isBrowserSettingsCurrent}
-          onSection={(section) => onPage('browser', section)}
-          onHistoryReopened={(browserPageId) => {
-            onClose()
-            act.openWorkbenchView('browser', {
-              preserveProject: true,
-              browserPageId,
-              browserPageOwned: true,
-            })
-          }}
-        />
-      )}
-      {activePage === 'files' && <FileVersionPage />}
-      {activePage === 'storage' && <DataStoragePage />}
-      {activePage === 'shortcuts' && <Shortcuts />}
-      {activePage === 'archives' && <ArchivedProjectsPage />}
-      {activePage === 'about' && <AboutPage />}
-      {activePage === 'notifications' && <NotificationsPage />}
-      {activePage === 'permissions' && <PermissionsPage />}
+      {contribution?.render(actions)}
     </main>
   )
 }

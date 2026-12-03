@@ -34,6 +34,18 @@ test('viewer composition preserves the non-overlapping conversation layout capab
   assert.equal(registry.viewers.get('native')?.conversationLayout, 'non-overlapping')
 })
 
+test('settings pages retain their first owner and appear in declared order', (context) => {
+  const warnings = context.mock.method(console, 'warn', () => {})
+  const models = { id: 'models' as const, order: 60, render: () => null }
+  const general = { id: 'general' as const, order: 10, render: () => null }
+  const registry = composeFeatures([
+    { id: 'original', settingsPages: [models] },
+    { id: 'later', settingsPages: [general, { ...models, order: 0 }] },
+  ])
+  assert.deepEqual(registry.settingsPages, [general, models])
+  assert.match(String(warnings.mock.calls[0]?.arguments[0]), /models.*original.*later/)
+})
+
 test('public component slots retain their host implementation and reject duplicate owners', () => {
   const question = { slot: 'interaction.question', render: () => null }
   const references = { slot: 'display.literature-search', render: () => null }
