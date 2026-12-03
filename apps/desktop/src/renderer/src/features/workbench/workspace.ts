@@ -75,6 +75,33 @@ export type CloseChoice = 'save' | 'overwrite' | 'discard' | 'cancel'
 export type TabCloseScope = 'current' | 'others' | 'left' | 'right' | 'all'
 export type TabSplitDirection = 'right' | 'bottom'
 
+interface DocumentOpenGuard {
+  isCurrent: () => boolean
+  validateRevision: (revision: string) => void
+  showRetryableFailure?: boolean
+}
+
+function validateOpenFailure(failure: DocumentLoadFailure, guard: DocumentOpenGuard): void {
+  if (
+    !guard.showRetryableFailure ||
+    !failure.retryable ||
+    failure.status === 401 ||
+    failure.status === 403
+  ) {
+    throw new Error(failure.code)
+  }
+}
+
+function validateOpenSession(session: DocumentSession, guard: DocumentOpenGuard): void {
+  if (session.loadState === 'ready') {
+    guard.validateRevision(session.revision)
+  } else if (session.loadState === 'error' && session.loadFailure) {
+    validateOpenFailure(session.loadFailure, guard)
+  } else if (!guard.showRetryableFailure) {
+    throw new Error('source_unavailable')
+  }
+}
+
 export interface DocumentSession {
   id: string
   documentId: string
@@ -985,19 +1012,18 @@ export class DocumentWorkspace {
     area?: DockArea,
     titleFallback?: DocumentTab['titleFallback'],
     options: Pick<DocumentTab, 'embedded' | 'hostTabId'> = {},
-    canCommit?: () => boolean,
-    validateRevision?: (revision: string) => void
+    guard?: DocumentOpenGuard
   ): Promise<string> {
-    if (canCommit && !canCommit()) throw new Error('context_changed')
+    if (guard && !guard.isCurrent()) throw new Error('context_changed')
     const openingKey = JSON.stringify([documentIdFor(source), options.hostTabId ?? null])
     const pending = this.openings.get(openingKey)
     if (pending) {
       let tabId = await pending
-      if (canCommit && !canCommit()) throw new Error('context_changed')
+      if (guard && !guard.isCurrent()) throw new Error('context_changed')
       const tab = this.state.tabs[tabId]
       const session = tab ? this.state.sessions[tab.sessionId] : undefined
       if (tab && session) {
-        validateRevision?.(session.revision)
+        if (guard) validateOpenSession(session, guard)
         const requestedViewKind = canonicalViewKind(
           session.viewer,
           viewKind,
@@ -1023,17 +1049,18 @@ export class DocumentWorkspace {
     }
     const existing = this.sessionFor(source)
     if (existing) {
-      validateRevision?.(existing.revision)
+      if (guard) validateOpenSession(existing, guard)
       const tabId = await this.openDocument(source, viewKind, title, area, titleFallback, options)
       if (!options.embedded) this.setTabEmbedded(tabId, false)
       return tabId
     }
-    if (canCommit) {
+    if (guard) {
       const loaded = await this.loader.load(source)
-      if (!canCommit()) throw new Error('context_changed')
-      if (isDocumentLoadFailure(loaded)) throw new Error(loaded.code)
+      if (!guard.isCurrent()) throw new Error('context_changed')
+      const failed = isDocumentLoadFailure(loaded)
+      if (failed) validateOpenFailure(loaded, guard)
       if (!this.openings.has(openingKey) && !this.sessionFor(source)) {
-        validateRevision?.(loaded.revision)
+        if (!failed) guard.validateRevision(loaded.revision)
         const tabId = await this.openDocument(
           source,
           viewKind,
@@ -1046,16 +1073,7 @@ export class DocumentWorkspace {
         if (!options.embedded) this.setTabEmbedded(tabId, false)
         return tabId
       }
-      return this.open(
-        source,
-        viewKind,
-        title,
-        area,
-        titleFallback,
-        options,
-        canCommit,
-        validateRevision
-      )
+      return this.open(source, viewKind, title, area, titleFallback, options, guard)
     }
     const opening = this.openDocument(source, viewKind, title, area, titleFallback, options)
     this.openings.set(openingKey, opening)
@@ -1641,12 +1659,25 @@ export class DocumentWorkspace {
     this.retireDocumentSave(sessionId)
     const text = TEXT_VIEWERS.has(loaded.viewer) ? UTF8.decode(loaded.bytes) : null
     this.textHistories.delete(sessionId)
+    let tabs =
+      loaded.source.path === session.source.path
+        ? this.state.tabs
+        : this.retitleSessionTabs(sessionId, loaded.source.path)
+    if (session.loadState === 'loading') {
+      for (const tab of Object.values(tabs)) {
+        if (tab.sessionId !== sessionId) continue
+        const viewKind = canonicalViewKind(
+          loaded.viewer,
+          tab.viewKind,
+          loaded.capabilities.can_edit,
+          loaded.source.path
+        )
+        if (viewKind !== tab.viewKind) tabs = { ...tabs, [tab.id]: { ...tab, viewKind } }
+      }
+    }
     this.publish({
       ...this.state,
-      tabs:
-        loaded.source.path === session.source.path
-          ? this.state.tabs
-          : this.retitleSessionTabs(sessionId, loaded.source.path),
+      tabs,
       selectionPresentations: this.withoutSessionPresentations(sessionId),
       sessions: {
         ...this.state.sessions,

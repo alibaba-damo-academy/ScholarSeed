@@ -44,7 +44,12 @@ import {
 import { pageProjectRole, resolveDocumentWorkspaceProject } from './features/workbench/scope.ts'
 import { LITERATURE_EXCERPT_VIEW_STATE_KEY } from './contracts/resources.ts'
 import { createLiteratureAttachmentActions } from './features/literature/attachment.ts'
-import { documentIdFor, isDocumentLoadFailure } from './features/workbench/api.ts'
+import {
+  DOCUMENT_LOAD_FAILURE_KIND,
+  documentIdFor,
+  isDocumentLoadFailure,
+  type DocumentLoadFailure,
+} from './features/workbench/api.ts'
 import { expandedResourceAncestors } from './features/resources/lifecycle.ts'
 import { observeNavigation, navigationDiagnostic, type NavigationCause } from './navigation.ts'
 import { findSessionNode, upsertSessionNode } from './tree.ts'
@@ -1078,15 +1083,23 @@ test('current document sampling uses the visible focused attachment, never a hid
   )
 })
 
-test('attachment opening refreshes reused navigation without losing page, view state or session identity', async () => {
+test('attachment opening supports retry and refreshes reused navigation without losing view state', async () => {
   let loadGate: Promise<void> = Promise.resolve()
   let startedLoading = (): void => {}
+  const unreadable: DocumentLoadFailure = {
+    kind: DOCUMENT_LOAD_FAILURE_KIND,
+    code: 'literature_attachment_unreadable',
+    message: 'Attachment temporarily unreadable',
+    status: 422,
+    retryable: true,
+  }
+  let loadFailure: DocumentLoadFailure | undefined = unreadable
   const workspace = new DocumentWorkspace({
     ...documentLoader,
     async load(source) {
       startedLoading()
       await loadGate
-      return documentLoader.load(source)
+      return loadFailure ?? documentLoader.load(source)
     },
   })
   const stateRef = {
@@ -1146,6 +1159,20 @@ test('attachment opening refreshes reused navigation without losing page, view s
   const id = stateRef.current.activeTab
   assert.deepEqual(activatedTabs, [id])
   const first = workspace.getSnapshot().tabs[id]
+  const failedSession = workspace.getSnapshot().sessions[first.sessionId]
+  assert.equal(failedSession.loadState, 'error')
+  assert.deepEqual(failedSession.loadFailure, unreadable)
+  assert.deepEqual(notices, [])
+  assert.equal(
+    await result.actions!.openLiteratureComparison('paper', 'supplement', 'revised'),
+    false
+  )
+  assert.deepEqual(activatedTabs, [id])
+  assert.deepEqual(notices.splice(0), ['attachment.openFailed'])
+  loadFailure = undefined
+  assert.equal(await workspace.retryLoad(first.sessionId), true)
+  assert.equal(workspace.getSnapshot().sessions[first.sessionId].loadState, 'ready')
+  assert.equal(workspace.getSnapshot().sessions[first.sessionId].loadFailure, null)
   workspace.focusTab('library')
   const workbench = readFileSync(
     new URL('./features/workbench/Workbench.tsx', import.meta.url),
@@ -1244,6 +1271,11 @@ test('attachment opening refreshes reused navigation without losing page, view s
   assert.equal(stateRef.current.mainView, 'resource')
   const oldWorkspace = workspace.getSnapshot()
   assert.deepEqual(Object.keys(oldWorkspace.tabs), [])
+  stateRef.current = { ...stateRef.current, homeSelectedProjectId: 'project', activeTab: 'library' }
+  loadFailure = { ...unreadable, code: 'document_http_error', status: 403, retryable: false }
+  assert.equal(await open(), false)
+  assert.equal(stateRef.current.activeTab, 'library')
+  assert.deepEqual(Object.keys(workspace.getSnapshot().tabs), [])
 })
 
 test('foreground split focus, moves and close fallback synchronize once without stealing business tabs', async () => {

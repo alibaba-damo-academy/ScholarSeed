@@ -109,7 +109,8 @@ export function createLiteratureAttachmentActions(ports: AttachmentPorts) {
     id: string,
     attachmentId?: string,
     page?: number,
-    options?: LiteratureAttachmentOptions
+    options?: LiteratureAttachmentOptions,
+    showRetryableFailure = false
   ): Promise<string | undefined> {
     const current = (tabId?: string) =>
       request.current() && (options?.stillCurrent?.(tabId) ?? true)
@@ -149,8 +150,11 @@ export function createLiteratureAttachmentActions(ports: AttachmentPorts) {
         undefined,
         undefined,
         {},
-        current,
-        (revision) => validateRevision(revision, options)
+        {
+          isCurrent: current,
+          validateRevision: (revision) => validateRevision(revision, options),
+          showRetryableFailure,
+        }
       )
       if (!current(tabId)) return
       const snapshot = workspace.getSnapshot()
@@ -214,7 +218,15 @@ export function createLiteratureAttachmentActions(ports: AttachmentPorts) {
       options?: LiteratureAttachmentOptions
     ): Promise<boolean> {
       if (options?.stillCurrent && !options.stillCurrent()) return false
-      return Boolean(await open(begin(options?.projectId), id, attachmentId, page, options))
+      const showRetryableFailure =
+        !options?.authorizedProject &&
+        !options?.citation &&
+        !options?.annotation &&
+        !options?.selection &&
+        !options?.onOpenedTab
+      return Boolean(
+        await open(begin(options?.projectId), id, attachmentId, page, options, showRetryableFailure)
+      )
     },
     async openLiteratureComparison(
       id: string,

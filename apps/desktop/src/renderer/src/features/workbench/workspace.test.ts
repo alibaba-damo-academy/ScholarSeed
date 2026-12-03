@@ -4492,7 +4492,7 @@ test('opening a file into an unavailable extra area keeps the tab in an existing
   assert.ok(findLeaf(state.layout.areas.primary, state.focusedLeaf.leafId)?.tabIds.includes(opened))
 })
 
-test('a scoped document open does not publish a tab after the initiating context changes', async () => {
+test('a scoped document open does not publish a retry tab after the initiating context changes', async () => {
   let finish!: (result: Awaited<ReturnType<DocumentLoader['load']>>) => void
   const document = new Promise<Awaited<ReturnType<DocumentLoader['load']>>>((resolve) => {
     finish = resolve
@@ -4506,11 +4506,21 @@ test('a scoped document open does not publish a tab after the initiating context
     undefined,
     undefined,
     {},
-    () => current
+    {
+      isCurrent: () => current,
+      validateRevision: () => assert.fail('failed loads have no revision to validate'),
+      showRetryableFailure: true,
+    }
   )
   assert.deepEqual(Object.keys(workspace.getSnapshot().tabs), [])
   current = false
-  finish(await loader().load(source))
+  finish({
+    kind: DOCUMENT_LOAD_FAILURE_KIND,
+    code: 'literature_attachment_unreadable',
+    message: 'Attachment temporarily unreadable',
+    status: 422,
+    retryable: true,
+  })
   await assert.rejects(opening, /context_changed/)
   assert.deepEqual(Object.keys(workspace.getSnapshot().tabs), [])
   assert.deepEqual(Object.keys(workspace.getSnapshot().sessions), [])
