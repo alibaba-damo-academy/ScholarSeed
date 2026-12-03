@@ -1903,6 +1903,8 @@ test('Markdown source supports highlighted editing, replace, undo, redo and dura
     await expect(editor.locator('.view-lines')).toContainText('Replaced evidence')
     await page.keyboard.press(`${SHORTCUT}+s`)
     await expect.poll(() => readFileSync(join(resources, 'acceptance.md'), 'utf8')).toBe(MARKDOWN_SOURCE.replace('Original needle', 'Replaced evidence'))
+    // A queued save can still invalidate the pre-commit selection after the bytes reach disk.
+    await expect(page.locator('.vds-markdown-header:visible')).toHaveAttribute('data-save-state', 'clean')
     await editor.locator('.view-line').filter({ hasText: 'Replaced evidence' }).click({ clickCount: 3 })
     await expect(page.getByTestId('selection-action-host')).toBeVisible()
     await page.screenshot({ path: join(runtime.artifacts, 'markdown-source.png') })
