@@ -1804,6 +1804,9 @@ test('resource tree moves a nested file back to the library root by drag and dro
 
 test('Markdown source supports highlighted editing, replace, undo, redo and durable save', async ({}, testInfo) => {
   const runtime = createRuntime(testInfo)
+  const preferencesPath = join(runtime.userData, RENDERER_PREFERENCES_FILENAME)
+  const preferences = JSON.parse(readFileSync(preferencesPath, 'utf8'))
+  writeFileSync(preferencesPath, JSON.stringify({ ...preferences, autoSave: false }))
   const desktop = new DesktopSession(runtime, testInfo)
   try {
     const page = await desktop.launch()
@@ -1901,6 +1904,7 @@ test('Markdown source supports highlighted editing, replace, undo, redo and dura
     await expect(editor.locator('.view-lines')).toContainText('Original needle')
     await page.keyboard.press(`${SHORTCUT}+Shift+z`)
     await expect(editor.locator('.view-lines')).toContainText('Replaced evidence')
+    expect(readFileSync(join(resources, 'acceptance.md'), 'utf8')).toBe(MARKDOWN_SOURCE)
     await page.keyboard.press(`${SHORTCUT}+s`)
     await expect.poll(() => readFileSync(join(resources, 'acceptance.md'), 'utf8')).toBe(MARKDOWN_SOURCE.replace('Original needle', 'Replaced evidence'))
     // A queued save can still invalidate the pre-commit selection after the bytes reach disk.
