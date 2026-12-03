@@ -2096,6 +2096,13 @@ export function StoreProvider({
       revision: attachmentScope.current.revision + 1,
     }
   }
+  useLayoutEffect(
+    () => () => {
+      const scope = attachmentScope.current
+      attachmentScope.current = { ...scope, revision: scope.revision + 1 }
+    },
+    []
+  )
   const navigationRequest = useRef(0)
   const navigationRestoreStarted = useRef(false)
   const navigationRecoveryEpoch = useRef(0)
