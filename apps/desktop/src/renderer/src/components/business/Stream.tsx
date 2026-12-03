@@ -8249,7 +8249,7 @@ function ErrorCard({
   )
   const recoveryAvailable =
     item.runtimeAction === 'continue_turn' || item.runtimeAction === 'confirm_turn_unknown'
-      ? (item.runtimeAction !== 'continue_turn' || !selectionBlocked) &&
+      ? !selectionBlocked &&
         canContinueFailedTurn(recoveryThread, {
           ...item,
           actionState: item.actionState === 'confirmed' ? 'confirmed' : 'idle',
@@ -8300,55 +8300,10 @@ function ErrorCard({
     : item.turnUnknown
       ? formatTurnUnknown(item, conversation)
       : formatTurnFailure(item, conversation)
-  const confirming = item.actionState === 'submitting'
   const continuing = item.runtimeAction === 'continue_turn' && item.actionState === 'submitting'
   const continueUnknown =
     item.runtimeAction === 'continue_turn' && item.actionState === 'outcome_unknown'
-  const turnUnknown = item.runtimeAction === 'confirm_turn_unknown'
   const recoverableFailure = isRecoverableTurnFailure(item)
-  const failureDescription =
-    item.failure?.kind === 'unknown'
-      ? failureText.action
-      : failureText.action && failureText.action !== failureText.message
-        ? `${failureText.message} ${failureText.action}`
-        : failureText.message || failureText.action
-  if (turnUnknown) {
-    return (
-      <Alert
-        action={
-          recoveryAvailable ? (
-            <Button
-              data-testid="turn-unknown-continue"
-              disabled={confirming || item.actionState === 'outcome_unknown'}
-              loading={confirming}
-              loadingIcon={<Spinner imageSrc={aiThinking} size="sm" aria-hidden="true" />}
-              onClick={() => void onContinue(item)}
-              size="sm"
-              variant="outline"
-            >
-              {item.actionState === 'outcome_unknown'
-                ? t('stream.continuePending')
-                : t('stream.continueInterrupted')}
-            </Button>
-          ) : null
-        }
-        className="mb-[var(--space-3)] w-full"
-        data-testid="turn-interrupted-notice"
-        layout="stacked"
-        title={failureText.title}
-        tone="warning"
-      >
-        <AlertDescription truncate={false}>{failureDescription}</AlertDescription>
-        {item.actionError ? (
-          <span className="text-[var(--error-text-primary)]">
-            {item.actionErrorMessage
-              ? formatApplicationRequestFailure(item.actionErrorMessage, conversation)
-              : renderFeedback(i18n, item.actionError)}
-          </span>
-        ) : null}
-      </Alert>
-    )
-  }
   if (item.failure?.kind === 'credits') {
     return (
       <Alert

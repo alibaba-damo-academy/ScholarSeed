@@ -80,7 +80,11 @@ export function Failure({
         title={failureText.title}
         tone="warning"
       >
-        <AlertDescription truncate={false}>{failureDescription}</AlertDescription>
+        <AlertDescription truncate={false}>
+          {recoveryAvailable && !confirming && item.actionState !== 'outcome_unknown'
+            ? failureDescription
+            : failureText.message}
+        </AlertDescription>
         {actionError ? (
           <span className="text-[var(--error-text-primary)]">{actionError}</span>
         ) : null}
