@@ -94,7 +94,10 @@ export function projectResumedSession(
 ): Thread {
   const sessionId = opened.session_id
   const artifactSnapshot = opened.artifacts ?? history.artifacts
-  const durableTurnActivity = snapshotTurnActivity(history.turn_activity)
+  const durableTurnActivity = snapshotTurnActivity(
+    history.turn_activity,
+    opened.running ? opened.active_turn_id : null
+  )
   const conversation = projectHistorySnapshot(
     { ...history, artifacts: artifactSnapshot },
     thread.conversation,
