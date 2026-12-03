@@ -3350,6 +3350,45 @@ test('literature PDF AI requests require configured models', async ({}, testInfo
   } finally { await desktop.attachArtifacts() }
 })
 
+test('literature PDF zoom keeps the scrolled page after a search reveal', async ({}, testInfo) => {
+  const runtime = createRuntime(testInfo)
+  const desktop = new DesktopSession(runtime, testInfo)
+  try {
+    const page = await desktop.launch()
+    const { document } = await openSeededLiteraturePdf(page, runtime)
+    const viewport = document.locator('.vds-pdf-pages')
+    const pageInput = document.getByTestId('pdf-page-input')
+    const secondPage = document.getByTestId('pdf-page-2')
+
+    await document.getByTestId('pdf-sidebar-toggle').click()
+    await document.getByRole('tab', { name: '查找', exact: true }).click()
+    await document.getByTestId('pdf-search').fill('Needle marker 3')
+    const result = document.getByRole('navigation', { name: 'PDF 搜索结果' }).getByRole('button')
+    await result.click()
+    await expect(pageInput).toHaveValue('3')
+
+    const viewportBounds = (await viewport.boundingBox())!
+    const secondBounds = (await secondPage.boundingBox())!
+    const scrollToSecondPage = secondBounds.y + secondBounds.height / 2 - (
+      viewportBounds.y + viewportBounds.height / 2
+    )
+    await viewport.hover()
+    await page.mouse.wheel(0, scrollToSecondPage)
+    await expect(pageInput).toHaveValue('2')
+
+    const width = await secondPage.evaluate((element) => element.getBoundingClientRect().width)
+    await document.getByTestId('pdf-zoom-in').click()
+    await expect.poll(() => secondPage.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(width)
+    await expect(secondPage).toHaveAttribute('data-text-rendered', 'true')
+    await expect(pageInput).toHaveValue('2')
+    await expect(secondPage).toBeInViewport()
+
+    await result.click()
+    await expect(pageInput).toHaveValue('3')
+    desktop.assertNoPageErrors()
+  } finally { await desktop.attachArtifacts() }
+})
+
 test('literature PDF keeps reading position when the page input loses focus to the outline', async ({}, testInfo) => {
   const runtime = createRuntime(testInfo)
   const desktop = new DesktopSession(runtime, testInfo)
