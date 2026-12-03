@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 
 import { featureRegistry } from '../app/composition'
+import { useViewerQuery } from '../contracts/viewers'
 import { availabilityPolicy } from '../app/policy'
 import aiAssistantIcon from '../assets/ai_assistant.webp'
 import { sessionNeedsAttention } from '../attention'
@@ -104,7 +105,8 @@ export function Workspace({
   const [tabOverflowTarget, setTabOverflowTarget] = useState<HTMLSpanElement | null>(null)
   const [findActionTarget, setFindActionTarget] = useState<HTMLSpanElement | null>(null)
   const activeTab = state.tabs.find((tab) => tab.id === state.activeTab)
-  const activeViewer = featureRegistry.viewers.get(activeTab?.kind ?? '')
+  const findViewer = useViewerQuery()
+  const activeViewer = activeTab ? findViewer(activeTab.kind) : undefined
   const [canSplit, setCanSplit] = useState(true)
   const [openingSplit, setOpeningSplit] = useState<{
     projectId: typeof state.homeSelectedProjectId

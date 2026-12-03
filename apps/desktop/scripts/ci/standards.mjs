@@ -118,10 +118,12 @@ export function moduleSpecifiers(source, filename = 'source.tsx') {
   const sourceFile = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true, scriptKind)
   const specifiers = []
   function visit(node) {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) {
       specifiers.push(node.moduleSpecifier.text)
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0])) {
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length > 0 && ts.isStringLiteralLike(node.arguments[0])) {
       specifiers.push(node.arguments[0].text)
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) {
+      specifiers.push(node.argument.literal.text)
     }
     ts.forEachChild(node, visit)
   }
@@ -133,11 +135,16 @@ export function scanArchitecture() {
   const root = join(DESKTOP_DIR, 'src/renderer/src')
   const deepImports = []
   const reverseDependencies = []
+  const featureCompositionImports = []
   for (const path of walk(root, ['.ts', '.tsx']).sort()) {
     const pathKey = key(path)
     const source = readFileSync(path, 'utf8')
     for (const specifier of moduleSpecifiers(source, path)) {
       const isTestSurface = /(?:\.test\.|\.fixture\.)/.test(pathKey) || pathKey.includes('/components/examples/')
+      if (!isTestSurface && pathKey.includes('/src/renderer/src/features/') &&
+          resolve(dirname(path), specifier).replace(/\.[jt]sx?$/, '') === join(root, 'app/composition')) {
+        featureCompositionImports.push({ path: pathKey, specifier })
+      }
       if (!isTestSurface && !pathKey.includes('/components/ui/') && /components\/ui\//.test(specifier)) {
         deepImports.push({ path: pathKey, specifier })
       }
@@ -151,7 +158,7 @@ export function scanArchitecture() {
       }
     }
   }
-  return { deepImports, reverseDependencies }
+  return { deepImports, reverseDependencies, featureCompositionImports }
 }
 
 /** Unlike page debt, shared UI must never retain a numeric z-index allowance. */
@@ -354,6 +361,7 @@ export function checkStandards() {
   const architecture = scanArchitecture()
   for (const hit of architecture.deepImports) errors.push(`UI deep import: ${hit.path} -> ${hit.specifier}`)
   for (const hit of architecture.reverseDependencies) errors.push(`UI reverse dependency: ${hit.path} -> ${hit.specifier}`)
+  for (const hit of architecture.featureCompositionImports) errors.push(`Feature reverse dependency: ${hit.path} -> ${hit.specifier}`)
   compareRatchet(scanStyles().counts, readJson(STYLE_BASELINE_PATH), errors)
   return errors
 }

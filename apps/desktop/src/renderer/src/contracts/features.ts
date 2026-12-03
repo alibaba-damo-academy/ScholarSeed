@@ -153,6 +153,13 @@ export interface ViewerPlugin {
   }) => ReactNode
 }
 
+export type ViewerQuery = (kind: string) => ViewerPlugin | undefined
+
+export interface DocumentContributions {
+  toolbarItems: readonly DocumentToolbarContribution[]
+  panels: readonly DocumentPanelContribution[]
+}
+
 /** 侧栏/底部面板贡献。 */
 export interface PanelContribution {
   key: string
@@ -375,7 +382,11 @@ export interface InteractionPolicyContribution {
   composerAttached?: boolean
   showQuestionDetails?: boolean
   /** Render a feature-owned interaction at its original position in the transcript. */
-  renderInline?: (props: { item: HilItem; sessionId: string | null; readOnly?: boolean }) => ReactNode
+  renderInline?: (props: {
+    item: HilItem
+    sessionId: string | null
+    readOnly?: boolean
+  }) => ReactNode
   renderReply?: (props: {
     cancelled?: boolean
     decisionSource?: string
@@ -470,6 +481,7 @@ export interface FeatureRegistry {
  */
 export function composeFeatures(modules: readonly FeatureModule[]): FeatureRegistry {
   const viewers = new Map<string, ViewerPlugin>()
+  const viewerOwners = new Map<string, string>()
   const commands = new Map<string, CommandContribution>()
   const activityItems: ActivityItem[] = []
   const panels: PanelContribution[] = []
@@ -496,10 +508,14 @@ export function composeFeatures(modules: readonly FeatureModule[]): FeatureRegis
       if (!sessionGroups.has(source.id)) sessionGroups.set(source.id, source)
     }
     for (const viewer of module.viewerPlugins ?? []) {
-      if (viewers.has(viewer.kind)) {
-        console.warn(`[features] viewer ${viewer.kind} 重复注册，忽略 ${module.id} 的贡献`)
+      const owner = viewerOwners.get(viewer.kind)
+      if (owner !== undefined) {
+        console.warn(
+          `[features] viewer ${viewer.kind} 已由 ${owner} 注册，忽略 ${module.id} 的贡献`
+        )
         continue
       }
+      viewerOwners.set(viewer.kind, module.id)
       viewers.set(viewer.kind, viewer)
     }
     for (const command of module.commands ?? []) {

@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FolderTree } from 'lucide-react'
 
-import { featureRegistry } from '../../app/composition'
+import { useViewerQuery } from '../../contracts/viewers'
 import {
   LibraryAction,
   LibrarySelectionChange,
@@ -26,6 +26,7 @@ import { useWorkspaceController } from '../workbench/workspace'
 import { PROJECT_GUIDE_ANCHORS } from '../../contracts/onboarding'
 
 export function Library({ tabId }: { tabId?: string }): React.JSX.Element {
+  const findViewer = useViewerQuery()
   const { t } = useTranslation('layout')
   const { state, set } = useApp()
   const workspace = useWorkspaceController()
@@ -158,15 +159,13 @@ export function Library({ tabId }: { tabId?: string }): React.JSX.Element {
           <LibraryToolbarTarget.Provider value={category === value ? toolbarTarget : null}>
             <LibrarySelectionChange.Provider value={category === value ? setSelectionActive : null}>
               <LibraryToolbarTrailing.Provider value={explorer}>
-                {featureRegistry.viewers
-                  .get(
-                    value === 'materials'
-                      ? 'material-list'
-                      : value === 'literature'
-                        ? 'project-literature'
-                        : 'outputs'
-                  )
-                  ?.render({ active: category === value, path: value })}
+                {findViewer(
+                  value === 'materials'
+                    ? 'material-list'
+                    : value === 'literature'
+                      ? 'project-literature'
+                      : 'outputs'
+                )?.render({ active: category === value, path: value })}
               </LibraryToolbarTrailing.Provider>
             </LibrarySelectionChange.Provider>
           </LibraryToolbarTarget.Provider>

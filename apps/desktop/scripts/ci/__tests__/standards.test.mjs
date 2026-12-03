@@ -103,8 +103,8 @@ test('English component descriptions reject missing, incomplete, untranslated, a
   assert.throws(() => validateEnglishRegistry({ Button: { ...registry.Button, use: '已更改' } }, valid), /needs review/)
 })
 
-test('UI consumers use the barrel and UI has no business reverse dependency', () => {
-  assert.deepEqual(scanArchitecture(), { deepImports: [], reverseDependencies: [] })
+test('UI uses its barrel and Renderer features have no reverse dependency on composition', () => {
+  assert.deepEqual(scanArchitecture(), { deepImports: [], reverseDependencies: [], featureCompositionImports: [] })
 })
 
 test('style scan exposes categorized per-file debt for the ratchet', () => {
@@ -120,12 +120,14 @@ test('module parser covers imports, type imports, re-exports and dynamic imports
     import type { DialogProps } from '../../components/ui/Dialog'
     export { Select } from '../../components/ui/Select'
     const module = import('../../components/ui/Popover')
+    type Viewer = import('../../app/composition').Viewer
   `
   assert.deepEqual(moduleSpecifiers(source), [
     '../../components/ui/Button',
     '../../components/ui/Dialog',
     '../../components/ui/Select',
-    '../../components/ui/Popover'
+    '../../components/ui/Popover',
+    '../../app/composition'
   ])
 })
 
