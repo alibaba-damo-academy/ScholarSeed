@@ -624,6 +624,31 @@ export function isTerminalHil(item: HilItem): boolean {
   return item.resolved != null || TERMINAL_HIL_STATES.has(item.hilState ?? '')
 }
 
+/** Both the dock and history select the latest publication before inspecting its status. */
+export function latestInstallationItems(items: ConvItem[]): ConvItem[] {
+  const latest = new Map<string, HilItem>()
+  const hidden = new Set<HilItem>()
+  for (const item of items) {
+    if (item.kind !== 'hil' || item.blocking !== false || item.questions?.length !== 1) continue
+    const id = item.questions[0].installation?.descriptor?.id
+    if (!id) continue
+    const previous = latest.get(id)
+    if (previous) {
+      const previousIsLater =
+        previous.eventSeq !== undefined && item.eventSeq !== undefined
+          ? previous.eventSeq > item.eventSeq
+          : (previous.requestedAt ?? 0) > (item.requestedAt ?? 0)
+      if (previousIsLater) {
+        hidden.add(item)
+        continue
+      }
+      hidden.add(previous)
+    }
+    latest.set(id, item)
+  }
+  return hidden.size ? items.filter((item) => item.kind !== 'hil' || !hidden.has(item)) : items
+}
+
 export function pendingHilItems(items: ConvItem[]): HilItem[] {
   return items.filter(
     (item): item is HilItem =>
@@ -670,7 +695,7 @@ export function pendingQuestionItems(items: ConvItem[]): HilItem[] {
  * interaction_reply, and terminal-without-answer stays at causal position.
  */
 export function transcriptPresentationItems(items: ConvItem[]): ConvItem[] {
-  return items.flatMap((item): ConvItem[] => {
+  return latestInstallationItems(items).flatMap((item): ConvItem[] => {
     if (item.kind !== 'hil') return [item]
     if (isFeedbackQuestion(item.questions)) return [item]
     if (item.blocking === false) return [item]

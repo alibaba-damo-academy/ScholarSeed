@@ -1663,7 +1663,7 @@ export function PluginInstallation({
   answer?: string
   onAnswer?: (receipt: PluginInstallationReceipt | null) => Promise<void>
   onHandled?: () => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const [reviewing, setReviewing] = React.useState<{
     report: PluginReport
     preview?: SkillUploadPreview
@@ -1709,7 +1709,8 @@ export function PluginInstallation({
       !reviewing &&
       (state.status === 'installed' ||
         state.status === 'skipped' ||
-        state.error === 'plugin_delivery_closed')
+        state.error === 'plugin_delivery_closed' ||
+        state.error === 'plugin_delivery_superseded')
     )
       onHandled?.()
   }, [onHandled, reviewing, state.status, state.error])
@@ -1743,6 +1744,7 @@ export function PluginInstallation({
       setWorking(false)
     }
   }
+  if (state.error === 'plugin_delivery_superseded') return null
   const installed = state.status === 'installed' ? state.receipt : undefined
   return (
     <>
