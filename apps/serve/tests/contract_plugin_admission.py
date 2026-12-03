@@ -130,7 +130,7 @@ class PluginAdmissionContract(unittest.IsolatedAsyncioTestCase):
     def state(self):
         return load_skill_state(self.state_file)
 
-    async def test_delivery_survives_skip_candidate_loss_and_restart(self):
+    def publish_delivery(self, payload):
         records = SessionCatalogStore(self.root / "sessions.sqlite3")
         records.allocate(
             "delivery-session",
@@ -143,7 +143,6 @@ class PluginAdmissionContract(unittest.IsolatedAsyncioTestCase):
             required_capabilities=(),
         )
         self.app.state.session_catalog = records
-        payload = self.package("delivered-late", "research.delivery")
         (self.root / "delivery.zip").write_bytes(payload)
         report = self.catalog.installation_report(
             self.root, "delivery.zip", __import__("hashlib").sha256(payload).hexdigest()
@@ -166,6 +165,11 @@ class PluginAdmissionContract(unittest.IsolatedAsyncioTestCase):
             },
         )
         scope = {"session": "delivery-session", "request": "delivery-request"}
+        return records, scope, report
+
+    async def test_delivery_survives_skip_candidate_loss_and_restart(self):
+        payload = self.package("delivered-late", "research.delivery")
+        records, scope, report = self.publish_delivery(payload)
         prefix = "/api/capabilities/skills/plugins"
         with patch("service.capabilities.api.routes.request_owner_id", return_value="owner"):
             skipped = await self.client.post(prefix + "/delivery", json={**scope, "action": "skip"})
@@ -236,6 +240,153 @@ class PluginAdmissionContract(unittest.IsolatedAsyncioTestCase):
         with patch("service.capabilities.api.routes.request_owner_id", return_value="other"):
             with self.assertRaises(SessionAccessError):
                 await self.client.post(prefix + "/delivery", json=scope)
+
+    async def test_generated_update_review_is_bound_to_installed_revision_and_retries_once(self):
+        target = self.package("meeting", "research.meeting", "0.3.0")
+        records, scope, original = self.publish_delivery(target)
+        self.assertFalse(original["update"])
+        self.install(self.package("meeting", "research.meeting", "0.1.0"))
+        prefix = "/api/capabilities/skills/plugins"
+
+        async def check():
+            response = await self.client.post(
+                prefix + "/delivery", json={**scope, "action": "check"}
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()
+
+        def confirm(report):
+            return {
+                "candidate": report["candidate"],
+                "sha256": report["sha256"],
+                "confirmed": True,
+                "grants": [],
+                "update": True,
+            }
+
+        with patch("service.capabilities.api.routes.request_owner_id", return_value="owner"):
+            first = await check()
+            self.assertEqual(first["status"], "upgrade_available")
+            self.assertEqual(first["installed_version"], "0.1.0")
+            self.assertEqual(first["target_version"], "0.3.0")
+            self.assertEqual(first["report"]["installed_version"], "0.1.0")
+            self.assertTrue(first["report"]["update"])
+            bypass = await self.client.post(prefix + "/confirm", json=confirm(original))
+            self.assertEqual(bypass.status_code, 422, bypass.text)
+            request = confirm(first["report"])
+            unapproved = await self.client.post(
+                prefix + "/confirm", json={**request, "update": False}
+            )
+            self.assertEqual(unapproved.status_code, 422, unapproved.text)
+
+            intervening = await self.checked(self.package("meeting", "research.meeting", "0.2.0"))
+            other = await self.client.post(
+                prefix + "/confirm", json={**intervening, "update": True}
+            )
+            self.assertEqual(other.status_code, 200, other.text)
+            fresh = await check()
+            self.assertEqual(fresh["installed_version"], "0.2.0")
+            self.assertNotEqual(first["report"]["candidate"], fresh["report"]["candidate"])
+            rejected = await self.client.post(prefix + "/confirm", json=request)
+            self.assertEqual(rejected.status_code, 409, rejected.text)
+            self.assertEqual(rejected.json()["detail"], "plugin_revision_changed")
+
+            approved = confirm(fresh["report"])
+            responses = await asyncio.gather(
+                *(self.client.post(prefix + "/confirm", json=approved) for _ in range(2))
+            )
+            self.assertEqual([response.status_code for response in responses], [200, 200])
+            self.assertEqual(responses[0].json(), responses[1].json())
+            receipt = responses[0].json()["receipt"]
+            self.assertEqual((receipt["version"], receipt["sha256"]), ("0.3.0", original["sha256"]))
+            records.resolve_hil(
+                scope["request"], {"answers": {scope["request"]: json.dumps(receipt)}}
+            )
+            self.catalog.candidates.entries.clear()
+            reconciled = await check()
+            self.assertEqual(reconciled, {"status": "installed", "receipt": receipt})
+            later = await self.checked(self.package("meeting", "research.meeting", "0.4.0"))
+            updated = await self.client.post(prefix + "/confirm", json={**later, "update": True})
+            self.assertEqual(updated.status_code, 200, updated.text)
+            blocked = await check()
+            self.assertEqual(blocked["error"], "plugin_downgrade")
+            self.assertNotIn("report", blocked)
+            self.assertEqual(
+                records.hil(scope["request"]).payload["installation_state"]["receipt"], receipt
+            )
+
+    async def test_generated_upgrade_cannot_apply_after_deferral_or_hil_closure(self):
+        old = self.package("deferred", "research.deferred", "0.1.0")
+        self.install(old)
+        records, scope, _ = self.publish_delivery(
+            self.package("deferred", "research.deferred", "0.2.0")
+        )
+        prefix = "/api/capabilities/skills/plugins"
+        with patch("service.capabilities.api.routes.request_owner_id", return_value="owner"):
+            review = (
+                await self.client.post(prefix + "/delivery", json={**scope, "action": "check"})
+            ).json()
+            report = review["report"]
+            skipped = await self.client.post(prefix + "/delivery", json={**scope, "action": "skip"})
+            self.assertEqual(skipped.json()["status"], "skipped")
+            for closed in (False, True):
+                if closed:
+                    records.resolve_hil(scope["request"], {"cancelled": True})
+                checked = await self.client.post(
+                    prefix + "/delivery", json={**scope, "action": "check"}
+                )
+                self.assertEqual(checked.json()["status"], "skipped", checked.text)
+                self.assertEqual(checked.json()["installed_version"], "0.1.0")
+                self.assertNotIn("report", checked.json())
+                confirmed = await self.client.post(
+                    prefix + "/confirm",
+                    json={
+                        "candidate": report["candidate"],
+                        "sha256": report["sha256"],
+                        "confirmed": True,
+                        "grants": [],
+                        "update": True,
+                    },
+                )
+                self.assertEqual(confirmed.status_code, 409, confirmed.text)
+                self.assertEqual(confirmed.json()["detail"], "plugin_delivery_closed")
+            self.assertEqual(
+                json.loads((self.user_root / "deferred" / ORIGIN_FILE_NAME).read_text())[
+                    "fingerprint"
+                ],
+                read_package(old).fingerprint,
+            )
+
+    async def test_resolved_upgrade_cannot_be_confirmed_with_an_earlier_review(self):
+        self.install(self.package("resolved", "research.resolved", "0.1.0"))
+        records, scope, _ = self.publish_delivery(
+            self.package("resolved", "research.resolved", "0.2.0")
+        )
+        prefix = "/api/capabilities/skills/plugins"
+        with patch("service.capabilities.api.routes.request_owner_id", return_value="owner"):
+            checked = await self.client.post(
+                prefix + "/delivery", json={**scope, "action": "check"}
+            )
+            self.assertEqual(checked.json()["status"], "upgrade_available")
+            report = checked.json()["report"]
+            records.resolve_hil(scope["request"], {"cancelled": True})
+            confirmed = await self.client.post(
+                prefix + "/confirm",
+                json={
+                    "candidate": report["candidate"],
+                    "sha256": report["sha256"],
+                    "confirmed": True,
+                    "grants": [],
+                    "update": True,
+                },
+            )
+            self.assertEqual(confirmed.status_code, 409, confirmed.text)
+            self.assertEqual(confirmed.json()["detail"], "plugin_delivery_closed")
+            checked = await self.client.post(
+                prefix + "/delivery", json={**scope, "action": "check"}
+            )
+            self.assertEqual(checked.json()["error"], "plugin_delivery_closed")
+            self.assertNotIn("report", checked.json())
 
     async def test_installed_catalog_keeps_legacy_local_plugins_out_of_the_marketplace(self):
         self.install(self.package("legacy-plugin", "research.legacy"))

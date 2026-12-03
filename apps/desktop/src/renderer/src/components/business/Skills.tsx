@@ -1511,16 +1511,31 @@ export function Skills({
   )
 }
 
-type InstallationStatus = 'pending' | 'skipped' | 'failed' | 'installed' | 'unknown' | 'installing'
-
 const INSTALLATION_STATUS_KEYS = {
   pending: 'installation.states.pending',
+  upgrade_available: 'installation.states.upgrade_available',
+  blocked: 'installation.states.blocked',
   skipped: 'installation.states.skipped',
   failed: 'installation.states.failed',
   installed: 'installation.states.installed',
   unknown: 'installation.states.unknown',
   installing: 'installation.states.installing',
-} as const satisfies Record<InstallationStatus, string>
+} as const
+
+interface InstallationState {
+  status: keyof typeof INSTALLATION_STATUS_KEYS
+  receipt?: PluginInstallationReceipt
+  installed_version?: string
+  target_version?: string
+  error?: string
+}
+
+const INSTALLATION_CONFLICT_KEYS = {
+  plugin_version_conflict: 'installation.conflicts.sameVersion',
+  plugin_downgrade: 'installation.conflicts.downgrade',
+  plugin_version_uncomparable: 'installation.conflicts.uncomparable',
+  plugin_delivery_closed: 'installation.conflicts.closed',
+} as const
 
 export function PluginInstallationCard({
   report,
@@ -1529,23 +1544,41 @@ export function PluginInstallationCard({
   busy,
   working,
   error,
+  installedVersion,
+  targetVersion,
   installed,
   onAction,
   onAnswer,
 }: {
   report: PluginReport
-  status: InstallationStatus
+  status: InstallationState['status']
   done: boolean
   busy: boolean
   working: boolean
   error?: string
+  installedVersion?: string
+  targetVersion?: string
   installed?: PluginInstallationReceipt
   onAction: (action: 'install' | 'skip' | 'directory') => void
   onAnswer?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation('skills')
-  const identity = [report.descriptor?.id, report.descriptor?.version].filter(Boolean).join(' · ')
+  const version =
+    installedVersion && targetVersion
+      ? t('installation.versions', { installed: installedVersion, target: targetVersion })
+      : report.descriptor?.version
+  const identity = [report.descriptor?.id, version].filter(Boolean).join(' · ')
   const canReturnResult = Boolean(!done && installed && onAnswer)
+  const upgrade = status === 'upgrade_available'
+  const canReview =
+    status !== 'blocked' &&
+    status !== 'installing' &&
+    !(upgrade && done) &&
+    !(status === 'skipped' && installedVersion)
+  const conflict =
+    status === 'blocked' && error && Object.hasOwn(INSTALLATION_CONFLICT_KEYS, error)
+      ? INSTALLATION_CONFLICT_KEYS[error as keyof typeof INSTALLATION_CONFLICT_KEYS]
+      : undefined
   return (
     <div data-testid="plugin-installation-card" className="min-w-0">
       <ConfirmationCard
@@ -1580,7 +1613,7 @@ export function PluginInstallationCard({
         }
         disabled={busy || (!installed && working)}
         allowDisabled={!installed && !report.valid}
-        allowVisible={!installed || canReturnResult}
+        allowVisible={(!installed && canReview) || canReturnResult}
         allowLabel={t(
           installed
             ? 'installation.returnResult'
@@ -1588,18 +1621,24 @@ export function PluginInstallationCard({
               ? 'installation.retry'
               : status === 'unknown'
                 ? 'installation.reconcile'
-                : 'installation.install'
+                : upgrade
+                  ? 'installation.upgrade'
+                  : 'installation.install'
         )}
-        denyLabel={t('installation.defer')}
+        denyLabel={t(upgrade ? 'installation.deferUpgrade' : 'installation.defer')}
         onAllow={installed && onAnswer ? onAnswer : () => onAction('install')}
-        onDeny={!done && !installed && status !== 'skipped' ? () => onAction('skip') : undefined}
+        onDeny={
+          !done && !installed && status !== 'skipped' && error !== 'plugin_delivery_closed'
+            ? () => onAction('skip')
+            : undefined
+        }
       >
         {error && (
           <p
             role="alert"
             className="m-0 [overflow-wrap:anywhere] text-[length:var(--font-body-lv1)]"
           >
-            {error}
+            {conflict ? t(conflict) : error}
           </p>
         )}
       </ConfirmationCard>
@@ -1631,11 +1670,7 @@ export function PluginInstallation({
   } | null>(null)
   const [working, setWorking] = React.useState(false)
   const [error, setError] = React.useState('')
-  const [state, setState] = React.useState<{
-    status: InstallationStatus
-    receipt?: PluginInstallationReceipt
-    error?: string
-  }>({ status: 'unknown' })
+  const [state, setState] = React.useState<InstallationState>({ status: 'unknown' })
   const delivery = React.useCallback(
     async (action: 'status' | 'check' | 'skip' | 'directory') => {
       if (!session) throw new Error('plugin_delivery_session_unavailable')
@@ -1670,8 +1705,14 @@ export function PluginInstallation({
     }
   }, [delivery])
   React.useEffect(() => {
-    if (!reviewing && (state.status === 'installed' || state.status === 'skipped')) onHandled?.()
-  }, [onHandled, reviewing, state.status])
+    if (
+      !reviewing &&
+      (state.status === 'installed' ||
+        state.status === 'skipped' ||
+        state.error === 'plugin_delivery_closed')
+    )
+      onHandled?.()
+  }, [onHandled, reviewing, state.status, state.error])
   const act = async (action: 'install' | 'skip' | 'directory'): Promise<void> => {
     if (working || busy) return
     setWorking(true)
@@ -1682,14 +1723,17 @@ export function PluginInstallation({
       )
       setState(result)
       if (action === 'skip') {
-        if (!done) await onAnswer?.(result.receipt ?? null)
+        if (!done && (result.status === 'skipped' || result.status === 'installed'))
+          await onAnswer?.(result.receipt ?? null)
         return
       }
       if (action === 'directory') return
       if (
         action === 'install' &&
-        result.status !== 'unknown' &&
-        result.status !== 'installed' &&
+        (result.status === 'pending' ||
+          result.status === 'failed' ||
+          result.status === 'skipped' ||
+          (result.status === 'upgrade_available' && !done)) &&
         result.report
       )
         setReviewing({ report: result.report, preview: result.preview })
@@ -1708,12 +1752,14 @@ export function PluginInstallation({
         done={done}
         busy={busy}
         working={working}
-        error={error || state.error}
+        error={state.status === 'blocked' ? state.error : error || state.error}
+        installedVersion={state.installed_version}
+        targetVersion={state.target_version}
         installed={installed}
         onAction={(action) => void act(action)}
         onAnswer={installed && onAnswer ? () => void onAnswer(installed) : undefined}
       />
-      {reviewing && (
+      {reviewing && !(done && reviewing.report.update) && (
         <SkillAdd
           initialReport={reviewing.report}
           initialPreview={reviewing.preview}
@@ -1779,6 +1825,13 @@ export function SkillAdd({
   const [uploadPreview, setUploadPreview] = React.useState<SkillUploadPreview | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const preview = initialReport ? initialPreview : uploadPreview
+  const upgradeVersions =
+    initialReport?.update && initialReport.descriptor && initialReport.installed_version
+      ? t('installation.versions', {
+          installed: initialReport.installed_version,
+          target: initialReport.descriptor.version,
+        })
+      : undefined
   const review =
     preview && (!preview.plugin || (report?.valid && report.candidate && report.kind !== 'ui'))
       ? preview
@@ -1949,7 +2002,9 @@ export function SkillAdd({
               <DialogHeader className="shrink-0 max-h-[var(--dialog-list-max-height)] overflow-auto !text-left">
                 <DialogTitle className="[overflow-wrap:anywhere]">{review.name}</DialogTitle>
                 <DialogDescription className={DETAIL_META_CLASS}>
-                  <SkillVersion version={report?.descriptor?.version || review.version} />
+                  {upgradeVersions || (
+                    <SkillVersion version={report?.descriptor?.version || review.version} />
+                  )}
                 </DialogDescription>
                 <p className={DETAIL_DESCRIPTION_CLASS}>{review.description}</p>
               </DialogHeader>
@@ -2092,6 +2147,7 @@ export function SkillAdd({
                     <p>{t('plugin.systemUI')}</p>
                   </>
                 )}
+                {upgradeVersions && <p>{upgradeVersions}</p>}
                 {report.update && <p role="alert">{t('installation.updateWarning')}</p>}
                 {report.issues.map((issue, index) => (
                   <p key={index}>
@@ -2112,7 +2168,13 @@ export function SkillAdd({
                   disabled={busy || !report.valid || !report.candidate}
                   onClick={() => void pluginOperation('confirm')}
                 >
-                  {report.kind === 'ui' ? t('plugin.confirmUI') : t('plugin.confirm')}
+                  {t(
+                    report.kind === 'ui'
+                      ? 'plugin.confirmUI'
+                      : upgradeVersions
+                        ? 'installation.confirmUpgrade'
+                        : 'plugin.confirm'
+                  )}
                 </Button>
                 {slotConflict && !report.update && (
                   <Button
