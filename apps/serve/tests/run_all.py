@@ -351,6 +351,7 @@ SUITES = [
     "contract_precise_l1",
     "contract_literature_binding",
     "contract_literature_fulltext",
+    "contract_literature_preview",
     "contract_literature_holdings",
     "contract_literature_identifier_import",
     "contract_filenames",

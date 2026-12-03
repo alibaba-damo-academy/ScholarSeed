@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 
 import httpx
 
+from apps.serve.tests.pdf import PageFixture, TextFixture, build_pdf
 from scholarseed_runtime.contract import ModelThinking
 from service.chat.service.completions import CompletionBridge, CompletionCleanupUnknown
 from service.chat.service.models import API_BILLING, ModelService, SessionModelUnavailableError
@@ -27,12 +28,19 @@ from service.inference.transport import (
     responses_body,
     thinking_for,
 )
+from service.literature.service.overview import (
+    EVIDENCE_AUDIT_MODEL,
+    PREVIEW_MODEL,
+    generate_preview,
+)
 from service.platform.inference import (
+    ModelAttachment,
     ModelInvocationEventKind,
     ModelInvocationLimits,
     ModelInvocationRequest,
     ModelInvocationStatus,
 )
+from service.settings.capabilities import GATEWAY_CONNECTION, apply_capability, bundled_registry
 
 HTTP_CLIENT = httpx.AsyncClient
 REQUEST = ModelInvocationRequest(
@@ -92,6 +100,30 @@ def completed(protocol=RESPONSES_PROTOCOL, text="translated"):
 
 
 class InferenceContracts(unittest.IsolatedAsyncioTestCase):
+    def test_pdf_task_context_follows_all_attachments_in_both_protocols(self):
+        request = replace(
+            REQUEST,
+            attachments=(
+                ModelAttachment("application/pdf", "JVBERi0=", "original.pdf"),
+                ModelAttachment("application/pdf", "JVBERi0=", "updated.pdf"),
+            ),
+        )
+        for encoder, protocol, file_kind, text_kind in (
+            (responses_body, RESPONSES_PROTOCOL, "input_file", "input_text"),
+            (chat_body, CHAT_PROTOCOL, "file", "text"),
+        ):
+            with self.subTest(protocol=protocol):
+                body = encoder(request, connection(protocol), {})
+                content = (
+                    body["input"][0]["content"]
+                    if protocol == RESPONSES_PROTOCOL
+                    else body["messages"][-1]["content"]
+                )
+                self.assertEqual(
+                    [part["type"] for part in content], [file_kind, file_kind, text_kind]
+                )
+                self.assertEqual(content[-1]["text"], REQUEST.input_text)
+
     def setUp(self):
         self.models = Mock(spec=ModelService)
         self.models.inference_connection.return_value = connection()
@@ -102,6 +134,69 @@ class InferenceContracts(unittest.IsolatedAsyncioTestCase):
 
         self.models.inference.side_effect = inference
         self.provider = InferenceProvider(self.models)
+
+    async def test_preview_repairs_a_complete_but_invalid_domain_json_response(self):
+        self.models.inference_connection.side_effect = lambda model_key, **_: {
+            **connection(),
+            "key": model_key,
+        }
+        outputs = [
+            json.dumps({"findings": "invalid shape"}),
+            json.dumps({"findings": [], "impact": "uncertain"}),
+        ]
+        requests = []
+
+        def handler(request):
+            requests.append(request)
+            return completed(text=outputs.pop(0))
+
+        payload = build_pdf(PageFixture(texts=(TextFixture(40, 80, "The same method."),)))
+        with self.client(handler):
+            result = await generate_preview(
+                payload, payload, self.provider, owner="owner", user="user", language="en"
+            )
+        self.assertIsNotNone(result)
+        self.assertEqual(result["state"], "unchanged")
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(
+            [call.args[0] for call in self.models.inference_connection.call_args_list],
+            [PREVIEW_MODEL, EVIDENCE_AUDIT_MODEL],
+        )
+
+    async def test_preview_model_dispatches_pdf_using_its_registered_capabilities(self):
+        capability = bundled_registry().lookup(PREVIEW_MODEL, GATEWAY_CONNECTION)
+        declared = apply_capability(
+            {"model_name": PREVIEW_MODEL}, capability, lane=GATEWAY_CONNECTION
+        )
+        self.models.inference_connection.return_value = {
+            **connection(),
+            "pdf_input": declared["pdf_input"],
+            "image_input": declared["image_input"],
+        }
+        attachments = (
+            ModelAttachment("application/pdf", "JVBERi0=", "original.pdf"),
+            ModelAttachment("application/pdf", "JVBERi0=", "updated.pdf"),
+        )
+
+        def handler(request):
+            body = json.loads(request.content)
+            files = [part for part in body["input"][0]["content"] if part["type"] == "input_file"]
+            self.assertEqual([part["filename"] for part in files], ["original.pdf", "updated.pdf"])
+            return completed()
+
+        with self.client(handler):
+            result = await self.provider.invoke(replace(REQUEST, attachments=attachments))
+        self.assertEqual(result.status, ModelInvocationStatus.COMPLETED)
+
+    async def test_pdf_input_rejection_preserves_the_safe_capability_error(self):
+        self.models.inference_connection.return_value = {**connection(), "pdf_input": False}
+        result = await self.provider.invoke(
+            replace(
+                REQUEST, attachments=(ModelAttachment("application/pdf", "JVBERi0=", "paper.pdf"),)
+            )
+        )
+        self.assertEqual(result.status, ModelInvocationStatus.FAILED)
+        self.assertEqual(result.error_code, "model_pdf_input_unsupported")
 
     def client(self, handler):
         transport = httpx.MockTransport(handler)
@@ -117,11 +212,11 @@ class InferenceContracts(unittest.IsolatedAsyncioTestCase):
                 requests = []
                 observed = []
 
-                def handler(request):
+                def handler(request, requests=requests, protocol=protocol):
                     requests.append(request)
                     return completed(protocol)
 
-                async def observer(event):
+                async def observer(event, observed=observed):
                     observed.append(event)
 
                 with self.client(handler):
@@ -321,7 +416,7 @@ class InferenceContracts(unittest.IsolatedAsyncioTestCase):
             with (
                 self.subTest(events=events),
                 self.client(
-                    lambda request: httpx.Response(
+                    lambda request, events=events: httpx.Response(
                         200, text="".join("data: " + json.dumps(event) + "\n\n" for event in events)
                     )
                 ),
@@ -389,7 +484,7 @@ class InferenceContracts(unittest.IsolatedAsyncioTestCase):
                 self.models.inference_connection.return_value = selected
                 requests = []
 
-                def handler(request):
+                def handler(request, requests=requests, protocol=protocol):
                     requests.append(json.loads(request.content))
                     return completed(protocol, '{"text":"accepted"}')
 
