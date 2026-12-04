@@ -7,7 +7,7 @@ import { chromium, expect, type Browser } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 import { transformWithEsbuild, type Plugin } from 'vite'
 import { renderServers } from '../../../test-helpers/render.ts'
-import layoutEn from '../../../localization/locales/en/layout.json' with { type: 'json' }
+import layoutEn from '../../../common/localization/locales/en/layout.json' with { type: 'json' }
 
 const servers = renderServers({ after })
 

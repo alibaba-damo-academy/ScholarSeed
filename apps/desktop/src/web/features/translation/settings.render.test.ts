@@ -30,8 +30,8 @@ test('translation settings and grouped controls render without a fabricated offl
         import React from 'react';
         import { renderToStaticMarkup } from 'react-dom/server';
         import { I18nextProvider } from 'react-i18next';
-        import { createLocalization } from './src/localization/engine';
-        import { resources } from './src/localization/resources';
+        import { createLocalization } from './src/common/localization/engine';
+        import { resources } from './src/web/localization/resources';
         import { StoreContext } from './src/web/storeContext';
         import { defaultSelectionPrompts } from './src/prompts';
         import { TranslationSettings } from './src/web/features/translation/Settings';
@@ -122,8 +122,8 @@ test('saved public configuration survives save and settings remount without echo
         import React, { useState } from 'react'
         import { createRoot } from 'react-dom/client'
         import { I18nextProvider } from 'react-i18next'
-        import { createLocalization } from './src/localization/engine'
-        import { resources } from './src/localization/resources'
+        import { createLocalization } from './src/common/localization/engine'
+        import { resources } from './src/web/localization/resources'
         import { StoreContext } from './src/web/storeContext'
         import { defaultSelectionPrompts } from './src/prompts'
         import { ToastProvider } from './src/web/components/ui'

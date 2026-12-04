@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, type Browser } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 import { createServer, type InlineConfig, type ViteDevServer } from 'vite'
-import { RENDERER_SHARED_DEPENDENCIES, RENDERER_OPTIMIZE_DEPS } from '../../renderer.ts'
+import { RENDERER_SHARED_DEPENDENCIES, RENDERER_OPTIMIZE_DEPS } from '../../scripts/shared/renderer.ts'
 
 const CACHE_SEGMENTS = ['node_modules', '.vite-tests']
 const CACHE_ROOT = path.resolve(import.meta.dirname, '../..', ...CACHE_SEGMENTS)

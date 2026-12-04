@@ -14,10 +14,10 @@ import {
   menuActions,
   parseMenuEvent,
   parseMenuModel,
-} from '../../menu.ts'
-import { SYSTEM_LANGUAGE_MODE } from '../../preferences.ts'
-import type { MenuActionResult } from '../../menu.ts'
-import type { FindState } from '../../browser.ts'
+} from '../../common/contracts/menu.ts'
+import { SYSTEM_LANGUAGE_MODE } from '../../common/contracts/preferences.ts'
+import type { MenuActionResult } from '../../common/contracts/menu.ts'
+import type { FindState } from '../../common/contracts/browser.ts'
 
 type IpcHandler = Parameters<IpcMain['handle']>[1]
 

@@ -1,6 +1,6 @@
 import type { Session } from 'electron'
-import type { PluginReference } from '../../plugins.ts'
-import { skillRequest } from '../../skills.ts'
+import type { PluginReference } from '../../common/contracts/plugins.ts'
+import { skillRequest } from '../../common/contracts/skills.ts'
 
 const PLUGIN_BINDING_TIMEOUT_MS = 10_000
 const PLUGIN_BINDING_TIMEOUT_ERROR = 'plugin_binding_timeout'

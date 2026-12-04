@@ -3,7 +3,7 @@ import type {
   TranslationRequest,
   TranslationReply,
   TranslationPreferences,
-} from '../../../translation'
+} from '../../../common/contracts/translation'
 import { TranslationProvider, type TranslationBackend } from './context'
 import {
   initialTranslation,

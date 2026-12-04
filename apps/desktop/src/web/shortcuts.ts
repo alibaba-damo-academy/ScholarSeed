@@ -2,8 +2,8 @@ import type {
   PreferenceShortcutBinding,
   PreferenceShortcutModifier,
   PreferenceShortcutOverrides
-} from '../preferences'
-import { isPreferenceShortcutBindingAllowed } from '../preferences.ts'
+} from '../common/contracts/preferences'
+import { isPreferenceShortcutBindingAllowed } from '../common/contracts/preferences.ts'
 
 export type ShortcutScope = 'markdown' | 'code' | 'pdf'
 export type ShortcutPlatform = 'mac' | 'windows'

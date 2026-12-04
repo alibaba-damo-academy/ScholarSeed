@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { isAbsolute, join, win32 } from 'node:path'
 
-import type { BrowserDownloadSettings } from '../../browser.ts'
+import type { BrowserDownloadSettings } from '../../common/contracts/browser.ts'
 import { decodeDownloadPreferences } from './downloads-record.ts'
 import { BLANK_PAGE, browserResourceAllowed } from './navigation.ts'
 

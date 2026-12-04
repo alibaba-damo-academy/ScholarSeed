@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { BROWSER_CDP_STATUS, BROWSER_ERROR } from '../../browser.ts'
+import { BROWSER_CDP_STATUS, BROWSER_ERROR } from '../../common/contracts/browser.ts'
 import type {
   BrowserCommandSnapshot,
   BrowserPageCommand,
   BrowserSnapshot,
   BrowserTabSnapshot,
-} from '../../browser.ts'
+} from '../../common/contracts/browser.ts'
 import { normalizeBrowserInput } from './navigation.ts'
 import type {
   ChromiumNavigationReceipt,

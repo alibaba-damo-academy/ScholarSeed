@@ -121,7 +121,7 @@ await engine.init({
     en: {
       literature: JSON.parse(
         readFileSync(
-          new URL('../../../localization/locales/en/literature.json', import.meta.url),
+          new URL('../../../common/localization/locales/en/literature.json', import.meta.url),
           'utf8'
         )
       ),
@@ -129,7 +129,7 @@ await engine.init({
     zh: {
       literature: JSON.parse(
         readFileSync(
-          new URL('../../../localization/locales/zh/literature.json', import.meta.url),
+          new URL('../../../common/localization/locales/zh/literature.json', import.meta.url),
           'utf8'
         )
       ),

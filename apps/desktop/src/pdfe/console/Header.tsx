@@ -18,8 +18,8 @@ import {
   IconButton,
   Tooltip,
 } from '../../web/components/ui'
-import { FEEDBACK_SHORTCUT } from '../../feedback.ts'
-import { PDFE_DOCK_STEP, type PdfeDock, type PdfeToolbarPosition } from '../../pdfe.ts'
+import { FEEDBACK_SHORTCUT } from '../../common/contracts/feedback.ts'
+import { PDFE_DOCK_STEP, type PdfeDock, type PdfeToolbarPosition } from '../../common/contracts/pdfe.ts'
 import type zh from './locales/zh.json'
 
 const ICON_CLASS = 'size-[var(--icon-8)]'

@@ -1,7 +1,7 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { IMPORT_PICKER_TARGET } from '../../../picker'
+import { IMPORT_PICKER_TARGET } from '../../../common/contracts/picker'
 import { Button, Checkbox, Input } from '../../components/ui'
 import { PROJECT_NAME_MAX } from '../../contracts/content'
 import type { ExternalRootRef, ProjectRef } from '../../contracts/content'
@@ -18,7 +18,7 @@ import {
   runMigration,
   type MigrationPlan,
 } from './api'
-import { createFormatters } from '../../../localization/format'
+import { createFormatters } from '../../localization/format'
 
 /**
  * 项目面板（开发 1 拥有）。

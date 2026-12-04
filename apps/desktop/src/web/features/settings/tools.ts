@@ -4,8 +4,8 @@ import { effectiveSessionModelKey } from '../../catalog'
 import { declaredEffortValues } from '../../reasoning'
 import { refreshFollowUpPreference, saveFollowUpPreference } from '../../components/business/followup'
 import { markAllAttentionRead, readAttentionSnapshot } from '../assistant/attention'
-import { PREFERENCE_THEMES, type PreferenceTheme } from '../../../preferences.ts'
-import { MAX_SELECTION_PROMPT_CHARS, type SelectionPromptAction } from '../../../prompts.ts'
+import { PREFERENCE_THEMES, type PreferenceTheme } from '../../../common/contracts/preferences.ts'
+import { MAX_SELECTION_PROMPT_CHARS, type SelectionPromptAction } from '../../../common/contracts/prompts.ts'
 import {
   toolFailure,
   waitForVisibleResult,

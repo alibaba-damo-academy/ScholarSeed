@@ -37,7 +37,7 @@ import {
 } from '../ui'
 import IconFont from '../primitive'
 import { useEffort } from './Effort'
-import { HOST_CONFIGURATION_CONFLICT } from '../../../reconfiguration'
+import { HOST_CONFIGURATION_CONFLICT } from '../../app/reconfiguration'
 import { PREPARATION_SUPERSEDED_ERROR } from '../../preparation'
 
 // ModelMenu.tsx — the model picker, anchored under the composer control row

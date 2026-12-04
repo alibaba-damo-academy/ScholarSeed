@@ -8,7 +8,7 @@ import React, {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { ONBOARDING_GROUPS, type OnboardingGroup } from '../../../onboarding'
+import { ONBOARDING_GROUPS, type OnboardingGroup } from '../../../common/contracts/onboarding'
 import {
   Badge,
   Button,

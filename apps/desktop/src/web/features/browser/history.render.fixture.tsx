@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { I18nextProvider } from 'react-i18next'
-import { createLocalization } from '../../../localization/engine'
-import { resources } from '../../../localization/resources'
+import { createLocalization } from '../../../common/localization/engine'
+import { resources } from '../../localization/resources'
 import {
   BROWSER_ERROR,
   type BrowserBridge,
   type BrowserDataReply,
   type BrowserHistoryReply,
   type BrowserHistoryRequest,
-} from '../../../browser'
-import type { BrowserSettingsSection } from '../../../navigation'
+} from '../../../common/contracts/browser'
+import type { BrowserSettingsSection } from '../../../common/contracts/navigation'
 import '../../browser'
 import '../../styles.css'
 import { Button, ToastProvider, Toaster } from '../../components/ui'

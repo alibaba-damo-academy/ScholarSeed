@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BROWSER_CDP_STATUS, BROWSER_ERROR, type BrowserReply, type BrowserSnapshot } from '../src/browser.ts'
+import { BROWSER_CDP_STATUS, BROWSER_ERROR, type BrowserReply, type BrowserSnapshot } from '../src/common/contracts/browser.ts'
 import { PreviewBrowser } from '../src/pdfe/server/browser.ts'
 import { PREVIEW_BROWSER, type PreviewBrowserPolicy } from '../src/web/features/browser/scenarios/browser.ts'
 

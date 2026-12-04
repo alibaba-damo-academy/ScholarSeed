@@ -1,6 +1,6 @@
 import type { i18n } from 'i18next'
 import type { ReactNode } from 'react'
-import type { AccountSettingsPage, BrowserSettingsSection } from '../../navigation'
+import type { AccountSettingsPage, BrowserSettingsSection } from '../../common/contracts/navigation'
 import type { AccountLogoutResult } from '../account'
 
 export interface SettingsActions {

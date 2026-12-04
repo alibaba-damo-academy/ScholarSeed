@@ -37,7 +37,7 @@ import {
   conversationEntries,
 } from '../../web/components/examples/navigation'
 import { openUIEntries, openUITitle } from '../../web/components/examples/OpenUI'
-import { PREVIEW_INSTANCE_PARAMETER } from '../../pdfe.ts'
+import { PREVIEW_INSTANCE_PARAMETER } from '../../common/contracts/pdfe.ts'
 import type { PdfeTranslate } from './collaboration'
 
 const CATEGORIES = [

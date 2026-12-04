@@ -5,10 +5,10 @@ import { StoreProvider, useApp } from '../../store'
 import { StoreContext } from '../../storeContext'
 import { WebNavigationContext } from '../../contracts/navigation'
 import { I18nextProvider } from 'react-i18next'
-import { createLocalization } from '../../../localization/engine'
-import zhSkills from '../../../localization/locales/zh/skills.json'
-import zhComponents from '../../../localization/locales/zh/components.json'
-import zhConversation from '../../../localization/locales/zh/conversation.json'
+import { createLocalization } from '../../../common/localization/engine'
+import zhSkills from '../../../common/localization/locales/zh/skills.json'
+import zhComponents from '../../../common/localization/locales/zh/components.json'
+import zhConversation from '../../../common/localization/locales/zh/conversation.json'
 import { PluginPreview, type PluginPreviewRequest } from './Plugin'
 import { ComponentFrame, PluginInteraction } from './Frame'
 import { RegisteredContent } from './Declarative'
@@ -25,9 +25,9 @@ import { HilCard, type HilController } from './Stream'
 import { InteractionPolicyProvider } from './Interactions'
 import { preciseFulltextSubsetAuthorization } from '../../features/literature/interaction'
 import type { ConvItem, Thread } from '../../model'
-import zhLiterature from '../../../localization/locales/zh/literature.json'
+import zhLiterature from '../../../common/localization/locales/zh/literature.json'
 import { Button, Textarea, ToastProvider } from '../ui'
-import zhUi from '../../../localization/locales/zh/ui.json'
+import zhUi from '../../../common/localization/locales/zh/ui.json'
 import {
   PLUGIN_MESSAGE_CHANNEL,
   PUBLIC_COMPONENT_FINGERPRINT,
@@ -36,7 +36,7 @@ import {
   type PluginReference,
   type PluginReport,
   type PluginCopyContent,
-} from '../../../plugins'
+} from '../../../common/contracts/plugins'
 
 const listeners = new Set<(lease: string) => void>()
 const released: string[] = []

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Ellipsis, ExternalLink, History as HistoryIcon, Trash2 } from 'lucide-react'
 
-import { BROWSER_ERROR, type BrowserErrorCode, type BrowserHistoryPage } from '../../../browser'
+import { BROWSER_ERROR, type BrowserErrorCode, type BrowserHistoryPage } from '../../../common/contracts/browser'
 import {
   Button,
   CardDescription,

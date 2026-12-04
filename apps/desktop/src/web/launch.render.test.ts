@@ -20,7 +20,7 @@ const IMAGE_PIXEL = Buffer.from(
   'base64'
 )
 const CONTINUE_TASK_PROMPT = JSON.parse(
-  readFileSync(new URL('../localization/locales/zh/components.json', import.meta.url), 'utf8')
+  readFileSync(new URL('../common/localization/locales/zh/components.json', import.meta.url), 'utf8')
 ).stream.continueTaskPrompt as string
 const MODELS = ['model-a', 'model-b'].map((key) => ({
   key,

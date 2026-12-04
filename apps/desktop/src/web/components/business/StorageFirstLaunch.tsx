@@ -1,7 +1,7 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { StorageConfig } from '../../../storage'
+import type { StorageConfig } from '../../../common/contracts/storage'
 import { useApp } from '../../store'
 import {
   Button,

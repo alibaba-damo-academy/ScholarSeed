@@ -12,7 +12,7 @@
 
 - **current**: root `.husky/pre-commit` runs lint-staged from Desktop. Touched `src` TypeScript/TSX files run through ESLint and Prettier; CSS/JSON files run through Prettier.
 - **required**: editors use the nearest repository Prettier configuration. Before committing, format the paths touched by the change and review the diff. Formatting an existing file for the first time can produce a large diff; obtain explicit authorization for that scope before including it with a product change, and do not automatically extend formatting to untouched files.
-- **required**: `src/localization/types.d.ts` and `src/localization/resources.ts` are generated entirely by root `pnpm ops ci check i18n --generate`; both root and Desktop `.prettierignore` exclude these exact paths. Do not manually format or edit them. Regenerate after merging the JSON sources of truth instead of merging generated types line by line.
+- **required**: `src/common/localization/types.d.ts` and `src/web/localization/resources.ts` are generated entirely by root `pnpm ops ci check i18n --generate`; both root and Desktop `.prettierignore` exclude these exact paths. Do not manually format or edit them. Regenerate after merging the JSON sources of truth instead of merging generated types line by line.
 - **required**: source text contracts pin semantics only, not indentation, trailing commas, or line breaks that formatting can change.
 - **gap**: this rule does not mean that all existing source has completed the formatting migration.
 

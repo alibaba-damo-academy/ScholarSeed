@@ -3,7 +3,7 @@ import { constants } from 'node:fs'
 import { lstat, open } from 'node:fs/promises'
 import { win32 } from 'node:path'
 import { promisify } from 'node:util'
-import { FEEDBACK_LIMITS } from '../../feedback.ts'
+import { FEEDBACK_LIMITS } from '../../common/contracts/feedback.ts'
 
 const SANDBOX_SCAN_BYTES = 512 * 1024
 const SANDBOX_RECORD_MAX_CHARS = 4096

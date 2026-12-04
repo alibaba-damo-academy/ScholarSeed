@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { SKILL_CATALOG_CHANGED_EVENT } from '../../../skills.ts'
+import { SKILL_CATALOG_CHANGED_EVENT } from '../../../common/contracts/skills.ts'
 import { watchAccountAccess } from './access.ts'
 
 test('account access updates existing subscribers and ignores a stale login response after logout', async () => {

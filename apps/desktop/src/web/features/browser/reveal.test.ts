@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { BrowserReveal, PageReply } from '../../../browser'
+import type { BrowserReveal, PageReply } from '../../../common/contracts/browser'
 import { subscribeBrowserReveal } from './reveal.ts'
 
 const TARGET = { tabId: 'tab', instanceId: 'instance', navigationId: 1 }

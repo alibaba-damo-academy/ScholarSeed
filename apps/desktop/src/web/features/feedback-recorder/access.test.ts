@@ -30,7 +30,7 @@ test('feedback recorder is available only to authenticated internal users', () =
 })
 
 test('review labels describe the optional field as problem supplement', () => {
-  const localeUrl = new URL('../../../localization/locales/', import.meta.url)
+  const localeUrl = new URL('../../../common/localization/locales/', import.meta.url)
   const zh = JSON.parse(readFileSync(new URL('zh/components.json', localeUrl), 'utf8'))
   const en = JSON.parse(readFileSync(new URL('en/components.json', localeUrl), 'utf8'))
 

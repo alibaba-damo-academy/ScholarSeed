@@ -25,7 +25,7 @@ import {
 
 import finderIcon from '../../assets/finder.svg'
 import { revealSystemPath } from '../../api'
-import { IMPORT_PICKER_TARGET } from '../../../picker'
+import { IMPORT_PICKER_TARGET } from '../../../common/contracts/picker'
 import {
   Alert,
   Breadcrumb,

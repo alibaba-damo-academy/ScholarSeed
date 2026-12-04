@@ -1,8 +1,8 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { createFormatters } from '../../../localization/format'
-import { updateCandidateKey, type LatestVersionMeta } from '../../../updates'
+import { createFormatters } from '../../localization/format'
+import { updateCandidateKey, type LatestVersionMeta } from '../../../common/contracts/updates'
 
 /** Candidate metadata shared by the update panel and installation overlay. */
 export function UpdateMetadata({

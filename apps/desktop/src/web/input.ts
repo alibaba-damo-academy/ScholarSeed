@@ -1,5 +1,5 @@
 import { requestFailureFeedback } from './api.ts'
-import { RECONFIGURATION_ERRORS } from '../reconfiguration.ts'
+import { RECONFIGURATION_ERRORS } from './app/reconfiguration.ts'
 import { formatApplicationRequestFailure } from './runtime.ts'
 import { referenceLabel } from './features/assistant/text.ts'
 import { contextLabelFallback, type ContextLabelFallback } from './contracts/assistant.ts'
@@ -19,7 +19,7 @@ import type {
   TurnResponse,
 } from './api'
 import type { ComposerReference, SessionSurface } from './store'
-import type { MainView } from '../navigation'
+import type { MainView } from '../common/contracts/navigation'
 import type { AssistantContextRef } from './contracts/assistant'
 
 const WINDOWS_ABSOLUTE_PATH = /^(?:\\\\\?\\)?[A-Za-z]:[\\/]/

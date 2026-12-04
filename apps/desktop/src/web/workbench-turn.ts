@@ -1,4 +1,4 @@
-import type { WorkbenchTurn } from '../workbenchtools'
+import type { WorkbenchTurn } from '../common/contracts/workbenchtools'
 
 export type WorkbenchTurnBinding = (turn: WorkbenchTurn) => Promise<void>
 

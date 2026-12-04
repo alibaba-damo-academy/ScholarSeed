@@ -6,7 +6,7 @@ import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:
 import { BlockList, isIP, Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 
-import { BROWSER_ERROR } from '../../browser.ts'
+import { BROWSER_ERROR } from '../../common/contracts/browser.ts'
 import { browserLoopbackHost, browserResourceAllowed, mappedIPv4 } from './navigation.ts'
 
 const LOOPBACK = '127.0.0.1'

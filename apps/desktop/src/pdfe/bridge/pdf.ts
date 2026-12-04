@@ -6,7 +6,7 @@ import {
   type BrowserBridge,
   type BrowserFrame,
   type BrowserFrameBridge,
-} from '../../browser.ts'
+} from '../../common/contracts/browser.ts'
 import { previewPaperPage } from '../../web/features/browser/scenarios/browser.ts'
 
 const HEADER_HEIGHT = 32

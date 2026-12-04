@@ -28,7 +28,7 @@ import {
   type VaultRequest,
   type VaultSeed,
   type VaultStatus,
-} from '../../vault.ts'
+} from '../../common/contracts/vault.ts'
 import type { VaultOwner } from './vault.ts'
 import { type VaultPrompt } from './vault.ts'
 

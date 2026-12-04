@@ -1,6 +1,6 @@
 import type * as Monaco from 'monaco-editor/editor/editor.api'
 
-import type { PreferenceLanguage } from '../../../../preferences'
+import type { PreferenceLanguage } from '../../../../common/contracts/preferences'
 
 export const MONACO_FRAME_MESSAGE = 'scholarseed:monaco-frame-ready'
 export const MONACO_FRAME_LANGUAGE_PARAM = 'language'

@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { app, BrowserWindow, session, type NativeImage, type WebContents } from 'electron'
-import { PLUGIN_FRAME_PHASES, PLUGIN_MESSAGE_CHANNEL, type PluginSnapshot } from '../../plugins'
+import { PLUGIN_FRAME_PHASES, PLUGIN_MESSAGE_CHANNEL, type PluginSnapshot } from '../../common/contracts/plugins'
 import { createPluginHost } from './plugins'
 
 export const COMPONENT_CHECK_ARGUMENT = '--component-check'

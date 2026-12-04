@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
-import { ONBOARDING_GROUPS } from '../src/onboarding'
+import { ONBOARDING_GROUPS } from '../src/common/contracts/onboarding'
 import { DesktopSession, liveStatus } from './fixtures/electron'
 import { createRuntime, seedSkillHost } from './fixtures/runtime'
 import { seedProject } from './fixtures/workbench'

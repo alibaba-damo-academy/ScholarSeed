@@ -32,7 +32,7 @@ import { redactDiagnosticError } from './redaction.ts'
 import { samePreviewArtifact } from './preview.ts'
 import { UpdatePreparation } from './preparation.ts'
 import { acquireDirectoryWriter } from './writer.ts'
-import { updateHandoffAction, type LatestVersionMeta, type UpdateSnapshot } from '../../updates.ts'
+import { updateHandoffAction, type LatestVersionMeta, type UpdateSnapshot } from '../../common/contracts/updates.ts'
 import type * as Updater from './updater.ts'
 
 interface RejectedFixtureExports {

@@ -1,4 +1,4 @@
-import type { AccountSettingsPage, MainView } from '../navigation.ts'
+import type { AccountSettingsPage, MainView } from '../common/contracts/navigation.ts'
 import { PREVIEW_PROJECT_ID } from './constants.ts'
 import type {
   PreviewAvailability,

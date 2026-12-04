@@ -675,7 +675,7 @@ test('retrieval warnings map legacy diagnostics to localized keys without exposi
   for (const language of ['zh', 'en']) {
     const resource = JSON.parse(
       readFileSync(
-        new URL(`../../../localization/locales/${language}/literature.json`, import.meta.url),
+        new URL(`../../../common/localization/locales/${language}/literature.json`, import.meta.url),
         'utf8'
       )
     )
@@ -717,7 +717,7 @@ test('unrestorable searches surface as an interrupted status instead of an inter
   for (const [locale, expected] of Object.entries(copies)) {
     const messages = JSON.parse(
       readFileSync(
-        new URL(`../../../localization/locales/${locale}/literature.json`, import.meta.url),
+        new URL(`../../../common/localization/locales/${locale}/literature.json`, import.meta.url),
         'utf8'
       )
     )

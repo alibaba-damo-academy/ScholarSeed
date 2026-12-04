@@ -1,4 +1,4 @@
-import type { PluginCopyContent } from '../../../plugins'
+import type { PluginCopyContent } from '../../../common/contracts/plugins'
 import type { TFunction } from 'i18next'
 import {
   parseReview,

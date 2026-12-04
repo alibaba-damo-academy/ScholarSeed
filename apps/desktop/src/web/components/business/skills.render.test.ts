@@ -7,8 +7,8 @@ import { chromium, expect, type Page } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { renderServers } from '../../../test-helpers/render.ts'
-import type { DeviceSkillRequest } from '../../../skills.ts'
-import { WORKSPACE_WINDOW_MINIMUM } from '../../../window.ts'
+import type { DeviceSkillRequest } from '../../../common/contracts/skills.ts'
+import { WORKSPACE_WINDOW_MINIMUM } from '../../../common/contracts/window.ts'
 import { unzipSync, strFromU8 } from 'fflate'
 
 type SkillTestWindow = Window & {
@@ -455,13 +455,13 @@ const FIXTURE = `
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { I18nextProvider } from 'react-i18next'
-import { createLocalization } from '/../localization/engine'
-import skills from '/../localization/locales/zh/skills.json' with { type: 'json' }
-import ui from '/../localization/locales/zh/ui.json' with { type: 'json' }
-import components from '/../localization/locales/zh/components.json' with { type: 'json' }
-import englishSkills from '/../localization/locales/en/skills.json' with { type: 'json' }
-import englishUi from '/../localization/locales/en/ui.json' with { type: 'json' }
-import englishComponents from '/../localization/locales/en/components.json' with { type: 'json' }
+import { createLocalization } from '/../common/localization/engine'
+import skills from '/../common/localization/locales/zh/skills.json' with { type: 'json' }
+import ui from '/../common/localization/locales/zh/ui.json' with { type: 'json' }
+import components from '/../common/localization/locales/zh/components.json' with { type: 'json' }
+import englishSkills from '/../common/localization/locales/en/skills.json' with { type: 'json' }
+import englishUi from '/../common/localization/locales/en/ui.json' with { type: 'json' }
+import englishComponents from '/../common/localization/locales/en/components.json' with { type: 'json' }
 import { Skills } from '/components/business/Skills'
 import { skillsFeature } from '/features/skills/feature'
 import { HomeHeader } from '/shell/Header'

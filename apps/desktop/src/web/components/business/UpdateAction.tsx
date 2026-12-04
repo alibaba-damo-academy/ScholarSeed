@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { updateCandidateKey, type UpdateSnapshot } from '../../../updates'
+import { updateCandidateKey, type UpdateSnapshot } from '../../../common/contracts/updates'
 import { Feedback } from './Feedback'
 import {
   matchesRestartConfirmation,

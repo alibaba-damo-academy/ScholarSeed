@@ -1,4 +1,4 @@
-import { PREFERENCE_FIELDS } from '../preference-diagnostics.ts'
+import { PREFERENCE_FIELDS } from '../common/contracts/preferencesubmission.ts'
 
 const PREFERENCE_STATE_FIELDS = [
   ...PREFERENCE_FIELDS.filter((field) => field !== 'language'),

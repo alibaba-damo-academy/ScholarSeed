@@ -1,4 +1,4 @@
-import { BROWSER_ERROR, type BrowserBridge, type BrowserSnapshot } from '../../../browser.ts'
+import { BROWSER_ERROR, type BrowserBridge, type BrowserSnapshot } from '../../../common/contracts/browser.ts'
 
 export class BrowserPages {
   private readonly pages = new Map<string, Promise<string>>()

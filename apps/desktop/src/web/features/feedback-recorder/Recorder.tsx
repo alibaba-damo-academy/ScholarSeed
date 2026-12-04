@@ -63,7 +63,7 @@ import {
   FEEDBACK_RECORDER_START_EVENT,
   FEEDBACK_SHORTCUT,
   type FeedbackCaptureError,
-} from '../../../feedback'
+} from '../../../common/contracts/feedback'
 import { compositeFeedbackScreenshot } from './utils'
 
 const EMPTY_ANNOTATIONS: readonly Annotation[] = []

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { WORKSPACE_WINDOW_MINIMUM } from '../src/window'
+import { WORKSPACE_WINDOW_MINIMUM } from '../src/common/contracts/window'
 
 import { DesktopSession } from './fixtures/electron'
 import { createRuntime, RENDERER_PREFERENCES_FILE } from './fixtures/runtime'

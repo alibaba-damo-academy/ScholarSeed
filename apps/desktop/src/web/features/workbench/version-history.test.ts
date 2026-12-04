@@ -9,7 +9,7 @@ const messages = ['zh', 'en'].map(
   (language) =>
     JSON.parse(
       readFileSync(
-        new URL(`../../../localization/locales/${language}/workbench.json`, import.meta.url),
+        new URL(`../../../common/localization/locales/${language}/workbench.json`, import.meta.url),
         'utf8'
       )
     ).history

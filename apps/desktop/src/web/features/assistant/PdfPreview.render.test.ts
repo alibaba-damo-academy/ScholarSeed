@@ -7,8 +7,8 @@ import { PDFDocument } from 'pdf-lib'
 import { renderFixture } from '../../../test-helpers/render.ts'
 import type { OpenDocumentResult } from '../../contracts/workbench.ts'
 import { IMAGE_PERCENT } from '../../components/primitive/geometry.ts'
-import { createLocalization } from '../../../localization/engine.ts'
-import uiZh from '../../../localization/locales/zh/ui.json' with { type: 'json' }
+import { createLocalization } from '../../../common/localization/engine.ts'
+import uiZh from '../../../common/localization/locales/zh/ui.json' with { type: 'json' }
 
 const translate = createLocalization(
   'zh',

@@ -8,7 +8,7 @@ import {
   type MountedArchiveSource,
 } from './archive.ts'
 import type { SquirrelArchive } from './squirrel.ts'
-import { MACOS_UPDATE_ZIP, type LatestVersionMeta } from '../../updates.ts'
+import { MACOS_UPDATE_ZIP, type LatestVersionMeta } from '../../common/contracts/updates.ts'
 
 export class PreparedArtifactChangedError extends Error {}
 export class PublishedZipDigestMismatch extends PreparedArtifactChangedError {}

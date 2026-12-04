@@ -10,7 +10,7 @@ import {
   type PreviewUpdatePolicy,
   type PreviewUpdateScope,
   type UpdateSnapshot,
-} from '../../../updates'
+} from '../../../common/contracts/updates'
 import {
   Button,
   Dialog,

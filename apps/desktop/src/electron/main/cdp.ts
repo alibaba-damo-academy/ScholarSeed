@@ -5,7 +5,7 @@ import electron from 'electron'
 import type { WebContents } from 'electron'
 import { WebSocket, WebSocketServer } from 'ws'
 import type { BrowserRegistry } from './browser.ts'
-import { BROWSER_CDP_STATUS, BROWSER_ERROR } from '../../browser.ts'
+import { BROWSER_CDP_STATUS, BROWSER_ERROR } from '../../common/contracts/browser.ts'
 
 export const MAX_CDP_FRAME_BYTES = 1024 * 1024
 const LOOPBACK = '127.0.0.1'

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { SlidersHorizontal } from 'lucide-react'
 import { Button, Textarea, Tooltip } from '../../../components/ui'
-import { MAX_SELECTION_REQUIREMENT_CHARS } from '../../../../prompts'
+import { MAX_SELECTION_REQUIREMENT_CHARS } from '../../../../common/contracts/prompts'
 
 export function PdfExplanation({
   value,

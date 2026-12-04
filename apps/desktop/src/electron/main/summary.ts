@@ -1,5 +1,5 @@
-import { ATTENTION_PATH, type AttentionItem, type AttentionSnapshot } from '../../attention.ts'
-import { markdownSummary } from '../../markdown/summary.ts'
+import { ATTENTION_PATH, type AttentionItem, type AttentionSnapshot } from '../../common/contracts/attention.ts'
+import { markdownSummary } from '../../common/markdown/summary.ts'
 
 export const NOTIFICATION_TEXT_LIMIT = 500
 const ELLIPSIS = '…'

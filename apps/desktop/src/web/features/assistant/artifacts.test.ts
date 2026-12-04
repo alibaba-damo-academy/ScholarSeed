@@ -17,13 +17,13 @@ const receipt = readFileSync(
 )
 const zh = JSON.parse(
   readFileSync(
-    new URL('../../../localization/locales/zh/assistant.json', import.meta.url),
+    new URL('../../../common/localization/locales/zh/assistant.json', import.meta.url),
     'utf8'
   )
 )
 const en = JSON.parse(
   readFileSync(
-    new URL('../../../localization/locales/en/assistant.json', import.meta.url),
+    new URL('../../../common/localization/locales/en/assistant.json', import.meta.url),
     'utf8'
   )
 )

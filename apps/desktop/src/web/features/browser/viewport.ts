@@ -4,9 +4,9 @@ import type {
   BrowserErrorCode,
   BrowserFrame,
   BrowserFrameInput,
-} from '../../../browser'
-import { BROWSER_ERROR } from '../../../browser'
-import { reportBrowserFailure } from '../../../browserdiagnostics'
+} from '../../../common/contracts/browser'
+import { BROWSER_ERROR } from '../../../common/contracts/browser'
+import { reportBrowserFailure } from '../../../common/diagnostics/browser'
 import { createTooltipPresenter, plainTooltip, plainToast } from './tooltip'
 import { layoutCoordinator } from '../../layout'
 

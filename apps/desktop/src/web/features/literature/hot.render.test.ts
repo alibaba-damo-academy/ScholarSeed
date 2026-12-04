@@ -12,7 +12,7 @@ const TRANSLATIONS = Object.fromEntries(
   ['zh', 'en'].map((language) => [
     language,
     JSON.parse(
-      readFileSync(join(DESKTOP, `src/localization/locales/${language}/literature.json`), 'utf8')
+      readFileSync(join(DESKTOP, `src/common/localization/locales/${language}/literature.json`), 'utf8')
     ),
   ])
 )

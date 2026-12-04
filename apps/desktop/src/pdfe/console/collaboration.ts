@@ -1,7 +1,7 @@
 import type { PreviewPage, PreviewScenario } from '../catalog.ts'
-import { formatPdfeSceneReference } from '../../pdfe.ts'
+import { formatPdfeSceneReference } from '../../common/contracts/pdfe.ts'
 import { PREVIEW_CATALOG } from '../catalog.ts'
-import type { PdfeIterationManifest } from '../../iterations.ts'
+import type { PdfeIterationManifest } from '../../common/contracts/iterations.ts'
 import {
   PDFE_ITERATION_DEFAULT,
   pdfeFeature,

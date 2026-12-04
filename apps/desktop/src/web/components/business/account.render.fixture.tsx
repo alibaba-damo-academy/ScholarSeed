@@ -4,7 +4,7 @@ import { useState } from 'react'
 import '../../styles.css'
 import { DropdownMenu, DropdownMenuContent } from '../ui'
 import { AccountMenuPanel } from './AccountMenuPanel'
-import type { AccountMenuView, MenuValue } from '../../../menu'
+import type { AccountMenuView, MenuValue } from '../../../common/contracts/menu'
 
 const initial: AccountMenuView = { alias: '138****8001', avatar: '13', credits: { phase: 'error', value: null, unlimited: false }, availableActions: ['account.profile', 'account.credits', 'account.language', 'account.settings', 'account.logout'], logoutBusy: false, logoutError: null, locale: 'zh-CN' }
 const actions: Array<{ action: string; value: MenuValue }> = []

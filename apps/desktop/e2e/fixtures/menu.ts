@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { PORTAL_URL } from '../../src/portal'
+import { PORTAL_URL } from '../../src/common/contracts/portal'
 import { showProductWindow } from './electron'
 
 /** Locate the actual menu surface, including the native WebContentsView. */

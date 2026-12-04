@@ -134,7 +134,7 @@ root. The fixed groups are `scholarseed` / “ScholarSeed Skills” and `user` /
 Project, Codex, test, and other runtime roots must not masquerade as user-installed Skills;
 discovery and presentation must still be checked separately, and this knowledge handoff does not
 change the existing Skill UI. The current [catalog implementation](../../apps/serve/service/capabilities/service/skills.py)
-filters by owning root and emits these two group IDs, but the [Chinese labels](../../apps/desktop/src/localization/locales/zh/skills.json)
+filters by owning root and emits these two group IDs, but the [Chinese labels](../../apps/desktop/src/common/localization/locales/zh/skills.json)
 are currently “System preinstalled” / “Mine”, which do not match the required root labels above.
 This is a required/current gap pending confirmation by the product presentation Owner. Do not
 cancel the requirement based on the source's current state or change the UI without authorization.

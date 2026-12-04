@@ -1,5 +1,5 @@
 import { createPublicKey, verify, randomBytes } from 'node:crypto'
-import type { LatestVersionMeta } from '../../updates.ts'
+import type { LatestVersionMeta } from '../../common/contracts/updates.ts'
 import type { PreviewContext } from './preview.ts'
 import { UpdateTransportError } from './retry.ts'
 

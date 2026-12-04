@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { PDFE_CHANNEL, type PdfeNativeBridge, type PdfeScreenshot } from '../../pdfe'
-import { WINDOW_FULLSCREEN_CHANNEL } from '../../window'
-import { FEEDBACK_SHORTCUT_CHANNEL } from '../../feedback'
+import { PDFE_CHANNEL, type PdfeNativeBridge, type PdfeScreenshot } from '../../common/contracts/pdfe'
+import { WINDOW_FULLSCREEN_CHANNEL } from '../../common/contracts/window'
+import { FEEDBACK_SHORTCUT_CHANNEL } from '../../common/contracts/feedback'
 
 if (process.isMainFrame) {
   const boot = ipcRenderer.sendSync(PDFE_CHANNEL.boot) as Pick<

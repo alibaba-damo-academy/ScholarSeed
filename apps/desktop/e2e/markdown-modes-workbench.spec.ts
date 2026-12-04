@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type TestInfo } from '@playwright/test'
 
-import { WORKSPACE_WINDOW_MINIMUM } from '../src/window'
+import { WORKSPACE_WINDOW_MINIMUM } from '../src/common/contracts/window'
 import { apiBase, DesktopSession, enterWorkbenchShell } from './fixtures/electron'
 import { createReadyProject, openProjectMenu, openProjectExplorer, openProjectFile, projectOption } from './fixtures/projects'
 import { withIsolatedRuntime, type RuntimePaths } from './fixtures/runtime'

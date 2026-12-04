@@ -1,5 +1,5 @@
 import { getJson, postJson } from './client.ts'
-import { AUTH_ME_PATH } from '../../../requests.ts'
+import { AUTH_ME_PATH } from '../../../common/contracts/requests.ts'
 
 export interface AuthStatus {
   enabled: boolean

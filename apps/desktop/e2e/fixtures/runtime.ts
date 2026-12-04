@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'os'
 import { isAbsolute, join, relative, resolve, sep } from 'path'
 import type { TestInfo } from '@playwright/test'
-import { ONBOARDING_GROUPS } from '../../src/onboarding.ts'
+import { ONBOARDING_GROUPS } from '../../src/common/contracts/onboarding.ts'
 
 const CONFIG_FILE = 'config.json'
 const MODEL_PROFILES_FILE = 'model_profiles.json'

@@ -20,7 +20,7 @@ import {
 } from '../../components/ui'
 import { SettingsField, SettingsGroup, SettingsPage } from '../../components/business/Settings'
 import { useApp } from '../../store'
-import { defaultSelectionPrompts, MAX_SELECTION_PROMPT_CHARS } from '../../../prompts'
+import { defaultSelectionPrompts, MAX_SELECTION_PROMPT_CHARS } from '../../../common/contracts/prompts'
 import { PUBLIC_SERVICE_FIELDS, TRANSLATION_LANGUAGES, TRANSLATION_SERVICES } from './model'
 import { useTranslationBackend } from './context'
 import { EnginePicker } from './Controls'

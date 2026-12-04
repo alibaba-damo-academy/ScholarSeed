@@ -10,7 +10,7 @@ import {
   samePreviewArtifact,
   PREVIEW_STATE_SCHEMA,
 } from './preview.ts'
-import type { LatestVersionMeta } from '../../updates.ts'
+import type { LatestVersionMeta } from '../../common/contracts/updates.ts'
 
 const source = { version: '0.2.0', build: '202610201000' }
 function candidate(version = '0.2.0', build = '202610201001'): LatestVersionMeta {

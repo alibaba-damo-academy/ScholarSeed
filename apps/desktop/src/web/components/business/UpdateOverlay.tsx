@@ -10,7 +10,7 @@ import {
 } from '../../features/updates/installation'
 import { Button, Divider, ProgressBar } from '../ui'
 import { UpdateMetadata } from './UpdateMetadata'
-import { UPDATE_PORTAL } from '../../../portal'
+import { UPDATE_PORTAL } from '../../../common/contracts/portal'
 import { NativeModalPortal, NativeModalProvider } from '../../shell/Modal'
 
 // UpdateOverlay.tsx — 安装/重启期间的全屏遮罩。

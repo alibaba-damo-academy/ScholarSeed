@@ -67,7 +67,7 @@ test(
         contents: `
       import {app, BrowserWindow, protocol} from 'electron';
       import {createPluginHost} from ${JSON.stringify(resolve(DESKTOP, 'src/electron/main/plugins.ts'))};
-      import {PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES,createComponentGesture} from ${JSON.stringify(resolve(DESKTOP, 'src/plugins.ts'))};
+      import {PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES,createComponentGesture} from ${JSON.stringify(resolve(DESKTOP, 'src/common/contracts/plugins.ts'))};
       protocol.registerSchemesAsPrivileged([{scheme:PLUGIN_SCHEME,privileges:PLUGIN_SCHEME_PRIVILEGES}]);
       app.whenReady().then(async () => {
         const owner = new BrowserWindow({show:true,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
@@ -170,7 +170,7 @@ test(
       import { app, BrowserWindow, protocol, session } from 'electron';
       import { createServer } from 'node:http';
       import { createPluginHost } from ${JSON.stringify(resolve(DESKTOP, 'src/electron/main/plugins.ts'))};
-      import { PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES } from ${JSON.stringify(resolve(DESKTOP, 'src/plugins.ts'))};
+      import { PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES } from ${JSON.stringify(resolve(DESKTOP, 'src/common/contracts/plugins.ts'))};
       protocol.registerSchemesAsPrivileged([{scheme:PLUGIN_SCHEME,privileges:PLUGIN_SCHEME_PRIVILEGES}]);
       app.whenReady().then(() => {
         const owner = new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
@@ -240,7 +240,7 @@ test(
         contents: `
       import { app, BrowserWindow, protocol } from 'electron';
       import { createPluginHost } from ${JSON.stringify(resolve(DESKTOP, 'src/electron/main/plugins.ts'))};
-      import { PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES, PLUGIN_MAX_FRAMES } from ${JSON.stringify(resolve(DESKTOP, 'src/plugins.ts'))};
+      import { PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES, PLUGIN_MAX_FRAMES } from ${JSON.stringify(resolve(DESKTOP, 'src/common/contracts/plugins.ts'))};
       protocol.registerSchemesAsPrivileged([{scheme:PLUGIN_SCHEME,privileges:PLUGIN_SCHEME_PRIVILEGES}]);
       app.whenReady().then(async () => {
         const owner = new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
@@ -426,7 +426,7 @@ test(
         contents: `
       import { app, BrowserWindow, protocol } from 'electron';
       import { createPluginHost } from ${JSON.stringify(resolve(DESKTOP, 'src/electron/main/plugins.ts'))};
-      import { PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES } from ${JSON.stringify(resolve(DESKTOP, 'src/plugins.ts'))};
+      import { PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES } from ${JSON.stringify(resolve(DESKTOP, 'src/common/contracts/plugins.ts'))};
       protocol.registerSchemesAsPrivileged([{scheme:PLUGIN_SCHEME,privileges:PLUGIN_SCHEME_PRIVILEGES}]);
       app.whenReady().then(async () => {
         const owner = new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
@@ -583,7 +583,7 @@ test(
       import { app, BrowserWindow, protocol } from 'electron';
       import { renderComponent } from ${JSON.stringify(resolve(DESKTOP, 'src/electron/main/componentcheck.ts'))};
       import { createPluginHost } from ${JSON.stringify(resolve(DESKTOP, 'src/electron/main/plugins.ts'))};
-      import { PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES } from ${JSON.stringify(resolve(DESKTOP, 'src/plugins.ts'))};
+      import { PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES } from ${JSON.stringify(resolve(DESKTOP, 'src/common/contracts/plugins.ts'))};
       app.setPath('userData', ${JSON.stringify(join(directory, 'profile'))});
       protocol.registerSchemesAsPrivileged([{scheme: PLUGIN_SCHEME, privileges: PLUGIN_SCHEME_PRIVILEGES}]);
       app.whenReady().then(async () => {

@@ -19,7 +19,7 @@ test('search artifact and target failures have distinct bilingual explanations',
       zh: {
         literature: JSON.parse(
           readFileSync(
-            new URL('../../../localization/locales/zh/literature.json', import.meta.url),
+            new URL('../../../common/localization/locales/zh/literature.json', import.meta.url),
             'utf8'
           )
         ),
@@ -27,7 +27,7 @@ test('search artifact and target failures have distinct bilingual explanations',
       en: {
         literature: JSON.parse(
           readFileSync(
-            new URL('../../../localization/locales/en/literature.json', import.meta.url),
+            new URL('../../../common/localization/locales/en/literature.json', import.meta.url),
             'utf8'
           )
         ),
@@ -92,7 +92,7 @@ test('import task status and application errors translate without rewriting task
       zh: {
         literature: JSON.parse(
           readFileSync(
-            new URL('../../../localization/locales/zh/literature.json', import.meta.url),
+            new URL('../../../common/localization/locales/zh/literature.json', import.meta.url),
             'utf8'
           )
         ),
@@ -100,7 +100,7 @@ test('import task status and application errors translate without rewriting task
       en: {
         literature: JSON.parse(
           readFileSync(
-            new URL('../../../localization/locales/en/literature.json', import.meta.url),
+            new URL('../../../common/localization/locales/en/literature.json', import.meta.url),
             'utf8'
           )
         ),
@@ -159,7 +159,7 @@ test('a full-text failure reports exactly one of four localized outcomes', async
       zh: {
         literature: JSON.parse(
           readFileSync(
-            new URL('../../../localization/locales/zh/literature.json', import.meta.url),
+            new URL('../../../common/localization/locales/zh/literature.json', import.meta.url),
             'utf8'
           )
         ),
@@ -167,7 +167,7 @@ test('a full-text failure reports exactly one of four localized outcomes', async
       en: {
         literature: JSON.parse(
           readFileSync(
-            new URL('../../../localization/locales/en/literature.json', import.meta.url),
+            new URL('../../../common/localization/locales/en/literature.json', import.meta.url),
             'utf8'
           )
         ),

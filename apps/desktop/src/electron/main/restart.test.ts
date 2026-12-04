@@ -14,7 +14,8 @@ import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import test from 'node:test'
 import ts from 'typescript'
-import { StartupState, STARTUP_PHASE } from '../../startup.ts'
+import { StartupState } from './startupstate.ts'
+import { STARTUP_PHASE } from '../../common/contracts/startup.ts'
 import { backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
 import { BackendMaintenanceRejected } from './backend-control.ts'
 import { installationFailure } from './family.ts'
@@ -34,7 +35,7 @@ import { decideUpdateRecovery, macRestartFailure } from './recovery.ts'
 import { PreviewPolicyReadError, samePreviewArtifact } from './preview.ts'
 import { InstallationProgress } from './installation.ts'
 import { updaterFunctions } from './previewcache.fixture.ts'
-import { PreferenceQuiescence } from '../../quiescence.ts'
+import { PreferenceQuiescence } from './quiescence.ts'
 import {
   ActivationCandidateChanged,
   ActivationExpired,
@@ -51,7 +52,7 @@ import {
   updateHandoffBlocked,
   type LatestVersionMeta,
   type UpdateSnapshot,
-} from '../../updates.ts'
+} from '../../common/contracts/updates.ts'
 
 // Contract-test the real IPC handler with controlled installation boundaries;
 // this does not substitute for packaged update acceptance.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { attentionSnapshot, type AttentionItem, type AttentionSnapshot } from '../../attention.ts'
+import { attentionSnapshot, type AttentionItem, type AttentionSnapshot } from '../../common/contracts/attention.ts'
 import { AttentionDelivery } from './attention.ts'
 import { attentionPath, notificationText, reminderSummary, withoutMarkdown } from './summary.ts'
 

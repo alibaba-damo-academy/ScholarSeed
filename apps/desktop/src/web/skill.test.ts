@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createLocalization } from '../localization/engine.ts'
-import chineseSkills from '../localization/locales/zh/skills.json' with { type: 'json' }
-import englishSkills from '../localization/locales/en/skills.json' with { type: 'json' }
+import { createLocalization } from '../common/localization/engine.ts'
+import chineseSkills from '../common/localization/locales/zh/skills.json' with { type: 'json' }
+import englishSkills from '../common/localization/locales/en/skills.json' with { type: 'json' }
 import type { SkillInfo } from './api'
 
 import {

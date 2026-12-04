@@ -1,7 +1,7 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { createFormatters } from '../../../localization/format'
+import { createFormatters } from '../../localization/format'
 import type { Project } from '../../api'
 import { Button, IconButton, Input } from '../../components/ui'
 import { Icon } from '../../icons'

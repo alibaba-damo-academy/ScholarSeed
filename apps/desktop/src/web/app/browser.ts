@@ -1,16 +1,16 @@
-import { unavailablePermissionRecords } from '../../permissions.ts'
-import { skillRequest } from '../../skills.ts'
-import { mcpSettingsRequest } from '../../mcp-settings.ts'
+import { unavailablePermissionRecords } from '../../common/contracts/permissions.ts'
+import { skillRequest } from '../../common/contracts/skills.ts'
+import { mcpSettingsRequest } from '../../common/contracts/mcp-settings.ts'
 import {
   FEEDBACK_CAPTURE_ERROR,
   FEEDBACK_CLIPBOARD_IMAGE_ERROR,
   feedbackSubmissionForm,
   FEEDBACK_LIMITS,
   FEEDBACK_HTTP_RATE_LIMITED,
-} from '../../feedback.ts'
-import { BROWSER_ERROR } from '../../browser.ts'
+} from '../../common/contracts/feedback.ts'
+import { BROWSER_ERROR } from '../../common/contracts/browser.ts'
 
-import type { RendererPreferences } from '../../preferences.ts'
+import type { RendererPreferences } from '../../common/contracts/preferences.ts'
 
 type BrowserBridge = Omit<
   ScholarSeedBridge,

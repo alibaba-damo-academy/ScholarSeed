@@ -1,4 +1,4 @@
-import type { TranslationPreferences } from '../../../translation'
+import type { TranslationPreferences } from '../../../common/contracts/translation'
 
 export const TRANSLATION_LANGUAGES = [
   'zh-CN',

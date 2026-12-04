@@ -17,7 +17,7 @@ import {
   overlayBounds,
   OVERLAY_CHANNEL,
   TOOLTIP_OVERLAY_CHANNEL,
-} from '../../overlay.ts'
+} from '../../common/contracts/overlay.ts'
 import { createBrowserOverlay } from './overlay.ts'
 import { model } from './overlay.fixture.ts'
 

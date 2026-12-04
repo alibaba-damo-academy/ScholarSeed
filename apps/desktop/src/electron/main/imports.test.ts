@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import * as images from '../../images.ts'
-import * as picker from '../../picker.ts'
+import * as images from '../../common/contracts/images.ts'
+import * as picker from '../../common/contracts/picker.ts'
 
 function selection(
   options: {

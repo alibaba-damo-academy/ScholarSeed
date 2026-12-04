@@ -1,4 +1,4 @@
-import type { AttentionItem } from '../attention'
+import type { AttentionItem } from '../common/contracts/attention'
 
 export function sessionNeedsAttention(unreadCount: number): boolean {
   return unreadCount > 0

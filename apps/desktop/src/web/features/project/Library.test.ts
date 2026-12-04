@@ -4,7 +4,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import * as React from 'react'
 import { transformSync } from 'esbuild'
-import { DEFAULT_PROJECT_LAYOUT } from '../../../layout.ts'
+import { DEFAULT_PROJECT_LAYOUT } from '../../../common/contracts/layout.ts'
 import { PROJECT_GUIDE_ANCHORS } from '../../contracts/onboarding.ts'
 import type { WorkbenchTab } from '../workbench/tabs.ts'
 

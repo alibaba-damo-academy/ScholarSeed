@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import test from 'node:test'
 import { createPageActions, pageFindShortcut } from './page.ts'
-import { PAGE_ZOOM_FACTORS } from '../../browser.ts'
+import { PAGE_ZOOM_FACTORS } from '../../common/contracts/browser.ts'
 
 function fixture() {
   let alive = true

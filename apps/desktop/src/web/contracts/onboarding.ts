@@ -1,4 +1,4 @@
-import type { OnboardingGroup } from '../../onboarding'
+import type { OnboardingGroup } from '../../common/contracts/onboarding'
 
 export const PROJECT_GUIDE_ANCHORS = {
   switcher: 'project-guide-switcher',

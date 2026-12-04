@@ -7,12 +7,12 @@ import {
   type VaultError,
   type VaultSeed,
   type VaultViewBridge,
-} from '../../../vault'
-import { createLocalization } from '../../../localization/engine'
-import english from '../../../localization/locales/en/browser.json'
-import chinese from '../../../localization/locales/zh/browser.json'
-import englishUi from '../../../localization/locales/en/ui.json'
-import chineseUi from '../../../localization/locales/zh/ui.json'
+} from '../../../common/contracts/vault'
+import { createLocalization } from '../../../common/localization/engine'
+import english from '../../../common/localization/locales/en/browser.json'
+import chinese from '../../../common/localization/locales/zh/browser.json'
+import englishUi from '../../../common/localization/locales/en/ui.json'
+import chineseUi from '../../../common/localization/locales/zh/ui.json'
 
 export function Vault({ bridge }: { bridge: VaultViewBridge }): React.JSX.Element | null {
   const [seed, setSeed] = useState<VaultSeed | null>(null)

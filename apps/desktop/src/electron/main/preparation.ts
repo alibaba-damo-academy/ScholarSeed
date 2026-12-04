@@ -1,4 +1,4 @@
-import type { LatestVersionMeta } from '../../updates.ts'
+import type { LatestVersionMeta } from '../../common/contracts/updates.ts'
 import { isNewerRelease } from './version.ts'
 import { samePreviewArtifact } from './preview.ts'
 

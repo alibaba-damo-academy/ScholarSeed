@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { STARTUP_PHASE, SCHEMA_UPGRADE_REQUIRED } from '../../startup'
+import { STARTUP_PHASE, SCHEMA_UPGRADE_REQUIRED } from '../../common/contracts/startup'
 import { Progress } from '../components/primitive/Progress'
 import { useThemeEffect } from '../theme'
 import { useStartup } from './connection'

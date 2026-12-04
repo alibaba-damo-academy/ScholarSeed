@@ -314,7 +314,7 @@ function assertLocalized(source: string, namespace: string, key: string, expecte
   const labels = ['zh', 'en'].map((language) => {
     const resource = JSON.parse(
       readFileSync(
-        new URL(`../../../localization/locales/${language}/${namespace}.json`, import.meta.url),
+        new URL(`../../../common/localization/locales/${language}/${namespace}.json`, import.meta.url),
         'utf8'
       )
     )
@@ -336,8 +336,8 @@ test('completed file decisions are disabled while unfinished batch can still sub
         import { createRoot } from 'react-dom/client';
         import { flushSync } from 'react-dom';
         import { I18nextProvider } from 'react-i18next';
-        import { createLocalization } from './src/localization/engine';
-        import { resources } from './src/localization/resources';
+        import { createLocalization } from './src/common/localization/engine';
+        import { resources } from './src/web/localization/resources';
         import { ReviewBar } from './src/web/features/workbench/ReviewBar';
         const root = createRoot(document.getElementById('root'));
         window.render = function(selectedEnabled, decisionsEnabled) {

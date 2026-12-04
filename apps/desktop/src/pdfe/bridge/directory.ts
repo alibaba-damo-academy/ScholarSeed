@@ -1,4 +1,4 @@
-import type { StorageConfig } from '../../storage.ts'
+import type { StorageConfig } from '../../common/contracts/storage.ts'
 
 export interface PreviewDirectoryChoice {
   id: string

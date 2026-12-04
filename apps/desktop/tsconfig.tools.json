@@ -1,8 +1,11 @@
 {
   "extends": "./tsconfig.web.json",
-  "files": ["vite.preview.config.ts", "scripts/ci/report.ts", "scripts/ci/verify.ts"],
+  "files": ["vite.preview.config.ts", "scripts/shared/renderer.ts", "scripts/ci/report.ts", "scripts/ci/verify.ts"],
   "exclude": [
     "preview/*.test.ts",
-    "preview/*.spec.ts"
+    "preview/*.spec.ts",
+    "src/common/contracts/iterations.test.ts",
+    "src/common/contracts/skills.test.ts",
+    "src/web/quiescence.test.ts"
   ]
 }

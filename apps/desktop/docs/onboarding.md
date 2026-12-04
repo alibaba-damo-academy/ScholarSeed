@@ -69,12 +69,12 @@ The paths below are relative to `apps/desktop/`. The four shared JS files named 
 | `src/web/components/business/AccountMenu.tsx` | Restore the previously commented-out onboarding button while preserving its existing copy, icon, and onGuide callback. |
 | `src/web/components/business/Chrome.tsx` | (1) Import the event interface; (2) open the onboarding center from the existing onGuide action after closing the menu. |
 | `src/web/components/business/AccountPanel.tsx` | (1) Import the event interface; (2) make `AboutPage.startGuide` close Settings and open the center instead of opening the project picker; update the entry-point comment. |
-| `src/preferences.ts` | (1) Import the separate preference model; (2) add an optional onboarding field; (3) include it in preference comparisons; (4) clean this field only when present, without changing the shape of legacy default data. |
+| `src/common/contracts/preferences.ts` | (1) Import the separate preference model; (2) add an optional onboarding field; (3) include it in preference comparisons; (4) clean this field only when present, without changing the shape of legacy default data. |
 | `src/web/store.tsx` | (1) Import the model; (2) add onboarding to AppState; (3) restore it from existing preferences in INITIAL; (4) compare it during external preference sync; (5) restore it during synchronization; (6) include the field in the existing `PreferenceWriter.submit`; (7) add the field to the existing write effect's dependencies. |
 | `src/web/features/workbench/api.ts` | (1) Import the builtin loader/type; (2) add builtin to the `DocumentSource` union; (3) add a builtin identity branch to `documentIdFor`; (4) dispatch builtin sources at the start of `loadDocument`. Existing source branches retain their behavior. |
 | `src/web/design/layout.css` | Add onboarding-specific max-width/max-height tokens to the existing root token block without changing existing tokens or selectors. |
-| `tsconfig.web.json` | Add shared `src/onboarding.ts` to include. |
-| `src/localization/resources.ts`, `types.d.ts` | Register the new onboarding namespace through the existing i18n generator. |
+| `tsconfig.web.json` | Add shared `src/common/contracts/onboarding.ts` to include. |
+| `src/web/localization/resources.ts`, `types.d.ts` | Register the new onboarding namespace through the existing i18n generator. |
 
 Business-module mounts add only targeting attributes:
 

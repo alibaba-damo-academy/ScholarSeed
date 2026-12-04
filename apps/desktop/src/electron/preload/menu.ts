@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { MENU_CHANNEL } from '../../menu'
-import type { MenuModel, MenuViewBridge } from '../../menu'
+import { MENU_CHANNEL } from '../../common/contracts/menu'
+import type { MenuModel, MenuViewBridge } from '../../common/contracts/menu'
 
 const bridge: MenuViewBridge = {
   subscribeFind(callback) {

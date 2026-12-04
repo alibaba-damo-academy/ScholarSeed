@@ -10,7 +10,7 @@ import {
   OFFICE_IMAGE_MAX_PIXELS,
   type OfficeImageResult,
   type RemoteImageResult,
-} from '../../images'
+} from '../../common/contracts/images'
 
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp']
 

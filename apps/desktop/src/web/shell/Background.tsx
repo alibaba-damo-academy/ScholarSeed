@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isTrayNavigation } from '../../tray'
+import { isTrayNavigation } from '../../common/contracts/tray'
 import { listProjects, listSessions, readNavigationSession, readAttentionNavigation } from '../api'
 import {
   BackgroundNavigation,

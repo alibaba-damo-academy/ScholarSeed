@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BROWSER_FRAME_ACK_CHANNEL, BROWSER_FRAME_CHANNEL, BROWSER_FRAME_INPUT_CHANNEL, BROWSER_FRAME_RESIZE_CHANNEL } from '../../browser.ts'
+import { BROWSER_FRAME_ACK_CHANNEL, BROWSER_FRAME_CHANNEL, BROWSER_FRAME_INPUT_CHANNEL, BROWSER_FRAME_RESIZE_CHANNEL } from '../../common/contracts/browser.ts'
 import { registerBrowserFrameIpc } from './browserframe.ts'
 
 test('frame bridge delivers only active target and rejects stale or foreign acknowledgements', async () => {

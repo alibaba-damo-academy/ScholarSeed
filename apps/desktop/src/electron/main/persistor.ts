@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 import { withRegistryObserver, type RegistryTiming } from '../../../native/registry.cjs'
 import { RotatingFileLog } from './logfile.ts'
 import { assertDirectoryOwnership, desktopDirectoryWriter } from './writer.ts'
-import { PreferenceDiagnostics } from '../../preference-diagnostics.ts'
+import { PreferenceDiagnostics } from '../../common/diagnostics/preferences.ts'
 import { readPreferences, savePreferences, writePreferences } from './preferencefile.ts'
 import type {
   PersistenceOperation,

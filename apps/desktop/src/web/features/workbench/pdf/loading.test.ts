@@ -42,13 +42,13 @@ test('encrypted PDF state replaces the reader toolbar with an external-open empt
   const restoration = readFileSync(new URL('./export.ts', import.meta.url), 'utf8')
   const zh = JSON.parse(
     readFileSync(
-      new URL('../../../../localization/locales/zh/pdf.json', import.meta.url),
+      new URL('../../../../common/localization/locales/zh/pdf.json', import.meta.url),
       'utf8'
     )
   )
   const en = JSON.parse(
     readFileSync(
-      new URL('../../../../localization/locales/en/pdf.json', import.meta.url),
+      new URL('../../../../common/localization/locales/en/pdf.json', import.meta.url),
       'utf8'
     )
   )

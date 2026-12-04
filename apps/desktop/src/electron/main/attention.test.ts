@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AttentionDelivery } from './attention.ts'
-import type { AttentionSnapshot } from '../../attention.ts'
+import type { AttentionSnapshot } from '../../common/contracts/attention.ts'
 
 const snapshot = (revision: number, ids: number[] = [revision]): AttentionSnapshot => ({
   epoch: 'scope', revision, unread_count: ids.length, by_session: { session: ids.length },

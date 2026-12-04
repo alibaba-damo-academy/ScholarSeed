@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { UpdateInstallation, UpdateInstallStep, UpdateProgress } from '../../updates.ts'
+import type { UpdateInstallation, UpdateInstallStep, UpdateProgress } from '../../common/contracts/updates.ts'
 
 export interface InstallationDiagnostic {
   phase: 'macos-install'

@@ -17,8 +17,8 @@ test('Desktop format configuration is explicit and idempotent across platforms',
 
 test('generated localization artifacts keep the generator as their formatting owner', async () => {
   const ignorePath = resolve(DESKTOP, '.prettierignore')
-  for (const filename of ['types.d.ts', 'resources.ts']) {
-    const info = await getFileInfo(resolve(DESKTOP, 'src/localization', filename), { ignorePath })
+  for (const filename of ['src/common/localization/types.d.ts', 'src/web/localization/resources.ts']) {
+    const info = await getFileInfo(resolve(DESKTOP, filename), { ignorePath })
     assert.equal(info.ignored, true)
   }
   const source = await getFileInfo(resolve(DESKTOP, 'src/web/features/workbench/links.ts'), { ignorePath })

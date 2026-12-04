@@ -27,7 +27,7 @@ test('each localized starter has one explicit user field and a separate example'
   for (const language of ['zh', 'en']) {
     const resources = JSON.parse(
       readFileSync(
-        new URL(`../../../localization/locales/${language}/assistant.json`, import.meta.url),
+        new URL(`../../../common/localization/locales/${language}/assistant.json`, import.meta.url),
         'utf8'
       )
     )

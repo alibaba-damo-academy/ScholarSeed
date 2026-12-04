@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import type { BrowserOverlayEvent, BrowserOverlayModel, SuggestionsBridge } from '../../../overlay'
+import type { BrowserOverlayEvent, BrowserOverlayModel, SuggestionsBridge } from '../../../common/contracts/overlay'
 import { Suggestions } from './Suggestions'
 import '../../styles.css'
 

@@ -9,8 +9,8 @@ import { apiBase, DesktopSession } from './fixtures/electron'
 import { createRuntime, seedSkillHost } from './fixtures/runtime'
 import { createReadyProject, openProjectMenu, openProjectExplorer } from './fixtures/projects'
 import { STARTUP_BUDGET_ONE_TIME_MS, STARTUP_BUDGET_STEADY_MS } from '../src/electron/main/startupmarker'
-import { ONBOARDING_GROUPS } from '../src/onboarding'
-import { SUBSCRIPTION_CHANNEL, type SubscriptionReply } from '../src/subscriptions'
+import { ONBOARDING_GROUPS } from '../src/common/contracts/onboarding'
+import { SUBSCRIPTION_CHANNEL, type SubscriptionReply } from '../src/common/contracts/subscriptions'
 import { skipQuarantined } from './fixtures/quarantine'
 
 test.beforeEach(async ({}, testInfo) => {

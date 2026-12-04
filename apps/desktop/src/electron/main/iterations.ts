@@ -11,7 +11,7 @@ import {
   type PdfeIterationManifest,
   type PdfeIterationSaveResult,
   type PdfeIterationSnapshot,
-} from '../../iterations.ts'
+} from '../../common/contracts/iterations.ts'
 
 type IterationNative = Pick<DomainNative, 'pin' | 'lineage' | 'readAt' | 'release'> & {
   replaceProjectAt?: (pin: unknown, name: string, expected: Buffer, next: Buffer) => void

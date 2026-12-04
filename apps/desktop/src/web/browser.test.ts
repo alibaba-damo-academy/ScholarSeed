@@ -3,7 +3,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
-import type { RendererPreferences } from '../preferences.ts'
+import type { RendererPreferences } from '../common/contracts/preferences.ts'
 
 const storageKey = 'scholarseed.web.preferences'
 const bundled = build({

@@ -8,14 +8,14 @@ import remarkParse from 'remark-parse'
 import type { Root } from 'hast'
 import { unified } from 'unified'
 
-import { prepareMathSource } from '../../../markdown/source.ts'
+import { prepareMathSource } from '../../../common/markdown/source.ts'
 import { rehypeScholarSeedDecorations } from './decorate.ts'
 import {
   FORMULA_SOURCE,
   INLINE_FORMULA_SOURCE,
   rehypeAnswerMath,
   remarkAnswerMath,
-} from '../../../markdown/math.ts'
+} from '../../../common/markdown/math.ts'
 
 const parse = (source: string) =>
   unified().use(remarkParse).use(remarkAnswerMath).parse(prepareMathSource(source))

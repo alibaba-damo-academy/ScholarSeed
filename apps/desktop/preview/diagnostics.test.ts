@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PreviewDiagnostics } from '../src/pdfe/server/diagnostics.ts'
-import { PDFE_DIAGNOSTIC_BUDGET } from '../src/pdfe.ts'
+import { PDFE_DIAGNOSTIC_BUDGET } from '../src/common/contracts/pdfe.ts'
 
 const origin = 'http://preview.local'
 const privateText = '/Users/private/credentials?token=secret'

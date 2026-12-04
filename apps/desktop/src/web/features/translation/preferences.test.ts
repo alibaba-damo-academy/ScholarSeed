@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
-import { translationRequest, type TranslationRequest } from '../../../translation.ts'
+import { translationRequest, type TranslationRequest } from '../../../common/contracts/translation.ts'
 import { automaticSelection } from './model.ts'
 
 test('selection preferences use the host translation bridge without provider fields', () => {

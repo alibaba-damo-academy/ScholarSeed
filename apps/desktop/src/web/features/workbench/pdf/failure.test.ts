@@ -16,7 +16,7 @@ const resources = Object.fromEntries(
     {
       pdf: JSON.parse(
         readFileSync(
-          new URL(`../../../../localization/locales/${language}/pdf.json`, import.meta.url),
+          new URL(`../../../../common/localization/locales/${language}/pdf.json`, import.meta.url),
           'utf8'
         )
       ),

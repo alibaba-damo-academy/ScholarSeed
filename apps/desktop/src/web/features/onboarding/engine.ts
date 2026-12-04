@@ -1,4 +1,4 @@
-import type { OnboardingGroup } from '../../../onboarding.ts'
+import type { OnboardingGroup } from '../../../common/contracts/onboarding.ts'
 
 export interface GuideRequest {
   group: OnboardingGroup

@@ -12,7 +12,7 @@ import {
   parsePortalBounds,
   type PortalBounds,
   type PortalSurface,
-} from '../../portal.ts'
+} from '../../common/contracts/portal.ts'
 import { blocksRendererReload } from './reload.ts'
 import {
   registerNativeLayer,

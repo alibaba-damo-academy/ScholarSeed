@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { I18nextProvider } from 'react-i18next'
-import { createLocalization } from '../../localization/engine'
-import { resources } from '../../localization/resources'
+import { createLocalization } from '../../common/localization/engine'
+import { resources } from '../localization/resources'
 import '../browser'
 import '../styles.css'
 import { Button, ToastProvider } from './ui'
@@ -12,9 +12,9 @@ import { Plan } from './business/Plan'
 import { literatureRetrievalAuthorization } from '../features/literature/interaction'
 import { DocumentWorkspaceContext, documentWorkspaces } from '../features/workbench/workspace'
 import { StoreProvider, useApp } from '../store'
-import type { BrowserSnapshot } from '../../browser'
+import type { BrowserSnapshot } from '../../common/contracts/browser'
 import type { ConvItem, Thread } from '../model'
-import { DEFAULT_RENDERER_PREFERENCES } from '../../preferences'
+import { DEFAULT_RENDERER_PREFERENCES } from '../../common/contracts/preferences'
 
 const localization = createLocalization('zh', resources, { report: () => undefined })
 const composerMode = new URLSearchParams(window.location.search).get('composer')

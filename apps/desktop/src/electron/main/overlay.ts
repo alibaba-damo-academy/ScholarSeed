@@ -10,16 +10,16 @@ import type {
   WebContentsView,
   WebPreferences,
 } from 'electron'
-import { BROWSER_ERROR } from '../../browser.ts'
+import { BROWSER_ERROR } from '../../common/contracts/browser.ts'
 import {
   OVERLAY_CHANNEL,
   TOOLTIP_OVERLAY_ARGUMENT,
   overlayBounds,
   parseBrowserOverlayEvent,
   parseBrowserOverlayModel,
-} from '../../overlay.ts'
-import type { BrowserOverlayEvent, BrowserOverlayModel, OverlayReply } from '../../overlay.ts'
-import { createBrowserFailureReporter } from '../../browserdiagnostics.ts'
+} from '../../common/contracts/overlay.ts'
+import type { BrowserOverlayEvent, BrowserOverlayModel, OverlayReply } from '../../common/contracts/overlay.ts'
+import { createBrowserFailureReporter } from '../../common/diagnostics/browser.ts'
 import { registerNativeLayer, raiseNativeLayers } from './layers.ts'
 
 const OVERLAY_ENTRY = 'overlay.html'

@@ -1,5 +1,5 @@
 import { createBrowserBridge } from '../../web/app/browser.ts'
-import { sanitizeRendererPreferences, type RendererPreferences } from '../../preferences.ts'
+import { sanitizeRendererPreferences, type RendererPreferences } from '../../common/contracts/preferences.ts'
 import { PREVIEW_CATALOG, type PreviewScenario } from '../catalog.ts'
 import { setAccountBase } from '../../web/account.ts'
 import {
@@ -17,19 +17,19 @@ import {
 } from './directory.ts'
 import { PREVIEW_ROOTS_PATH, PREVIEW_ROOT_MODES, previewRootUpdate } from './roots.ts'
 import { PREVIEW_BROWSER } from '../../web/features/browser/scenarios/browser.ts'
-import type { BrowserBridge } from '../../browser.ts'
+import type { BrowserBridge } from '../../common/contracts/browser.ts'
 import {
   PREVIEW_INSTANCE_PARAMETER,
   PREVIEW_SCENE_PARAMETER,
   PREVIEW_PAGE_PARAMETER,
   type PdfeNativeBridge,
-} from '../../pdfe.ts'
+} from '../../common/contracts/pdfe.ts'
 
 export {
   PREVIEW_INSTANCE_PARAMETER,
   PREVIEW_SCENE_PARAMETER,
   PREVIEW_PAGE_PARAMETER,
-} from '../../pdfe.ts'
+} from '../../common/contracts/pdfe.ts'
 export const DEFAULT_PREVIEW_SCENE = 'page-home'
 export const PREVIEW_DIAGNOSTIC_EVENT = 'scholarseed-preview-diagnostic'
 const PREVIEW_STATE_PATH = '/__preview/state'

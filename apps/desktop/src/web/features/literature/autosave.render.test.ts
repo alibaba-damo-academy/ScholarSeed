@@ -11,7 +11,7 @@ import postcss from 'postcss'
 
 const DESKTOP = fileURLToPath(new URL('../../../../', import.meta.url))
 const NOTE_LABELS = JSON.parse(
-  readFileSync(join(DESKTOP, 'src/localization/locales/zh/literature.json'), 'utf8')
+  readFileSync(join(DESKTOP, 'src/common/localization/locales/zh/literature.json'), 'utf8')
 ).notes
 
 test('the real autosave hook shares edits and recovers a failed draft across component lifetimes', async () => {

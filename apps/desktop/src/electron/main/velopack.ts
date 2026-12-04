@@ -30,7 +30,7 @@ import {
   type ComponentDeliveryOptions,
 } from './components.ts'
 import { RUNTIME_MANIFEST_LIMIT } from '../../../runtime/components.cjs'
-import type { LatestVersionMeta } from '../../updates.ts'
+import type { LatestVersionMeta } from '../../common/contracts/updates.ts'
 import type { HandoffAdmission, HandoffAuthorization } from './update-authorization.ts'
 import {
   PackageValidationError,

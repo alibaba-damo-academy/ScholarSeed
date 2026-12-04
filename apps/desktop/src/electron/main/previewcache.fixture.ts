@@ -19,7 +19,7 @@ import { basename, dirname, join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import type test from 'node:test'
 import ts from 'typescript'
-import { MACOS_UPDATE_ZIP, type LatestVersionMeta } from '../../updates.ts'
+import { MACOS_UPDATE_ZIP, type LatestVersionMeta } from '../../common/contracts/updates.ts'
 import type {
   discardPreviewPreparation,
   readRetainedMacPreparation,

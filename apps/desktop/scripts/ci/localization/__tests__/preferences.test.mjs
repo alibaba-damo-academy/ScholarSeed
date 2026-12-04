@@ -54,7 +54,7 @@ test('main startup tolerates damaged preferences but reconciliation cannot ackno
           resolveDir: join(DESKTOP, 'src', 'electron', 'main'),
           contents: `
             import { readPreferences, savePreferences } from './preferencefile.ts';
-            import { PreferenceDiagnostics } from '../../preference-diagnostics.ts';
+            import { PreferenceDiagnostics } from '../../common/diagnostics/preferences.ts';
             export function desktopPersistence() {
               return { async request(kind, input) {
                 if (kind !== 'preferences') throw new Error('unexpected persistence operation');

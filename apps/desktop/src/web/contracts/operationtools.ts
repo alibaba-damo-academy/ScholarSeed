@@ -1,4 +1,4 @@
-import type { WorkbenchCapability, WorkbenchToolResult } from '../../workbenchtools.ts'
+import type { WorkbenchCapability, WorkbenchToolResult } from '../../common/contracts/workbenchtools.ts'
 
 import type { Actions, AppState } from '../store'
 import type { ProjectDraftQuestion } from './assistant'

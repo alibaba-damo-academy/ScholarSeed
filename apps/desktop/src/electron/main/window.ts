@@ -1,5 +1,5 @@
 import type { BrowserWindowConstructorOptions } from 'electron'
-import { LOGIN_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM, WORKSPACE_WINDOW_SIZE } from '../../window.ts'
+import { LOGIN_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM, WORKSPACE_WINDOW_SIZE } from '../../common/contracts/window.ts'
 
 export const WINDOWS_PLATFORM = 'win32'
 const WORKSPACE_WINDOW_BACKGROUND = '#F8F8F5'

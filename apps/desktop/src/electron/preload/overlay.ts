@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { OVERLAY_CHANNEL, TOOLTIP_OVERLAY_CHANNEL, TOOLTIP_OVERLAY_ARGUMENT } from '../../overlay'
-import type { BrowserOverlayModel, SuggestionsBridge } from '../../overlay'
+import { OVERLAY_CHANNEL, TOOLTIP_OVERLAY_CHANNEL, TOOLTIP_OVERLAY_ARGUMENT } from '../../common/contracts/overlay'
+import type { BrowserOverlayModel, SuggestionsBridge } from '../../common/contracts/overlay'
 
 const channels = process.argv.includes(TOOLTIP_OVERLAY_ARGUMENT) ? TOOLTIP_OVERLAY_CHANNEL : OVERLAY_CHANNEL
 const bridge: SuggestionsBridge = {

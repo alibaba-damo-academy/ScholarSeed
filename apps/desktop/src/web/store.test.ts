@@ -4,10 +4,10 @@ import test from 'node:test'
 import { runInNewContext as evaluateScript } from 'node:vm'
 import { transformSync } from 'esbuild'
 import { block } from '../test-helpers/source-contract.ts'
-import { DEFAULT_RENDERER_PREFERENCES, defaultRendererPreferences } from '../preferences.ts'
-import { defaultSelectionPrompts, sanitizeSelectionPrompts } from '../prompts.ts'
-import { sanitizeOnboarding } from '../onboarding.ts'
-import { PROJECT_PAGE_VIEWS } from '../navigation.ts'
+import { DEFAULT_RENDERER_PREFERENCES, defaultRendererPreferences } from '../common/contracts/preferences.ts'
+import { defaultSelectionPrompts, sanitizeSelectionPrompts } from '../common/contracts/prompts.ts'
+import { sanitizeOnboarding } from '../common/contracts/onboarding.ts'
+import { PROJECT_PAGE_VIEWS } from '../common/contracts/navigation.ts'
 
 import { StoreContext } from './storeContext.ts'
 import { SessionDeparture } from './departure.ts'
@@ -21,7 +21,7 @@ import {
   changeProjectLayout,
   DEFAULT_PROJECT_LAYOUT,
   projectWorkspacePresentation,
-} from '../layout.ts'
+} from '../common/contracts/layout.ts'
 import {
   closeTab,
   mainViewForWorkbenchTab,

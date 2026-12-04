@@ -9,15 +9,15 @@ import {
   RENDERER_OPTIMIZE_DEPS,
   RENDERER_SHARED_DEPENDENCIES,
   supportedFontSources,
-} from './renderer'
-import { buildProtected, protectedWatchPolicy, PROTECTED_DEFINE } from './protected'
+} from './scripts/shared/renderer'
+import { buildProtected, protectedWatchPolicy, PROTECTED_DEFINE } from './scripts/cd/protected'
 import { PROTECTED_ASSETS } from './src/electron/main/vaultipc'
 import {
   RENDERER_DEV_CACHE_DIRECTORY,
   RENDERER_DEV_HOST,
   RENDERER_DEV_PORT,
   RENDERER_DEV_STRICT_PORT,
-} from './endpoints'
+} from './src/common/config/endpoints'
 
 const WEBSOCKET_NATIVE_ADDON_DISABLED = JSON.stringify('1')
 const WEBSOCKET_NON_NATIVE_DEFINE = {

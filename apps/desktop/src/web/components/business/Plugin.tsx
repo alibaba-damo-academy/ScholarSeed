@@ -8,8 +8,8 @@ import {
   type PluginComponent,
   type PluginMount,
   type PluginReference,
-} from '../../../plugins'
-import type { DeviceSkillRequest } from '../../../skills'
+} from '../../../common/contracts/plugins'
+import type { DeviceSkillRequest } from '../../../common/contracts/skills'
 import {
   Badge,
   Button,

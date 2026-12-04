@@ -23,8 +23,8 @@ test('home renders fixed project/task pages and project/session navigation', asy
         import { createRoot } from 'react-dom/client';
         import { flushSync } from 'react-dom';
         import { I18nextProvider } from 'react-i18next';
-        import { createLocalization } from './src/localization/engine';
-        import { resources } from './src/localization/resources';
+        import { createLocalization } from './src/common/localization/engine';
+        import { resources } from './src/web/localization/resources';
         import { HomeOverview } from './src/web/features/home/HomeOverview';
         const root = createRoot(document.getElementById('root'));
         const engine = createLocalization('zh', resources);

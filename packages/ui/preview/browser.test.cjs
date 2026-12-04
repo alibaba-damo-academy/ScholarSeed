@@ -8,7 +8,7 @@ const { createRequire } = require('node:module')
 const source = path.resolve(__dirname, '../../..')
 const dependency = createRequire(path.join(source, 'apps/desktop/package.json'))
 const { chromium, expect } = dependency('@playwright/test')
-const uiZh = require(path.join(source, 'apps/desktop/src/localization/locales/zh/ui.json'))
+const uiZh = require(path.join(source, 'apps/desktop/src/common/localization/locales/zh/ui.json'))
 let fixture
 let server
 let browser

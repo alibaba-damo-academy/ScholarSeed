@@ -19,14 +19,14 @@ import {
   type MenuItem,
   type MenuModel,
   type MenuViewBridge,
-} from '../../../menu'
+} from '../../../common/contracts/menu'
 import { AccountMenuPanel } from '../../components/business/AccountMenuPanel'
 import { accountMenuText } from '../../components/business/accountview'
 import { FindPanel } from '../../components/primitive/FindPanel'
-import { PAGE_LIMIT, type FindState } from '../../../browser'
-import { createLocalization } from '../../../localization/engine'
-import english from '../../../localization/locales/en/browser.json'
-import chinese from '../../../localization/locales/zh/browser.json'
+import { PAGE_LIMIT, type FindState } from '../../../common/contracts/browser'
+import { createLocalization } from '../../../common/localization/engine'
+import english from '../../../common/localization/locales/en/browser.json'
+import chinese from '../../../common/localization/locales/zh/browser.json'
 
 const localizations = {
   en: createLocalization('en', { en: { browser: english }, zh: { browser: chinese } }),

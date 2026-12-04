@@ -12,8 +12,8 @@ import type {
   MenuEvent,
   MenuModel,
   MenuReply,
-} from '../../../menu.ts'
-import { MENU_LIMIT } from '../../../menu.ts'
+} from '../../../common/contracts/menu.ts'
+import { MENU_LIMIT } from '../../../common/contracts/menu.ts'
 
 const input: MenuPresentationModel = {
   request: { surface: 'browser-menu', tabId: 'first' },

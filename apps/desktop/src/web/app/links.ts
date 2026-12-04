@@ -1,5 +1,5 @@
-import type { BrowserBridge } from '../../browser.ts'
-import { BROWSER_ERROR } from '../../browser.ts'
+import type { BrowserBridge } from '../../common/contracts/browser.ts'
+import { BROWSER_ERROR } from '../../common/contracts/browser.ts'
 
 interface WebPageOptions {
   navigationView?: 'resource' | 'literature' | 'discovery'

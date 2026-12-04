@@ -2,7 +2,7 @@ import React from 'react'
 import { ArrowLeft, Hammer, Plug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { SKILL_SURFACE_SETTINGS } from '../../../skills'
+import { SKILL_SURFACE_SETTINGS } from '../../../common/contracts/skills'
 import { getSkills, setSkillActive } from '../../api'
 import { skillsWorkbenchTools } from './tools'
 import type { FeatureModule } from '../../contracts/features'

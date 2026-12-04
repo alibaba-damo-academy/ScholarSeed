@@ -6,8 +6,8 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createInstance } from 'i18next'
 import ts from 'typescript'
-import zh from '../localization/locales/zh/conversation.json' with { type: 'json' }
-import en from '../localization/locales/en/conversation.json' with { type: 'json' }
+import zh from '../common/localization/locales/zh/conversation.json' with { type: 'json' }
+import en from '../common/localization/locales/en/conversation.json' with { type: 'json' }
 import type { ProductEvent } from './api.ts'
 import type { ConvItem } from './model.ts'
 import * as transcript from './transcript.ts'

@@ -6,7 +6,7 @@ import {
   SESSION_CATALOG_PATH,
   isRequestDiagnosticId,
   catalogDiagnosticContext,
-} from '../../../requests.ts'
+} from '../../../common/contracts/requests.ts'
 import { captureCatalogResource, type CatalogResourceCapture } from './resources.ts'
 
 const ERROR_NAMES = new Set(['AbortError', 'TimeoutError', 'TypeError', 'SyntaxError', 'Error'])

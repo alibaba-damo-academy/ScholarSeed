@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createInstance } from 'i18next'
-import zh from '../localization/locales/zh/components.json' with { type: 'json' }
-import en from '../localization/locales/en/components.json' with { type: 'json' }
-import zhConversation from '../localization/locales/zh/conversation.json' with { type: 'json' }
-import enConversation from '../localization/locales/en/conversation.json' with { type: 'json' }
+import zh from '../common/localization/locales/zh/components.json' with { type: 'json' }
+import en from '../common/localization/locales/en/components.json' with { type: 'json' }
+import zhConversation from '../common/localization/locales/zh/conversation.json' with { type: 'json' }
+import enConversation from '../common/localization/locales/en/conversation.json' with { type: 'json' }
 import {
   QUEUE_PRESENTATION_MESSAGE_KEYS,
   canCancelQueuedMessage,

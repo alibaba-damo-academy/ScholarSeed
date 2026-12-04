@@ -5,7 +5,7 @@ import {
   type BrowserApprovalResponseReply,
   type BrowserApprovalResponseRequest,
   type BrowserHistoryApprovalResponseRequest,
-} from '../../approval.ts'
+} from '../../common/contracts/approval.ts'
 import type { BrowserNavigateProof, BrowserReadProof, BrowserReadScope } from './grant.ts'
 import type { AgentPreparedAction } from './agent.ts'
 import type { HistoryAgentProof } from './history.ts'

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { createFormatters } from '../../../localization/format'
+import type { createFormatters } from '../../localization/format'
 import { candidateLabelFallback, contextLabelFallback } from '../../contracts/assistant.ts'
 import type { AssistantContextCandidate } from '../../contracts/assistant.ts'
 import { useTranslation } from 'react-i18next'

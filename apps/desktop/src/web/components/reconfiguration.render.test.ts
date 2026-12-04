@@ -7,7 +7,7 @@ import {
   RECONFIGURATION_REQUEST_TIMEOUT_MS,
   RECONFIGURATION_POLL_MS,
   RECONFIGURATION_MAX_FAILURES,
-} from '../../reconfiguration.ts'
+} from '../app/reconfiguration.ts'
 
 let fixture: Awaited<ReturnType<typeof renderFixture>>
 

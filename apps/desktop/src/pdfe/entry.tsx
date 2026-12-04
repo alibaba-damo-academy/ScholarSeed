@@ -3,7 +3,7 @@ import {
   PREVIEW_DIAGNOSTIC_EVENT,
   previewInstanceGeneration,
 } from './bridge/bridge.ts'
-import { isPdfeEnvironmentDiagnostic, type PdfeNativeBridge } from '../pdfe.ts'
+import { isPdfeEnvironmentDiagnostic, type PdfeNativeBridge } from '../common/contracts/pdfe.ts'
 import { PREVIEW_CATALOG } from './catalog.ts'
 import zh from './console/locales/zh.json'
 import en from './console/locales/en.json'

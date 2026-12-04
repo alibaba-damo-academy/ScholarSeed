@@ -52,7 +52,7 @@ import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './ret
 import { basename, dirname, join, resolve } from 'node:path'
 import { SuccessorUpdater } from './successor.ts'
 import { readRecord, writeJson } from './journal.ts'
-import { MACOS_UPDATE_ZIP, type LatestVersionMeta } from '../../updates.ts'
+import { MACOS_UPDATE_ZIP, type LatestVersionMeta } from '../../common/contracts/updates.ts'
 import { updaterFunctions } from './previewcache.fixture.ts'
 import { SERIALIZED_WRITE } from '../../../native/domains.cjs'
 import { REGISTRY_DIRECTORY } from '../../../native/registry.cjs'

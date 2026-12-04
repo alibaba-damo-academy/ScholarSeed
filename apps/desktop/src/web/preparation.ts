@@ -5,7 +5,7 @@ import {
   RECONFIGURATION_ERRORS,
   RECONFIGURATION_POLL_MS,
   RECONFIGURATION_REQUEST_TIMEOUT_MS,
-} from '../reconfiguration.ts'
+} from './app/reconfiguration.ts'
 
 export const PREPARATION_SUPERSEDED_ERROR = 'runtime_preparation_superseded'
 export const PREPARATION_INSTANCE_CHANGED_ERROR = 'runtime_preparation_instance_changed'

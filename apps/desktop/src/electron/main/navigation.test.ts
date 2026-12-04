@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { BROWSER_ERROR, parseBrowserCommand } from '../../browser.ts'
+import { BROWSER_ERROR, parseBrowserCommand } from '../../common/contracts/browser.ts'
 import * as navigation from './navigation.ts'
 import { browserResourceAllowed, normalizeBrowserInput } from './navigation.ts'
 

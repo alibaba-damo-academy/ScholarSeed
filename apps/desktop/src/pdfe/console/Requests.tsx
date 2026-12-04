@@ -15,7 +15,7 @@ import {
   type PdfeDiagnosticStatus,
   type PdfeHttpDiagnostic,
   type PdfeStreamDiagnostic,
-} from '../../pdfe.ts'
+} from '../../common/contracts/pdfe.ts'
 import type { PdfeTranslate } from './collaboration.ts'
 
 const STACK = 'grid min-w-0 content-start gap-[var(--space-2)]'

@@ -1,7 +1,7 @@
 import React, { useContext } from 'react'
 import { Copy, Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { PUBLIC_COMPONENT_PLUGIN } from '../../../plugins'
+import { PUBLIC_COMPONENT_PLUGIN } from '../../../common/contracts/plugins'
 import type { ConvItem } from '../../model'
 import { CopyButton } from '../ui'
 import { writeClipboard } from '../primitive/clipboard'

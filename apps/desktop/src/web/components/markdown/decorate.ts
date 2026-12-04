@@ -14,7 +14,7 @@ import {
   type MarkdownCitationReference,
 } from './citations.ts'
 import { encodedBoundaries, RADICAL_VISUAL, sourceLeaf, type SourceLeaf } from './source.ts'
-import { INLINE_FORMULA_SOURCE, NUMERIC_RADICAL } from '../../../markdown/math.ts'
+import { INLINE_FORMULA_SOURCE, NUMERIC_RADICAL } from '../../../common/markdown/math.ts'
 
 const CITATION_PARENTHESES = new Map([
   ['(', ')'],

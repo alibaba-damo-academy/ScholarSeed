@@ -1006,7 +1006,7 @@ test('generated answer excerpt names obey the shared resource-name invariant', a
       zh: {
         assistant: JSON.parse(
           readFileSync(
-            new URL('../localization/locales/zh/assistant.json', import.meta.url),
+            new URL('../common/localization/locales/zh/assistant.json', import.meta.url),
             'utf8'
           )
         ),
@@ -2501,7 +2501,7 @@ test('web import client normalizes an over-limit 422 validation array into a rea
         zh: {
           resources: JSON.parse(
             readFileSync(
-              new URL('../localization/locales/zh/resources.json', import.meta.url),
+              new URL('../common/localization/locales/zh/resources.json', import.meta.url),
               'utf8'
             )
           ),
@@ -2509,7 +2509,7 @@ test('web import client normalizes an over-limit 422 validation array into a rea
         en: {
           resources: JSON.parse(
             readFileSync(
-              new URL('../localization/locales/en/resources.json', import.meta.url),
+              new URL('../common/localization/locales/en/resources.json', import.meta.url),
               'utf8'
             )
           ),
@@ -2737,7 +2737,7 @@ test('excerpt save labels select complete singular and plural messages without c
       {
         literature: JSON.parse(
           readFileSync(
-            new URL(`../localization/locales/${language}/literature.json`, import.meta.url),
+            new URL(`../common/localization/locales/${language}/literature.json`, import.meta.url),
             'utf8'
           )
         ),
@@ -2760,7 +2760,7 @@ function assertLocalized(source: string, namespace: string, key: string, expecte
   const labels = ['zh', 'en'].map((language) => {
     const resource = JSON.parse(
       readFileSync(
-        new URL(`../localization/locales/${language}/${namespace}.json`, import.meta.url),
+        new URL(`../common/localization/locales/${language}/${namespace}.json`, import.meta.url),
         'utf8'
       )
     )
@@ -2778,7 +2778,7 @@ test('search failure codes redraw in either language while unknown diagnostics r
       zh: {
         resources: JSON.parse(
           readFileSync(
-            new URL('../localization/locales/zh/resources.json', import.meta.url),
+            new URL('../common/localization/locales/zh/resources.json', import.meta.url),
             'utf8'
           )
         ),
@@ -2786,7 +2786,7 @@ test('search failure codes redraw in either language while unknown diagnostics r
       en: {
         resources: JSON.parse(
           readFileSync(
-            new URL('../localization/locales/en/resources.json', import.meta.url),
+            new URL('../common/localization/locales/en/resources.json', import.meta.url),
             'utf8'
           )
         ),

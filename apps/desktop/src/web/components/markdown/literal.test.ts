@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Root } from 'mdast'
-import { remarkLiteralHtml } from '../../../markdown/literal.ts'
+import { remarkLiteralHtml } from '../../../common/markdown/literal.ts'
 
 test('literal HTML masks transport comments without changing source positions or code', () => {
   const position = {

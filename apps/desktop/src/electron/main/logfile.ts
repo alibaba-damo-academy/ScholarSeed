@@ -21,15 +21,15 @@ import { dirname } from 'path'
 import { pipeline } from 'stream/promises'
 import { createGzip } from 'zlib'
 import type { DirectoryWriter } from './writer'
-import { PREFERENCE_DIAGNOSTIC_PREFIX } from '../../preference-diagnostics.ts'
-import { LOGIN_DIAGNOSTIC_PREFIX } from '../../authentication.ts'
-import { NAVIGATION_DIAGNOSTIC_PREFIX } from '../../navigation.ts'
+import { PREFERENCE_DIAGNOSTIC_PREFIX } from '../../common/diagnostics/preferences.ts'
+import { LOGIN_DIAGNOSTIC_PREFIX } from '../../common/contracts/authentication.ts'
+import { NAVIGATION_DIAGNOSTIC_PREFIX } from '../../common/contracts/navigation.ts'
 import {
   API_DIAGNOSTIC_PREFIX,
   HTTP_LATENCY_DIAGNOSTIC_PREFIX,
   PROJECT_CREATION_DIAGNOSTIC_PREFIX,
-} from '../../requests.ts'
-import { BROWSER_DIAGNOSTIC_PREFIX } from '../../browserdiagnostics.ts'
+} from '../../common/contracts/requests.ts'
+import { BROWSER_DIAGNOSTIC_PREFIX } from '../../common/diagnostics/browser.ts'
 
 export const LOG_MAX_BYTES = 50 * 1024 * 1024
 export const LOG_BACKUPS = 3

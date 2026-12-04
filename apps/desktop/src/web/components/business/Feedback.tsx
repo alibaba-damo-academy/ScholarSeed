@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { FEEDBACK_SHORTCUT } from '../../../feedback'
+import { FEEDBACK_SHORTCUT } from '../../../common/contracts/feedback'
 
 import { maskPhone } from '../../account'
 import { FEEDBACK_MAX_IMAGES, submitFeedback } from '../../api'

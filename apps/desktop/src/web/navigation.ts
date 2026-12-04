@@ -10,7 +10,7 @@ import {
   type AccountSettingsPage,
   type BrowserSettingsSection,
   type NavigationLocation,
-} from '../navigation.ts'
+} from '../common/contracts/navigation.ts'
 import type { Actions, AppState } from './store'
 import type { SessionNode } from './model'
 import type { DocumentWorkspaceState } from './features/workbench/workspace'

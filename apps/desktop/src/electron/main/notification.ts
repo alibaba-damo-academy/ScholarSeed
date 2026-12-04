@@ -1,5 +1,11 @@
-import type { DesktopNotificationInput } from '../../notifications.ts'
 import { WINDOWS_NOTIFICATION_ID } from './identity.ts'
+
+export interface DesktopNotificationInput {
+  attentionId: string
+  title: string
+  body: string
+  silent: boolean
+}
 
 export interface ToastNative {
   show(

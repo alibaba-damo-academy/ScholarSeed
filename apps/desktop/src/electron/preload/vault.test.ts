@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { createContext, runInContext } from 'node:vm'
 import { fileURLToPath } from 'node:url'
-import type { VaultViewBridge } from '../../vault.ts'
+import type { VaultViewBridge } from '../../common/contracts/vault.ts'
 
 test('actual standalone protected preload exposes only secret view verbs and validates before invoke', async () => {
   const entry = fileURLToPath(new URL('./vault.ts', import.meta.url))

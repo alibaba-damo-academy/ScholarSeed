@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createInstance } from 'i18next'
-import en from '../../../localization/locales/en/literature.json' with { type: 'json' }
-import zh from '../../../localization/locales/zh/literature.json' with { type: 'json' }
+import en from '../../../common/localization/locales/en/literature.json' with { type: 'json' }
+import zh from '../../../common/localization/locales/zh/literature.json' with { type: 'json' }
 import {
   literatureOutlineConfirmation,
   literatureRetrievalAuthorization,

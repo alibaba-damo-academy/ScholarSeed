@@ -695,10 +695,10 @@ test('figure explanation keeps a stable toolbar button and replaces in-flight st
   const reading = readFileSync(new URL('./pdf/Reading.tsx', import.meta.url), 'utf8')
   const viewer = readFileSync(new URL('./PdfDocument.tsx', import.meta.url), 'utf8')
   const zh = JSON.parse(
-    readFileSync(new URL('../../../localization/locales/zh/pdf.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../../../common/localization/locales/zh/pdf.json', import.meta.url), 'utf8')
   )
   const en = JSON.parse(
-    readFileSync(new URL('../../../localization/locales/en/pdf.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../../../common/localization/locales/en/pdf.json', import.meta.url), 'utf8')
   )
 
   assert.match(reading, /data-testid="pdf-figure-explanation"/)
@@ -773,10 +773,10 @@ test('PDF visual regions expose automatic explain and copy without blocking text
   const analysis = readFileSync(new URL('./pdf/analysis.ts', import.meta.url), 'utf8')
   const reading = readFileSync(new URL('./pdf/Reading.tsx', import.meta.url), 'utf8')
   const zh = JSON.parse(
-    readFileSync(new URL('../../../localization/locales/zh/pdf.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../../../common/localization/locales/zh/pdf.json', import.meta.url), 'utf8')
   )
   const en = JSON.parse(
-    readFileSync(new URL('../../../localization/locales/en/pdf.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../../../common/localization/locales/en/pdf.json', import.meta.url), 'utf8')
   )
 
   assert.match(analysis, /export type PdfVisualRegionKind = 'formula' \| 'figure' \| 'table'/)
@@ -1670,7 +1670,7 @@ test('completed PDF translations and explanations add their original and result 
         [language]: {
           pdf: JSON.parse(
             readFileSync(
-              new URL(`../../../localization/locales/${language}/pdf.json`, import.meta.url),
+              new URL(`../../../common/localization/locales/${language}/pdf.json`, import.meta.url),
               'utf8'
             )
           ),
@@ -1779,10 +1779,10 @@ test('completed PDF translations and explanations add their original and result 
 test('literature follow-ups attach the current document before entering chat', () => {
   const source = readFileSync(new URL('./pdf/Reading.tsx', import.meta.url), 'utf8')
   const zh = JSON.parse(
-    readFileSync(new URL('../../../localization/locales/zh/pdf.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../../../common/localization/locales/zh/pdf.json', import.meta.url), 'utf8')
   )
   const en = JSON.parse(
-    readFileSync(new URL('../../../localization/locales/en/pdf.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../../../common/localization/locales/en/pdf.json', import.meta.url), 'utf8')
   )
 
   assert.match(
@@ -1951,7 +1951,7 @@ test('literature PDF tabs expose the reusable multi-selection resource import co
     (language) =>
       JSON.parse(
         readFileSync(
-          new URL(`../../../localization/locales/${language}/literature.json`, import.meta.url),
+          new URL(`../../../common/localization/locales/${language}/literature.json`, import.meta.url),
           'utf8'
         )
       ).excerpts.description
@@ -2120,7 +2120,7 @@ test('reading and table draft templates preserve interpolated source bytes in bo
           JSON.parse(
             readFileSync(
               new URL(
-                `../../../localization/locales/${language}/${namespace}.json`,
+                `../../../common/localization/locales/${language}/${namespace}.json`,
                 import.meta.url
               ),
               'utf8'

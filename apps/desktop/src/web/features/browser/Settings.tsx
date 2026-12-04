@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
 
-import { BROWSER_ERROR } from '../../../browser'
+import { BROWSER_ERROR } from '../../../common/contracts/browser'
 import type {
   BrowserCommand,
   BrowserDataRequest,
@@ -16,7 +16,7 @@ import type {
   BrowserPolicyRequest,
   BrowserPolicySnapshot,
   BrowserSnapshot,
-} from '../../../browser'
+} from '../../../common/contracts/browser'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,10 +51,10 @@ import {
   Switch,
   useToast,
 } from '../../components/ui'
-import type { BrowserSettingsSection } from '../../../navigation'
+import type { BrowserSettingsSection } from '../../../common/contracts/navigation'
 import { History, type HistoryActionLease } from './History'
 import { SettingsField, SettingsGroup, SettingsPage } from '../../components/business/Settings'
-import { VAULT_ERROR, type VaultError, type VaultIntent, type VaultStatus } from '../../../vault'
+import { VAULT_ERROR, type VaultError, type VaultIntent, type VaultStatus } from '../../../common/contracts/vault'
 
 const EMPTY_AUTOMATION: BrowserSnapshot['automation'] = { enabled: false, port: null }
 const LOOPBACK_HOST = '127.0.0.1'

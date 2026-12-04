@@ -3,7 +3,8 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { PreferenceQuiescence, type PreferenceShutdownRequest } from '../quiescence.ts'
+import { PreferenceQuiescence } from '../electron/main/quiescence.ts'
+import { type PreferenceShutdownRequest } from '../common/contracts/quiescence.ts'
 import { preserveFrozenPreferences } from './quiescence.ts'
 
 test('frozen preferences cannot change while unrelated session state continues updating', () => {

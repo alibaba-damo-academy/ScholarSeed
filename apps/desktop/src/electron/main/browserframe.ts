@@ -1,6 +1,6 @@
 import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron'
-import { BROWSER_ERROR, BROWSER_FRAME_ACK_CHANNEL, BROWSER_FRAME_CHANNEL, BROWSER_FRAME_INPUT_CHANNEL, BROWSER_FRAME_RESIZE_CHANNEL } from '../../browser.ts'
-import type { BrowserFrame, BrowserFrameInput, BrowserFrameReply } from '../../browser.ts'
+import { BROWSER_ERROR, BROWSER_FRAME_ACK_CHANNEL, BROWSER_FRAME_CHANNEL, BROWSER_FRAME_INPUT_CHANNEL, BROWSER_FRAME_RESIZE_CHANNEL } from '../../common/contracts/browser.ts'
+import type { BrowserFrame, BrowserFrameInput, BrowserFrameReply } from '../../common/contracts/browser.ts'
 import type { ChromiumFrame, ChromiumTargets } from './chromiumtarget.ts'
 
 const MAX_VIEWPORT_EDGE = 4096

@@ -23,7 +23,7 @@ import {
 import { fileIconForName, IconFont } from '../components/primitive'
 import { Icon } from '../icons'
 import { activeThread, useApp } from '../store'
-import { changeProjectLayout } from '../../layout'
+import { changeProjectLayout } from '../../common/contracts/layout'
 import { sessionDisplayTitle } from '../session'
 import { resourceFileIcon } from '../features/resources/icons'
 import {

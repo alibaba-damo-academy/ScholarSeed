@@ -101,9 +101,9 @@ test('PDF evidence navigation floats below the header and preserves region navig
         import {I18nextProvider, useTranslation} from 'react-i18next'
         import {ArrowUp, ArrowDown} from 'lucide-react'
         import {Button, EllipsisText, FloatingToolbar} from './src/web/components/ui'
-        import {createLocalization, applyLocalizationLanguage} from './src/localization/engine'
-        import zh from './src/localization/locales/zh/pdf.json'
-        import en from './src/localization/locales/en/pdf.json'
+        import {createLocalization, applyLocalizationLanguage} from './src/common/localization/engine'
+        import zh from './src/common/localization/locales/zh/pdf.json'
+        import en from './src/common/localization/locales/en/pdf.json'
         const localization = createLocalization('zh', {zh:{pdf:zh},en:{pdf:en}}, {report:()=>{}})
         window.setLanguage = language => applyLocalizationLanguage(localization, language)
         window.focused = []

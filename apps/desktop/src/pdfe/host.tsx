@@ -34,16 +34,16 @@ import {
   useToast,
 } from '../web/components/ui'
 import { WindowCloseContent } from '../web/shell/Close'
-import type { WindowCloseAction, WindowCloseReply } from '../window.ts'
+import type { WindowCloseAction, WindowCloseReply } from '../common/contracts/window.ts'
 import { dropSession } from '../web/account'
 import { useAccountIdentity } from '../web/components/business/AccountMenu'
 import { Feedback } from '../web/components/business/Feedback'
-import type { AccountSettingsPage, BrowserSettingsSection } from '../navigation.ts'
+import type { AccountSettingsPage, BrowserSettingsSection } from '../common/contracts/navigation.ts'
 import { useApp } from '../web/store'
 import { useThemeEffect } from '../web/theme'
 import { Annotator } from '../web/features/feedback-recorder/Annotator'
 import { Recorder } from '../web/features/feedback-recorder/Recorder'
-import { FEEDBACK_RECORDER_START_EVENT, FEEDBACK_SCREENSHOT_MIME_TYPE } from '../feedback'
+import { FEEDBACK_RECORDER_START_EVENT, FEEDBACK_SCREENSHOT_MIME_TYPE } from '../common/contracts/feedback'
 import { PREVIEW_CATALOG, type PreviewScenario } from './catalog.ts'
 import {
   PREVIEW_DIAGNOSTIC_EVENT,

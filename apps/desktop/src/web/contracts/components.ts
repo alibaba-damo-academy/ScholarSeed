@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { i18n } from 'i18next'
-import type { PluginRequestHandler, PluginCopyContent } from '../../plugins'
+import type { PluginRequestHandler, PluginCopyContent } from '../../common/contracts/plugins'
 
 export interface PublicComponentProps {
   slot: string

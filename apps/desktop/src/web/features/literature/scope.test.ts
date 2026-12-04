@@ -23,8 +23,8 @@ test('metadata batch UI isolates project and global task ownership', async (cont
         import React from 'react';
         import { createRoot } from 'react-dom/client';
         import { I18nextProvider } from 'react-i18next';
-        import { createLocalization } from './src/localization/engine';
-        import { resources } from './src/localization/resources';
+        import { createLocalization } from './src/common/localization/engine';
+        import { resources } from './src/web/localization/resources';
         import { ToastProvider, Toaster } from './src/web/components/ui';
         import { MetadataBatch } from './src/web/features/literature/MetadataBatch';
         import { metadataBatch } from './src/web/features/literature/synchronization';

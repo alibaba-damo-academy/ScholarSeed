@@ -106,7 +106,7 @@ test('English component descriptions reject missing, incomplete, untranslated, a
 })
 
 test('UI uses its barrel and Renderer features have no reverse dependency on composition', () => {
-  assert.deepEqual(scanArchitecture(), { deepImports: [], reverseDependencies: [], featureCompositionImports: [] })
+  assert.deepEqual(scanArchitecture(), { deepImports: [], reverseDependencies: [], featureCompositionImports: [], commonDependencies: [] })
 })
 
 test('architecture scan rejects feature imports of composition and keeps test exceptions', (t) => {
@@ -134,6 +134,27 @@ test('architecture scan rejects feature imports of composition and keeps test ex
     { path: 'src/web/features/project/Async.ts', specifier: '../../app/composition.tsx' },
     { path: 'src/web/features/project/Library.tsx', specifier: '../../app/composition' }
   ])
+})
+
+test('architecture scan enforces the common boundary for value and type imports', (t) => {
+  const desktopDir = mkdtempSync(join(tmpdir(), 'desktop-common-'))
+  t.after(() => rmSync(desktopDir, { recursive: true, force: true }))
+  const web = join(desktopDir, 'src/web')
+  const common = join(desktopDir, 'src/common/contracts')
+  mkdirSync(web, { recursive: true })
+  mkdirSync(common, { recursive: true })
+  writeFileSync(join(common, 'pdfe.ts'), [
+    "import type { BrowserWindow } from 'electron'",
+    "import { useState } from 'react'",
+    "import { readFile } from 'node:fs'",
+    "export type Store = import('../../web/store').Store",
+    "const start = () => import('../../pdfe/server/service')",
+    "import type { WindowCloseReply } from './window'",
+  ].join('\n'))
+  writeFileSync(join(common, 'pdfe.test.ts'), "import assert from 'node:assert/strict'")
+  assert.deepEqual(scanArchitecture(desktopDir).commonDependencies,
+    ['electron', 'react', 'node:fs', '../../web/store', '../../pdfe/server/service']
+      .map(specifier => ({ path: 'src/common/contracts/pdfe.ts', specifier })))
 })
 
 test('style scan exposes categorized per-file debt for the ratchet', () => {

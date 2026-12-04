@@ -1,6 +1,6 @@
-import { UPDATE_HEALTH_CHANNEL, PREVIEW_UPDATE_IPC } from '../../updates'
-import { PLUGIN_NAVIGATION_CHANNEL, PLUGIN_REVOKED_CHANNEL } from '../../plugins'
-import { SETTINGS_PORTAL_CHANNEL } from '../../settings'
+import { UPDATE_HEALTH_CHANNEL, PREVIEW_UPDATE_IPC } from '../../common/contracts/updates'
+import { PLUGIN_NAVIGATION_CHANNEL, PLUGIN_REVOKED_CHANNEL } from '../../common/contracts/plugins'
+import { SETTINGS_PORTAL_CHANNEL } from '../../common/contracts/settings'
 import {
   CONVERSATION_PORTAL,
   FOREGROUND_PORTAL,
@@ -10,23 +10,23 @@ import {
   type PortalBridge,
   type FloatingPortalBridge,
   type ResizePortalBridge,
-} from '../../portal'
-import { PREFERENCES_SAVE_CHANNEL, PREFERENCES_RECONCILE_CHANNEL } from '../../preferences'
-import type { PreferenceSubmission, PreferenceReceipt } from '../../preference-diagnostics'
-import { TRAY_CHANNEL, type TrayNavigation, type TrayReply } from '../../tray'
+} from '../../common/contracts/portal'
+import { PREFERENCES_SAVE_CHANNEL, PREFERENCES_RECONCILE_CHANNEL } from '../../common/contracts/preferences'
+import type { PreferenceSubmission, PreferenceReceipt } from '../../common/contracts/preferencesubmission'
+import { TRAY_CHANNEL, type TrayNavigation, type TrayReply } from '../../common/contracts/tray'
 import {
   PREFERENCE_SHUTDOWN_CHANNEL,
   PREFERENCE_SHUTDOWN_ERROR,
   type PreferenceShutdownRequest,
   type PreferenceShutdownReply,
-} from '../../quiescence'
+} from '../../common/contracts/quiescence'
 import {
   VAULT_CHANNEL,
   parseVaultOpen,
   VAULT_ERROR,
   type VaultBridge,
   type VaultStatus,
-} from '../../vault'
+} from '../../common/contracts/vault'
 import {
   MENU_CHANNEL,
   type MenuBridge,
@@ -35,14 +35,14 @@ import {
   type MenuDismissReason,
   type MenuActionResult,
   type MenuPresentationReply,
-} from '../../menu'
+} from '../../common/contracts/menu'
 import {
   OVERLAY_CHANNEL,
   TOOLTIP_OVERLAY_CHANNEL,
   type BrowserOverlayBridge,
   type BrowserOverlayEvent,
   type OverlayReply,
-} from '../../overlay'
+} from '../../common/contracts/overlay'
 import {
   BROWSER_COMMAND_CHANNEL,
   BROWSER_DATA_CHANNEL,
@@ -55,20 +55,20 @@ import {
   BROWSER_HISTORY_CHANNEL,
   BROWSER_POLICY_CHANNEL,
   BROWSER_SNAPSHOT_CHANNEL,
-} from '../../browser'
+} from '../../common/contracts/browser'
 import {
   BROWSER_PAGE_CHANNEL,
   BROWSER_FIND_CHANNEL,
   BROWSER_REVEAL_CHANNEL,
   type BrowserReveal,
-} from '../../browser'
-import type { BrowserPageTarget } from '../../browser'
+} from '../../common/contracts/browser'
+import type { BrowserPageTarget } from '../../common/contracts/browser'
 import type {
   BrowserBridge,
   BrowserDownloadNotice,
   BrowserFrame,
   BrowserSnapshot,
-} from '../../browser'
+} from '../../common/contracts/browser'
 import {
   BROWSER_APPROVAL_RESPONSE_CHANNEL,
   BROWSER_HISTORY_APPROVAL_RESPONSE_CHANNEL,
@@ -76,7 +76,7 @@ import {
   type BrowserApprovalResponseReply,
   type BrowserHistoryApprovalResponseRequest,
   type BrowserHistoryApprovalResponseReply,
-} from '../../approval'
+} from '../../common/contracts/approval'
 import {
   LOGIN_WINDOW_CHANNEL,
   WINDOW_CLOSE_REQUEST_CHANNEL,
@@ -87,7 +87,7 @@ import {
   type TaskRecoverySnapshot,
   type WindowCloseRequest,
   type WindowCloseReply,
-} from '../../window'
+} from '../../common/contracts/window'
 // preload — the only bridge between renderer and main. Exposes the backend API
 // base URL (the renderer talks ASP/HTTP/SSE straight to it), backend log stream,
 // shoot-scene events, an external-open helper, and the version-update surface.
@@ -103,38 +103,38 @@ import type {
   PreviewUpdatePolicy,
   PreviewUpdateScope,
   PreviewUpdateLine,
-} from '../../updates'
-import type { PreferenceLanguage, RendererPreferences } from '../../preferences'
-import { ATTENTION_CLICK_CHANNEL, ATTENTION_READY_CHANNEL } from '../../attention'
+} from '../../common/contracts/updates'
+import type { PreferenceLanguage, RendererPreferences } from '../../common/contracts/preferences'
+import { ATTENTION_CLICK_CHANNEL, ATTENTION_READY_CHANNEL } from '../../common/contracts/attention'
 import {
   ATTENTION_STATE_CHANNEL,
   NOTIFICATION_CHANNEL,
   NOTIFICATION_SYNC_CHANNEL,
   type NotificationFrame,
-} from '../../notifications'
-import type { AttentionSnapshot } from '../../attention'
-import type { SystemPermissionTarget, SystemPermissionsSnapshot } from '../../permissions'
-import type { CommitDataHomeResult, StorageConfig } from '../../storage'
-import { REMOTE_IMAGE_CHANNEL, type RemoteImageResult } from '../../images'
+} from '../../common/contracts/notifications'
+import type { AttentionSnapshot } from '../../common/contracts/attention'
+import type { SystemPermissionTarget, SystemPermissionsSnapshot } from '../../common/contracts/permissions'
+import type { CommitDataHomeResult, StorageConfig } from '../../common/contracts/storage'
+import { REMOTE_IMAGE_CHANNEL, type RemoteImageResult } from '../../common/contracts/images'
 import {
   IMPORT_PICKER_CHANNEL,
   IMPORT_PICKER_PREVIEW,
   type ImportPickerTarget,
   type ImportPreview,
-} from '../../picker'
-import { TRANSLATION_CHANNEL, type TranslationRequest, type TranslationReply } from '../../translation'
+} from '../../common/contracts/picker'
+import { TRANSLATION_CHANNEL, type TranslationRequest, type TranslationReply } from '../../common/contracts/translation'
 import {
   WORKBENCH_TOOL_FAILURE,
   WORKBENCH_TOOL_CHANNEL,
   type WorkbenchToolBridge,
   type WorkbenchToolRequest,
-} from '../../workbenchtools'
-import { SKILLS_CHANNEL, type DeviceSkillRequest, type DeviceSkillResponse } from '../../skills'
+} from '../../common/contracts/workbenchtools'
+import { SKILLS_CHANNEL, type DeviceSkillRequest, type DeviceSkillResponse } from '../../common/contracts/skills'
 import {
   MCP_SETTINGS_CHANNEL,
   type McpSettingsRequest,
   type McpSettingsResponse,
-} from '../../mcp-settings'
+} from '../../common/contracts/mcp-settings'
 import {
   FEEDBACK_DIAGNOSTICS_CHANNEL,
   FEEDBACK_SUBMIT_CHANNEL,
@@ -145,21 +145,21 @@ import {
   FEEDBACK_CLIPBOARD_IMAGE_CHANNEL,
   type FeedbackClipboardImageResult,
   type FeedbackScreenshotResult,
-} from '../../feedback'
+} from '../../common/contracts/feedback'
 import {
   CLIPBOARD_PASTE_CHANNEL,
   CLIPBOARD_WRITE_CONTENT_CHANNEL,
   type ClipboardContentPayload,
   type ClipboardContentResult,
-} from '../../clipboard'
+} from '../../common/contracts/clipboard'
 
 import {
   SUBSCRIPTION_CHANNEL,
   type SubscriptionRequest,
   type SubscriptionReply,
-} from '../../subscriptions'
+} from '../../common/contracts/subscriptions'
 
-import { STARTUP_CHANNEL, STARTUP_RETRY_CHANNEL, type StartupSnapshot } from '../../startup'
+import { STARTUP_CHANNEL, STARTUP_RETRY_CHANNEL, type StartupSnapshot } from '../../common/contracts/startup'
 
 interface Boot {
   startup: StartupSnapshot

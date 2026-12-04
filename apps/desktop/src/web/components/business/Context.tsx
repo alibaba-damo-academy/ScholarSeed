@@ -3,7 +3,7 @@ import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Folder } from 'lucide-react'
 
-import { createFormatters } from '../../../localization/format'
+import { createFormatters } from '../../localization/format'
 import type { AssistantContextCandidate } from '../../contracts/assistant'
 import { fetchResourceCandidatePage } from '../../features/assistant/api'
 import { resourceFileIcon } from '../../features/resources/icons'

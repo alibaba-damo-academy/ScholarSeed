@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import { type FeedbackSubmissionRequest } from '../feedback.ts'
+import { type FeedbackSubmissionRequest } from '../common/contracts/feedback.ts'
 import test from 'node:test'
 import { createInstance } from 'i18next'
-import zh from '../localization/locales/zh/conversation.json' with { type: 'json' }
-import en from '../localization/locales/en/conversation.json' with { type: 'json' }
-import componentsZh from '../localization/locales/zh/components.json' with { type: 'json' }
-import componentsEn from '../localization/locales/en/components.json' with { type: 'json' }
+import zh from '../common/localization/locales/zh/conversation.json' with { type: 'json' }
+import en from '../common/localization/locales/en/conversation.json' with { type: 'json' }
+import componentsZh from '../common/localization/locales/zh/components.json' with { type: 'json' }
+import componentsEn from '../common/localization/locales/en/components.json' with { type: 'json' }
 import { flushApiDiagnostics } from './app/api/diagnostics.ts'
 import { renderFeedback } from './contracts/feedback.ts'
 import { describeTurnAdmissionFailure, turnAdmissionFeedback } from './input.ts'
@@ -89,7 +89,7 @@ import {
   reorderSession,
   updateQueuedMessage,
 } from './api.ts'
-import { SKILL_CATALOG_CHANGED_EVENT } from '../skills.ts'
+import { SKILL_CATALOG_CHANGED_EVENT } from '../common/contracts/skills.ts'
 import { createModelSelectionGuard } from './modelselection.ts'
 
 const modelSelectionStorage: Storage = (() => {

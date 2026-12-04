@@ -20,8 +20,8 @@ test('tag header filters share catalogue selection, scope, search and clear sema
         import React from 'react';
         import { createRoot } from 'react-dom/client';
         import { I18nextProvider } from 'react-i18next';
-        import { createLocalization } from './src/localization/engine';
-        import { resources } from './src/localization/resources';
+        import { createLocalization } from './src/common/localization/engine';
+        import { resources } from './src/web/localization/resources';
         import { TagFilter } from './src/web/features/literature/Tags';
         import { catalogue } from './src/web/features/literature/catalog';
         catalogue.scope('project-a');

@@ -11,10 +11,10 @@ import {
   runtimePreparationForegroundFailure,
   runtimePreparationRequestFailure,
 } from './preparation.ts'
-import zh from '../localization/locales/zh/conversation.json' with { type: 'json' }
-import en from '../localization/locales/en/conversation.json' with { type: 'json' }
-import componentsZh from '../localization/locales/zh/components.json' with { type: 'json' }
-import componentsEn from '../localization/locales/en/components.json' with { type: 'json' }
+import zh from '../common/localization/locales/zh/conversation.json' with { type: 'json' }
+import en from '../common/localization/locales/en/conversation.json' with { type: 'json' }
+import componentsZh from '../common/localization/locales/zh/components.json' with { type: 'json' }
+import componentsEn from '../common/localization/locales/en/components.json' with { type: 'json' }
 import { DirectiveStreamHarness } from './directive.ts'
 import {
   describeTurnFailure,

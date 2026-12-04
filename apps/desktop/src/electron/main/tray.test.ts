@@ -5,8 +5,8 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import type { BrowserWindow } from 'electron'
-import * as windowContract from '../../window.ts'
-import * as trayContract from '../../tray.ts'
+import * as windowContract from '../../common/contracts/window.ts'
+import * as trayContract from '../../common/contracts/tray.ts'
 import * as journal from './journal.ts'
 import * as windowRecord from './window-record.ts'
 import type { WindowController } from './tray'
@@ -202,8 +202,8 @@ function fixture(
       },
     },
     path: { dirname, join },
-    '../../window': windowContract,
-    '../../tray.ts': trayContract,
+    '../../common/contracts/window': windowContract,
+    '../../common/contracts/tray.ts': trayContract,
   }
   const exports: Record<string, unknown> = {}
   runInNewContext(
@@ -661,7 +661,7 @@ for (const platform of ['darwin', 'win32'] as const) {
     test(`${platform}/${locale} 长标题菜单有界且保留完整名称和导航身份`, () => {
       const messages = JSON.parse(
         readFileSync(
-          new URL(`../../localization/locales/${locale}/native.json`, import.meta.url),
+          new URL(`../../common/localization/locales/${locale}/native.json`, import.meta.url),
           'utf8'
         )
       ).tray

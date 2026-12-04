@@ -21,8 +21,8 @@ test('project form preserves folder previews and cancels trust without creating 
         import React from 'react';
         import { createRoot } from 'react-dom/client';
         import { I18nextProvider } from 'react-i18next';
-        import { createLocalization } from './src/localization/engine';
-        import { resources } from './src/localization/resources';
+        import { createLocalization } from './src/common/localization/engine';
+        import { resources } from './src/web/localization/resources';
         import { Button } from './src/web/components/ui';
         import { ProjectForm } from './src/web/components/business/ProjectForm';
         const root = createRoot(document.getElementById('root'));

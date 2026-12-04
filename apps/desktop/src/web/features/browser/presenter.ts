@@ -2,8 +2,8 @@ import type {
   BrowserOverlayBridge,
   BrowserOverlayEvent,
   BrowserOverlayModel,
-} from '../../../overlay.ts'
-import { OVERLAY_LIMIT } from '../../../overlay.ts'
+} from '../../../common/contracts/overlay.ts'
+import { OVERLAY_LIMIT } from '../../../common/contracts/overlay.ts'
 
 function displayText(value: string): string {
   if (value.length <= OVERLAY_LIMIT.text) return value

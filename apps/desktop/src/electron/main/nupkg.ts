@@ -5,7 +5,7 @@ import { lstat } from 'node:fs/promises'
 import { win32 } from 'node:path'
 import { promisify } from 'node:util'
 import { fromFdPromise, openPromise, type Entry, type ZipFile } from 'yauzl'
-import type { LatestVersionMeta } from '../../updates.ts'
+import type { LatestVersionMeta } from '../../common/contracts/updates.ts'
 
 export const VELOPACK_POLICY = Object.freeze({
   schema: 1,

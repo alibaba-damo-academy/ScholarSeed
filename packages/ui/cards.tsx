@@ -14,7 +14,7 @@ import { Formula as FormulaView } from "../../apps/desktop/src/web/components/pr
 import { Tabulation as TabulationView } from "../../apps/desktop/src/web/components/primitive/Tabulation";
 import { Artifact as ArtifactView } from "../../apps/desktop/src/web/components/business/Artifact";
 import { artifactText } from "../../apps/desktop/src/web/components/business/representation";
-import { visibleMarkdownText } from "../../apps/desktop/src/markdown/source.ts";
+import { visibleMarkdownText } from "../../apps/desktop/src/common/markdown/source.ts";
 
 function card<Props extends object>(
   View: React.ComponentType<Props>,

@@ -1,6 +1,6 @@
 import type { EventEmitter } from 'node:events'
-import { BROWSER_ERROR, PAGE_ZOOM_DEFAULT, PAGE_ZOOM_FACTORS, parseFindQuery } from '../../browser.ts'
-import type { FindQuery, FindState, PrintResult } from '../../browser.ts'
+import { BROWSER_ERROR, PAGE_ZOOM_DEFAULT, PAGE_ZOOM_FACTORS, parseFindQuery } from '../../common/contracts/browser.ts'
+import type { FindQuery, FindState, PrintResult } from '../../common/contracts/browser.ts'
 
 const FAILURE_CODES = {
   printFailed: 'print_failed',

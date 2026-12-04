@@ -6,7 +6,7 @@ import { createInstance } from 'i18next'
 import { filterProjects, projectFileLabel, projectSummary, projectTimeLabel } from './project.ts'
 
 const localization = createInstance()
-await localization.init({ lng: 'zh', resources: { zh: { project: JSON.parse(readFileSync(new URL('../localization/locales/zh/project.json', import.meta.url), 'utf8')) } } })
+await localization.init({ lng: 'zh', resources: { zh: { project: JSON.parse(readFileSync(new URL('../common/localization/locales/zh/project.json', import.meta.url), 'utf8')) } } })
 const t = localization.getFixedT('zh', 'project')
 const format = {
   date: (value: Date | number) => new Date(value).toISOString(),

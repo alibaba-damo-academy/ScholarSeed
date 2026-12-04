@@ -1,4 +1,4 @@
-import type { WorkbenchToolResult } from '../../../workbenchtools.ts'
+import type { WorkbenchToolResult } from '../../../common/contracts/workbenchtools.ts'
 
 import type { CitationResolution } from '../../contracts/citations'
 import {

@@ -9,13 +9,13 @@ import * as registry from '../../../native/registry.cjs'
 import * as journal from './journal.ts'
 import * as resources from './resources.ts'
 import * as storageRecord from './storage-record.ts'
-import * as preferencesContract from '../../preferences.ts'
-import * as preferenceDiagnostics from '../../preference-diagnostics.ts'
+import * as preferencesContract from '../../common/contracts/preferences.ts'
+import * as preferenceDiagnostics from '../../common/diagnostics/preferences.ts'
 import * as preferencesRecord from './preferences-record.ts'
 import type * as preferenceFile from './preferencefile.ts'
 import * as windowRecord from './window-record.ts'
-import * as windowContract from '../../window.ts'
-import * as trayContract from '../../tray.ts'
+import * as windowContract from '../../common/contracts/window.ts'
+import * as trayContract from '../../common/contracts/tray.ts'
 import type * as Storage from './storage'
 import type * as Preferences from './preferences'
 import type * as Tray from './tray'
@@ -60,11 +60,11 @@ function fixture(t: test.TestContext, overrides: Record<string, unknown> = {}) {
         isPackaged: false,
       },
     },
-    '../../preferences': preferencesContract,
-    '../../preferences.ts': preferencesContract,
-    '../../preference-diagnostics.ts': preferenceDiagnostics,
-    '../../window': windowContract,
-    '../../tray.ts': trayContract,
+    '../../common/contracts/preferences': preferencesContract,
+    '../../common/contracts/preferences.ts': preferencesContract,
+    '../../common/diagnostics/preferences.ts': preferenceDiagnostics,
+    '../../common/contracts/window': windowContract,
+    '../../common/contracts/tray.ts': trayContract,
     './locale': { detectRendererLanguage: () => 'en' },
     './localization': { applyMainLanguage: async () => {} },
     ...overrides,

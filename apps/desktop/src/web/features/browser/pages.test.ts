@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { BrowserBridge, BrowserReply, BrowserSnapshot } from '../../../browser'
+import type { BrowserBridge, BrowserReply, BrowserSnapshot } from '../../../common/contracts/browser'
 import { BrowserPages } from './pages.ts'
 
 test('a viewer can seed only its retained page from the latest snapshot', () => {

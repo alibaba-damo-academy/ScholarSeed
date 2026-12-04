@@ -5,8 +5,8 @@ import { runInNewContext } from 'node:vm'
 import React from 'react'
 import { createInstance } from 'i18next'
 import ts from 'typescript'
-import zh from '../../../localization/locales/zh/conversation.json' with { type: 'json' }
-import en from '../../../localization/locales/en/conversation.json' with { type: 'json' }
+import zh from '../../../common/localization/locales/zh/conversation.json' with { type: 'json' }
+import en from '../../../common/localization/locales/en/conversation.json' with { type: 'json' }
 import { needsCompatibleContinuation } from '../../failures.ts'
 
 const sourcePath = new URL('./Continuation.tsx', import.meta.url)

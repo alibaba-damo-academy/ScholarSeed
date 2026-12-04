@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import test from 'node:test'
 import type { WebContents, WebFrameMain } from 'electron'
-import { WORKBENCH_TOOL_CHANNEL, type WorkbenchToolRequest } from '../../workbenchtools.ts'
+import { WORKBENCH_TOOL_CHANNEL, type WorkbenchToolRequest } from '../../common/contracts/workbenchtools.ts'
 import { WorkbenchToolHost } from './workbenchtools.ts'
 
 test('authenticates replies to the bound frame, deduplicates callbacks, and invalidates on navigation', async () => {

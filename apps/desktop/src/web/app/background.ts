@@ -3,7 +3,7 @@ import {
   TRAY_RECENT_LIMIT,
   type TrayNavigation,
   type TraySnapshot,
-} from '../../tray.ts'
+} from '../../common/contracts/tray.ts'
 import type {
   listProjects,
   listSessions,

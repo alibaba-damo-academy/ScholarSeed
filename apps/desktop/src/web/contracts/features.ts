@@ -2,7 +2,7 @@ import type { WorkbenchToolContribution } from './operationtools'
 import type { SettingsPageContribution } from './settings'
 import type { ForegroundMessage } from './feedback'
 import type { PublicComponentContribution } from './components'
-import type { PluginCopyContent, PluginReference } from '../../plugins'
+import type { PluginCopyContent, PluginReference } from '../../common/contracts/plugins'
 /**
  * Feature 统一贡献协议（开发 7 拥有，开发 1～6 实现）。
  *

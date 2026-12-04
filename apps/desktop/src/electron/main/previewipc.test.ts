@@ -4,13 +4,13 @@ import { runInNewContext } from 'node:vm'
 import test from 'node:test'
 import ts from 'typescript'
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
-import { PREVIEW_UPDATE_IPC, updateHandoffAction, updateHandoffBlocked } from '../../updates.ts'
+import { PREVIEW_UPDATE_IPC, updateHandoffAction, updateHandoffBlocked } from '../../common/contracts/updates.ts'
 import type {
   LatestVersionMeta,
   PreviewUpdatePolicy,
   UpdateCheckResult,
   UpdateSnapshot,
-} from '../../updates.ts'
+} from '../../common/contracts/updates.ts'
 import type { PreviewPolicyChange } from './updater.ts'
 import { previewAllows, previewScope, samePreviewArtifact } from './preview.ts'
 import { UpdatePreparation } from './preparation.ts'

@@ -5,7 +5,7 @@
     "types": ["node", "electron-vite/node"]
   },
   "include": [
-    "src/markdown/**/*",
+    "src/common/**/*",
     "../../packages/ui/document.ts",
     "../../packages/ui/layout.ts",
     "../../packages/ui/canvas.ts",
@@ -19,7 +19,7 @@
     "../../packages/ui/validation.ts",
     "../../packages/ui/validation.worker.ts",
     "*.ts",
-    "src/*.ts",
+    "scripts/cd/protected.ts",
     "src/electron/main/browser.ts",
     "src/electron/main/favicon.ts",
     "src/electron/main/cdp.ts",
@@ -44,6 +44,7 @@
     "src/electron/main/pdf.ts",
     "src/electron/main/searchform.ts",
     "src/electron/main/skills.ts",
+    "src/electron/main/quiescence.ts",
     "src/electron/main/startupmarker.ts",
     "src/electron/main/storage.ts",
     "src/electron/main/storage-record.ts",
@@ -54,7 +55,6 @@
     "src/electron/main/writer.ts",
     "src/web/**/*",
     "src/pdfe/**/*",
-    "src/localization/**/*",
     "src/test-helpers/**/*",
     "preview/**/*",
     "e2e/**/*"

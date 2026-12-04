@@ -7,7 +7,7 @@ import type {
   OnCompletedListenerDetails,
 } from 'electron'
 import { installNetworkDiagnostics, NETWORK_DIAGNOSTIC_LIMIT } from './latency.ts'
-import { API_DIAGNOSTIC_HEADER } from '../../requests.ts'
+import { API_DIAGNOSTIC_HEADER } from '../../common/contracts/requests.ts'
 
 const CORRELATION = '0123456789abcdef0123456789abcdef'
 const BASE = 'http://127.0.0.1:9000'

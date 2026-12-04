@@ -6,7 +6,7 @@ import { chromium, expect, type Request } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 
 import type { Dispatch, SetStateAction } from 'react'
-import type { AccountMenuView, MenuValue } from '../../../menu'
+import type { AccountMenuView, MenuValue } from '../../../common/contracts/menu'
 import { renderServers } from '../../../test-helpers/render.ts'
 
 const servers = renderServers({ after })

@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { LOGIN_DIAGNOSTIC_PREFIX } from '../../../authentication'
+import { LOGIN_DIAGNOSTIC_PREFIX } from '../../../common/contracts/authentication'
 
 import { loginFailureText, type LoginFailure } from './login'
 import { confirmAdoptedSession } from '../../account'

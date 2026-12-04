@@ -1,4 +1,4 @@
-import type { AttentionItem, AttentionSnapshot } from '../../attention.ts'
+import type { AttentionItem, AttentionSnapshot } from '../../common/contracts/attention.ts'
 
 export interface AttentionCursor {
   epoch: string

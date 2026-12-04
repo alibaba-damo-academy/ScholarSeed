@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { PdfeNativeBridge, PdfeWorkbenchState } from '../../pdfe.ts'
+import type { PdfeNativeBridge, PdfeWorkbenchState } from '../../common/contracts/pdfe.ts'
 
 function subscribeToResize(update: () => void): () => void {
   window.addEventListener('resize', update)

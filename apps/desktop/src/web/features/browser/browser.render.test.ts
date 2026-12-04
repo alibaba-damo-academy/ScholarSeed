@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url'
 import { chromium, expect, type BrowserContext, type Page } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 
-import type { BrowserCommand } from '../../../browser.ts'
-import type { BrowserOverlayModel } from '../../../overlay'
-import browserZh from '../../../localization/locales/zh/browser.json' with { type: 'json' }
-import browserEn from '../../../localization/locales/en/browser.json' with { type: 'json' }
+import type { BrowserCommand } from '../../../common/contracts/browser.ts'
+import type { BrowserOverlayModel } from '../../../common/contracts/overlay'
+import browserZh from '../../../common/localization/locales/zh/browser.json' with { type: 'json' }
+import browserEn from '../../../common/localization/locales/en/browser.json' with { type: 'json' }
 import { renderServers } from '../../../test-helpers/render.ts'
 
 const servers = renderServers({ after })

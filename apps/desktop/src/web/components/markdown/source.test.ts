@@ -6,7 +6,7 @@ import {
   prepareMathSource,
   prepareMarkdownSource,
   visibleMarkdownText,
-} from '../../../markdown/source.ts'
+} from '../../../common/markdown/source.ts'
 
 test('TeX delimiters become offset-stable math markers outside code', () => {
   const source = '公式 \\(x^2\\) 与 \\[a+b\\]。`\\(code\\)`\n```tex\n\\[code\\]\n```'

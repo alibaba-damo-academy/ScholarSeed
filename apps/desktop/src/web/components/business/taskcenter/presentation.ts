@@ -8,7 +8,7 @@ import {
   type TaskActionReply,
   type TaskActionState,
   type TaskProjection,
-} from '../../../../taskcenter.ts'
+} from './contract.ts'
 import { taskErrorText, type TaskSourceContribution } from '../../../contracts/features.ts'
 import {
   taskTitleText,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AUTH_CHANNEL } from '../../authentication.ts'
+import { AUTH_CHANNEL } from '../../common/contracts/authentication.ts'
 import { AuthenticationOwner } from './authentication.ts'
 import { registerAuthenticationIpc } from './authenticationipc.ts'
 

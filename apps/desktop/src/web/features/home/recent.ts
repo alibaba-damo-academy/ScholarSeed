@@ -1,4 +1,4 @@
-import type { createFormatters } from '../../../localization/format'
+import type { createFormatters } from '../../localization/format'
 import {
   isAttachmentAvailable,
   type LiteratureAttachmentSummary,

@@ -3,14 +3,14 @@ import { EventEmitter } from 'node:events'
 import test from 'node:test'
 import { createPortalHost, createPortalGroup } from './portal.ts'
 import { raiseNativeLayers, registerNativeLayer } from './layers.ts'
-import { SETTINGS_PORTAL_CHANNEL, SETTINGS_PORTAL_NAME, SETTINGS_PORTAL } from '../../settings.ts'
+import { SETTINGS_PORTAL_CHANNEL, SETTINGS_PORTAL_NAME, SETTINGS_PORTAL } from '../../common/contracts/settings.ts'
 import {
   PORTAL_URL as SETTINGS_PORTAL_URL,
   CONVERSATION_PORTAL,
   FOREGROUND_PORTAL,
   RESIZE_PORTAL,
   UPDATE_PORTAL,
-} from '../../portal.ts'
+} from '../../common/contracts/portal.ts'
 
 function fixture(surface = SETTINGS_PORTAL, factory = createPortalHost) {
   const handlers = new Map<string, Function>()

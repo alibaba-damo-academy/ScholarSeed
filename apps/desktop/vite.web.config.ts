@@ -14,8 +14,8 @@ import { defineConfig } from 'vite'
 import type { PluginOption } from 'vite'
 import react from '@vitejs/plugin-react'
 import { developmentLocalization } from './scripts/ci/localization/dom.mjs'
-import { DEFAULT_SERVE_URL, RENDERER_DEV_PORT } from './endpoints'
-import { RENDERER_OPTIMIZE_DEPS, RENDERER_SHARED_DEPENDENCIES, supportedFontSources } from './renderer'
+import { DEFAULT_SERVE_URL, RENDERER_DEV_PORT } from './src/common/config/endpoints'
+import { RENDERER_OPTIMIZE_DEPS, RENDERER_SHARED_DEPENDENCIES, supportedFontSources } from './scripts/shared/renderer'
 
 // 指向任意已在运行的 serve，与 `scholarseed-desktop --attach` 共用同一个环境变量。
 const SERVE_URL = process.env.SCHOLARSEED_SERVE_URL || DEFAULT_SERVE_URL

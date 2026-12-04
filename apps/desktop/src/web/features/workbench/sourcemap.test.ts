@@ -4,7 +4,7 @@ import remarkMath from 'remark-math'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 
-import { GFM_PLUGIN } from '../../../markdown/gfm.ts'
+import { GFM_PLUGIN } from '../../../common/markdown/gfm.ts'
 import { markdownSourceRange, markdownRenderedRange, type MarkdownSyntaxNode } from './mapping.ts'
 import { normalizeMathSource, restoreSourcePositions } from './mathematics.ts'
 

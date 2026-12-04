@@ -49,8 +49,8 @@ const plugin: Plugin = {
       import {I18nextProvider} from 'react-i18next'
       import '/browser.ts'
       import '/styles.css'
-      import {createLocalization} from '/../localization/engine.ts'
-      import {resources} from '/../localization/resources.ts'
+      import {createLocalization} from '/../common/localization/engine.ts'
+      import {resources} from '/localization/resources.ts'
       import {Finalizations} from '/features/resources/Finalizations.tsx'
       const localization = createLocalization('zh', resources, {report() {}})
       const root = createRoot(document.getElementById('root'))

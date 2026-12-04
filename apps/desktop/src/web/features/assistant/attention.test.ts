@@ -3,7 +3,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
-import type { AttentionSnapshot } from '../../../attention.ts'
+import type { AttentionSnapshot } from '../../../common/contracts/attention.ts'
 
 for (const desktop of [false, true]) {
   test(`attention preserves versions and resets identity through ${desktop ? 'Desktop IPC' : 'HTTP'}`, async () => {

@@ -7,7 +7,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import test from 'node:test'
 import type { DownloadItem, WebContents } from 'electron'
 import { WebSocket } from 'ws'
-import type { DownloadLoginChoice } from '../../browser.ts'
+import type { DownloadLoginChoice } from '../../common/contracts/browser.ts'
 import type { BrowserDownloadHandler } from './browser.ts'
 import {
   createDownloadBrowserTransport,

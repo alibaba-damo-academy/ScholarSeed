@@ -8,7 +8,7 @@ import {
   type FeedbackClipboardImageResult,
   type FeedbackScreenshotResult,
   type FeedbackScreenshotLayer,
-} from '../../feedback.ts'
+} from '../../common/contracts/feedback.ts'
 
 export interface FeedbackCaptureSource {
   capturePage: () => Promise<NativeImage>

@@ -4,7 +4,7 @@ import test from 'node:test'
 import { chromium, expect } from '@playwright/test'
 import { createServer, type Plugin } from 'vite'
 import { renderFixture } from '../../../test-helpers/render.ts'
-import componentsZh from '../../../localization/locales/zh/components.json' with { type: 'json' }
+import componentsZh from '../../../common/localization/locales/zh/components.json' with { type: 'json' }
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const ENTRY = '\0confirmation-example'
@@ -18,8 +18,8 @@ const plugin: Plugin = {
       import React, {useState} from 'react'
       import {createRoot} from 'react-dom/client'
       import {I18nextProvider} from 'react-i18next'
-      import {createLocalization} from '/@fs/${path.resolve(ROOT, '../localization/engine.ts')}'
-      import {resources} from '/@fs/${path.resolve(ROOT, '../localization/resources.ts')}'
+      import {createLocalization} from '/@fs/${path.resolve(ROOT, '../common/localization/engine.ts')}'
+      import {resources} from '/@fs/${path.resolve(ROOT, 'localization/resources.ts')}'
       import {HilCard} from '/components/business/Stream.tsx'
       import {InteractionPolicyProvider} from '/components/business/Interactions.tsx'
       import {fileRecovery, saveRecovery} from '/features/assistant/recovery.ts'
@@ -49,8 +49,8 @@ const plugin: Plugin = {
       import React, {useState} from 'react'
       import {createRoot} from 'react-dom/client'
       import {I18nextProvider} from 'react-i18next'
-      import {createLocalization} from '/@fs/${path.resolve(ROOT, '../localization/engine.ts')}'
-      import {resources} from '/@fs/${path.resolve(ROOT, '../localization/resources.ts')}'
+      import {createLocalization} from '/@fs/${path.resolve(ROOT, '../common/localization/engine.ts')}'
+      import {resources} from '/@fs/${path.resolve(ROOT, 'localization/resources.ts')}'
       import {ConfirmationExample} from '/components/examples/Confirmation.tsx'
       import {ButtonScenes} from '/components/examples/Buttons.tsx'
       import {FieldScenes} from '/components/examples/Fields.tsx'

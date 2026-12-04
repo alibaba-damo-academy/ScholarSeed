@@ -6,7 +6,7 @@ import {
   SESSION_CATALOG_PATH,
   isRequestDiagnosticId,
   catalogDiagnosticContext,
-} from '../../requests.ts'
+} from '../../common/contracts/requests.ts'
 
 export const NETWORK_DIAGNOSTIC_LIMIT = 128
 export const NETWORK_LOOP_RESOLUTION_MS = 20

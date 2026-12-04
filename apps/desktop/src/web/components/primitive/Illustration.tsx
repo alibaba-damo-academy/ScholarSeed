@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ImageOff } from 'lucide-react'
 import { Button, Spinner } from '../ui'
 import { ImagePreview } from './Gallery'
-import { OFFICE_IMAGE_MEDIA_TYPE } from '../../../images'
+import { OFFICE_IMAGE_MEDIA_TYPE } from '../../../common/contracts/images'
 
 export function Illustration({
   source,

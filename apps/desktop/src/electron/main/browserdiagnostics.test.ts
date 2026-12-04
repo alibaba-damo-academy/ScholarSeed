@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createBrowserFailureReporter } from '../../browserdiagnostics.ts'
+import { createBrowserFailureReporter } from '../../common/diagnostics/browser.ts'
 
 test('browser failure diagnostics allow only protocol codes and internal identifiers, never exception bodies', () => {
   const lines: string[] = []

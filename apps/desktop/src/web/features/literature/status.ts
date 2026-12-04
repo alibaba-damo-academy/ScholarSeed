@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { NotificationFrame } from '../../../notifications.ts'
+import type { NotificationFrame } from '../../../common/contracts/notifications.ts'
 import type { loadConversationLibraryStatus } from './api.ts'
 
 const MEMBERSHIP_SUBJECT = 'membership:'

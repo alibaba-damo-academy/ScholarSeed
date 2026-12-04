@@ -26,7 +26,7 @@ import { lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmdirSync
 import { homedir, userInfo } from 'os'
 import { basename, dirname, join, resolve } from 'path'
 import { app } from 'electron'
-import type { CommitDataHomeResult } from '../../storage'
+import type { CommitDataHomeResult } from '../../common/contracts/storage'
 import { writeJson } from './journal.ts'
 import { desktopDirectoryWriter } from './writer'
 import { canonicalPathDigest, REGISTRY_DIRECTORY } from '../../../native/registry.cjs'

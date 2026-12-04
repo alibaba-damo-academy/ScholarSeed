@@ -1,18 +1,18 @@
-import zhComponents from '../../../localization/locales/zh/components.json' with { type: 'json' }
-import enComponents from '../../../localization/locales/en/components.json' with { type: 'json' }
+import zhComponents from '../../../common/localization/locales/zh/components.json' with { type: 'json' }
+import enComponents from '../../../common/localization/locales/en/components.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { createLocalization } from '../../../localization/engine.ts'
-import enAccount from '../../../localization/locales/en/account.json' with { type: 'json' }
-import zhAccount from '../../../localization/locales/zh/account.json' with { type: 'json' }
+import { createLocalization } from '../../../common/localization/engine.ts'
+import enAccount from '../../../common/localization/locales/en/account.json' with { type: 'json' }
+import zhAccount from '../../../common/localization/locales/zh/account.json' with { type: 'json' }
 
 import type {
   LatestVersionMeta,
   UpdateInstallConfirmation,
   UpdateSnapshot,
-} from '../../../updates'
-import { updateCandidateKey } from '../../../updates.ts'
+} from '../../../common/contracts/updates'
+import { updateCandidateKey } from '../../../common/contracts/updates.ts'
 import {
   formatInstallerSize,
   hasMoreReleaseNotes,

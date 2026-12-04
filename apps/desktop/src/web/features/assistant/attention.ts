@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { ATTENTION_PATH, attentionSnapshot, type AttentionSnapshot } from '../../../attention'
+import { ATTENTION_PATH, attentionSnapshot, type AttentionSnapshot } from '../../../common/contracts/attention'
 import { apiFetch } from '../../app/api/client'
 import { canReadAttention, visibleAttentionIds } from '../../attention'
 import { activeThread, useApp } from '../../store'

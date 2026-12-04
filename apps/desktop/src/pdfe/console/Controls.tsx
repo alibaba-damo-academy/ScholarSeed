@@ -17,7 +17,7 @@ import {
   PREFERENCE_THEMES,
   type PreferenceLanguage,
   type PreferenceTheme,
-} from '../../preferences.ts'
+} from '../../common/contracts/preferences.ts'
 import { isPreviewLoginMode, PREVIEW_LOGIN, type PreviewLoginMode } from '../bridge/accounts.ts'
 import type zh from './locales/zh.json'
 

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
 import { PDFE_ROLES, PDFE_ROLE_KNOWLEDGE, PDFE_TASK_SCOPES, pdfeFeatureTarget, pdfeFeatureLabels, pdfeGuidance, pdfePageMatches, pdfeTaskContext, type PdfeTranslate } from '../src/pdfe/console/collaboration.ts'
-import { createLocalization } from '../src/localization/engine.ts'
+import { createLocalization } from '../src/common/localization/engine.ts'
 import zh from '../src/pdfe/console/locales/zh.json' with { type: 'json' }
 import en from '../src/pdfe/console/locales/en.json' with { type: 'json' }
 

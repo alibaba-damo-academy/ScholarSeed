@@ -9,16 +9,17 @@ import { PREVIEW_REVISION } from '../src/web/features/assistant/scenarios/revisi
 import type { HistoryResult } from '../src/web/api.ts'
 import { parseForkOrigin } from '../src/web/features/assistant/fork.ts'
 import { createPreviewDiagnosticAccess } from '../src/pdfe/server/access.ts'
-import { PDFE_DIAGNOSTIC_HEADER, PDFE_DIAGNOSTIC_PATH, PREVIEW_INSTANCE_PARAMETER, type PdfeDiagnosticStatus } from '../src/pdfe.ts'
+import { PDFE_DIAGNOSTIC_HEADER, PDFE_DIAGNOSTIC_PATH, PREVIEW_INSTANCE_PARAMETER, type PdfeDiagnosticStatus } from '../src/common/contracts/pdfe.ts'
 import { sseData } from '../src/web/sse.ts'
-import { NOTIFICATION_IDLE_MS, NOTIFICATION_PATH, notificationFrame } from '../src/notifications.ts'
+import { NOTIFICATION_IDLE_MS } from '../src/common/notifications.ts'
+import { NOTIFICATION_PATH, notificationFrame } from '../src/common/contracts/notifications.ts'
 import { readReading } from '../src/web/components/business/comprehension.ts'
 import {
   hasAcceptedMessageAwaitingRuntime,
   optimisticQueuedMessage,
   settleOptimisticQueuedMessage,
 } from '../src/web/queue.ts'
-import { DEFAULT_PROJECT_LAYOUT } from '../src/layout.ts'
+import { DEFAULT_PROJECT_LAYOUT } from '../src/common/contracts/layout.ts'
 import { resolveContentResponse } from '../src/web/app/api/content.ts'
 import { PROJECT_NAME_MAX } from '../src/web/contracts/content.ts'
 import { ProjectSimulation } from '../src/pdfe/server/project.ts'

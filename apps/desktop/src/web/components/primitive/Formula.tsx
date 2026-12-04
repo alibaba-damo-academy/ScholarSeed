@@ -18,8 +18,8 @@ import {
   cx,
 } from '../ui'
 import { Copy, Check, TriangleAlert } from 'lucide-react'
-import { NUMERIC_RADICAL, remarkAnswerMath } from '../../../markdown/math.ts'
-import { prepareMathSource } from '../../../markdown/source.ts'
+import { NUMERIC_RADICAL, remarkAnswerMath } from '../../../common/markdown/math.ts'
+import { prepareMathSource } from '../../../common/markdown/source.ts'
 import { writeClipboard, writeClipboardContent } from './clipboard'
 import { CARD_HEADER, CARD_ACTIONS, CARD_TABS, CARD_TAB } from './utils'
 

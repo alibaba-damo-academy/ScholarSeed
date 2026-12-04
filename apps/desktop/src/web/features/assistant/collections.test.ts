@@ -31,7 +31,7 @@ function render(collections: unknown, value = '', language = 'zh', failed = fals
       [language]: {
         translation: JSON.parse(
           readFileSync(
-            new URL(`../../../localization/locales/${language}/assistant.json`, import.meta.url),
+            new URL(`../../../common/localization/locales/${language}/assistant.json`, import.meta.url),
             'utf8'
           )
         ),

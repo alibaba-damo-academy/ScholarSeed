@@ -8,7 +8,7 @@ import {
   RECONFIGURATION_ERRORS,
   reconfigurationRetryDelay,
   type ReconfigurationOperation,
-} from '../../../reconfiguration'
+} from '../../app/reconfiguration'
 import { Alert, type AlertTone } from '../ui'
 
 interface ReconfigureProps {

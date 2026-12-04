@@ -14,7 +14,7 @@ import {
   type ProtectedManifest,
 } from './vaultipc.ts'
 import { VaultOwner, VAULT_FORMAT } from './vault.ts'
-import { VAULT_CHANNEL, type VaultStatus } from '../../vault.ts'
+import { VAULT_CHANNEL, type VaultStatus } from '../../common/contracts/vault.ts'
 import type { StorePort } from './vaultstorage.ts'
 
 test('protected input owner implementation exists', () => {

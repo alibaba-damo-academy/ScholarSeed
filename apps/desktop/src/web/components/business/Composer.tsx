@@ -85,7 +85,7 @@ import { useComposerPrediction } from '../../features/assistant/prediction'
 import { AI_TASK_STARTERS } from '../../features/assistant/starters'
 import { ModelMenu } from './ModelMenu'
 import { Reconfigure } from './Reconfigure'
-import { HOST_CONFIGURATION_CONFLICT } from '../../../reconfiguration'
+import { HOST_CONFIGURATION_CONFLICT } from '../../app/reconfiguration'
 import {
   PREPARATION_SUPERSEDED_ERROR,
   runtimePreparationFailure,
@@ -111,7 +111,7 @@ import {
 } from './Selection'
 import { StatusStrip } from './StatusStrip'
 import { skillCallable, skillName } from '../../skill'
-import { SKILL_SURFACE_CONVERSATION, SKILL_SURFACE_SETTINGS } from '../../../skills'
+import { SKILL_SURFACE_CONVERSATION, SKILL_SURFACE_SETTINGS } from '../../../common/contracts/skills'
 import { useAccountAccess } from './access'
 import {
   buildTurnInput,
@@ -142,12 +142,12 @@ import {
   readProjectEntryDrag,
 } from '../../drag'
 import { clipboardImageFiles } from '../../attachments'
-import { OFFICE_IMAGE_MEDIA_TYPE } from '../../../images'
+import { OFFICE_IMAGE_MEDIA_TYPE } from '../../../common/contracts/images'
 import {
   IMPORT_PICKER_TARGET,
   supportsImportPickerTarget,
   type ImportPickerTarget,
-} from '../../../picker'
+} from '../../../common/contracts/picker'
 import { ComposerSkillRefs } from './SkillRefs'
 import { AttachmentImages, DraftAttachments } from '../../features/assistant/Images'
 import { isImageAttachment } from '../../features/assistant/utils'

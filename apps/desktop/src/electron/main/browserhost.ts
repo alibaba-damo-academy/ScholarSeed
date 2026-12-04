@@ -1,5 +1,5 @@
-import { BROWSER_ERROR } from '../../browser.ts'
-import type { BrowserSnapshot } from '../../browser.ts'
+import { BROWSER_ERROR } from '../../common/contracts/browser.ts'
+import type { BrowserSnapshot } from '../../common/contracts/browser.ts'
 import type { AgentBrowserPort } from './agent.ts'
 import type { BrowserRegistry } from './browser.ts'
 import type { CdpBroker } from './cdp.ts'

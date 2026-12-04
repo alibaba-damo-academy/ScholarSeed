@@ -1,4 +1,4 @@
-import { AUTH_ME_PATH, LOGIN_DIAGNOSTIC_PREFIX } from '../authentication.ts'
+import { AUTH_ME_PATH, LOGIN_DIAGNOSTIC_PREFIX } from '../common/contracts/authentication.ts'
 import { apiFetch } from './app/api/client.ts'
 
 // Final attempt starts after the Serve JWKS refresh cooldown (10 seconds), even

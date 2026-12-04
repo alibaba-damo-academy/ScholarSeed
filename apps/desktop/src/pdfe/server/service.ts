@@ -18,18 +18,18 @@ import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { posix } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { defaultRendererPreferences, sanitizeRendererPreferences } from '../../preferences.ts'
-import { PREFERENCE_FIELDS } from '../../preference-diagnostics.ts'
-import { FEEDBACK_LIMITS } from '../../feedback.ts'
-import { ONBOARDING_GROUPS } from '../../onboarding.ts'
-import { NOTIFICATION_PATH } from '../../notifications.ts'
+import { defaultRendererPreferences, sanitizeRendererPreferences } from '../../common/contracts/preferences.ts'
+import { PREFERENCE_FIELDS } from '../../common/contracts/preferencesubmission.ts'
+import { FEEDBACK_LIMITS } from '../../common/contracts/feedback.ts'
+import { ONBOARDING_GROUPS } from '../../common/contracts/onboarding.ts'
+import { NOTIFICATION_PATH } from '../../common/contracts/notifications.ts'
 import {
   PDFE_DIAGNOSTIC_HEADER,
   PDFE_DIAGNOSTIC_PATH,
   type PdfeDiagnosticStatus,
-} from '../../pdfe.ts'
-import { DEFAULT_PROJECT_LAYOUT } from '../../layout.ts'
-import type { RendererPreferences } from '../../preferences.ts'
+} from '../../common/contracts/pdfe.ts'
+import { DEFAULT_PROJECT_LAYOUT } from '../../common/contracts/layout.ts'
+import type { RendererPreferences } from '../../common/contracts/preferences.ts'
 import type {
   HealthResp,
   FilesResp,
@@ -45,7 +45,7 @@ import type {
   ServeSession,
   SkillInfo,
 } from '../../web/api.ts'
-import { SKILLS_PATH, SKILL_SURFACE_CONVERSATION, SKILL_SURFACE_SETTINGS } from '../../skills.ts'
+import { SKILLS_PATH, SKILL_SURFACE_CONVERSATION, SKILL_SURFACE_SETTINGS } from '../../common/contracts/skills.ts'
 import { ASSISTANT_CONTEXT_REVISION_CONFLICT } from '../../web/contracts/assistant.ts'
 import type {
   AnswerAnnotation,
@@ -114,7 +114,7 @@ import {
   PREVIEW_CONTENT,
 } from '../../web/features/workbench/scenarios/content.ts'
 import { previewPdfRegions, PreviewRegionError } from './regions.ts'
-import { MCP_SETTINGS_PATH } from '../../mcp-settings.ts'
+import { MCP_SETTINGS_PATH } from '../../common/contracts/mcp-settings.ts'
 import { PreviewMcp, PreviewMcpError, PREVIEW_MCP } from './mcp.ts'
 import { PreviewModels, PreviewModelError } from './models.ts'
 import { PREVIEW_MODELS } from '../../web/features/settings/scenarios/profiles.ts'
@@ -155,7 +155,7 @@ import {
 import { PREVIEW_LITERATURE } from '../../web/features/literature/scenarios/library.ts'
 import { PreviewBrowser, PreviewBrowserError } from './browser.ts'
 import { PREVIEW_BROWSER } from '../../web/features/browser/scenarios/browser.ts'
-import { BROWSER_ERROR } from '../../browser.ts'
+import { BROWSER_ERROR } from '../../common/contracts/browser.ts'
 import { PreviewArtifacts, PreviewArtifactsError } from './artifacts.ts'
 import { PREVIEW_ARTIFACTS } from '../../web/features/assistant/scenarios/publications.ts'
 import type { PreviewFiles } from './files.ts'

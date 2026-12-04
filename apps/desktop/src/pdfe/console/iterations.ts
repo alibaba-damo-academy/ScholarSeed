@@ -2,7 +2,7 @@ import type {
   PdfeIterationFeature,
   PdfeIterationManifest,
   PdfeIterationSnapshot,
-} from '../../iterations.ts'
+} from '../../common/contracts/iterations.ts'
 
 export interface PdfeFeature extends PdfeIterationFeature {
   readonly id: string

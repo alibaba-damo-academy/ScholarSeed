@@ -1,4 +1,4 @@
-import type { AccountSettingsPage, MainView } from '../../navigation.ts'
+import type { AccountSettingsPage, MainView } from '../../common/contracts/navigation.ts'
 import { PREVIEW_PROJECT_ID, PREVIEW_SESSION_ID } from '../constants.ts'
 import { PREVIEW_DOCUMENTS } from '../../web/features/workbench/scenarios/documents.ts'
 import zh from '../console/locales/zh.json' with { type: 'json' }

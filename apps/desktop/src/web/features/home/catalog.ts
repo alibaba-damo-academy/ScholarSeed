@@ -1,5 +1,5 @@
 import type { Project, ServeSession } from '../../api'
-import type { createFormatters } from '../../../localization/format'
+import type { createFormatters } from '../../localization/format'
 
 export const HOME_TASK_LIMIT = 500
 export const HOME_TASK_PAGE_SIZE = 8

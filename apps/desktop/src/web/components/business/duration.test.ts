@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createInstance, type TFunction } from 'i18next'
 
-import enTasks from '../../../localization/locales/en/tasks.json' with { type: 'json' }
-import zhTasks from '../../../localization/locales/zh/tasks.json' with { type: 'json' }
+import enTasks from '../../../common/localization/locales/en/tasks.json' with { type: 'json' }
+import zhTasks from '../../../common/localization/locales/zh/tasks.json' with { type: 'json' }
 
 import {
   activityDurationLabel,

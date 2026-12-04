@@ -21,16 +21,17 @@ import * as rejections from './rejections.ts'
 import { previewAllows, samePreviewArtifact } from './preview.ts'
 import { artifact, previewFlow } from './previewflow.fixture.ts'
 import { isNewerRelease } from './version.ts'
-import { PREFERENCES_SAVE_CHANNEL } from '../../preferences.ts'
-import { PreferenceDiagnostics, parsePreferenceSubmission } from '../../preference-diagnostics.ts'
+import { PREFERENCES_SAVE_CHANNEL } from '../../common/contracts/preferences.ts'
+import { PreferenceDiagnostics } from '../../common/diagnostics/preferences.ts'
+import { parsePreferenceSubmission } from '../../common/contracts/preferencesubmission.ts'
 import {
   MACOS_UPDATE_ZIP,
   sameUpdateArtifactIdentity,
   updateCandidateKey,
   updateHandoffAction,
   updateHandoffBlocked,
-} from '../../updates.ts'
-import type { LatestVersionMeta, UpdateSnapshot } from '../../updates.ts'
+} from '../../common/contracts/updates.ts'
+import type { LatestVersionMeta, UpdateSnapshot } from '../../common/contracts/updates.ts'
 
 const source = ts.createSourceFile(
   'index.ts',

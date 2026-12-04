@@ -1,8 +1,8 @@
 import { createRoot } from 'react-dom/client'
 import '../../styles.css'
 import { Menu } from './Menu'
-import type { MenuEvent, MenuModel, MenuViewBridge } from '../../../menu'
-import type { FindState } from '../../../browser'
+import type { MenuEvent, MenuModel, MenuViewBridge } from '../../../common/contracts/menu'
+import type { FindState } from '../../../common/contracts/browser'
 
 const events: MenuEvent[] = []
 const paints: Array<{ sessionId: string; revision: number }> = []

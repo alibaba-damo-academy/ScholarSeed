@@ -10,7 +10,7 @@ import { isNewerRelease } from './version.ts'
 import { buildUpdateCheckUrl, parseUpdateCheckResult } from './release.ts'
 import * as preview from './preview.ts'
 import { retryableSquirrelObservation } from './squirrel.ts'
-import { isPreviewUpdateChannel } from '../../updates.ts'
+import { isPreviewUpdateChannel } from '../../common/contracts/updates.ts'
 
 // Run the production check orchestration against the service's version ordering.
 const source = ts.createSourceFile(

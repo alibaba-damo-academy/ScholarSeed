@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import type { TestInfo } from '@playwright/test'
-import { ONBOARDING_GROUPS } from '../../src/onboarding.ts'
+import { ONBOARDING_GROUPS } from '../../src/common/contracts/onboarding.ts'
 import {
   assertRuntimeSourceOwnership,
   createRuntime,

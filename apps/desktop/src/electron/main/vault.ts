@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, scrypt } from 'node:crypto'
 import { TextDecoder } from 'node:util'
-import { VAULT_ERROR, VAULT_STATE, validVaultPassword, exactVaultObject, type VaultError, type VaultIntent, type VaultMetadata, type VaultReply, type VaultStatus } from '../../vault.ts'
+import { VAULT_ERROR, VAULT_STATE, validVaultPassword, exactVaultObject, type VaultError, type VaultIntent, type VaultMetadata, type VaultReply, type VaultStatus } from '../../common/contracts/vault.ts'
 import type { StoreObservation, StorePort, StoreTerminal } from './vaultstorage.ts'
 
 export const VAULT_FORMAT = {

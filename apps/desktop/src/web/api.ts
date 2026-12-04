@@ -1,4 +1,4 @@
-import type { PluginReference, PluginReport } from '../plugins'
+import type { PluginReference, PluginReport } from '../common/contracts/plugins'
 import {
   CONTENT_OPERATION_UNKNOWN,
   PROJECT_WRITE_RECEIPT_TIMEOUT_MS,
@@ -26,12 +26,12 @@ import {
   compactHistoryPath,
   REQUEST_TIMEOUT_ERROR_NAME,
   REQUEST_ABORT_ERROR_NAME,
-} from '../requests.ts'
+} from '../common/contracts/requests.ts'
 import { sessionTitleFallback } from './session.ts'
 import { bindWorkbenchTurn, type WorkbenchTurnBinding } from './workbench-turn.ts'
-import { ATTENTION_PATH } from '../attention.ts'
+import { ATTENTION_PATH } from '../common/contracts/attention.ts'
 import { modelSelectionBlocked, modelSelectionGuard } from './modelselection.ts'
-import { FEEDBACK_LIMITS, type FeedbackSubmissionResult } from '../feedback.ts'
+import { FEEDBACK_LIMITS, type FeedbackSubmissionResult } from '../common/contracts/feedback.ts'
 import type { SessionTitleFallback } from './session'
 import type { ContextLabelFallback } from './contracts/assistant'
 // api.ts — ASP client (HTTP/SSE) to the backend the Electron main spawned.
@@ -62,12 +62,12 @@ import {
   SKILL_CATALOG_CHANGED_EVENT,
   type DeviceSkillRequest,
   type SkillSurface,
-} from '../skills.ts'
+} from '../common/contracts/skills.ts'
 import {
   mcpSettingsRequest,
   type McpSettingsRequest,
   type ConnectorAction,
-} from '../mcp-settings.ts'
+} from '../common/contracts/mcp-settings.ts'
 
 const FAILURE_CODES = {
   invalidRecoveryCheck: 'invalid_recovery_check',
@@ -81,7 +81,7 @@ import {
   ReconfigurationQueryError,
   type ReconfigurationFailureState,
   type ReconfigurationOperation,
-} from '../reconfiguration.ts'
+} from './app/reconfiguration.ts'
 
 // fetch 自身永不超时。恢复链路 (open + history) 是「正在恢复对话」加载态的唯一写回方,
 // 请求一挂住就没人能把界面从加载态里放出来, 所以这条链路必须自己封顶。

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { useEffect, useState } from 'react'
 
-import type { UpdateInstallation, UpdateInstallStep } from '../../../updates.ts'
+import type { UpdateInstallation, UpdateInstallStep } from '../../../common/contracts/updates.ts'
 
 const CLOCK_INTERVAL_MS = 1_000
 const SECONDS_PER_MINUTE = 60

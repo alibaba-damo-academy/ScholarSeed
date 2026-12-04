@@ -1,4 +1,4 @@
-import { STARTUP_TASK_RECOVERY_MS } from '../window.ts'
+import { STARTUP_TASK_RECOVERY_MS } from '../common/contracts/window.ts'
 
 export { STARTUP_TASK_RECOVERY_MS }
 

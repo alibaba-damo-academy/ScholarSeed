@@ -114,7 +114,7 @@ not substitute for them. Current acceptance prioritizes macOS; Windows remains u
 copy the form or enable the production browser switch. At the preview boundary,
 `BrowserBridge.policy/history/clearData` uses same-origin POST
 `/__preview/browser/{policy,history,data}`. Requests and receipts still follow the original contract
-in `src/browser.ts`. These paths are not new Serve APIs. Real Electron continues through
+in `src/common/contracts/browser.ts`. These paths are not new Serve APIs. Real Electron continues through
 main/preload, and the backend does not need another settings page.
 
 The instance Owner supports reading, adding, editing, removing rules, and the Agent switch. Exact

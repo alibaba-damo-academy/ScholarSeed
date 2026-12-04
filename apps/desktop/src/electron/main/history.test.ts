@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import type { BrowserPageCommand, BrowserSnapshot } from '../../browser.ts'
+import type { BrowserPageCommand, BrowserSnapshot } from '../../common/contracts/browser.ts'
 import { createBrowserHistory, createChromiumHistoryOwner, createHistoryAgentAuthority } from './history.ts'
 import type { ChromiumHistoryEvent } from './chromiumregistry.ts'
 

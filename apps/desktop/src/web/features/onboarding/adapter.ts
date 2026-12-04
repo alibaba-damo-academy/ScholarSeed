@@ -1,5 +1,5 @@
 import type { Store } from '../../store'
-import type { OnboardingGroup } from '../../../onboarding'
+import type { OnboardingGroup } from '../../../common/contracts/onboarding'
 import { getLiterature, listLiteratures } from '../literature/api'
 import { documentWorkspaces } from '../workbench/workspace'
 import { OVERVIEW_TAB } from '../workbench/tabs'

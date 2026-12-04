@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { VAULT_CHANNEL, VAULT_ERROR, parseVaultCancel, parseVaultReset, parseVaultSubmit, type VaultReply, type VaultViewBridge } from '../../vault.ts'
+import { VAULT_CHANNEL, VAULT_ERROR, parseVaultCancel, parseVaultReset, parseVaultSubmit, type VaultReply, type VaultViewBridge } from '../../common/contracts/vault.ts'
 
 const invalid: VaultReply = { ok: false, error: VAULT_ERROR.invalidInput }
 const bridge: VaultViewBridge = Object.freeze({

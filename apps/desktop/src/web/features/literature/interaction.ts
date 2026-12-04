@@ -2,7 +2,7 @@ import i18next, { type i18n } from 'i18next'
 
 import type { InteractionPolicyContribution, InteractionQuestion } from '../../contracts/features'
 import { LITERATURE_AUTHORIZATION_SLOTS } from '../../contracts/literature.ts'
-import { PUBLIC_COMPONENT_PLUGIN } from '../../../plugins.ts'
+import { PUBLIC_COMPONENT_PLUGIN } from '../../../common/contracts/plugins.ts'
 import type { ConvItem } from '../../model'
 import { literatureCopy } from './copy.ts'
 import { parseReview, searchSupersessionKey } from './projection.ts'

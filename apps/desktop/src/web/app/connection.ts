@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { INITIAL_STARTUP, STARTUP_PHASE, type StartupSnapshot } from '../../startup'
+import { INITIAL_STARTUP, STARTUP_PHASE, type StartupSnapshot } from '../../common/contracts/startup'
 
 const WEB_STARTUP: StartupSnapshot = {
   ...INITIAL_STARTUP,

@@ -36,14 +36,14 @@ import {
   TRAY_REFRESH_TIMEOUT_MS,
   type TrayNavigation,
   type TraySnapshot,
-} from '../../tray.ts'
+} from '../../common/contracts/tray.ts'
 import {
   WINDOW_CLOSE_PLATFORM,
   WINDOW_CLOSE_REQUEST_CHANNEL,
   WINDOW_CLOSE_ACTION,
   isWindowCloseReply,
   type WindowCloseRequest,
-} from '../../window'
+} from '../../common/contracts/window'
 
 const PACKAGED_TRAY_ICON = 'tray.ico'
 const WINDOWS_DARK_TRAY_ICON = 'tray-white.ico'
