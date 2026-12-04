@@ -20,8 +20,14 @@ from typing import Any, AsyncIterator, Mapping
 from uuid import uuid4
 from xml.etree.ElementTree import Element, SubElement, tostring
 
-from scholarseed_runtime.contract.sandbox import SandboxProbe
-from service.platform.access import RESOURCE_PRINCIPAL_CHANGED, DirectoryKind, prepare_tool_access
+from scholarseed_runtime.contract.sandbox import SANDBOX_USERS_GROUP, SandboxProbe
+from service.platform import windows
+from service.platform.access import (
+    RESOURCE_PRINCIPAL_CHANGED,
+    DirectoryKind,
+    local_group_sid,
+    prepare_tool_access,
+)
 from service.platform.executables import SKILL_PYTHON_COMMAND, SKILL_PYTHON_ENV
 from service.platform.pdf import pdf_document_text
 from service.platform.storage import (
@@ -47,6 +53,8 @@ DEVELOPMENT_PYTHON = "development_python"
 DEVELOPMENT_LAUNCHER = "development_launcher"
 DEVELOPMENT_SERVICE_PARTS = ("apps", "serve", "service")
 DEVELOPMENT_BIN_PARTS = ("output", "desktop-backend", "bin")
+DEVELOPMENT_DEPENDENCY_LOCK = "uv.lock"
+DEVELOPMENT_ADMISSION_PREFIX = ".scholarseed-tool-access-v1-"
 WINDOWS_SCHEME_SCRIPTS = "scripts"
 WINDOWS_BATCH_SUFFIX = ".cmd"
 PYTHON_EXECUTABLE = "python.exe"
@@ -394,6 +402,7 @@ class CompilerResources:
 
 @dataclass
 class DevelopmentPython:
+    checkout: Path
     prefix: Path
     base_prefix: Path
     executable: Path
@@ -401,22 +410,40 @@ class DevelopmentPython:
     service: Path
     ancestors: tuple[tuple[Path, DirectoryKind], ...]
     principal: str | None = field(init=False, default=None)
-    _lock: asyncio.Lock = field(init=False, default_factory=asyncio.Lock, repr=False, compare=False)
 
-    async def admit(self, local_group: str) -> None:
-        async with self._lock:
-            if self.principal is not None:
-                return
-            self.principal = await _complete_preparation(
-                asyncio.create_task(
-                    asyncio.to_thread(
-                        prepare_tool_access,
-                        (ToolResource(DEVELOPMENT_PYTHON, self.prefix),),
-                        local_group,
-                        metadata_directories=self.ancestors,
-                    )
-                )
+    def admission(self, local_group: str, *, prepare: bool) -> str | None:
+        sid = local_group_sid(local_group, missing_ok=prepare)
+        if sid is None:
+            # Native setup creates this machine-local group on a fresh host.
+            return None
+        principal = parse_tool_principal(windows.sid_text(sid))
+        lock_digest = sha256((self.checkout / DEVELOPMENT_DEPENDENCY_LOCK).read_bytes()).hexdigest()
+        with closing(open_directory(canonical_root(self.prefix), ())) as directory:
+            volume, file = directory.identity()
+            payload = f"{principal}\n{volume}:{file}\n{lock_digest}\n".encode("ascii")
+            receipt = DEVELOPMENT_ADMISSION_PREFIX + sha256(payload).hexdigest()
+            try:
+                with os.fdopen(directory.open_regular(receipt), "rb") as source:
+                    if source.read(len(payload) + 1) != payload:
+                        raise PermissionError("source sandbox admission receipt mismatch")
+                return principal
+            except FileNotFoundError:
+                if not prepare:
+                    raise PermissionError(
+                        "source sandbox tools require pnpm ops pre install python after native setup"
+                    ) from None
+            prepare_tool_access(
+                (ToolResource(DEVELOPMENT_PYTHON, self.prefix),),
+                local_group,
+                expected_principal=principal,
+                metadata_directories=self.ancestors,
             )
+            publish_exact_bytes(self.prefix, (receipt,), payload, PRIVATE_FILE_MODE)
+        return principal
+
+
+def _source_launcher(checkout: PureWindowsPath) -> PureWindowsPath:
+    return checkout.joinpath(*DEVELOPMENT_BIN_PARTS, SKILL_PYTHON_COMMAND + WINDOWS_BATCH_SUFFIX)
 
 
 def _development_python(source: Mapping[str, str]) -> DevelopmentPython | None:
@@ -426,11 +453,8 @@ def _development_python(source: Mapping[str, str]) -> DevelopmentPython | None:
     checkout = PureWindowsPath(str(Path.cwd()))
     service = checkout.joinpath(*DEVELOPMENT_SERVICE_PARTS)
     launcher = PureWindowsPath(raw_launcher.removeprefix(WINDOWS_EXTENDED_PREFIX))
-    expected_launcher = checkout.joinpath(
-        *DEVELOPMENT_BIN_PARTS, SKILL_PYTHON_COMMAND + WINDOWS_BATCH_SUFFIX
-    )
     module = PureWindowsPath(__file__.removeprefix(WINDOWS_EXTENDED_PREFIX))
-    if launcher != expected_launcher or not module.is_relative_to(service):
+    if launcher != _source_launcher(checkout) or not module.is_relative_to(service):
         return None
     prefix = PureWindowsPath(sys.prefix.removeprefix(WINDOWS_EXTENDED_PREFIX))
     executable = PureWindowsPath(sys.executable.removeprefix(WINDOWS_EXTENDED_PREFIX))
@@ -451,6 +475,7 @@ def _development_python(source: Mapping[str, str]) -> DevelopmentPython | None:
         if parent != checkout and parent.is_relative_to(checkout)
     )
     return DevelopmentPython(
+        Path(str(checkout)),
         Path(str(prefix)),
         Path(sys.base_prefix),
         Path(str(executable)),
@@ -471,9 +496,11 @@ class ToolResources:
     bridge_directory: Path | None = None
     development: DevelopmentPython | None = None
 
-    async def prepare_development(self, local_group: str) -> None:
+    async def verify_development(self, local_group: str) -> None:
         if self.development is not None:
-            await self.development.admit(local_group)
+            self.development.principal = await asyncio.to_thread(
+                self.development.admission, local_group, prepare=False
+            )
 
     def with_workspace(
         self,
@@ -899,3 +926,13 @@ def _validate_probe_pdf(path: Path) -> None:
     text = "".join(pages[0].split())
     if any(expected not in text for expected in PROBE_TEX_TEXT):
         raise PermissionError("bundled_tool_probe_pdf_text_invalid")
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    checkout = PureWindowsPath(str(Path.cwd()))
+    development = _development_python({SKILL_PYTHON_ENV: str(_source_launcher(checkout))})
+    if sys.platform != WINDOWS_PLATFORM or development is None:
+        raise SystemExit("Windows tool preparation requires an owned source virtual environment")
+    if development.admission(SANDBOX_USERS_GROUP, prepare=True) is None:
+        LOGGER.warning("Source tool admission requires the native Windows sandbox group")
