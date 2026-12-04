@@ -239,17 +239,17 @@ func applicationEntries(acl unsafe.Pointer) (map[applicationACE]uint32, error) {
 	return entries, nil
 }
 
-func applicationHasAccess(snapshot applicationSecurity, principal string) bool {
+func applicationHasAccess(snapshot applicationSecurity, principal string, required uint32) bool {
 	var allowed uint32
 	for entry, mask := range snapshot.entries {
 		if entry.kind == 0 && entry.flags&toolInheritOnly == 0 && entry.principal == principal {
 			allowed |= toolMask(mask)
 		}
 	}
-	return allowed&toolReadExecute == toolReadExecute
+	return allowed&required == required
 }
 
-func (admission *toolAdmission) grantApplicationAsset(asset applicationAsset) (err error) {
+func (admission *toolAdmission) grantApplicationAsset(asset applicationAsset, required uint32) (err error) {
 	defer func() { err = aclpolicy.Reject("tool_writer", "grant", "policy_denied", err, "") }()
 	current, err := admission.applicationSecurity(asset.handle)
 	if err != nil {
@@ -258,7 +258,7 @@ func (admission *toolAdmission) grantApplicationAsset(asset applicationAsset) (e
 	if !reflect.DeepEqual(current, asset.security) {
 		return errors.New("application tool security changed after preflight")
 	}
-	if applicationHasAccess(current, admission.principal) {
+	if applicationHasAccess(current, admission.principal, required) {
 		return nil
 	}
 	writable, err := toolHandle(asset.path, toolReadControl|toolWriteDACL|applicationAttributeAccess)
@@ -284,7 +284,7 @@ func (admission *toolAdmission) grantApplicationAsset(asset applicationAsset) (e
 	if err != nil {
 		return err
 	}
-	entry := explicitAccess{Permissions: toolReadExecute, Mode: 1, Trustee: trustee{Form: 0, Type: 2, Name: (*uint16)(unsafe.Pointer(sid))}}
+	entry := explicitAccess{Permissions: required, Mode: 1, Trustee: trustee{Form: 0, Type: 2, Name: (*uint16)(unsafe.Pointer(sid))}}
 	var merged unsafe.Pointer
 	status, _, _ := security.NewProc("SetEntriesInAclW").Call(1, uintptr(unsafe.Pointer(&entry)), uintptr(unsafe.Pointer(&before.acl[0])), uintptr(unsafe.Pointer(&merged)))
 	if status != 0 {
@@ -298,7 +298,7 @@ func (admission *toolAdmission) grantApplicationAsset(asset applicationAsset) (e
 	for key, mask := range before.entries {
 		expected[key] = mask
 	}
-	expected[applicationACE{principal: admission.principal}] |= toolReadExecute
+	expected[applicationACE{principal: admission.principal}] |= required
 	mergedEntries, err := applicationEntries(merged)
 	if err != nil || !reflect.DeepEqual(expected, mergedEntries) {
 		return errors.Join(err, errors.New("application grant would modify unrelated permissions"))
@@ -322,8 +322,8 @@ func (admission *toolAdmission) grantApplicationAsset(asset applicationAsset) (e
 	if err != nil {
 		return err
 	}
-	if after.owner != before.owner || after.control != before.control || !reflect.DeepEqual(after.entries, expected) || !applicationHasAccess(after, admission.principal) {
-		return errors.New("application tool grant exceeded its exact RX increment")
+	if after.owner != before.owner || after.control != before.control || !reflect.DeepEqual(after.entries, expected) || !applicationHasAccess(after, admission.principal, required) {
+		return errors.New("application tool grant differed from its exact access increment")
 	}
 	return nil
 }
@@ -429,7 +429,7 @@ func (p Policy) confirmApplicationRoots(receipt applicationReceipt) error {
 		if err != nil {
 			return err
 		}
-		if !applicationHasAccess(snapshot, receipt.PrincipalSID) {
+		if !applicationHasAccess(snapshot, receipt.PrincipalSID, toolReadExecute) {
 			return errors.New("application root lost its admitted read/execute permission")
 		}
 	}
@@ -449,6 +449,16 @@ func (p Policy) applicationToolsReady(root string, manifest Runtime, packVersion
 	if err = p.confirmApplicationRoots(expected); err != nil {
 		return false, err
 	}
+	lookup, release, err := p.toolAdmission.pinInstallationLookup(root, manifest, expected.Roots)
+	if err != nil {
+		return false, err
+	}
+	defer release()
+	for _, asset := range lookup {
+		if !applicationHasAccess(asset.security, expected.PrincipalSID, installationLookupAccess) {
+			return false, nil
+		}
+	}
 	return true, nil
 }
 
@@ -465,9 +475,17 @@ func (p Policy) admitApplicationTools(root string, manifest Runtime, packVersion
 	if err != nil {
 		return err
 	}
+	lookup, release, err := p.toolAdmission.pinInstallationLookup(root, manifest, expected.Roots)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if ready {
 		timing.event.Status = "reused"
-		return p.confirmApplicationRoots(expected)
+		if err = p.confirmApplicationRoots(expected); err != nil {
+			return err
+		}
+		return p.toolAdmission.grantInstallationLookup(lookup)
 	}
 	var assets []applicationAsset
 	defer func() {
@@ -514,9 +532,12 @@ func (p Policy) admitApplicationTools(root string, manifest Runtime, packVersion
 		}
 	}
 	for _, asset := range assets {
-		if err = p.toolAdmission.grantApplicationAsset(asset); err != nil {
+		if err = p.toolAdmission.grantApplicationAsset(asset, toolReadExecute); err != nil {
 			return fmt.Errorf("application tool grant rejected %s: %w", asset.path, err)
 		}
+	}
+	if err = p.toolAdmission.grantInstallationLookup(lookup); err != nil {
+		return err
 	}
 	principal, err := resolveToolPrincipal()
 	if err != nil || principal != expected.PrincipalSID {

@@ -20,7 +20,7 @@ from uuid import uuid4
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 from scholarseed_runtime.contract.sandbox import SandboxProbe
-from service.platform.access import RESOURCE_PRINCIPAL_CHANGED, prepare_tool_access
+from service.platform.access import RESOURCE_PRINCIPAL_CHANGED, DirectoryKind, prepare_tool_access
 from service.platform.pdf import pdf_document_text
 from service.platform.storage import (
     DIRECTORY_ACL_READ_ACCESS,
@@ -376,7 +376,7 @@ class ToolResources:
     directories: tuple[Path, ...] = ()
     workspace: Path | None = None
     principal: str | None = None
-    metadata_directories: tuple[Path, ...] = ()
+    metadata_directories: tuple[tuple[Path, DirectoryKind], ...] = ()
     electron_executable: Path | None = None
     bridge_directory: Path | None = None
 
@@ -384,7 +384,7 @@ class ToolResources:
         self,
         workspace: Path,
         *,
-        metadata_directories: tuple[Path, ...] = (),
+        metadata_directories: tuple[tuple[Path, DirectoryKind], ...] = (),
         bridge_directory: Path | None = None,
     ) -> "ToolResources":
         return replace(
