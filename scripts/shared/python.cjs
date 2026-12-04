@@ -24,6 +24,7 @@ const UV_DEFAULT_INDEX_ENV = 'UV_DEFAULT_INDEX'
 const UV_LINK_MODE_ENV = 'UV_LINK_MODE'
 const COPY_LINK_MODE = 'copy'
 const VENV_LINK_MODE_RECEIPT = '.scholarseed-link-mode'
+const DEVELOPMENT_TOOL_MODULE = 'service.platform.toolchain'
 const PIP_INDEX_ENV = 'PIP_INDEX_URL'
 const PYTHON_ENV = 'PYTHON'
 const VENV_ENV = 'VENV'
@@ -404,8 +405,13 @@ async function prepareDevelopmentEnvironment(repo, environment = process.env) {
     const result = !env[PYTHON_ENV]
       ? verifyDevelopmentPython(repo, developmentPython(repo, venv))
       : { python: runtime, external: true, venv: directory }
-    if (requireCopy && !hasCopyLinkMode(directory))
-      fs.writeFileSync(path.join(directory, VENV_LINK_MODE_RECEIPT), COPY_LINK_MODE, {flag: 'wx', mode: 0o600})
+    if (requireCopy) {
+      if (!hasCopyLinkMode(directory))
+        fs.writeFileSync(path.join(directory, VENV_LINK_MODE_RECEIPT), COPY_LINK_MODE, {flag: 'wx', mode: 0o600})
+      execFileSync(result.executable, ['-I', '-B', '-m', DEVELOPMENT_TOOL_MODULE], {
+        cwd: repo, env, stdio: 'inherit', windowsHide: true
+      })
+    }
     reservation.release()
     if (previous) console.log(`[python] previous environment retained at ${previous.previous}`)
     return result

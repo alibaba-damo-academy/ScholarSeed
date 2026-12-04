@@ -40,6 +40,7 @@ from scholarseed_runtime.contract.sandbox import (
     SANDBOX_SETUP_ERROR,
     SANDBOX_STARTUP_ERRORS,
     SANDBOX_UNKNOWN_ERROR,
+    SANDBOX_USERS_GROUP,
     SandboxRecovery,
     SandboxRecoveryError,
     SandboxResources,
@@ -113,7 +114,6 @@ SANDBOX_RESOURCE_VERSIONS = frozenset(
     }
 )
 DIAGNOSTIC_UNKNOWN = "unknown"
-SANDBOX_USERS_GROUP = "CodexSandboxUsers"
 SANDBOX_RECOVERY_VERSIONS = frozenset(
     {"0.163.0", "codex-cli 0.163.0", "0.165.0", "codex-cli 0.165.0", "0.171.0", "codex-cli 0.171.0"}
 )
@@ -539,7 +539,7 @@ class WindowsSandboxBootstrap:
                         ),
                     ) from error
                 await self._prepare_private_storage()
-                await self._prepare_development_tools()
+                await self._verify_development_tools()
                 if prepare_resources:
                     await self.prepare_resources(cwd)
             except BaseException as error:
@@ -573,11 +573,11 @@ class WindowsSandboxBootstrap:
                     raise initialization_failure from error
                 raise
 
-    async def _prepare_development_tools(self) -> None:
+    async def _verify_development_tools(self) -> None:
         if self._resources is None:
             return
         try:
-            await self._resources.prepare_development(SANDBOX_USERS_GROUP)
+            await self._resources.verify_development(SANDBOX_USERS_GROUP)
         except Exception as error:
             LOGGER.exception("Windows source Python environment admission failed")
             raise _failure(

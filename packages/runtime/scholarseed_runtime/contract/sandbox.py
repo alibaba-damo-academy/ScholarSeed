@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Mapping, Protocol
 
 SANDBOX_SETUP_ERROR = "windows_sandbox_setup_failed"
+SANDBOX_USERS_GROUP = "CodexSandboxUsers"
 SANDBOX_PREPARING_ERROR = "windows_sandbox_setup_in_progress"
 SANDBOX_UNKNOWN_ERROR = "windows_sandbox_setup_unknown"
 SANDBOX_PASSWORD_POLICY_ERROR = "windows_sandbox_password_policy_rejected"
@@ -63,12 +64,11 @@ class SandboxProbe:
 
 
 class SandboxResources(Protocol):
-    async def prepare_development(self, local_group: str) -> None:
-        """Admit a source checkout's owned tool environment during native setup.
+    async def verify_development(self, local_group: str) -> None:
+        """Check admission prepared by the owner of a source checkout's tools.
 
         Installed assets have no development admission and remain owned by
-        the installer. Implementations may reuse a verified admission within
-        the lifetime of their configuration.
+        the installer. This check does not grant tool access.
         """
         ...
 
