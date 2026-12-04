@@ -133,6 +133,8 @@ export interface ViewerPlugin {
   duplicable?: boolean
   /** 与后端 `ViewerKind` 同名，例如 markdown / pdf / table / code / docx。 */
   kind: string
+  /** Keep the dock mounted but hidden while this standalone viewer is active and a dockable page is visible. */
+  retainDocumentDock?: boolean
   /** viewer 自带完整工具栏时，由 viewer 接管工作台顶部区域。 */
   toolbar?: 'workbench' | 'viewer'
   /** 渲染该 viewer。path 是项目内相对路径。 */

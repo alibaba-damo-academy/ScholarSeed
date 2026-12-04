@@ -1,5 +1,6 @@
 import { restoreBrowser, setBrowserDevtools } from './fixtures/browser'
-import { openProjectMenu } from './fixtures/projects'
+import { createReadyProject, documentSurface, openProjectFile, openProjectMenu, projectOption } from './fixtures/projects'
+import { selectMarkdownMode } from './fixtures/markdown'
 import { openAccountSettings } from './fixtures/menu'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
@@ -11,6 +12,107 @@ import { skipQuarantined } from './fixtures/quarantine'
 test.beforeEach(async ({}, testInfo) => { skipQuarantined(testInfo) })
 
 const ARTIFACTS = resolve('../../tmp/test_snapshot/desktop/browser-task6')
+
+test('switching between a document and browser retains the hidden dock and releases closed web pages', async ({}, testInfo) => {
+  const desktop = new DesktopSession(createRuntime(testInfo), testInfo, { browserEnabled: true, nativeWindowLifecycle: true, recordTrace: false })
+  try {
+    const page = await desktop.launch()
+    const base = await apiBase(page)
+    const url = `${base}/api/healthz?workbench=first`
+    const secondUrl = `${base}/api/healthz?workbench=second`
+    const project = await createReadyProject(page, 'Viewer retention')
+    const resources = join(project.root, 'resources')
+    mkdirSync(resources, { recursive: true })
+    writeFileSync(join(resources, 'retention.md'), `# Document beside browser\n\n[Open retention page](${url})\n`)
+    await openProjectMenu(page)
+    await projectOption(page, project.name).click()
+    await openProjectFile(page, 'resources/retention.md')
+    await selectMarkdownMode(page, 'preview')
+
+    const dock = page.getByTestId('document-dock')
+    const dockNode = (await dock.elementHandle())!
+    const explorer = page.getByTestId('project-explorer')
+    const explorerNode = (await explorer.elementHandle())!
+    const openLink = documentSurface(page).getByRole('link', { name: 'Open retention page' })
+    const docTab = page.getByRole('tab', { name: 'retention.md', exact: true })
+    const browser = page.getByTestId('browser-workspace')
+    const navigation = page.getByRole('tablist', { name: '打开的资料', exact: true })
+    const window = await desktop.browserWindow(page)
+    const nativePage = () => window.evaluate((native, urls) => {
+      const view = native.contentView.children.find(child =>
+        urls.includes((child as Electron.WebContentsView).webContents.getURL())
+      ) as Electron.WebContentsView | undefined
+      if (!view) return null
+      return {
+        id: view.webContents.id,
+        visible: view.getVisible(),
+        url: view.webContents.getURL(),
+        canGoBack: view.webContents.navigationHistory.canGoBack(),
+      }
+    }, [url, secondUrl])
+
+    await openLink.click()
+    await expect(browser).toBeVisible()
+    await expect(dock).toHaveAttribute('hidden', '')
+    await expect.poll(() => dockNode.evaluate(node => node.isConnected)).toBe(true)
+    await expect.poll(() => explorerNode.evaluate(node => node.isConnected)).toBe(true)
+    await expect.poll(nativePage).toMatchObject({ visible: true, url, canGoBack: false })
+    const { id } = (await nativePage())!
+    const address = browser.getByRole('textbox', { name: '网址', exact: true })
+    await address.fill(secondUrl)
+    await address.press('Enter')
+    await expect.poll(nativePage).toEqual({ id, visible: true, url: secondUrl, canGoBack: true })
+    const browserLabel = await navigation.getByRole('tab', { selected: true }).getAttribute('aria-label')
+    expect(browserLabel).toBeTruthy()
+    const browserTab = navigation.getByRole('tab', { name: browserLabel!, exact: true })
+
+    await docTab.click()
+    await expect(dock).toBeVisible()
+    await expect(documentSurface(page).getByTestId('markdown-preview')).toContainText('Document beside browser')
+    await expect.poll(nativePage).toEqual({ id, visible: false, url: secondUrl, canGoBack: true })
+    const hidden = await nativePage()
+    await browserTab.click()
+    await expect(dock).toHaveAttribute('hidden', '')
+    await expect.poll(nativePage).toEqual({ id, visible: true, url: secondUrl, canGoBack: true })
+    await expect.poll(() => dockNode.evaluate(node => node.isConnected)).toBe(true)
+    await expect.poll(() => explorerNode.evaluate(node => node.isConnected)).toBe(true)
+    const retained = await nativePage()
+
+    await browserTab.getByRole('button', { name: /^关闭 / }).click()
+    await expect(browserTab).toHaveCount(0)
+    await expect.poll(() => desktop.app!.evaluate(({ webContents }, id) => Boolean(webContents.fromId(id)), id)).toBe(false)
+    await docTab.click()
+    await openLink.click()
+    await expect(browser).toBeVisible()
+    await expect.poll(nativePage).toMatchObject({ visible: true, url, canGoBack: false })
+    const reopened = (await nativePage())!
+    expect(reopened.id).not.toBe(id)
+
+    await docTab.click()
+    for (const name of ['项目资源管理器', '项目文件']) {
+      const tab = navigation.getByRole('tab', { name, exact: true })
+      await tab.hover()
+      await tab.getByRole('button', { name: `关闭 ${name}`, exact: true }).click()
+      await expect(tab).toHaveCount(0)
+    }
+    await expect(dock).toBeVisible()
+    await openLink.click()
+    await expect(browser).toBeVisible()
+    await expect(dock).toHaveCount(0)
+    await expect.poll(() => dockNode.evaluate(node => node.isConnected)).toBe(false)
+    await docTab.click()
+    await expect(documentSurface(page).getByTestId('markdown-preview')).toContainText('Document beside browser')
+    const screenshot = testInfo.outputPath('document-after-dock-remount.png')
+    await page.screenshot({ path: screenshot })
+    await testInfo.attach('document-after-dock-remount', { path: screenshot, contentType: 'image/png' })
+    const lifecycle = testInfo.outputPath('viewer-lifecycle.json')
+    writeFileSync(lifecycle, JSON.stringify({ hidden, retained, reopened, dockUnmountedWithoutPages: true }, null, 2))
+    await testInfo.attach('viewer-lifecycle', { path: lifecycle, contentType: 'application/json' })
+    desktop.assertNoPageErrors()
+  } finally {
+    await desktop.attachArtifacts()
+  }
+})
 
 test('embedded browser stays inside the workbench and hides for overlays without losing pages', async ({}, testInfo) => {
   const desktop = new DesktopSession(createRuntime(testInfo), testInfo, { browserEnabled: true, nativeWindowLifecycle: true })

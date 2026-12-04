@@ -236,6 +236,7 @@ export function browserFeature(): FeatureModule {
       {
         kind: 'browser',
         conversationLayout: 'native-floating',
+        retainDocumentDock: true,
         render: (props) => <BrowserViewer tabId={props.tabId} active={props.active} />,
       },
     ],
