@@ -5,16 +5,18 @@ import { expect, test, type Page } from '@playwright/test'
 import { DesktopSession, enterWorkbenchShell } from './fixtures/electron'
 import { createReadyProject } from './fixtures/projects'
 import { withIsolatedRuntime } from './fixtures/runtime'
+import { verifySearchEntries } from './fixtures/search'
 
 const PROJECT = 'Markdown search scope'
 const OTHER_PROJECT = 'Markdown search control'
 const DOCUMENT = 'resources/long-search.md'
 const OTHER_DOCUMENT = 'resources/outside-scope.md'
 const QUERY = 'RE072VISIBLEMATCH'
+const MATCH_LINE = 203
 const HEADING = 'Start of the search document'
 const DOCUMENT_TEXT = [
   `# ${HEADING}`,
-  ...Array.from({ length: 100 }, (_, index) => `Paragraph ${index + 1} before the match.`),
+  ...Array.from({ length: (MATCH_LINE - 3) / 2 }, (_, index) => `Paragraph ${index + 1} before the match.`),
   QUERY,
   ...Array.from({ length: 50 }, (_, index) => `Paragraph ${index + 1} after the match.`),
 ].join('\n\n')
@@ -50,6 +52,8 @@ test('project search reveals an offscreen Markdown hit on first and repeated ope
       await page.getByTestId('activity-home').click()
       await page.getByTestId(`home-project-${project.name}`).click()
 
+      if (!(await verifySearchEntries(page, testInfo))) return
+
       const tab = page.getByRole('tab', { name: basename(DOCUMENT), exact: true })
       const hit = page.getByTestId(`search-hit-resource-${DOCUMENT}`)
       const editor = page.getByTestId('monaco-editor').contentFrame().locator('.monaco-editor')
@@ -77,6 +81,8 @@ test('project search reveals an offscreen Markdown hit on first and repeated ope
         await expect(editor).toBeVisible()
         try {
           await expect(line(QUERY)).toBeInViewport()
+          await expect(editor.getByText(String(MATCH_LINE), { exact: true })).toBeInViewport()
+          await expect(page.getByTestId('topbar-search')).toHaveCount(1)
         } finally {
           await page.screenshot({ path: testInfo.outputPath(`${attempt}-body-hit.png`) })
         }

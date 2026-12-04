@@ -1,20 +1,28 @@
 import type { HistoryResult } from '../src/renderer/src/api.ts'
+import { FIND_TEXT_REVEAL_KIND } from '../src/renderer/src/contracts/workbench.ts'
 import type { GlobalHit, SearchEverythingResult } from '../src/renderer/src/features/search/api.ts'
+import type { PreviewFiles } from './files.ts'
 
 export const PREVIEW_PROJECT_SEARCH = {
   path: '/api/search',
-  scene: 'project-search-shortcuts',
-  feature: 'search-shortcuts',
-  keyword: '检索样本',
-  user: '请在对话中查找「检索样本」。',
-  answer: '这是第二处检索样本。搜索只使用当前 PDFE 实例中的模拟数据。',
   maxQueryLength: 200,
   maxResults: 80,
 } as const
 
 const DOMAINS = ['resource', 'literature', 'session'] as const
-export const previewSearchMatches = (value: string, query: string): boolean =>
+const previewSearchMatches = (value: string, query: string): boolean =>
   value.toLowerCase().includes(query.toLowerCase())
+
+export function previewResourceHits(files: PreviewFiles, query: string, bodyPath?: string): GlobalHit[] {
+  return files.manifest().flatMap<GlobalHit>(file => {
+    const hit = { domain: 'resource', id: file.path, title: file.name, subtitle: file.path }
+    if (previewSearchMatches(file.path, query)) return [{ ...hit, reveal: null }]
+    if (file.path !== bodyPath) return []
+    const text = new TextDecoder().decode(files.read(file.path).bytes)
+    if (!previewSearchMatches(text, query)) return []
+    return [{ ...hit, reveal: { kind: FIND_TEXT_REVEAL_KIND, query, source_revision: file.revision } }]
+  })
+}
 
 export function previewSessionHit(
   session: { id: string; title: string; history: HistoryResult },

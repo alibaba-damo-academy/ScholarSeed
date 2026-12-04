@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
-import { block } from '../../../../test-helpers/source-contract.ts'
-import { highlightRanges } from './highlight.ts'
+import { block } from '../../../../../test-helpers/source-contract.ts'
+import { highlightRanges } from '../highlight.ts'
 
 /**
  * JSX components cannot be imported directly by node's type transform. Execute
@@ -11,7 +11,7 @@ import { highlightRanges } from './highlight.ts'
  * and inspect syntax for UI imports. Remaining text contracts cover wiring;
  * backend request behavior is tested in ./api.test.ts.
  */
-const searchSource = readFileSync(new URL('./GlobalSearch.tsx', import.meta.url), 'utf8')
+const searchSource = readFileSync(new URL('../GlobalSearch.tsx', import.meta.url), 'utf8')
 const parsedSearch = ts.createSourceFile(
   'GlobalSearch.tsx',
   searchSource,

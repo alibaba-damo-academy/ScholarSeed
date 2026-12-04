@@ -15,7 +15,7 @@ import { PREVIEW_HOME, type PreviewHomePolicy } from './home.ts'
 import zh from './locales/zh.json' with { type: 'json' }
 import { dialogPages } from './dialogs.ts'
 import type { PreviewSchedulePolicy, PreviewScheduleRecommendations } from './scheduling.ts'
-import { PREVIEW_PROJECT_SEARCH } from './search.ts'
+import { PROJECT_SEARCH_SCENARIO } from '../src/renderer/src/features/search/scenarios/index.ts'
 
 export type PreviewTarget = NonNullable<RendererPreferences['lastLocation']>
 export type PreviewAvailability = 'pending' | 'hidden' | 'native-only'
@@ -32,6 +32,7 @@ export interface PreviewScenario {
   readonly capabilityKeys?: readonly (keyof typeof zh)[]
   readonly titleKey?: keyof typeof zh
   readonly home?: PreviewHomePolicy
+  readonly target?: PreviewTarget
   readonly id: string
   readonly title: string
   readonly states: readonly string[]
@@ -40,7 +41,7 @@ export interface PreviewScenario {
   readonly status: 'unverified'
   readonly simulation?: {
     readonly memory?: 'sample' | 'empty' | 'review'
-    readonly projectSearch?: true
+    readonly projectSearch?: typeof PROJECT_SEARCH_SCENARIO.sample
     readonly schedules?: PreviewSchedulePolicy
     readonly scheduleRecommendations?: PreviewScheduleRecommendations
     readonly paperDiscovery?: true
@@ -1616,13 +1617,22 @@ const PROJECT_LAYOUT_SCENARIOS: readonly PreviewScenario[] = [
   ),
 ]
 
-const PROJECT_SEARCH_SCENARIO: PreviewScenario = {
-  ...scenario(PREVIEW_PROJECT_SEARCH.scene, zh.projectSearchShortcuts, ['populated', 'filtered', 'empty', 'opened'], [zh.projectSearchShortcutsExpected]),
-  titleKey: 'projectSearchShortcuts',
-  feature: PREVIEW_PROJECT_SEARCH.feature,
-  expectedKeys: ['projectSearchShortcutsExpected'],
-  limitationKeys: ['projectSearchShortcutsLimitation'],
-  simulation: { projectSearch: true, literature: { seed: 'sample', read: 'normal', detail: 'normal', write: 'normal' } },
+const PROJECT_SEARCH: PreviewScenario = {
+  ...scenario(
+    PROJECT_SEARCH_SCENARIO.sceneId,
+    zh[PROJECT_SEARCH_SCENARIO.titleKey],
+    PROJECT_SEARCH_SCENARIO.states,
+    [zh[PROJECT_SEARCH_SCENARIO.expectedKey]],
+  ),
+  titleKey: PROJECT_SEARCH_SCENARIO.titleKey,
+  feature: PROJECT_SEARCH_SCENARIO.feature,
+  expectedKeys: [PROJECT_SEARCH_SCENARIO.expectedKey],
+  limitationKeys: [PROJECT_SEARCH_SCENARIO.limitationKey],
+  target: { ...location(PROJECT_SEARCH_SCENARIO.entry), projectId: PREVIEW_PROJECT_ID },
+  simulation: {
+    projectSearch: PROJECT_SEARCH_SCENARIO.sample,
+    literature: { seed: 'sample', read: 'normal', detail: 'normal', write: 'normal' },
+  },
 }
 
 const SETTINGS_SCENARIOS: Partial<Record<AccountSettingsPage, readonly PreviewScenario[]>> = {
@@ -2298,7 +2308,9 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
               ...(view === 'literature' ? LITERATURE_SCENARIOS : []),
               ...(view === 'discovery' ? [PAPER_DISCOVERY, { ...PAPER_DISCOVERY, id: 'paper-discovery-personalized', titleKey: 'paperPersonalized' as const, simulation: { ...PAPER_DISCOVERY.simulation, personalizedDiscovery: true as const } }, ...PAPER_FULLTEXT, PAPER_SEARCH] : []),
               ...(view === 'resource'
-                ? [...PROJECT_ARCHIVE_SCENARIOS, ...PROJECT_LAYOUT_SCENARIOS, PROJECT_SEARCH_SCENARIO, SCHEDULE_ARCHIVED_RUNS]
+                ? [...PROJECT_ARCHIVE_SCENARIOS, ...PROJECT_LAYOUT_SCENARIOS,
+                    ...(`page-${view}` === PROJECT_SEARCH_SCENARIO.pageId ? [PROJECT_SEARCH] : []),
+                    SCHEDULE_ARCHIVED_RUNS]
                 : []),
             ],
   })),

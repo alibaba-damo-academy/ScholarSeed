@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { searchIsBlocked, searchShortcut } from './keyboard.ts'
+import { searchIsBlocked, searchShortcut } from '../keyboard.ts'
 
 const key = {
   key: 'f',

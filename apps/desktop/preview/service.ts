@@ -42,7 +42,7 @@ import type {
   ResourceCapability,
   ResourcePending,
 } from '../src/renderer/src/features/resources/api.ts'
-import { PREVIEW_CATALOG } from './catalog.ts'
+import { PREVIEW_CATALOG, type PreviewScenario } from './catalog.ts'
 import {
   PREVIEW_REFERENCE_FILES,
   PREVIEW_REFERENCE_SESSION,
@@ -128,7 +128,7 @@ import type { PreviewFiles } from './files.ts'
 import { PREVIEW_SCHEDULE, PREVIEW_CREATED_SCHEDULE, PREVIEW_CREATED_SCHEDULE_REPLY, PREVIEW_SCHEDULE_INTERESTS, PreviewSchedules, previewScheduleRoute } from './scheduling.ts'
 import { SCHEDULE_CARD } from '../src/renderer/src/features/schedules/model.ts'
 import { PREVIEW_DISCOVERY, PREVIEW_DISCOVERY_SAVED, previewDiscoveryIds, previewDiscoveryPaper } from './discovery.ts'
-import { PREVIEW_PROJECT_SEARCH, previewProjectSearch, previewSearchMatches, previewSessionHit } from './search.ts'
+import { PREVIEW_PROJECT_SEARCH, previewProjectSearch, previewResourceHits, previewSessionHit } from './search.ts'
 
 const CONFIG = {
   origin: 'http://preview.local',
@@ -374,7 +374,7 @@ interface Session {
 }
 
 interface Instance {
-  projectSearch: boolean
+  projectSearch: NonNullable<PreviewScenario['simulation']>['projectSearch']
   schedules: PreviewSchedules
   paperDiscovery: boolean
   homeRead: PreviewHomeRead
@@ -561,6 +561,8 @@ function createInstance(
   const scenario =
     page?.scenarios.find((scenario) => scenario.id === scene) ??
     (page?.id === scene ? page.scenarios[0] : undefined)
+  const projectSearch = scenario?.simulation?.projectSearch
+  const searchControl = projectSearch?.control
   const conversation = previewConversationPolicy(scenario?.simulation?.conversation, scene)
   const scheduleRecommendations = scenario?.simulation?.scheduleRecommendations
   const archive = scenario?.simulation?.archives
@@ -585,10 +587,26 @@ function createInstance(
       ? 'empty' : home ? 'example' : 'reviewed'
   const projects = new ProjectSimulation(
     CONFIG.root,
-    home?.projects ?? (scene === 'empty' ? [] : [project, ...archivedProjects]),
+    home?.projects ?? (scene === 'empty' ? [] : [
+      project,
+      ...archivedProjects,
+      ...(searchControl ? [{
+        ...project,
+        id: searchControl.id,
+        name: searchControl.name,
+        root: `${CONFIG.root}/${searchControl.directory}`,
+        created_at: project.created_at - 1,
+      }] : []),
+    ]),
     scenario?.simulation?.projectCreation,
     fileSeed
   )
+  if (projectSearch) {
+    const { markdown, control } = projectSearch
+    const encoder = new TextEncoder()
+    projects.files(project.id).write(markdown.path, encoder.encode(markdown.text))
+    projects.files(control.id).write(control.path, encoder.encode(control.text))
+  }
   const browsing = new Map(
     projects
       .all()
@@ -636,15 +654,16 @@ function createInstance(
       return [project.id, reviews] as const
     })
   )
-  if (page?.target) {
-    preferences.lastLocation = { ...page.target }
-    if (page.target.target?.kind === 'document')
+  const target = scenario?.target ?? page?.target
+  if (target) {
+    preferences.lastLocation = { ...target }
+    if (target.target?.kind === 'document')
       preferences.projectLayouts = {
         ...preferences.projectLayouts,
         [project.id]: { ...DEFAULT_PROJECT_LAYOUT, open: true },
       }
-    if (page.target.view === 'resource') preferences.lastLocation.projectId = project.id
-    if (page.target.sessionId === CONFIG.session) {
+    if (target.view === 'resource') preferences.lastLocation.projectId = project.id
+    if (target.sessionId === CONFIG.session) {
       preferences.lastLocation.sessionProjectId = project.id
       if (scenario?.simulation?.schedules || conversation.editing)
         preferences.lastLocation.aiPanelOpen = false
@@ -708,17 +727,17 @@ function createInstance(
       sessions.set(session.id, session)
     }
   }
-  if (scenario?.simulation?.projectSearch) {
+  if (projectSearch) {
     const session = sessions.get(CONFIG.session)!
     const turnId = randomUUID()
     session.turns = 1
     session.lastTurn = turnId
     session.lastStatus = 'completed'
     session.history.turns.push({
-      kind: 'user', role: 'user', text: PREVIEW_PROJECT_SEARCH.user,
+      kind: 'user', role: 'user', text: projectSearch.conversation.user,
       turn_id: turnId, item_id: randomUUID(), refs: [],
     })
-    appendAnswer(session, PREVIEW_PROJECT_SEARCH.answer)
+    appendAnswer(session, projectSearch.conversation.answer)
   }
   if (scenario?.simulation?.schedules === 'created' || scenario?.simulation?.schedules === 'clarification') {
     const session = sessions.get(CONFIG.session)!
@@ -1034,7 +1053,7 @@ function createInstance(
       return session.id
     }, CONFIG.session),
     paperDiscovery: Boolean(scenario?.simulation?.paperDiscovery),
-    projectSearch: Boolean(scenario?.simulation?.projectSearch),
+    projectSearch,
     preparations: new Map(),
     projects,
     versions,
@@ -3075,9 +3094,11 @@ export function createPreviewService(authorizeDiagnostics?: PreviewDiagnosticAut
         send({ detail: 'preview_instance_reset' }, 409)
         return
       }
-      const files = instance.projects.files(project.id).manifest()
-        .filter(file => previewSearchMatches(file.path, query))
-        .map(file => ({ domain: 'resource', id: file.path, title: file.name, subtitle: file.path }))
+      const { markdown, control } = instance.projectSearch
+      const bodyPath = project.id === CONFIG.project
+        ? markdown.path
+        : project.id === control.id ? control.path : undefined
+      const files = previewResourceHits(instance.projects.files(project.id), query, bodyPath)
       const papers = literature.items.map(paper => ({
         domain: 'literature', id: paper.id, title: paper.title, subtitle: paper.creators_display,
       }))

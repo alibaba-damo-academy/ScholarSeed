@@ -28,6 +28,18 @@ const TOPBAR_ACTIONS_WIDTH_PROPERTY = '--top-bar-actions-width'
 const AI_ENTRY_CLASS_NAME =
   'rounded-[var(--radius-4)] !border-0 ![background:var(--bg-gray-default-transparent)] enabled:hover:![background:var(--bg-gray-hover-transparent)] enabled:active:![background:var(--bg-gray-active-transparent)] !text-[var(--brand-bg-default)]'
 
+export function TopBarActions(): React.JSX.Element {
+  return (
+    <>
+      {featureRegistry.panels
+        .filter((panel) => panel.slot === 'topbar-action')
+        .map((panel) => (
+          <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>
+        ))}
+    </>
+  )
+}
+
 /**
  * 顶栏（对齐原型截图）：左上项目切换 / 扩展操作 / 侧栏折叠，右侧 AI 助手。
  *
@@ -100,10 +112,7 @@ export function TopBarLeft({
       <div
         className={`flex h-[var(--control-height-md)] shrink-0 items-center gap-[var(--space-1)]${compactOverviewHeader ? '' : ' ml-auto'}`}
       >
-        {!useOverviewHeader &&
-          featureRegistry.panels
-            .filter((panel) => panel.slot === 'topbar-action')
-            .map((panel) => <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>)}
+        {!useOverviewHeader && <TopBarActions />}
 
         {hasModulePanel && (
           <Tooltip

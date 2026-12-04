@@ -25,6 +25,7 @@ import { WORKSPACE_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM } from '../src/window.t
 import zh from './locales/zh.json' with { type: 'json' }
 import en from './locales/en.json' with { type: 'json' }
 import { projectCenterAppearance } from '../e2e/fixtures/appearance.ts'
+import { verifySearchEntries } from '../e2e/fixtures/search.ts'
 import { DIALOG_APPLICATIONS } from './dialogs.ts'
 import { PREVIEW_AUTHORIZATION } from './authorization.ts'
 import { PREVIEW_CREDITS } from './accounts.ts'
@@ -34,6 +35,7 @@ import { PREVIEW_DIAGNOSTIC_EVENT } from './bridge.ts'
 import { defaultSelectionPrompts } from '../src/prompts.ts'
 import { PREVIEW_DOCUMENTS } from './documents.ts'
 import { PREVIEW_SEARCH } from './searches.ts'
+import { PROJECT_SEARCH_SCENARIO } from '../src/renderer/src/features/search/scenarios/index.ts'
 import { PREVIEW_CONTENT } from './content.ts'
 import { PREVIEW_ARTIFACTS } from './publications.ts'
 import { PREVIEW_CONVERSATION } from './conversation.ts'
@@ -3360,38 +3362,123 @@ async function scenario(pageId, sceneId, dictionary = zh) {
 }
 
 test('native PDFE project and conversation search shortcuts use isolated samples', async ({}, testInfo) => {
-  await scenario('page-resource', 'project-search-shortcuts')
+  const { pageId, sceneId, sample: { markdown, control, conversation } } = PROJECT_SEARCH_SCENARIO
+  await scenario(pageId, sceneId)
   await expect(product.getByTestId('project-navigation')).toBeVisible()
+  await controls.screenshot({ path: testInfo.outputPath('search-console.png') })
+  if (!(await verifySearchEntries(product, testInfo))) return
+
   const primary = process.platform === 'darwin' ? 'Meta' : 'Control'
-  await product.keyboard.press(primary + '+k')
   const search = product.getByTestId('global-search')
   const input = search.getByTestId('global-search-input')
-  await expect(input).toBeFocused()
+  const topbarSearch = product.getByTestId('topbar-search')
+  const resourceHit = (path) => search.getByTestId(`search-hit-resource-${path}`)
+  const projectPicker = product.getByTestId('project-navigation-selector')
+  const switchProject = async (name) => {
+    await projectPicker.click()
+    await product.getByTestId(`project-menu-option-${name}`).click()
+    await expect(projectPicker).toContainText(name)
+  }
+  const findResources = async (project, query) => {
+    await expect(topbarSearch).toHaveCount(1)
+    await topbarSearch.click()
+    const result = product.waitForResponse(response => {
+      const url = new URL(response.url())
+      return url.pathname === '/api/search' && url.searchParams.get('q') === query
+    })
+    await input.fill(query)
+    const response = await result
+    expect(response.ok()).toBe(true)
+    expect(new URL(response.url()).searchParams.get('project')).toBe(project)
+    return (await response.json()).hits.filter(hit => hit.domain === 'resource')
+  }
+
+  await switchProject(control.name)
+  expect(await findResources(control.id, markdown.query)).toMatchObject([{ id: control.path }])
+  await expect(resourceHit(control.path)).toBeVisible()
+  await expect(resourceHit(markdown.path)).toHaveCount(0)
+  await product.screenshot({ path: testInfo.outputPath('search-control-project.png') })
+  await input.press('Escape')
+  await switchProject('设计协作项目')
+
+  const filename = basename(markdown.path)
+  const tab = product.getByRole('tab', { name: filename, exact: true })
+  const editor = product.getByTestId('monaco-editor').contentFrame().locator('.monaco-editor')
+  const line = (text) => editor.locator('.view-line').filter({ hasText: text })
+  const reveal = {
+    kind: 'find',
+    query: markdown.query,
+    source_revision: 'sha256:' + createHash('sha256').update(markdown.text).digest('hex'),
+  }
+  await expect(tab).toHaveCount(0)
+  for (const attempt of ['first', 'repeat']) {
+    if (attempt === 'repeat') {
+      await line(markdown.query).click()
+      await product.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home')
+      await expect(line(markdown.heading)).toBeInViewport()
+      await expect(line(markdown.query)).not.toBeInViewport()
+    }
+    expect(await findResources(PREVIEW_PROJECT_ID, markdown.query)).toMatchObject([{ id: markdown.path, reveal }])
+    await expect(resourceHit(control.path)).toHaveCount(0)
+    await resourceHit(markdown.path).click()
+    await expect(tab).toHaveAttribute('aria-selected', 'true')
+    await expect(tab).toHaveCount(1)
+    await expect(line(markdown.query)).toBeInViewport()
+    await expect(editor.getByText(String(markdown.line), { exact: true })).toBeInViewport()
+    await product.screenshot({ path: testInfo.outputPath(`${attempt}-body-hit.png`) })
+  }
+  await tab.click({ button: 'right' })
+  await product.getByTestId('tab-close').click()
+  await expect(tab).toHaveCount(0)
+  expect(await findResources(PREVIEW_PROJECT_ID, filename)).toMatchObject([{ id: markdown.path, reveal: null }])
+  await resourceHit(markdown.path).click()
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  const visual = product.getByTestId('markdown-visual-editor')
+  await expect(visual.getByRole('heading', { name: markdown.heading })).toBeInViewport()
+  await expect(visual.getByText(markdown.query, { exact: true })).not.toBeInViewport()
+  await product.screenshot({ path: testInfo.outputPath('filename-only.png') })
+
+  await topbarSearch.click()
   await input.fill('hello.py')
   await expect(search.locator('[data-testid^="search-hit-resource-"]').filter({ hasText: 'hello.py' })).toBeVisible()
   await input.fill('可复现研究流程')
   await expect(search.locator('[data-testid^="search-hit-literature-"]').filter({ hasText: '可复现研究流程' })).toBeVisible()
-  await input.fill('检索样本')
+  await input.fill(conversation.keyword)
   const hit = search.locator('[data-testid^="search-hit-session-"]')
   await expect(hit).toBeVisible()
   await product.screenshot({ path: testInfo.outputPath('project-search.png'), animations: 'disabled' })
   await hit.click()
-  const answer = product.getByText('这是第二处检索样本。搜索只使用当前 PDFE 实例中的模拟数据。', { exact: true })
+  const answer = product.getByText(conversation.answer, { exact: true })
   await expect(answer).toBeVisible()
   await answer.click()
   await product.keyboard.press(primary + '+f')
   const find = product.getByTestId('conversation-find')
-  const query = find.getByRole('searchbox')
+  const query = find.getByRole('textbox')
   await expect(query).toBeFocused()
-  await query.fill('检索样本')
+  await query.fill(conversation.keyword)
   await expect(find.getByRole('status')).toHaveText('1 / 2')
   await query.press('Enter')
   await expect(find.getByRole('status')).toHaveText('2 / 2')
   await product.screenshot({ path: testInfo.outputPath('conversation-find.png'), animations: 'disabled' })
   await query.fill('no-match-in-preview')
-  await expect(find.getByRole('status')).toHaveText('无匹配')
+  await expect(find.getByRole('status')).toHaveText(assistantZh.find.empty)
+  await product.screenshot({ path: testInfo.outputPath('conversation-find-empty.png'), animations: 'disabled' })
   await query.press('Escape')
   await expect(find).toHaveCount(0)
+
+  await controls.getByTestId('preview-settings-toggle').click()
+  await controls.getByRole('combobox', { name: zh.theme, exact: true }).click()
+  await controls.getByRole('option', { name: zh.dark, exact: true }).click()
+  await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
+  const native = await app.browserWindow(product)
+  await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
+  await expect(topbarSearch).toHaveCount(1)
+  await topbarSearch.click()
+  await expect(input).toBeFocused()
+  await expect(search).toHaveCount(1)
+  await product.screenshot({ path: testInfo.outputPath('search-dark-minimum.png') })
+  await input.press('Escape')
+  await expect(search).toHaveCount(0)
 })
 
 test('native PDFE schedules use the shared task editor and isolated run history', async ({}, testInfo) => {

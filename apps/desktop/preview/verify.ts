@@ -4,17 +4,28 @@ import { dirname, extname, isAbsolute, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import ts from 'typescript'
 import { resolveExample } from '../../../scripts/shared/examples.cjs'
+import { PROJECT_SEARCH_SCENARIO } from '../src/renderer/src/features/search/scenarios/index.ts'
 
 const DESKTOP_ROOT = fileURLToPath(new URL('../', import.meta.url))
 const REPOSITORY_ROOT = resolve(DESKTOP_ROOT, '../..')
-const DEVELOPMENT_ROOTS = [resolve(REPOSITORY_ROOT, 'examples'), ...['examples.cjs', 'examples.d.cts', 'preparation.cjs', 'preparation.d.cts'].map(name => resolve(REPOSITORY_ROOT, 'scripts/shared', name))]
+const DEVELOPMENT_ROOTS = [
+  resolve(DESKTOP_ROOT, 'src/renderer/src/features/search/scenarios'),
+  resolve(REPOSITORY_ROOT, 'examples'),
+  ...['examples.cjs', 'examples.d.cts', 'preparation.cjs', 'preparation.d.cts'].map(name => resolve(REPOSITORY_ROOT, 'scripts/shared', name)),
+]
 const OUTPUT_DIRECTORIES = ['main', 'preload', 'renderer'] as const
 const OUTPUT_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.html', '.css'])
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']
-const PREVIEW_MARKERS = ['/__preview/', 'scholarseed-preview-console', 'preview_unimplemented', '/preview/entry.tsx', '/preview/service.ts', '/preview/Console.tsx'] as const
+const PREVIEW_MARKERS = [
+  '/__preview/', 'scholarseed-preview-console', 'preview_unimplemented', '/preview/entry.tsx', '/preview/service.ts', '/preview/Console.tsx',
+  PROJECT_SEARCH_SCENARIO.sceneId,
+  PROJECT_SEARCH_SCENARIO.sample.markdown.query,
+  PROJECT_SEARCH_SCENARIO.sample.control.id,
+  PROJECT_SEARCH_SCENARIO.sample.conversation.answer,
+] as const
 const PRODUCTION_ENTRIES = [
-  'src/main/index.ts', 'src/main/data-inspection.ts',
-  'src/preload/index.ts', 'src/preload/overlay.ts', 'src/preload/menu.ts',
+  'src/main/index.ts', 'src/main/persistor.ts', 'src/main/data-inspection.ts',
+  'src/preload/index.ts', 'src/preload/overlay.ts', 'src/preload/menu.ts', 'src/preload/portal.ts',
   'src/renderer/index.html', 'src/renderer/overlay.html', 'src/renderer/menu.html', 'src/renderer/monaco.html',
 ] as const
 
