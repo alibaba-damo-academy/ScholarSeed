@@ -102,6 +102,7 @@ class ToolAsset(Protocol):
 
 class DirectoryKind(StrEnum):
     INSTALLATION_LOOKUP = "installation_lookup"
+    DEVELOPMENT_ENVIRONMENT_ANCESTOR = "development_environment_ancestor"
     PRODUCT_HOME = "product_home"
     SERVICE_STATE = "service_state"
     SESSION_RUNTIME = "session_runtime"
