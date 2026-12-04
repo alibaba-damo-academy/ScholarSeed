@@ -25,7 +25,7 @@ import { WORKSPACE_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM } from '../src/window.t
 import zh from './locales/zh.json' with { type: 'json' }
 import en from './locales/en.json' with { type: 'json' }
 import { projectCenterAppearance } from '../e2e/fixtures/appearance.ts'
-import { verifySearchEntries } from '../e2e/fixtures/search.ts'
+import { verifySearchEntry } from '../e2e/fixtures/search.ts'
 import { DIALOG_APPLICATIONS } from './dialogs.ts'
 import { PREVIEW_AUTHORIZATION } from './authorization.ts'
 import { PREVIEW_CREDITS } from './accounts.ts'
@@ -3366,12 +3366,12 @@ test('native PDFE project and conversation search shortcuts use isolated samples
   await scenario(pageId, sceneId)
   await expect(product.getByTestId('project-navigation')).toBeVisible()
   await controls.screenshot({ path: testInfo.outputPath('search-console.png') })
-  if (!(await verifySearchEntries(product, testInfo))) return
+  if (!(await verifySearchEntry(product, testInfo, 'project'))) return
 
   const primary = process.platform === 'darwin' ? 'Meta' : 'Control'
   const search = product.getByTestId('global-search')
   const input = search.getByTestId('global-search-input')
-  const topbarSearch = product.getByTestId('topbar-search')
+  const projectSearch = product.getByTestId('project-search')
   const resourceHit = (path) => search.getByTestId(`search-hit-resource-${path}`)
   const projectPicker = product.getByTestId('project-navigation-selector')
   const switchProject = async (name) => {
@@ -3380,8 +3380,8 @@ test('native PDFE project and conversation search shortcuts use isolated samples
     await expect(projectPicker).toContainText(name)
   }
   const findResources = async (project, query) => {
-    await expect(topbarSearch).toHaveCount(1)
-    await topbarSearch.click()
+    await expect(projectSearch).toHaveCount(1)
+    await projectSearch.click()
     const result = product.waitForResponse(response => {
       const url = new URL(response.url())
       return url.pathname === '/api/search' && url.searchParams.get('q') === query
@@ -3438,7 +3438,7 @@ test('native PDFE project and conversation search shortcuts use isolated samples
   await expect(visual.getByText(markdown.query, { exact: true })).not.toBeInViewport()
   await product.screenshot({ path: testInfo.outputPath('filename-only.png') })
 
-  await topbarSearch.click()
+  await projectSearch.click()
   await input.fill('hello.py')
   await expect(search.locator('[data-testid^="search-hit-resource-"]').filter({ hasText: 'hello.py' })).toBeVisible()
   await input.fill('可复现研究流程')
@@ -3472,8 +3472,9 @@ test('native PDFE project and conversation search shortcuts use isolated samples
   await expect(product.locator('html')).toHaveAttribute('data-theme', 'dark')
   const native = await app.browserWindow(product)
   await native.evaluate((window, size) => window.setSize(size.width, size.height), WORKSPACE_WINDOW_MINIMUM)
-  await expect(topbarSearch).toHaveCount(1)
-  await topbarSearch.click()
+  await expect(projectSearch).toHaveCount(1)
+  await expect(product.getByTestId('topbar-search')).toHaveCount(0)
+  await projectSearch.click()
   await expect(input).toBeFocused()
   await expect(search).toHaveCount(1)
   await product.screenshot({ path: testInfo.outputPath('search-dark-minimum.png') })

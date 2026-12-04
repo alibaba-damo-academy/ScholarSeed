@@ -86,13 +86,11 @@ test('workspace actions and native title inset stay inside split tab panes', asy
         const setFindActionTarget = () => {}
         const tabOverflowTarget = null
         const NewTabButton = () => <IconButton label="New tab" icon={<MessageCircle/>}/>
-        const TopBarActions = () => <Button variant="ghostIcon" size="sm" aria-label="Search" />
         function Fixture() {
           const [scenario,setScenario] = useState({width:800,ratio:0.5,leading:false,full:false,fallback:false})
           window.setScenario = setScenario
           const state = {modulePanelOpen:!scenario.leading}
           const conversationFull = false
-          const workspaceVisible = true
           const conversationHeaderLeading = !scenario.leading
           const savedLayout = {...DEFAULT_PROJECT_LAYOUT,full:scenario.full,taskTab:scenario.full,open:true}
           const layout = projectWorkspacePresentation(savedLayout, scenario.fallback === true)
@@ -153,9 +151,6 @@ test('workspace actions and native title inset stay inside split tab panes', asy
         })
       await showScenario(420, true)
       await expect(page.getByTestId('workspace-close')).toBeVisible()
-      await expect(
-        page.getByTestId('workbench-actions').getByRole('button', { name: 'Search', exact: true })
-      ).toBeVisible()
       await expect(page.getByTestId('workspace-full')).toHaveCount(0)
       await expect(page.getByTestId('workspace-expand-conversation')).toHaveCount(0)
       await showScenario(800, false)

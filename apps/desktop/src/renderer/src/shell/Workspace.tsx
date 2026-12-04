@@ -65,7 +65,6 @@ import {
   projectWorkspacePresentation,
 } from '../../../layout'
 import { TabBar } from './TabBar'
-import { TopBarActions } from './TopBar'
 import { Motion } from './Motion'
 import { HomeHeader } from './Header'
 import { FloatingOverlay, FloatingPortal, useFloatingPortal } from './Floating'
@@ -747,7 +746,6 @@ export function Workspace({
   )
   const workspaceControls = (openFind?: () => void) => (
     <span className="contents">
-      {!workspaceVisible && <TopBarActions />}
       {!floating && state.activeSession && (
         <TaskOverview
           icon={conversationOverviewIcon}
@@ -1163,7 +1161,6 @@ export function Workspace({
                         data-testid="workbench-actions"
                         data-ob={PROJECT_GUIDE_ANCHORS.workspace}
                       >
-                        {workspaceVisible && <TopBarActions />}
                         {layout.full && layout.taskTab && !conversationFull && (
                           <>
                             <span ref={setFindActionTarget} className="contents" />

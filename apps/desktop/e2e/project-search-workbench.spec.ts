@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import type { NavigationLocation } from '../src/navigation'
 import { DesktopSession, enterWorkbenchShell } from './fixtures/electron'
 import { createReadyProject } from './fixtures/projects'
-import { withIsolatedRuntime } from './fixtures/runtime'
-import { verifySearchEntries } from './fixtures/search'
+import { RENDERER_PREFERENCES_FILE, withIsolatedRuntime } from './fixtures/runtime'
+import { verifySearchEntry } from './fixtures/search'
 
 const PROJECT = 'Markdown search scope'
 const OTHER_PROJECT = 'Markdown search control'
@@ -52,7 +53,7 @@ test('project search reveals an offscreen Markdown hit on first and repeated ope
       await page.getByTestId('activity-home').click()
       await page.getByTestId(`home-project-${project.name}`).click()
 
-      if (!(await verifySearchEntries(page, testInfo))) return
+      if (!(await verifySearchEntry(page, testInfo, 'project'))) return
 
       const tab = page.getByRole('tab', { name: basename(DOCUMENT), exact: true })
       const hit = page.getByTestId(`search-hit-resource-${DOCUMENT}`)
@@ -82,7 +83,8 @@ test('project search reveals an offscreen Markdown hit on first and repeated ope
         try {
           await expect(line(QUERY)).toBeInViewport()
           await expect(editor.getByText(String(MATCH_LINE), { exact: true })).toBeInViewport()
-          await expect(page.getByTestId('topbar-search')).toHaveCount(1)
+          await expect(page.getByTestId('project-search')).toHaveCount(1)
+          await expect(page.getByTestId('topbar-search')).toHaveCount(0)
         } finally {
           await page.screenshot({ path: testInfo.outputPath(`${attempt}-body-hit.png`) })
         }
@@ -100,6 +102,39 @@ test('project search reveals an offscreen Markdown hit on first and repeated ope
       await expect(visual.getByRole('heading', { name: HEADING })).toBeInViewport()
       await expect(visual.getByText(QUERY, { exact: true })).not.toBeInViewport()
       await page.screenshot({ path: testInfo.outputPath('filename-only.png') })
+    } finally {
+      await desktop.attachArtifacts()
+    }
+  })
+})
+
+test('ordinary resource workbench contributes search to the top bar', async ({}, testInfo) => {
+  await withIsolatedRuntime(testInfo, async (runtime) => {
+    const preferencesPath = join(runtime.userData, RENDERER_PREFERENCES_FILE)
+    const preferences = JSON.parse(readFileSync(preferencesPath, 'utf8'))
+    const lastLocation: NavigationLocation = {
+      view: 'resource',
+      projectId: null,
+      sessionId: null,
+      sessionProjectId: null,
+      settingsPage: null,
+      browserSettingsSection: null,
+      aiPanelOpen: false,
+      aiPanelCover: false,
+      target: null,
+    }
+    writeFileSync(preferencesPath, JSON.stringify({ ...preferences, lastLocation }))
+
+    const desktop = new DesktopSession(runtime, testInfo, {
+      nativeWindowLifecycle: true,
+      preserveNavigation: true,
+    })
+    try {
+      const page = await desktop.launch()
+      await enterWorkbenchShell(page)
+      await expect(page.getByTestId('topbar-project')).toBeVisible()
+      await expect(page.getByTestId('project-navigation')).toHaveCount(0)
+      await verifySearchEntry(page, testInfo, 'topbar')
     } finally {
       await desktop.attachArtifacts()
     }
