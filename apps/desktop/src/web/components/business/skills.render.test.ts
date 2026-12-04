@@ -455,13 +455,13 @@ const FIXTURE = `
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { I18nextProvider } from 'react-i18next'
-import { createLocalization } from '/../../localization/engine'
-import skills from '/../../localization/locales/zh/skills.json' with { type: 'json' }
-import ui from '/../../localization/locales/zh/ui.json' with { type: 'json' }
-import components from '/../../localization/locales/zh/components.json' with { type: 'json' }
-import englishSkills from '/../../localization/locales/en/skills.json' with { type: 'json' }
-import englishUi from '/../../localization/locales/en/ui.json' with { type: 'json' }
-import englishComponents from '/../../localization/locales/en/components.json' with { type: 'json' }
+import { createLocalization } from '/../localization/engine'
+import skills from '/../localization/locales/zh/skills.json' with { type: 'json' }
+import ui from '/../localization/locales/zh/ui.json' with { type: 'json' }
+import components from '/../localization/locales/zh/components.json' with { type: 'json' }
+import englishSkills from '/../localization/locales/en/skills.json' with { type: 'json' }
+import englishUi from '/../localization/locales/en/ui.json' with { type: 'json' }
+import englishComponents from '/../localization/locales/en/components.json' with { type: 'json' }
 import { Skills } from '/components/business/Skills'
 import { skillsFeature } from '/features/skills/feature'
 import { HomeHeader } from '/shell/Header'
