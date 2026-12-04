@@ -539,6 +539,7 @@ class WindowsSandboxBootstrap:
                         ),
                     ) from error
                 await self._prepare_private_storage()
+                await self._prepare_development_tools()
                 if prepare_resources:
                     await self.prepare_resources(cwd)
             except BaseException as error:
@@ -571,6 +572,18 @@ class WindowsSandboxBootstrap:
                 if initialization_failure is not None and initialization_failure is not error:
                     raise initialization_failure from error
                 raise
+
+    async def _prepare_development_tools(self) -> None:
+        if self._resources is None:
+            return
+        try:
+            await self._resources.prepare_development(SANDBOX_USERS_GROUP)
+        except Exception as error:
+            LOGGER.exception("Windows source Python environment admission failed")
+            raise _failure(
+                "Windows sandbox cannot access the source Python environment",
+                SANDBOX_RESOURCE_ERROR,
+            ) from error
 
     async def prepare_resources(self, cwd: Path) -> None:
         if not self.enabled or self._resources is None:

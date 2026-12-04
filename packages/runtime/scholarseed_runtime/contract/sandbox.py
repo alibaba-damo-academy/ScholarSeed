@@ -63,6 +63,15 @@ class SandboxProbe:
 
 
 class SandboxResources(Protocol):
+    async def prepare_development(self, local_group: str) -> None:
+        """Admit a source checkout's owned tool environment during native setup.
+
+        Installed assets have no development admission and remain owned by
+        the installer. Implementations may reuse a verified admission within
+        the lifetime of their configuration.
+        """
+        ...
+
     async def prepare(self, local_group: str, *, cwd: Path) -> None:
         """Prepare container/workspace metadata; never scan or grant fixed tool trees.
 

@@ -21,6 +21,7 @@ const PREVIOUS_ENVIRONMENT_DIRECTORY = 'previous'
 const DEPENDENCY_HELPER = path.resolve(__dirname, 'dependencies.py')
 const UV_ENV = 'UV'
 const UV_DEFAULT_INDEX_ENV = 'UV_DEFAULT_INDEX'
+const UV_LINK_MODE_ENV = 'UV_LINK_MODE'
 const PIP_INDEX_ENV = 'PIP_INDEX_URL'
 const PYTHON_ENV = 'PYTHON'
 const VENV_ENV = 'VENV'
@@ -339,6 +340,11 @@ function restorePreviousEnvironment(staged) {
 
 async function prepareDevelopmentEnvironment(repo, environment = process.env) {
   const env = pythonEnvironment(environment)
+  if (process.platform === WINDOWS_PLATFORM && !env[PYTHON_ENV]) {
+    // The local sandbox admits the managed venv. Never change the ACL of a
+    // dependency that shares its file identity with uv's content cache.
+    env[UV_LINK_MODE_ENV] = 'copy'
+  }
   const pipIndex = configuredPipIndex(env)
   if (pipIndex) env[UV_DEFAULT_INDEX_ENV] = pipIndex
   const venv = env[VENV_ENV] || DEFAULT_VENV
