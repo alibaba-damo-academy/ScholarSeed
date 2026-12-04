@@ -630,7 +630,7 @@ const SCENES: Record<string, ScenePatch> = {
   },
   // AI 历史对话浮层 (多会话管理)。
   // 浮层是 portal + 锚定触发器定位的, 只写 state 拍不到它; 展开那一下由 shoot
-  // harness 真实点击 ai-session-toggle 完成 (见 src/main/shoot.ts 的 SCENE_CLICKS)。
+  // harness 真实点击 ai-session-toggle 完成 (见 src/electron/main/shoot.ts 的 SCENE_CLICKS)。
   // 选中一个真实项目, 浮层才走 project scope 拍到真实会话行而不是空态;
   // 项目 id 从真实状态里取, 不写死机器相关值。
   'ai-session-menu': (state) => ({

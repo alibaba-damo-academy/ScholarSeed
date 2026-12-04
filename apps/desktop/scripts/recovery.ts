@@ -11,7 +11,7 @@ import {
   type TerminalRecoveryOptions,
   TERMINAL_PROTOCOL,
   verifyApplication,
-} from '../src/main/terminal.ts'
+} from '../src/electron/main/terminal.ts'
 import {
   applyTerminalRecovery,
   ensureRepairLaunchDirectory,
@@ -20,9 +20,9 @@ import {
   type TerminalRestorationRuntime,
   type RecoveryNative,
   type MaintenanceTools,
-} from '../src/main/restoration.ts'
-import { validSquirrelBinding } from '../src/main/squirrel.ts'
-import { UPDATE_STORAGE_IDENTITY_SCHEMAS } from '../src/main/relaunch.ts'
+} from '../src/electron/main/restoration.ts'
+import { validSquirrelBinding } from '../src/electron/main/squirrel.ts'
+import { UPDATE_STORAGE_IDENTITY_SCHEMAS } from '../src/electron/main/relaunch.ts'
 
 const SCHEMA = TERMINAL_PROTOCOL.schema
 const INVALID_ARGUMENTS = 'invalid_arguments'

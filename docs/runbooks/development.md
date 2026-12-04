@@ -285,13 +285,13 @@ Set `SCHOLARSEED_SERVE_WORKSPACE=remote` alongside an explicit Serve attachment 
 Serve authorizes session workspaces and executes tasks over its API. Desktop keeps remote paths out of the native file authorization list.
 Local attachments retain desktop-local workspace authorization by default.
 
-[shoot.ts](../../apps/desktop/src/main/shoot.ts) writes development screenshots to this Worktree's
+[shoot.ts](../../apps/desktop/src/electron/main/shoot.ts) writes development screenshots to this Worktree's
 `tmp/test_snapshot/desktop/`; packaged mode instead uses `scholarseed-desktop-snapshot/` in Electron's temporary directory.
-The `shot` action in [drive.ts](../../apps/desktop/src/main/drive.ts)
+The `shot` action in [drive.ts](../../apps/desktop/src/electron/main/drive.ts)
 writes `<dir>/shots/<name>.png`, not to the default screenshot directory above. Open each image at its actual output path
 and inspect the final state, stating what behavior each proves; the existence of a screenshot path or generation of a scene image does not prove the session passed.
 
-The current managed startup uses the selected Python in [backend.ts](../../apps/desktop/src/main/backend.ts)
+The current managed startup uses the selected Python in [backend.ts](../../apps/desktop/src/electron/main/backend.ts)
 to execute `-m service.cli.serve --parent-stdin --host 127.0.0.1 --port <实际端口>
 --auth-mode off --log-level <实际级别>` (the actual port and log level); when a built renderer exists,
 it also passes `--renderer-dist <目录>` (the renderer directory). Normal and harness startup both use these two fixed authentication/ownership parameters;
@@ -825,7 +825,7 @@ feedback still opens if capture fails. The [feedback form](../../apps/desktop/sr
 shows the screenshot as a prominent, independently removable pre-attachment, and merges it with manually added images on submission. The recording-entry toggle is separate from
 the screenshot bridge; turning off the recording entry does not prove screenshots are disabled.
 
-[The Main screenshot entry point](../../apps/desktop/src/main/index.ts) validates the sender and composites the visible native
+[The Main screenshot entry point](../../apps/desktop/src/electron/main/index.ts) validates the sender and composites the visible native
 WebContentsView layer; it is no longer merely the main renderer capturePage described in the old draft. This composite may include
 sensitive content from web pages or trusted hosts; sender checks, password-input filtering, or body redaction do not establish pixel-level safety.
 Inspect and remove sensitive attachments before submission; changing the capture policy additionally requires authorization and security review. This section does not prove that automatic

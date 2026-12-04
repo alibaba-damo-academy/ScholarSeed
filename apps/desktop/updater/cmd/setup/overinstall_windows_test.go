@@ -17,7 +17,7 @@ func TestSetupPipeHandshakeWithDesktopTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	module, err := filepath.Abs("../../../src/main/overinstall.ts")
+	module, err := filepath.Abs("../../../src/electron/main/overinstall.ts")
 	if err != nil {
 		t.Fatal(err)
 	}

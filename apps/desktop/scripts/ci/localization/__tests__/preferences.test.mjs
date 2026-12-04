@@ -16,7 +16,7 @@ test('main startup tolerates damaged preferences but reconciliation cannot ackno
   try {
     process.env.SCHOLARSEED_HOME = join(directory, 'home')
     await build({
-      stdin: { contents: `export * from './src/main/preferences.ts'; export { selectStorage, publishStorage } from './src/main/storage.ts'; export { writerEvents } from './src/main/writer'`, resolveDir: DESKTOP, sourcefile: 'preferences-contract.ts' }, outfile: output,
+      stdin: { contents: `export * from './src/electron/main/preferences.ts'; export { selectStorage, publishStorage } from './src/electron/main/storage.ts'; export { writerEvents } from './src/electron/main/writer'`, resolveDir: DESKTOP, sourcefile: 'preferences-contract.ts' }, outfile: output,
       bundle: true, platform: 'node', format: 'esm',
       banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url)" },
       plugins: [{ name: 'isolated-electron-path', setup(builder) {
@@ -33,7 +33,7 @@ test('main startup tolerates damaged preferences but reconciliation cannot ackno
           getPreferredSystemLanguages: () => ['en-US']
         }` }))
         builder.onResolve({ filter: /(?:^|\/)writer(?:\.ts)?$/ }, (args) => {
-          if (!args.importer.startsWith(join(DESKTOP, 'src', 'main')) && args.path !== './src/main/writer') return
+          if (!args.importer.startsWith(join(DESKTOP, 'src', 'electron', 'main')) && args.path !== './src/electron/main/writer') return
           return { path: 'writer', namespace: 'preference-writer' }
         })
         builder.onLoad({ filter: /.*/, namespace: 'preference-writer' }, () => ({ contents: `
@@ -47,14 +47,14 @@ test('main startup tolerates damaged preferences but reconciliation cannot ackno
           }
         ` }))
         builder.onResolve({ filter: /(?:^|\/)persistence\.ts$/ }, (args) => {
-          if (!args.importer.startsWith(join(DESKTOP, 'src', 'main'))) return
+          if (!args.importer.startsWith(join(DESKTOP, 'src', 'electron', 'main'))) return
           return { path: 'persistence', namespace: 'preference-persistence' }
         })
         builder.onLoad({ filter: /.*/, namespace: 'preference-persistence' }, () => ({
-          resolveDir: join(DESKTOP, 'src', 'main'),
+          resolveDir: join(DESKTOP, 'src', 'electron', 'main'),
           contents: `
             import { readPreferences, savePreferences } from './preferencefile.ts';
-            import { PreferenceDiagnostics } from '../preference-diagnostics.ts';
+            import { PreferenceDiagnostics } from '../../preference-diagnostics.ts';
             export function desktopPersistence() {
               return { async request(kind, input) {
                 if (kind !== 'preferences') throw new Error('unexpected persistence operation');

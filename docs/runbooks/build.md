@@ -690,7 +690,7 @@ Windows `ScholarSeed.exe` is a native launcher. It first handles the official Ve
 C ABI hooks, then prepares Electron through the shared helper's restricted bootstrap.
 The engine's original PE is renamed only; its bytes and signature do not change. The
 fixed bootstrap loads `current/resources/app.asar` and sets the real product
-version/path. `process.execPath/resourcesPath` still refer to the engine; `src/main/resources.ts`
+version/path. `process.execPath/resourcesPath` still refer to the engine; `src/electron/main/resources.ts`
 locates the product resources and stable launcher. Other components continue to use the
 download-preparation UI in the app, and updates still prepare all target components
 before exiting the backend.

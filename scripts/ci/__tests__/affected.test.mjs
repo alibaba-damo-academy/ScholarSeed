@@ -33,14 +33,14 @@ test('CLI only treats explicit user paths as targets', () => {
 })
 
 test('CLI returns the adjacent fast test without a spurious full-CI fallback', () => {
-  const result = invoke(['--json', 'apps/desktop/src/main/handoff.ts'])
+  const result = invoke(['--json', 'apps/desktop/src/electron/main/handoff.ts'])
   assert.equal(result.status, 0, result.stderr)
   const report = JSON.parse(result.stdout)
-  assert.deepEqual(report.targets, ['apps/desktop/src/main/handoff.ts'])
+  assert.deepEqual(report.targets, ['apps/desktop/src/electron/main/handoff.ts'])
   assert.deepEqual(report.unmatched, [])
   assert.equal(report.fallback, null)
   assert.ok(report.commands.some(item => item.cwd === 'apps/desktop' &&
-    item.command.includes('src/main/handoff.test.ts')))
+    item.command.includes('src/electron/main/handoff.test.ts')))
 })
 
 test('CLI reads dirty changes without treating HEAD or its own script as files', () => {
@@ -69,8 +69,8 @@ test('CLI rejects incomplete and unknown options instead of guessing paths', () 
 })
 
 test('adjacentTest resolves sibling tests against the repository root', () => {
-  assert.equal(adjacentTest('apps/desktop/src/main/handoff.ts'), 'apps/desktop/src/main/handoff.test.ts')
-  assert.equal(adjacentTest('apps/desktop/src/main/no-such-module-xyz.ts'), null)
+  assert.equal(adjacentTest('apps/desktop/src/electron/main/handoff.ts'), 'apps/desktop/src/electron/main/handoff.test.ts')
+  assert.equal(adjacentTest('apps/desktop/src/electron/main/no-such-module-xyz.ts'), null)
 })
 
 test('suiteForSource matches bare and dotted suite names by stem', () => {

@@ -34,7 +34,7 @@ const ISOLATION_ENV = [
   'SCHOLARSEED_HOME', 'DAMOATRACE_HOME', 'DAMOATRACE_LEDGER_ROOT',
   'SCHOLARSEED_CODEX_HOME', 'CODEX_SQLITE_HOME', 'SCHOLARSEED_SERVE_URL', 'SCHOLARSEED_DEFAULT_WORKSPACE'
 ]
-const RESTART_ROOTS = ['apps/desktop/src/main', 'apps/desktop/src/preload',
+const RESTART_ROOTS = ['apps/desktop/src/electron/main', 'apps/desktop/src/electron/preload',
   'apps/desktop/electron.vite.config.ts', 'apps/desktop/endpoints.ts', 'apps/serve/service',
   'packages/runtime/scholarseed_runtime', 'packages/adapters']
 const WATCH_EXCLUDED = new Set(['__pycache__', 'node_modules', 'out', 'dist', '.git', '.venv', '.pytest_cache', '.mypy_cache', '.ruff_cache', '__tests__'])

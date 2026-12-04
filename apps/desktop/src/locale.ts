@@ -6,7 +6,7 @@
 //   ③ Other usable time zone → English
 //   ④ 全都失败 → 中文
 //
-// 本模块只吃「信号」不采信号：Electron 侧由 src/main/locale.ts 采集，浏览器形态在
+// 本模块只吃「信号」不采信号：Electron 侧由 src/electron/main/locale.ts 采集，浏览器形态在
 // web/browser.ts 内联采集。分成两处是为了守住 renderer 不得获得 Node/Electron
 // 能力的边界 —— 合并会把 electron 拉进 tsconfig.web.json 的 include。刻意做成有序
 // 检测器数组而不是 if 分支：日后新增信号（账号 locale、IP 地理）是往 LANGUAGE_DETECTORS

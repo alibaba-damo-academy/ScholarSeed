@@ -266,8 +266,8 @@ it does not establish signed-update acceptance. Do not weaken inventory verifica
 or treat generated installers alone as proof.
 
 Windows now builds and runs through Velopack 1.2.161. The active owners are
-[`velopack.ts`](../src/main/velopack.ts), [`nupkg.ts`](../src/main/nupkg.ts),
-[`family.ts`](../src/main/family.ts) and [`velopack.cjs`](../scripts/cd/velopack.cjs).
+[`velopack.ts`](../src/electron/main/velopack.ts), [`nupkg.ts`](../src/electron/main/nupkg.ts),
+[`family.ts`](../src/electron/main/family.ts) and [`velopack.cjs`](../scripts/cd/velopack.cjs).
 The active Go targets are `cmd/handoff` and the thin `cmd/launcher`, sharing the
 independent `handoff` package and Go standard library. Both compile in one reviewed
 SDK session. The historical Go updater packages remain removed. The old

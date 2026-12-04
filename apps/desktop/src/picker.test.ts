@@ -8,7 +8,7 @@ import {
   supportsImportPickerTarget
 } from './picker.ts'
 
-const mainSource = readFileSync(new URL('./main/index.ts', import.meta.url), 'utf8')
+const mainSource = readFileSync(new URL('./electron/main/index.ts', import.meta.url), 'utf8')
 
 test('import picker exposes unified and separate targets by platform', () => {
   assert.deepEqual(Object.values(IMPORT_PICKER_TARGET), ['resource', 'file', 'directory'])

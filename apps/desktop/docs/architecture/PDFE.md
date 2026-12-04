@@ -12,7 +12,7 @@ code_refs:
   - apps/desktop/src/pdfe/console/Navigation.tsx
   - apps/desktop/src/pdfe/console/hierarchy.ts
   - apps/desktop/src/pdfe/server/service.ts
-  - apps/desktop/src/main/pdfe.ts
+  - apps/desktop/src/electron/main/pdfe.ts
 ---
 
 <a id="pdfe-工作台架构与概要设计"></a>
@@ -63,7 +63,7 @@ checks of security, consumers, and data compatibility.
 | Shared controls, information dialog, and workbench layout | [Console.tsx](../../src/pdfe/console/Console.tsx), [Header.tsx](../../src/pdfe/console/Header.tsx), [Controls.tsx](../../src/pdfe/console/Controls.tsx), [Divider.tsx](../../src/pdfe/console/Divider.tsx) |
 | Scenario data and runtime ledger | [home.ts](../../src/web/features/home/scenarios/home.ts), [project.ts](../../src/pdfe/server/project.ts), [service.ts](../../src/pdfe/server/service.ts), and owning domain modules |
 | Document samples and virtual files | [documents.ts](../../src/web/features/workbench/scenarios/documents.ts), [samples.ts](../../src/pdfe/server/samples.ts), [files.ts](../../src/pdfe/server/files.ts) |
-| Electron host, bridge, and startup | [main](../../src/main/pdfe.ts), [preload](../../src/preload/pdfe.ts), [contract](../../src/pdfe.ts), [launcher](../../scripts/dev/pdfe.mjs) |
+| Electron host, bridge, and startup | [main](../../src/electron/main/pdfe.ts), [preload](../../src/electron/preload/pdfe.ts), [contract](../../src/pdfe.ts), [launcher](../../scripts/dev/pdfe.mjs) |
 | UI assets, components, styles, and interactions | [DESIGN](../../DESIGN.md), [component guidelines](../design/components.md), [asset entry point](../../src/web/components/examples/ComponentsPage.tsx) |
 | Acceptance criteria and production isolation | [testing guidelines](../quality/testing.md), [interface inventory](../work/preview-contracts.md), [output isolation check](../../scripts/ci/verify.ts) |
 

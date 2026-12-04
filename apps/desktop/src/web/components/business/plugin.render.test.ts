@@ -93,7 +93,7 @@ test(
     const directory = await mkdtemp(path.join(work, 'copy-container-'))
     const containerModule = path.join(directory, 'container.cjs')
     await build({
-      entryPoints: [path.resolve(ROOT, '../main/plugins.ts')],
+      entryPoints: [path.resolve(ROOT, '../electron/main/plugins.ts')],
       outfile: containerModule,
       bundle: true,
       platform: 'node',

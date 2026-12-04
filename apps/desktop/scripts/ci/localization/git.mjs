@@ -4,12 +4,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, relative } from 'node:path'
 import { DESKTOP } from './resources.mjs'
 import { scanSource, newFindings } from './source.mjs'
-import { auditedWebPath, currentWebPath, previousWebPath, readGitBlobs } from '../git.mjs'
+import { auditedWebPath, currentWebPath, readGitBlobs } from '../git.mjs'
 import ts from 'typescript'
 
 export const DEBT_PATH = resolve(DESKTOP, 'scripts/ci/localization/debt.json')
 const ROOT = resolve(DESKTOP, '../..')
 const PREFIX = 'apps/desktop/'
+const ELECTRON_SOURCE = /^(apps\/desktop\/src\/)electron\/(?=(?:main|preload)\/)/
+const AUDITED_ELECTRON_SOURCE = /^apps\/desktop\/src\/(?=(?:main|preload)\/)/
 const SOURCE = /^apps\/desktop\/src\/(?:main|preload|renderer\/src)\/.*\.[jt]sx?$/
 // Tests are executable fixtures; UI source itself is never excluded wholesale.
 const FIXTURE = /(?:\.test\.|\.fixture\.|\.d\.ts$)/
@@ -24,11 +26,24 @@ export function resolveBase(ref, root = ROOT) {
 }
 function tracked(base, root = ROOT) { return git(['ls-tree', '-r', '--name-only', '-z', base, '--', PREFIX + 'src'], root).split('\0').filter(Boolean) }
 export function localizationCandidates(paths) { return paths.filter((path) => SOURCE.test(path) && !FIXTURE.test(path)) }
+
+function auditedPath(path) {
+  return auditedWebPath(path).replace(ELECTRON_SOURCE, '$1')
+}
+
+function currentPath(path) {
+  return currentWebPath(path).replace(AUDITED_ELECTRON_SOURCE, '$&electron/')
+}
+
+function previousPath(path, previousPaths) {
+  return previousPaths.has(path) ? path : auditedPath(path)
+}
+
 // Apply the current product ownership boundary without reinterpreting the audited snapshot.
 export function productLocalizationCandidates(paths) {
-  const current = paths.filter(path => currentWebPath(path) === path)
-  return localizationCandidates(current.map(auditedWebPath))
-    .filter(path => !PDFE_SCENARIO.test(path)).map(currentWebPath)
+  const current = paths.filter(path => currentPath(path) === path)
+  return localizationCandidates(current.map(auditedPath))
+    .filter(path => !PDFE_SCENARIO.test(path)).map(currentPath)
 }
 function at(base, path, root = ROOT) { return git(['show', `${base}:${path}`], root) }
 
@@ -70,8 +85,8 @@ export function generateDebt(ref, { tighten = false, root = ROOT, debtPath = DEB
   if (previous && !tighten) throw new Error('Debt already exists; only explicit --tighten may remove debt')
   const files = {}
   const sources = new Set(tracked(base, root))
-  for (const path of localizationCandidates([...new Set([...sources].map(auditedWebPath))])) {
-    const sourcePath = previousWebPath(currentWebPath(path), sources)
+  for (const path of localizationCandidates([...new Set([...sources].map(auditedPath))])) {
+    const sourcePath = previousPath(currentPath(path), sources)
     const rows = scanSource(at(base, sourcePath, root), sourcePath)
     if (!rows.length) continue
     if (previous) {
@@ -122,7 +137,7 @@ export function checkSnapshot({ root, debtPath, debt }) {
   const staged = productLocalizationCandidates([...index.keys()])
   const blobs = readGitBlobs(staged.map(path => `:${path}`), { root })
   for (const path of new Set([...current, ...staged])) {
-    const auditPath = auditedWebPath(path)
+    const auditPath = auditedPath(path)
     const previous = (snapshot.files[auditPath]?.identities ?? []).map(identity => ({ identity }))
     const surfaces = []
     const absolute = resolve(root, path)
@@ -164,16 +179,16 @@ export function checkSources(ref, { root = ROOT, debtPath = DEBT_PATH } = {}) {
   const stagedFiles = new Set(productLocalizationCandidates(git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z', base, '--', PREFIX + 'src'], root).split('\0').filter(Boolean)))
   const currentFiles = productLocalizationCandidates(git(['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', PREFIX + 'src'], root).split('\0').filter(Boolean))
   const paths = [...new Set([...currentFiles, ...stagedFiles])]
-  const previousPaths = new Map(paths.map(path => [path, previousWebPath(path, baseFiles)]))
+  const previousPaths = new Map(paths.map(path => [path, previousPath(path, baseFiles)]))
   const blobs = readGitBlobs(paths.flatMap((path) => [
     ...(baseFiles.has(previousPaths.get(path)) ? [`${base}:${previousPaths.get(path)}`] : []),
     ...(stagedFiles.has(path) ? [`:${path}`] : []),
   ]), { root })
   for (const path of paths) {
     const absolute = resolve(root, path)
-    const debtRows = debt.files[auditedWebPath(path)] ?? []
-    const previousPath = previousPaths.get(path)
-    const previous = baseFiles.has(previousPath) ? scanForComparison(blobs.get(`${base}:${previousPath}`), previousPath, debtRows) : []
+    const debtRows = debt.files[auditedPath(path)] ?? []
+    const basePath = previousPaths.get(path)
+    const previous = baseFiles.has(basePath) ? scanForComparison(blobs.get(`${base}:${basePath}`), basePath, debtRows) : []
     const snapshots = []
     if (existsSync(absolute)) snapshots.push(['worktree', readFileSync(absolute, 'utf8')])
     if (stagedFiles.has(path)) snapshots.push(['index', blobs.get(`:${path}`)])

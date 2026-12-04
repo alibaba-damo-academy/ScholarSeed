@@ -20,9 +20,12 @@ test('automatic reload reports its triggering paths before notifying the supervi
   const watchers = []
   const events = []
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'reload-source-'))
-  const main = path.join(directory, 'apps/desktop/src/main')
+  const main = path.join(directory, 'apps/desktop/src/electron/main')
+  const preload = path.join(directory, 'apps/desktop/src/electron/preload')
   fs.mkdirSync(main, { recursive: true })
+  fs.mkdirSync(preload, { recursive: true })
   fs.writeFileSync(path.join(main, 'index.ts'), 'before')
+  fs.writeFileSync(path.join(preload, 'index.ts'), 'before')
   context.after(() => fs.rmSync(directory, { recursive: true, force: true }))
   context.mock.method(fs, 'watch', (filename, options, listener) => {
     const watcher = new EventEmitter()
@@ -39,6 +42,7 @@ test('automatic reload reports its triggering paths before notifying the supervi
   })
   context.after(close)
   assert.equal(watchers.some(watcher => watcher.filename.includes(path.join('src', 'web'))), false)
+  assert.ok(watchers.some(watcher => watcher.filename === preload))
   fs.writeFileSync(path.join(main, 'index.ts'), 'after')
   watchers.find(watcher => watcher.filename === main).listener('change', 'index.ts')
   await Promise.race([changed, new Promise((resolve, reject) => {
@@ -47,14 +51,14 @@ test('automatic reload reports its triggering paths before notifying the supervi
   })])
   assert.equal(events.length, 2)
   assert.match(events[0], /automatic reload requested/)
-  assert.match(events[0], /apps\/desktop\/src\/main\/index\.ts/)
-  assert.deepEqual(events[1], ['apps/desktop/src/main/index.ts'])
+  assert.match(events[0], /apps\/desktop\/src\/electron\/main\/index\.ts/)
+  assert.deepEqual(events[1], ['apps/desktop/src/electron/main/index.ts'])
 })
 
 test('restart monitoring verifies content and handles nameless events, directories and atomic saves', async context => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'reload-content-'))
   const desktop = path.join(directory, 'apps/desktop')
-  const main = path.join(desktop, 'src/main')
+  const main = path.join(desktop, 'src/electron/main')
   const config = path.join(desktop, 'electron.vite.config.ts')
   fs.mkdirSync(main, { recursive: true })
   fs.writeFileSync(path.join(main, 'index.ts'), 'before')
@@ -91,20 +95,20 @@ test('restart monitoring verifies content and handles nameless events, directori
   fs.utimesSync(index, before.atime, before.mtime)
   emitMain(null)
   await flush()
-  assert.deepEqual(changes.splice(0), [['apps/desktop/src/main/index.ts']])
+  assert.deepEqual(changes.splice(0), [['apps/desktop/src/electron/main/index.ts']])
   fs.mkdirSync(path.join(main, 'nested'))
   fs.writeFileSync(path.join(main, 'nested/entry.ts'), 'added')
   emitMain('nested')
   await flush()
-  assert.deepEqual(changes.splice(0), [['apps/desktop/src/main/nested/entry.ts']])
+  assert.deepEqual(changes.splice(0), [['apps/desktop/src/electron/main/nested/entry.ts']])
   fs.renameSync(path.join(main, 'nested'), path.join(main, 'renamed'))
   emitMain(null)
   await flush()
-  assert.deepEqual(changes.splice(0), [['apps/desktop/src/main/nested/entry.ts', 'apps/desktop/src/main/renamed/entry.ts']])
+  assert.deepEqual(changes.splice(0), [['apps/desktop/src/electron/main/nested/entry.ts', 'apps/desktop/src/electron/main/renamed/entry.ts']])
   fs.rmSync(path.join(main, 'renamed'), { recursive: true })
   emitMain('renamed')
   await flush()
-  assert.deepEqual(changes.splice(0), [['apps/desktop/src/main/renamed/entry.ts']])
+  assert.deepEqual(changes.splice(0), [['apps/desktop/src/electron/main/renamed/entry.ts']])
   for (const content of ['before', 'after!', 'second']) {
     const temporary = path.join(desktop, 'replacement')
     fs.writeFileSync(temporary, content)
@@ -124,13 +128,16 @@ test('restart monitoring verifies content and handles nameless events, directori
 test('real filesystem monitoring ignores renderer edits and survives repeated atomic config saves', async context => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'reload-native-'))
   const desktop = path.join(directory, 'apps/desktop')
-  const main = path.join(desktop, 'src/main')
+  const main = path.join(desktop, 'src/electron/main')
+  const preload = path.join(desktop, 'src/electron/preload')
   const renderer = path.join(desktop, 'src/web')
   fs.mkdirSync(main, { recursive: true })
+  fs.mkdirSync(preload, { recursive: true })
   fs.mkdirSync(renderer)
   const config = path.join(desktop, 'electron.vite.config.ts')
   fs.writeFileSync(config, 'before')
   fs.writeFileSync(path.join(main, 'index.ts'), 'before')
+  fs.writeFileSync(path.join(preload, 'index.ts'), 'before')
   const changes = []
   const messages = []
   const { watchRestartSources } = require('../desktop.cjs')
@@ -146,7 +153,9 @@ test('real filesystem monitoring ignores renderer edits and survives repeated at
     assert.deepEqual(changes.splice(0), [expected], messages.join('\n'))
   }
   fs.writeFileSync(path.join(main, 'index.ts'), 'after')
-  await waitForChange(['apps/desktop/src/main/index.ts'])
+  await waitForChange(['apps/desktop/src/electron/main/index.ts'])
+  fs.writeFileSync(path.join(preload, 'index.ts'), 'after')
+  await waitForChange(['apps/desktop/src/electron/preload/index.ts'])
   for (const content of ['first replacement', 'second replacement']) {
     const temporary = path.join(desktop, 'replacement')
     fs.writeFileSync(temporary, content)

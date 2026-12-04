@@ -11,7 +11,7 @@ import {
   supportedFontSources,
 } from './renderer'
 import { buildProtected, protectedWatchPolicy, PROTECTED_DEFINE } from './protected'
-import { PROTECTED_ASSETS } from './src/main/vaultipc'
+import { PROTECTED_ASSETS } from './src/electron/main/vaultipc'
 import {
   RENDERER_DEV_CACHE_DIRECTORY,
   RENDERER_DEV_HOST,
@@ -68,9 +68,9 @@ export async function desktopConfiguration({
         rolldownOptions: {
           external: ['original-fs'],
           input: {
-            index: resolve(__dirname, 'src/main/index.ts'),
-            persistor: resolve(__dirname, 'src/main/persistor.ts'),
-            'data-inspection': resolve(__dirname, 'src/main/data-inspection.ts'),
+            index: resolve(__dirname, 'src/electron/main/index.ts'),
+            persistor: resolve(__dirname, 'src/electron/main/persistor.ts'),
+            'data-inspection': resolve(__dirname, 'src/electron/main/data-inspection.ts'),
           },
           output: { strictExecutionOrder: true, chunkFileNames: '[name]-[hash].js' },
         },
@@ -83,7 +83,7 @@ export async function desktopConfiguration({
           name: 'standalone-overlay-preload',
           async generateBundle() {
             for (const name of ['overlay', 'menu', 'portal']) {
-              const entry = resolve(__dirname, `src/preload/${name}.ts`)
+              const entry = resolve(__dirname, `src/electron/preload/${name}.ts`)
               const result = await buildPreload({
                 entryPoints: [entry],
                 bundle: true,
@@ -107,7 +107,7 @@ export async function desktopConfiguration({
       ],
       build: {
         outDir: 'out/preload',
-        rolldownOptions: { input: { index: resolve(__dirname, 'src/preload/index.ts') } },
+        rolldownOptions: { input: { index: resolve(__dirname, 'src/electron/preload/index.ts') } },
       },
     },
     renderer: {

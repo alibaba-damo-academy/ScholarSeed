@@ -20,7 +20,7 @@ test('account language values accept every supported choice but reject other val
 })
 
 test('main registers the shared account language validator for display and execution', () => {
-  const source = readFileSync(new URL('./main/index.ts', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('./electron/main/index.ts', import.meta.url), 'utf8')
   assert.match(
     source,
     /menuActions\.register\(MENU_ACTION\.language,\s*\{[^}]*validateValue:\s*isAccountMenuLanguageValue\s*,/

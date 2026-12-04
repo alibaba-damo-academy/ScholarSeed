@@ -87,7 +87,7 @@ ERROR backend startup failed: Error: ERR_LEASE_PERMISSION
 backend startup failed pid=null ... failure=startupFailed
 ```
 
-**Evidence**: [backend](../../apps/desktop/src/main/backend.ts) calls `configureDesktopEnvironment` before creating the Serve process. When `storage.createWorkspace` is true, it uses the native writer to create the default workspace. The [storage Owner](../../apps/desktop/src/main/storage.ts) selects `tmp/desktop-workspace` under the repository as the default development path. The local D-drive directory chain failed the relevant qualification check, and there was no successful `desktop workspace=...` log before failure; Serve had not yet been created.
+**Evidence**: [backend](../../apps/desktop/src/electron/main/backend.ts) calls `configureDesktopEnvironment` before creating the Serve process. When `storage.createWorkspace` is true, it uses the native writer to create the default workspace. The [storage Owner](../../apps/desktop/src/electron/main/storage.ts) selects `tmp/desktop-workspace` under the repository as the default development path. The local D-drive directory chain failed the relevant qualification check, and there was no successful `desktop workspace=...` log before failure; Serve had not yet been created.
 
 **Handling in this case**: Explicitly set the supported `SCHOLARSEED_DEFAULT_WORKSPACE` to the previously created and checked `$HOME\.cache\ss-dev-workspace`. The code still started from `D:\DeepR_D`; only the new instance's default workspace changed. The repository was not moved, the user's Home was not rewritten, and historical project registrations were not modified.
 

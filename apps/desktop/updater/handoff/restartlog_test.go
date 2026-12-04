@@ -220,7 +220,7 @@ func TestRestartDiagnosticsRefuseRedirectedDirectory(t *testing.T) {
 }
 
 func TestApplyDiagnosticPathFromDesktopProducer(t *testing.T) {
-	producer, err := filepath.Abs("../../src/main/transfer.ts")
+	producer, err := filepath.Abs("../../src/electron/main/transfer.ts")
 	if err != nil {
 		t.Fatal(err)
 	}

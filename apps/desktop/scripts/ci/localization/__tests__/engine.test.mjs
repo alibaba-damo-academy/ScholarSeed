@@ -15,7 +15,7 @@ const output = join(directory, 'engine.mjs')
 await build({ entryPoints: [join(DESKTOP, 'src/localization/engine.ts')], outfile: output, bundle: true, platform: 'node', format: 'esm' })
 const { createLocalization } = await import(pathToFileURL(output).href)
 const mainOutput = join(directory, 'main.mjs')
-await build({ entryPoints: [join(DESKTOP, 'src/main/localization.ts')], outfile: mainOutput, bundle: true, platform: 'node', format: 'esm' })
+await build({ entryPoints: [join(DESKTOP, 'src/electron/main/localization.ts')], outfile: mainOutput, bundle: true, platform: 'node', format: 'esm' })
 const main = await import(pathToFileURL(mainOutput).href)
 rmSync(directory, { recursive: true })
 
@@ -78,7 +78,7 @@ test('English product surfaces use the ScholarSeed brand', () => {
   const rendererDocument = readFileSync(join(DESKTOP, 'src/web/index.html'), 'utf8')
   assert.match(rendererDocument, /<title>ScholarSeed<\/title>/)
 
-  const storageSource = readFileSync(join(DESKTOP, 'src/main/storage.ts'), 'utf8')
+  const storageSource = readFileSync(join(DESKTOP, 'src/electron/main/storage.ts'), 'utf8')
   assert.match(storageSource, /DEFAULT_HOME_WORKSPACE_DIRNAME = 'ScholarSeed'/)
   assert.match(storageSource, /SCHOLARSEED_HOME_DIRNAME = '\.scholarseed'/)
 

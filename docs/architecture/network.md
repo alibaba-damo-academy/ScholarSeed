@@ -16,7 +16,7 @@ When evaluating a change, separately identify: request purpose and trigger condi
 | Model connections and custom endpoints | [Serve settings API](../../apps/serve/service/chat/api/settings.py), [model assembly](../../apps/serve/service/chat/service/models.py), [Settings UI](../../apps/desktop/src/web/components/business/Settings.tsx) | A prefilled provider form does not mean requests are sent by default; an existing API does not prove that real credentials/protocol connections work; do not reuse the obsolete claim that "all routes are stubs" |
 | PaperHub / Brave Skill search | [PaperHub tool](../../skills/community/agentic-search/tools/paperhub.py), [local configuration](../../skills/community/agentic-search/tools/localconf.py), [Brave tool](../../skills/community/agentic-search/tools/brave.py) | The actual Skill source and configuration are authoritative; a removed transport file cannot prove a fixed origin allowlist |
 | Literature metadata and full text | [OpenAlex](../../apps/serve/service/literature/service/openalex.py), [DOI full text](../../apps/serve/service/literature/service/fulltext.py), [failure classification](../../apps/serve/service/literature/service/outcome.py) | Redirect rules for anonymous requests do not apply to credentialed requests; a dynamic PDF host does not mean arbitrary files or content are acceptable |
-| Update and distribution sources | [product configuration validation](../../apps/desktop/src/main/product.ts), [updater](../../apps/desktop/src/main/updater.ts), [build contract](../runbooks/build.md) | Changing an update source changes the installer's trust boundary; do not remove protocol, signature, digest, or platform checks to make the source "replaceable" |
+| Update and distribution sources | [product configuration validation](../../apps/desktop/src/electron/main/product.ts), [updater](../../apps/desktop/src/electron/main/updater.ts), [build contract](../runbooks/build.md) | Changing an update source changes the installer's trust boundary; do not remove protocol, signature, digest, or platform checks to make the source "replaceable" |
 | Account signature verification, revocation, and feedback submission | [AccountTrust](../../apps/serve/service/identity/service/account.py), [feedback service](../../apps/serve/service/chat/service/feedback.py) | An HTTP local-auth mode does not mean an account token is valid; feedback log bundles are deliberate egress data and still require review when submitted anonymously |
 | Runtime, Trace, and product Skill distribution | [separate ownership](ownership.md), [Skill source of truth](skills.md), and the relevant package guides | Static product review does not prove that upstream binaries have zero telemetry; local services and bundled assets do not mean all their consumers have zero egress |
 
@@ -35,9 +35,9 @@ The budget constrains network operations; it does not guarantee hard termination
 
 [Product resources](../../apps/desktop/resources/product.json) declare credential_profiles separately for
 local/mock_keychain and distribution/system_keychain, along with their respective storage namespaces.
-[Main configuration](../../apps/desktop/src/main/index.ts) sets sessionData and the refresh namespace,
+[Main configuration](../../apps/desktop/src/electron/main/index.ts) sets sessionData and the refresh namespace,
 adds the development-key switch for local configuration, and explicitly rejects that switch in system configuration;
-the [refresh-credential Owner](../../apps/desktop/src/main/auth-refresh.ts) does
+the [refresh-credential Owner](../../apps/desktop/src/electron/main/auth-refresh.ts) does
 not persist a nonempty token when safeStorage encryption is unavailable. A development key is not equivalent to system key protection. Do not change distribution configuration to mock to avoid prompts, and do not infer from optional accounts or local HTTP auth-off that refresh credentials or model authentication are unnecessary.
 A source-code branch is not acceptance evidence for a signed distribution or real sign-in/refresh. Namespace isolation does not authorize migration or deletion of old user assets.
 
@@ -50,7 +50,7 @@ Managed-account handoff and AccountTrust remain independent consumers; removing 
 
 `has_users` in [user storage](../../apps/serve/service/identity/persistence/users.py) still checks the existing
 user collection. Historical identities without salt/password_hash cannot sign in with a password, but do not delete users, unknown fields, or invalidate tokens in bulk just to clean up entry points. Knowledge/test migrations must not delete auth.json to obtain isolation.
-[The Desktop startup Owner](../../apps/desktop/src/main/backend.ts) fixes off/machine; this defines product ownership for local
+[The Desktop startup Owner](../../apps/desktop/src/electron/main/backend.ts) fixes off/machine; this defines product ownership for local
 projects and sessions across signed-in accounts. It does not prove account-token validity, successful model authorization, or secure configuration of an external Serve deployment. The actual AuthPolicy still owns auto/local/account semantics for standalone Serve.
 Changes to these integration points must check retention of historical assets, rejection of old entry points, existing local/account handoff, and a real product turn. Fixtures in the
 [community authentication contract](../../apps/serve/tests/contract_community_auth.py) do not substitute for real-device acceptance.
@@ -205,14 +205,14 @@ state before exchanging the code with its S256 PKCE verifier. This flow does not
 fall back to the legacy login scheme; native notifications use a separate scheme.
 Desktop 0.3.1 retains its existing web, deep-link, and code-exchange endpoints.
 
-[DesktopHandoff](../../apps/desktop/src/main/handoff.ts) distinguishes browser sign-in, code exchange,
+[DesktopHandoff](../../apps/desktop/src/electron/main/handoff.ts) distinguishes browser sign-in, code exchange,
 client adoption, and result reporting; web sign-in or dispatching a deep link does not prove successful client adoption. Only one
 exchange may be in flight. start/cancel advances the generation, and a late result cannot overwrite a new intent. Clear state only on terminal failure;
 transport errors preserve the retryable intent until it expires. Do not fetch another code from the coordination store while an exchange is in flight, to avoid
 discarding a code after atomic consumption. Reporting adoption requires an already obtained token and is asynchronous; client adoption
 does not mean the upstream has confirmed the report, and an exchange failure must not fabricate an authenticated completion receipt.
 
-[Local coordination transport](../../apps/desktop/src/main/handoff-local.ts) and the
+[Local coordination transport](../../apps/desktop/src/electron/main/handoff-local.ts) and the
 [Serve endpoint](../../apps/serve/service/identity/api/handoff.py) handle only legacy deep-link handoff across instances
 within the same product user root. They do not control which application the operating system delivers a deep link to, nor solve cases where a deep link never reaches the machine.
 `/api/auth/handoff/` is exempt from ordinary authentication, but every endpoint requires host identity; loopback or auth-off must not

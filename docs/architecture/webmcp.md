@@ -14,7 +14,7 @@ code_refs:
   - apps/desktop/src/web/app/composition.tsx
   - apps/desktop/src/web/store.tsx
   - apps/desktop/src/persistence.ts
-  - apps/desktop/src/main/agenttransport.ts
+  - apps/desktop/src/electron/main/agenttransport.ts
   - apps/desktop/e2e/webmcp.spec.ts
   - apps/serve/service/chat/runtime/tools.py
 ---

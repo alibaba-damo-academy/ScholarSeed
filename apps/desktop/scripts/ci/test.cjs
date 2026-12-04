@@ -15,7 +15,7 @@ const MAC_SIGNING_FILES = [
   'scripts/cd/__tests__/signed-policy.test.cjs',
   'scripts/cd/__tests__/sign-store.test.cjs',
 ]
-const MAC_COMPONENTS_FILE = 'src/main/maccomponents.test.ts'
+const MAC_COMPONENTS_FILE = 'src/electron/main/maccomponents.test.ts'
 const MAC_ONLY_FILES = new Set([...MAC_SIGNING_FILES, MAC_COMPONENTS_FILE])
 
 const TEST_FILES = Object.freeze([
@@ -91,19 +91,19 @@ const NODE_ARGS = Object.freeze(['--experimental-transform-types', '--test'])
 const TEST_CONCURRENCY = 1
 const NATIVE_TEST_FILES = Object.freeze([
   MAC_COMPONENTS_FILE,
-  'src/main/sandbox.test.ts',
-  'src/preload/menu.test.ts',
-  'src/preload/menureact.test.ts',
-  'src/main/plugins.test.ts',
-  'src/main/preferences.test.ts',
-  'src/main/persistence.test.ts',
-  'src/main/policy.test.ts',
-  'src/main/inspector.test.ts',
-  'src/main/binding.test.ts',
-  'src/main/chromiumrelay.test.ts',
-  'src/main/agentbrowser.test.ts',
-  'src/main/searchdom.test.ts',
-  'src/main/browser.test.ts',
+  'src/electron/main/sandbox.test.ts',
+  'src/electron/preload/menu.test.ts',
+  'src/electron/preload/menureact.test.ts',
+  'src/electron/main/plugins.test.ts',
+  'src/electron/main/preferences.test.ts',
+  'src/electron/main/persistence.test.ts',
+  'src/electron/main/policy.test.ts',
+  'src/electron/main/inspector.test.ts',
+  'src/electron/main/binding.test.ts',
+  'src/electron/main/chromiumrelay.test.ts',
+  'src/electron/main/agentbrowser.test.ts',
+  'src/electron/main/searchdom.test.ts',
+  'src/electron/main/browser.test.ts',
   'native/storage.test.cjs',
   'scripts/cd/__tests__/updater.test.cjs',
   'native/shipit/fingerprint.test.cjs',
