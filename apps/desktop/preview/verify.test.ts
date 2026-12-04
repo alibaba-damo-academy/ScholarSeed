@@ -3,7 +3,7 @@ import { copyFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { verifyProductionPreviewExclusion } from './verify.ts'
+import { verifyProductionPreviewExclusion } from '../scripts/ci/verify.ts'
 import { PROJECT_SEARCH_SCENARIO } from '../src/renderer/src/features/search/scenarios/index.ts'
 
 function fixture(run: (root: string, options: { outputRoot: string; sourceEntries: string[]; previewRoot: string }) => void): void {
@@ -33,7 +33,7 @@ test('recursive exact-output scan tolerates legitimate preview terminology', () 
 })
 
 test('each precise preview endpoint, console and service marker is rejected in nested JS/HTML/CSS', () => {
-  for (const marker of ['/__preview/state', '/__preview/reset', 'scholarseed-preview-console', 'preview_unimplemented', '/preview/entry.tsx', '/preview/service.ts', '/preview/Console.tsx']) {
+  for (const marker of ['/__preview/state', '/__preview/reset', 'scholarseed-preview-console', 'preview_unimplemented', '/pdfe/entry.tsx', '/pdfe/server/service.ts', '/pdfe/console/Console.tsx']) {
     for (const extension of ['js', 'html', 'css']) fixture((_root, options) => {
       writeFileSync(join(options.outputRoot, 'renderer', 'nested', `leak.${extension}`), marker)
       assert.throws(() => verifyProductionPreviewExclusion(options), /Preview marker/)

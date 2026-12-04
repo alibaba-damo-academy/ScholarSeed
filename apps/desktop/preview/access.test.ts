@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createPreviewDiagnosticAccess } from './access.ts'
+import { createPreviewDiagnosticAccess } from '../src/pdfe/server/access.ts'
 
 test('diagnostic capabilities are isolated by instance and can be revoked or replaced', () => {
   const access = createPreviewDiagnosticAccess()

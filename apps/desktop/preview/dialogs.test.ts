@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PREVIEW_CATALOG } from './catalog.ts'
-import { DIALOG_APPLICATIONS, dialogPages } from './dialogs.ts'
-import { pdfeGuidance, pdfeNavigationPages, type PdfeTranslate } from './collaboration.ts'
-import zh from './locales/zh.json' with { type: 'json' }
-import en from './locales/en.json' with { type: 'json' }
+import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
+import { DIALOG_APPLICATIONS, dialogPages } from '../src/pdfe/scenarios/dialogs.ts'
+import { pdfeGuidance, pdfeNavigationPages, type PdfeTranslate } from '../src/pdfe/console/collaboration.ts'
+import zh from '../src/pdfe/console/locales/zh.json' with { type: 'json' }
+import en from '../src/pdfe/console/locales/en.json' with { type: 'json' }
 
 test('dialog applications group reachable business flows and preserve original navigation', () => {
   const entries = PREVIEW_CATALOG.filter((page) => page.navigationGroup === 'dialogs')

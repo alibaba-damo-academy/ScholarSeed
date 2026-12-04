@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { principlesDocument, PRINCIPLES_PATH } from './document.ts'
+import { principlesDocument, PRINCIPLES_PATH } from '../src/pdfe/server/document.ts'
 
 test('principles persist valid edits, reject stale writes and protect document boundaries', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'pdfe-principles-'))

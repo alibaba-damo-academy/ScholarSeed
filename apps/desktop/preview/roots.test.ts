@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PreviewRoots } from './roots.ts'
+import { PreviewRoots } from '../src/pdfe/server/roots.ts'
 
 test('virtual authorization derives exact allowed roots from live ledgers and never expands ancestors or child paths', () => {
   let projects = ['/preview/workspace', '/preview/workspace/project']

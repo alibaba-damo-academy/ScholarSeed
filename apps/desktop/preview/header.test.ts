@@ -6,11 +6,11 @@ import test from 'node:test'
 import { expect } from '@playwright/test'
 import { createServer, transformWithEsbuild } from 'vite'
 import { renderFixture } from '../src/test-helpers/render.ts'
-import zh from './locales/zh.json' with { type: 'json' }
-import en from './locales/en.json' with { type: 'json' }
+import zh from '../src/pdfe/console/locales/zh.json' with { type: 'json' }
+import en from '../src/pdfe/console/locales/en.json' with { type: 'json' }
 import { supportedFontSources } from '../renderer.ts'
 import { styles } from '../scripts/shared/styles.cjs'
-import { PREVIEW_HOME } from './home.ts'
+import { PREVIEW_HOME } from '../src/renderer/src/features/home/scenarios/home.ts'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const ENTRY = '/__pdfe-header.tsx'
@@ -35,14 +35,14 @@ test('headless workbench chrome regression: public controls, assets navigation, 
         const code = `
           import React, { useState } from 'react'
           import { createRoot } from 'react-dom/client'
-          import { PdfeHeader } from ${JSON.stringify(source('preview/Header.tsx'))}
-          import { PdfeControls } from ${JSON.stringify(source('preview/Controls.tsx'))}
-          import { PdfeDivider } from ${JSON.stringify(source('preview/Divider.tsx'))}
-          import { PdfeNavigation } from ${JSON.stringify(source('preview/Navigation.tsx'))}
-          import { PREVIEW_CATALOG } from ${JSON.stringify(source('preview/catalog.ts'))}
+          import { PdfeHeader } from ${JSON.stringify(source('src/pdfe/console/Header.tsx'))}
+          import { PdfeControls } from ${JSON.stringify(source('src/pdfe/console/Controls.tsx'))}
+          import { PdfeDivider } from ${JSON.stringify(source('src/pdfe/console/Divider.tsx'))}
+          import { PdfeNavigation } from ${JSON.stringify(source('src/pdfe/console/Navigation.tsx'))}
+          import { PREVIEW_CATALOG } from ${JSON.stringify(source('src/pdfe/catalog.ts'))}
           import { Dialog, DialogContent, DialogHeader, DialogTitle } from ${JSON.stringify(source('src/renderer/src/components/ui/index.ts'))}
-          import zh from ${JSON.stringify(source('preview/locales/zh.json'))}
-          import en from ${JSON.stringify(source('preview/locales/en.json'))}
+          import zh from ${JSON.stringify(source('src/pdfe/console/locales/zh.json'))}
+          import en from ${JSON.stringify(source('src/pdfe/console/locales/en.json'))}
           import ${JSON.stringify(source('src/renderer/src/styles.css'))}
           import { createLocalization } from ${JSON.stringify(source('src/localization/engine.ts'))}
           const parameters = new URLSearchParams(location.search)

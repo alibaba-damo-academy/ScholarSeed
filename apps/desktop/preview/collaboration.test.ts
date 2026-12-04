@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { PREVIEW_CATALOG } from './catalog.ts'
-import { PDFE_ROLES, PDFE_ROLE_KNOWLEDGE, PDFE_TASK_SCOPES, pdfeFeatureTarget, pdfeFeatureLabels, pdfeGuidance, pdfePageMatches, pdfeTaskContext, type PdfeTranslate } from './collaboration.ts'
+import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
+import { PDFE_ROLES, PDFE_ROLE_KNOWLEDGE, PDFE_TASK_SCOPES, pdfeFeatureTarget, pdfeFeatureLabels, pdfeGuidance, pdfePageMatches, pdfeTaskContext, type PdfeTranslate } from '../src/pdfe/console/collaboration.ts'
 import { createLocalization } from '../src/localization/engine.ts'
-import zh from './locales/zh.json' with { type: 'json' }
-import en from './locales/en.json' with { type: 'json' }
+import zh from '../src/pdfe/console/locales/zh.json' with { type: 'json' }
+import en from '../src/pdfe/console/locales/en.json' with { type: 'json' }
 
 test('feature labels distinguish introduction and every changed version in both languages', () => {
   const feature = { id: 'example', introducedIn: '0.3', changes: [
@@ -56,7 +56,8 @@ test('browser snapshot guidance is bilingual without claiming removed inner-tab 
         assert.ok(scene.expectedKeys?.length && scene.limitationKeys?.length && scene.titleKey)
         const guidance = pdfeGuidance(page, scene, translate)
         assert.deepEqual(guidance.expected, scene.expectedKeys.map(key => dictionary[key]))
-        assert.deepEqual(guidance.limitations, scene.limitationKeys.map(key => dictionary[key]))
+        assert.equal(page.isolationKey, 'browserSurfaceScope')
+        assert.deepEqual(guidance.limitations, [dictionary.browserSurfaceScope, ...scene.limitationKeys.map(key => dictionary[key])])
         if (language === 'en') assert.doesNotMatch([dictionary[scene.titleKey], ...guidance.expected, ...guidance.limitations].join('\n'), /[\u3400-\u9fff]/u, scene.id)
       }
     }
@@ -91,7 +92,7 @@ test('UI assets return navigation restores only a known available feature scene'
 })
 
 test('every declared Mock state has readable Chinese and English capability labels', () => {
-  const states = (language: string): Record<string, string> => Object.fromEntries(Object.entries(JSON.parse(readFileSync(new URL('./locales/' + language + '.json', import.meta.url), 'utf8'))).filter(([key]) => key.startsWith('state_')).map(([key, value]) => [key.slice('state_'.length), value as string]))
+  const states = (language: string): Record<string, string> => Object.fromEntries(Object.entries(JSON.parse(readFileSync(new URL('../src/pdfe/console/locales/' + language + '.json', import.meta.url), 'utf8'))).filter(([key]) => key.startsWith('state_')).map(([key, value]) => [key.slice('state_'.length), value as string]))
   const zh = states('zh')
   const en = states('en')
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort())
@@ -133,7 +134,7 @@ test('task scope keeps mock candidates distinct from product requirements', () =
   assert.deepEqual(PDFE_TASK_SCOPES.map(scope => scope.id), ['mock', 'presentation', 'backend'])
   const page = PREVIEW_CATALOG[0]
   const context = pdfeTaskContext({ role: 'product', intent: 'prototype', task: 'samples', pageId: page.id, sceneId: page.scenarios[0].id })
-  assert.deepEqual(context.candidateFiles, ['apps/desktop/preview/catalog.ts', 'apps/desktop/preview/fixtures/'])
+  assert.deepEqual(context.candidateFiles, ['apps/desktop/src/pdfe/catalog.ts', 'apps/desktop/src/pdfe/scenarios/'])
   assert.deepEqual(context.confirmedChanges, [])
   assert.ok(context.requiresScopeReview.includes('mock-engine'))
 })
@@ -144,7 +145,7 @@ test('task context preserves unbound review, explicit scope and the source basel
   assert.equal(review.pageId, null)
   assert.equal(review.sceneId, null)
   assert.deepEqual(review.candidateFiles, [])
-  const baseline = { revision: '4ccb6db94', dirtyPaths: ['apps/desktop/preview/Console.tsx'] }
+  const baseline = { revision: '4ccb6db94', dirtyPaths: ['apps/desktop/src/pdfe/console/Console.tsx'] }
   const changes = [{ file: 'apps/serve/service/chat/api/settings.py', behavior: '限定此次已经确认的后端错误处理' }]
   const context = pdfeTaskContext({ intent: 'product', role: 'backend', task: '核对后端处理', source: '用户已确认的需求', sourceBaseline: baseline, confirmedChanges: changes })
   assert.deepEqual(context.sourceBaseline, baseline)

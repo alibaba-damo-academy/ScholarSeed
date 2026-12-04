@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BROWSER_CDP_STATUS, BROWSER_ERROR, type BrowserReply, type BrowserSnapshot } from '../src/browser.ts'
-import { PREVIEW_BROWSER, PreviewBrowser, type PreviewBrowserPolicy } from './browser.ts'
+import { PreviewBrowser } from '../src/pdfe/server/browser.ts'
+import { PREVIEW_BROWSER, type PreviewBrowserPolicy } from '../src/renderer/src/features/browser/scenarios/browser.ts'
 
 const QUERY = { kind: 'query', query: { offset: 0, limit: 20 } } as const
 const ORIGIN = 'https://research.example.org'

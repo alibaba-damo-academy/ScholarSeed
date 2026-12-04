@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { PREVIEW_CATALOG } from './catalog.ts'
-import { previewConsumption } from './coverage.ts'
+import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
+import { previewConsumption } from '../src/pdfe/console/coverage.ts'
 
-const REPORT_SCRIPT = fileURLToPath(new URL('./report.ts', import.meta.url))
+const REPORT_SCRIPT = fileURLToPath(new URL('../scripts/ci/report.ts', import.meta.url))
 
 function run(input: string, args: string[] = ['-']) {
   return spawnSync(process.execPath, ['--experimental-transform-types', REPORT_SCRIPT, ...args], { input, encoding: 'utf8' })

@@ -2,12 +2,12 @@
   "documents": [
     {
       "path": "architecture/PDFE.md",
-      "sources": ["preview/catalog.ts", "preview/hierarchy.ts", "preview/Navigation.tsx", "preview/collaboration.ts", "preview/Console.tsx", "preview/home.ts", "preview/service.ts", "preview/files.ts", "src/main/pdfe.ts", "src/preload/pdfe.ts", "docs/architecture/preview.md", "docs/work/pdfe.md"],
+      "sources": ["src/pdfe/catalog.ts", "src/pdfe/console/hierarchy.ts", "src/pdfe/console/Navigation.tsx", "src/pdfe/console/collaboration.ts", "src/pdfe/console/Console.tsx", "src/renderer/src/features/home/scenarios/home.ts", "src/pdfe/server/service.ts", "src/pdfe/server/files.ts", "src/main/pdfe.ts", "src/preload/pdfe.ts", "docs/architecture/preview.md", "docs/work/pdfe.md"],
       "enforcedBy": ["pnpm ops ci check docs workspace", "pnpm ops ci check docs desktop", "artifact-specific runtime acceptance remains required"]
     },
     {
       "path": "work/pdfe.md",
-      "sources": ["preview/catalog.ts", "preview/Console.tsx", "preview/collaboration.ts", "preview/Navigation.tsx", "docs/architecture/preview.md"],
+      "sources": ["src/pdfe/catalog.ts", "src/pdfe/console/Console.tsx", "src/pdfe/console/collaboration.ts", "src/pdfe/console/Navigation.tsx", "docs/architecture/preview.md"],
       "enforcedBy": ["pnpm ops ci check docs desktop", "role-task host evidence remains required"]
     },
     {
@@ -16,16 +16,16 @@
         "vite.web.config.ts",
         "vite.preview.config.ts",
         "scripts/shared/styles.cjs",
-        "preview/catalog.ts",
-        "preview/home.ts",
-        "preview/hierarchy.ts",
-        "preview/Header.tsx",
-        "preview/Navigation.tsx",
-        "preview/Controls.tsx",
-        "preview/accounts.ts",
-        "preview/Divider.tsx",
-        "preview/collaboration.ts",
-        "preview/service.ts",
+        "src/pdfe/catalog.ts",
+        "src/renderer/src/features/home/scenarios/home.ts",
+        "src/pdfe/console/hierarchy.ts",
+        "src/pdfe/console/Header.tsx",
+        "src/pdfe/console/Navigation.tsx",
+        "src/pdfe/console/Controls.tsx",
+        "src/pdfe/bridge/accounts.ts",
+        "src/pdfe/console/Divider.tsx",
+        "src/pdfe/console/collaboration.ts",
+        "src/pdfe/server/service.ts",
         "src/pdfe.ts",
         "src/main/pdfe.ts",
         "src/preload/pdfe.ts",
@@ -59,7 +59,7 @@
     },
     {
       "path": "work/preview-contracts.md",
-      "sources": ["preview/service.ts", "preview/files.ts", "src/renderer/src/api.ts"],
+      "sources": ["src/pdfe/server/service.ts", "src/pdfe/server/files.ts", "src/renderer/src/api.ts"],
       "enforcedBy": ["pnpm ops ci check docs desktop", "pnpm ops ci test integration --scope desktop --suite preview-contract", "independent source review"]
     },
     {

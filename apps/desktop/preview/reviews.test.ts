@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PreviewFiles } from './files.ts'
-import { PreviewVersions } from './versions.ts'
-import { loadReviewedRevisions } from './samples.ts'
-import { PreviewReviews } from './reviews.ts'
+import { PreviewFiles } from '../src/pdfe/server/files.ts'
+import { PreviewVersions } from '../src/pdfe/server/versions.ts'
+import { loadReviewedRevisions } from '../src/pdfe/server/samples.ts'
+import { PreviewReviews } from '../src/pdfe/server/reviews.ts'
 
 function setup(failOnce = false) {
   const files = new PreviewFiles('reviewed')

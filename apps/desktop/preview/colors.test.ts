@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { colorGroup, colorTokenNames, pairColors, readColors } from './colors.ts'
+import { colorGroup, colorTokenNames, pairColors, readColors } from '../src/pdfe/console/colors.ts'
 
 test('color inventory reads current root values without retaining a stale theme or copying CSS values', () => {
   const names = colorTokenNames([':root { --text-primary: red; --space-2: 8px; }', "/* --ignored: red; */ :root[data-theme='dark'] { --text-primary: white; --text-inverse: black; }"])

@@ -22,7 +22,7 @@ async function compile(config = configuration) {
 test('normal shared stylesheet does not scan private PDFE development sources', async () => {
   const result = await compile()
   const dependencies = result.messages.filter(message => message.type === 'dependency').map(message => message.file)
-  const privateSources = dependencies.filter(file => within(resolve(ROOT, 'preview'), file))
+  const privateSources = dependencies.filter(file => within(resolve(ROOT, 'src/pdfe'), file))
   assert.deepEqual(privateSources, [])
   assert.ok(dependencies.some(file => within(RENDERER, file)))
   assert.match(result.css, /\.grid\s*\{/)
@@ -33,7 +33,7 @@ test('alternating PDFE and product compilation keeps their source scans independ
     const result = await compile(styles(mode))
     const dependencies = result.messages.filter(message => message.type === 'dependency').map(message => message.file)
     for (const file of ['Navigation.tsx', 'Console.tsx']) {
-      assert.equal(dependencies.includes(resolve(ROOT, 'preview', file)), mode === 'pdfe', mode + ': ' + file)
+      assert.equal(dependencies.includes(resolve(ROOT, 'src/pdfe/console', file)), mode === 'pdfe', mode + ': ' + file)
     }
     assert.match(result.css, /\.grid\s*\{/)
   }

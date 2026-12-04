@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PreviewAccount, previewAccountBase, previewAccountMode, readPreviewAccountBootstrap } from './accounts.ts'
+import { previewAccountBase, previewAccountMode, readPreviewAccountBootstrap } from '../src/pdfe/bridge/accounts.ts'
+import { PreviewAccount } from '../src/pdfe/server/accounts.ts'
 
 test('simulated account profiles use per-instance opaque capabilities, never cookies or real tokens', async () => {
   const first = new PreviewAccount('first', 'ready')

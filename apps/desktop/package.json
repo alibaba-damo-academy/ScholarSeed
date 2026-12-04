@@ -40,7 +40,7 @@
     "i18n:check": "node scripts/ci/localization.mjs",
     "i18n:dom:gaps": "node scripts/ci/localization/gaps.mjs",
     "i18n:generate": "node scripts/ci/localization.mjs --generate",
-    "check:preview:bundle": "node --experimental-transform-types preview/verify.ts",
+    "check:preview:bundle": "node --experimental-transform-types scripts/ci/verify.ts",
     "pretest": "node scripts/ci/pretest.cjs",
     "test": "node scripts/ci/test.cjs",
     "test:coverage": "node scripts/ci/test.cjs --coverage",

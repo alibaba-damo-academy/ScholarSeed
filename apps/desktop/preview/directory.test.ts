@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createPreviewDirectoryPicker, readPreviewStorageBootstrap } from './directory.ts'
+import { createPreviewDirectoryPicker, readPreviewStorageBootstrap } from '../src/pdfe/bridge/directory.ts'
 
 const choices = [{ id: 'workspace', label: 'Virtual workspace', path: '/preview/virtual/one' }]
 

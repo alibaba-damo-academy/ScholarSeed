@@ -13,7 +13,7 @@ test('empty project center does not load unrelated reviewed documents; required 
     const original = fs.readFileSync;
     globalThis.reviewedReads = 0;
     fs.readFileSync = function(path, ...options) {
-      if (String(path).replaceAll(String.fromCharCode(92), '/').includes('/e2e/fixtures/')) {
+      if (String(path).replaceAll(String.fromCharCode(92), '/').includes('/workbench/scenarios/samples/')) {
         globalThis.reviewedReads++;
         throw new Error('blocked-reviewed-fixture');
       }
@@ -26,9 +26,9 @@ test('empty project center does not load unrelated reviewed documents; required 
     import assert from 'node:assert/strict';
     import { once } from 'node:events';
     import { createServer } from 'node:http';
-    import { createPreviewService } from './preview/service.ts';
-    import { PreviewFiles } from './preview/files.ts';
-    import { ProjectSimulation } from './preview/project.ts';
+    import { createPreviewService } from './src/pdfe/server/service.ts';
+    import { PreviewFiles } from './src/pdfe/server/files.ts';
+    import { ProjectSimulation } from './src/pdfe/server/project.ts';
     const service = createPreviewService();
     const server = createServer((request, response) => service.middleware(request, response, () => response.writeHead(404).end()));
     server.listen(0, '127.0.0.1');

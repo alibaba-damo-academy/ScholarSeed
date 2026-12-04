@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { PREVIEW_FILE_ERROR, PreviewFileError, PreviewFiles } from './files.ts'
-import { PREVIEW_DOCUMENTS } from './documents.ts'
-import { previewDocumentFormat, verifyReviewedSample } from './samples.ts'
+import { PREVIEW_FILE_ERROR, PreviewFileError, PreviewFiles } from '../src/pdfe/server/files.ts'
+import { PREVIEW_DOCUMENTS } from '../src/renderer/src/features/workbench/scenarios/documents.ts'
+import { PREVIEW_DOCUMENT_BASE, previewDocumentFormat, verifyReviewedSample } from '../src/pdfe/server/samples.ts'
 
 const text = (value: string): Uint8Array => new TextEncoder().encode(value)
 
@@ -13,7 +13,7 @@ test('reviewed samples preserve exact bytes and content-derived revisions', () =
   assert.deepEqual(files.list().map(file => file.path), PREVIEW_DOCUMENTS.map(document => document.path).sort())
   for (const file of files.manifest()) {
     const document = PREVIEW_DOCUMENTS.find(document => document.path === file.path)!
-    const original = readFileSync(new URL(document.source, import.meta.url))
+    const original = readFileSync(new URL(document.source, PREVIEW_DOCUMENT_BASE))
     assert.deepEqual(files.read(file.path).bytes, new Uint8Array(original))
     assert.equal(file.revision, `sha256:${createHash('sha256').update(original).digest('hex')}`)
     assert.equal(file.size, original.byteLength)

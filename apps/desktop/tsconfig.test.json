@@ -53,6 +53,7 @@
     "src/main/version.ts",
     "src/main/writer.ts",
     "src/renderer/**/*",
+    "src/pdfe/**/*",
     "src/localization/**/*",
     "src/test-helpers/**/*",
     "preview/**/*",

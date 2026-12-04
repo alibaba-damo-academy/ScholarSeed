@@ -10,7 +10,7 @@ import react from '@vitejs/plugin-react'
 import { createServer } from 'vite'
 import { RENDERER_SHARED_DEPENDENCIES, RENDERER_OPTIMIZE_DEPS, supportedFontSources } from '../renderer.ts'
 import { WORKSPACE_WINDOW_SIZE } from '../src/window.ts'
-import { createPreviewService } from './service.ts'
+import { createPreviewService } from '../src/pdfe/server/service.ts'
 
 const DESKTOP_ROOT = fileURLToPath(new URL('../', import.meta.url))
 const CONSUMER_ENTRY = '/__settings-consumer.tsx'
@@ -49,7 +49,7 @@ test('hidden settings reuse real content and providers while production navigati
         if (id !== CONSUMER_ENTRY) return
         return `
           import React from 'react';
-          import { installPreviewBridge, previewStatePath } from ${JSON.stringify(source('preview/bridge.ts'))};
+          import { installPreviewBridge, previewStatePath } from ${JSON.stringify(source('src/pdfe/bridge/bridge.ts'))};
           const query = new URLSearchParams(location.search);
           if (query.has('language')) {
             const path = previewStatePath(query.get('previewInstance'), query.get('scene'));
@@ -71,7 +71,7 @@ test('hidden settings reuse real content and providers while production navigati
             const { featureRegistry } = await import(${JSON.stringify(source('src/renderer/src/app/composition.tsx'))});
             mountRenderer(React.createElement(AccountPanel, { embedded: true, pages: featureRegistry.settingsPages, page: query.get('settingsPage') ?? page.replace('settings-', ''), onPage() {}, onClose() {}, onLogin() {}, onLogout: async () => ({ok:true,data:{local_cleared:true}}) }));
           } else {
-            const { mountPreviewHost } = await import(${JSON.stringify(source('preview/host.tsx'))});
+            const { mountPreviewHost } = await import(${JSON.stringify(source('src/pdfe/host.tsx'))});
             mountPreviewHost(page);
           }
         `

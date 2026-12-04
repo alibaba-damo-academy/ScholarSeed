@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PreviewContent, PREVIEW_CONTENT } from './content.ts'
+import { PreviewContent, PREVIEW_CONTENT } from '../src/renderer/src/features/workbench/scenarios/content.ts'
 
 const TARGET = { project: 'project-one', identity: 'file-one' }
 

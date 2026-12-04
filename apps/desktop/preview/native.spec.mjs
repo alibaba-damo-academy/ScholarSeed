@@ -2,15 +2,15 @@ import { test, expect, _electron } from '@playwright/test'
 import { icons as lucideIcons } from 'lucide-react'
 import { createRequire } from 'node:module'
 import { createHash, randomUUID } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { basename, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildPdfe, createPdfeServer, pdfeLaunchEnvironment } from '../scripts/dev/pdfe.mjs'
-import { PREVIEW_CATALOG } from './catalog.ts'
+import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
 import { PDFE_ITERATION_FILENAME, PDFE_ITERATION_WORKTREE_ENV } from '../src/iterations.ts'
-import { PREVIEW_HOME } from './home.ts'
-import { PREVIEW_ARCHIVE } from './archive.ts'
+import { PREVIEW_HOME } from '../src/renderer/src/features/home/scenarios/home.ts'
+import { PREVIEW_ARCHIVE } from '../src/renderer/src/features/project/scenarios/policies.ts'
 import { conversationEntries } from '../src/renderer/src/components/examples/navigation.ts'
 import { markdownTypes } from '../src/renderer/src/components/examples/prose.ts'
 import examplesZh from '../src/localization/locales/zh/examples.json' with { type: 'json' }
@@ -19,30 +19,30 @@ import iconfontCatalog from '../src/renderer/src/components/primitive/Iconfont/d
 import { exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/components/examples/catalog.ts'
 import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
-import { previewConsumption } from './coverage.ts'
+import { previewConsumption } from '../src/pdfe/console/coverage.ts'
 import { parsePdfeManifest, PDFE_CONTROL_SIZE, PDFE_DIAGNOSTIC_PATH, PDFE_DOCK_STEP, PDFE_REAL_FEEDBACK_ENV, pdfeDockWidth, pdfeFloatingToolbar, pdfeWindowWidth, PREVIEW_INSTANCE_PARAMETER, PREVIEW_PAGE_PARAMETER, PREVIEW_SCENE_PARAMETER } from '../src/pdfe.ts'
 import { WORKSPACE_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM } from '../src/window.ts'
-import zh from './locales/zh.json' with { type: 'json' }
-import en from './locales/en.json' with { type: 'json' }
+import zh from '../src/pdfe/console/locales/zh.json' with { type: 'json' }
+import en from '../src/pdfe/console/locales/en.json' with { type: 'json' }
 import { projectCenterAppearance } from '../e2e/fixtures/appearance.ts'
 import { verifySearchEntry } from '../e2e/fixtures/search.ts'
-import { DIALOG_APPLICATIONS } from './dialogs.ts'
-import { PREVIEW_AUTHORIZATION } from './authorization.ts'
-import { PREVIEW_CREDITS } from './accounts.ts'
+import { DIALOG_APPLICATIONS } from '../src/pdfe/scenarios/dialogs.ts'
+import { PREVIEW_AUTHORIZATION } from '../src/renderer/src/features/literature/scenarios/authorization.ts'
+import { PREVIEW_CREDITS } from '../src/pdfe/bridge/accounts.ts'
 import { resolveExample } from '../../../scripts/shared/examples.cjs'
 import { WINDOW_CLOSE_ACTION } from '../src/window.ts'
-import { PREVIEW_DIAGNOSTIC_EVENT } from './bridge.ts'
+import { PREVIEW_DIAGNOSTIC_EVENT } from '../src/pdfe/bridge/bridge.ts'
 import { defaultSelectionPrompts } from '../src/prompts.ts'
-import { PREVIEW_DOCUMENTS } from './documents.ts'
-import { PREVIEW_SEARCH } from './searches.ts'
+import { PREVIEW_DOCUMENTS } from '../src/renderer/src/features/workbench/scenarios/documents.ts'
+import { PREVIEW_SEARCH } from '../src/pdfe/server/searches.ts'
 import { PROJECT_SEARCH_SCENARIO } from '../src/renderer/src/features/search/scenarios/index.ts'
-import { PREVIEW_CONTENT } from './content.ts'
-import { PREVIEW_ARTIFACTS } from './publications.ts'
-import { PREVIEW_CONVERSATION } from './conversation.ts'
-import { PREVIEW_CREATED_SCHEDULE } from './scheduling.ts'
+import { PREVIEW_CONTENT } from '../src/renderer/src/features/workbench/scenarios/content.ts'
+import { PREVIEW_ARTIFACTS } from '../src/renderer/src/features/assistant/scenarios/publications.ts'
+import { PREVIEW_CONVERSATION } from '../src/renderer/src/features/assistant/scenarios/conversation.ts'
+import { PREVIEW_CREATED_SCHEDULE } from '../src/renderer/src/features/schedules/scenarios/examples.ts'
 import schedulesZh from '../src/localization/locales/zh/schedules.json' with { type: 'json' }
 import schedulesEn from '../src/localization/locales/en/schedules.json' with { type: 'json' }
-import { previewContextReferences, previewDraftReferences } from './references.ts'
+import { previewContextReferences, previewDraftReferences } from '../src/renderer/src/features/assistant/scenarios/references.ts'
 import layoutZh from '../src/localization/locales/zh/layout.json' with { type: 'json' }
 import layoutEn from '../src/localization/locales/en/layout.json' with { type: 'json' }
 import assistantZh from '../src/localization/locales/zh/assistant.json' with { type: 'json' }
@@ -52,16 +52,16 @@ import shellZh from '../src/localization/locales/zh/shell.json' with { type: 'js
 import literatureZh from '../src/localization/locales/zh/literature.json' with { type: 'json' }
 import literatureEn from '../src/localization/locales/en/literature.json' with { type: 'json' }
 import skillsZh from '../src/localization/locales/zh/skills.json' with { type: 'json' }
-import { PREVIEW_LITERATURE } from './literature.ts'
-import { PREVIEW_BROWSER } from './browser.ts'
+import { PREVIEW_LITERATURE } from '../src/renderer/src/features/literature/scenarios/library.ts'
+import { PREVIEW_BROWSER } from '../src/renderer/src/features/browser/scenarios/browser.ts'
 import { BROWSER_ERROR } from '../src/browser.ts'
 import browserZh from '../src/localization/locales/zh/browser.json' with { type: 'json' }
 import browserEn from '../src/localization/locales/en/browser.json' with { type: 'json' }
-import { PREVIEW_DEVELOPER } from './developer.ts'
-import { PREVIEW_STORAGE } from './storage.ts'
-import { PREVIEW_STORAGE_READ } from './directory.ts'
-import { PREVIEW_BROWSING } from './listing.ts'
-import { PREVIEW_PROJECT_ID, PREVIEW_RUNTIME_RECONFIGURATION } from './constants.ts'
+import { PREVIEW_DEVELOPER } from '../src/renderer/src/features/settings/scenarios/keys.ts'
+import { PREVIEW_STORAGE } from '../src/pdfe/server/storage.ts'
+import { PREVIEW_STORAGE_READ } from '../src/pdfe/bridge/directory.ts'
+import { PREVIEW_BROWSING } from '../src/renderer/src/features/project/scenarios/listing.ts'
+import { PREVIEW_PROJECT_ID, PREVIEW_RUNTIME_RECONFIGURATION } from '../src/pdfe/constants.ts'
 import componentsZh from '../src/localization/locales/zh/components.json' with { type: 'json' }
 import componentsEn from '../src/localization/locales/en/components.json' with { type: 'json' }
 import accountZh from '../src/localization/locales/zh/account.json' with { type: 'json' }
@@ -3337,7 +3337,8 @@ async function replayCurrentScenario() {
   await controls.getByTestId('preview-scene-' + target.get('page') + '-' + target.get('scene')).click()
 }
 
-async function scenario(pageId, sceneId, dictionary = zh) {
+async function scenario(pageId, sceneId, dictionary = zh, instance = { product, controls }) {
+  const { product, controls } = instance
   const entry = PREVIEW_CATALOG.find(page => page.id === pageId)
   expect(entry?.scenarios.some(scene => scene.id === sceneId)).toBe(true)
   const current = new URL(product.url())
@@ -3360,6 +3361,171 @@ async function scenario(pageId, sceneId, dictionary = zh) {
   ])
   await expect(controls).toHaveURL(url => url.searchParams.get('page') === pageId && url.searchParams.get('scene') === sceneId)
 }
+
+test('native PDFE catalog opens each migrated domain in its actual host', async ({}, testInfo) => {
+  testInfo.setTimeout(CENTER_MATRIX_TIMEOUT_MS)
+  controls.setDefaultTimeout(DIALOG_ACTION_TIMEOUT_MS)
+  product.setDefaultTimeout(DIALOG_ACTION_TIMEOUT_MS)
+  const observations = []
+  const entries = [
+    ['home', 'page-home', 'home-empty', 'home-projects-empty'],
+    ['project', 'page-resource', 'project-archives-states', 'project-navigation'],
+    ['assistant', 'page-conversation', 'conversation-stream', 'composer-input'],
+    ['search', PROJECT_SEARCH_SCENARIO.pageId, PROJECT_SEARCH_SCENARIO.sceneId, 'project-navigation'],
+    ['workbench', 'viewer-markdown', 'viewer-markdown-states', 'markdown-paper'],
+    ['resources', 'settings-files', 'settings-files-states', 'account-settings-files'],
+    ['literature', 'page-discovery', 'paper-discovery-curated', 'literature-discovery-page'],
+    ['memory', 'settings-memory', 'settings-memory-states', 'memory-settings'],
+    ['skills', 'page-skills', 'skills-browse', 'skill-center'],
+    ['schedules', 'page-schedules', 'schedules-sample', 'schedules-page'],
+    ['translation', 'settings-translation', 'translation-settings', 'account-settings-translation'],
+    ['updates', 'settings-about', 'settings-about-states', 'about-settings-page'],
+    ['settings', 'settings-developer', 'settings-developer-states', 'account-settings-developer'],
+    ['hidden-settings', 'settings-preferences', 'settings-preferences-states', 'preview-settings-host', 'isolated-settings'],
+    ['hidden-browser', 'page-browser', 'browser-tabs', 'preview-browser-host', 'isolated-browser'],
+    ['renderer-demo', 'surface-error', 'surface-error-states', 'preview-error-host', 'isolated-renderer'],
+  ]
+  for (const [domain, pageId, sceneId, testId, host = 'App'] of entries) {
+    await test.step(domain, async () => {
+      await scenario(pageId, sceneId)
+      await expect(product.getByTestId(testId)).toBeVisible()
+      await expect(product.locator('.vds-app-shell')).toHaveCount(host === 'App' ? 1 : 0)
+      const nativeHost = await product.evaluate(() => ({
+        kind: window.pdfe.kind,
+        topLevel: window.top === window,
+        platform: window.scholarseed.platform,
+        language: document.documentElement.lang,
+      }))
+      expect(nativeHost).toMatchObject({ kind: 'product', topLevel: true, platform: process.platform })
+      if (domain === 'assistant' || domain === 'search' || domain === 'workbench') {
+        await expect(product.getByTestId('project-navigation')).toBeVisible()
+        if (domain === 'workbench') await expect(product.getByRole('tab', { name: 'readme.md', exact: true })).toBeVisible()
+      }
+      if (domain === 'project') {
+        await product.getByTestId('project-archive-toggle').click()
+        await expect(product.getByTestId('project-archived-list')).toBeVisible()
+      }
+      if (domain === 'search') {
+        const { markdown } = PROJECT_SEARCH_SCENARIO.sample
+        await product.getByTestId('project-search').click()
+        const input = product.getByTestId('global-search-input')
+        await expect(input).toBeFocused()
+        await input.fill(markdown.query)
+        await product.getByTestId('search-hit-resource-' + markdown.path).click()
+        const editor = product.getByTestId('monaco-editor').contentFrame().locator('.monaco-editor')
+        await expect(editor.locator('.view-line').filter({ hasText: markdown.query })).toBeInViewport()
+        await expect(editor.getByText(String(markdown.line), { exact: true })).toBeInViewport()
+      }
+      const state = await nativeArchiveState(new URL(product.url()).searchParams.get(PREVIEW_INSTANCE_PARAMETER))
+      if (domain === 'assistant') {
+        expect(state.preferences.lastLocation).toMatchObject({
+          view: 'resource',
+          projectId: PREVIEW_PROJECT_ID,
+          sessionProjectId: PREVIEW_PROJECT_ID,
+          sessionId: 'preview-session',
+        })
+      }
+      const screenshot = testInfo.outputPath(domain + '.png')
+      await product.screenshot({ path: screenshot, animations: 'disabled' })
+      observations.push({ domain, pageId, sceneId, host, nativeHost, location: state.preferences.lastLocation, screenshot })
+    })
+  }
+  await scenario('surface-feedback', 'feedback-normal')
+  await controls.getByTestId('preview-feedback-entry').click()
+  await expect(product.getByTestId('feedback-dialog')).toBeVisible()
+  const feedback = testInfo.outputPath('feedback-recorder.png')
+  await product.screenshot({ path: feedback, animations: 'disabled' })
+  observations.push({ domain: 'feedback-recorder', pageId: 'surface-feedback', sceneId: 'feedback-normal', host: 'App feedback dialog', screenshot: feedback })
+  await product.keyboard.press('Escape')
+  await controls.getByRole('tab', { name: zh.componentsEntry, exact: true }).click()
+  await expect(product.getByRole('heading', { name: zh.materialsPrinciples, exact: true })).toBeVisible()
+  await controls.screenshot({ path: testInfo.outputPath('catalog-console-zh.png'), animations: 'disabled' })
+  const toggle = controls.getByTestId('preview-settings-toggle')
+  await toggle.click()
+  await controls.getByRole('combobox', { name: zh.language, exact: true }).click()
+  await controls.getByRole('option', { name: zh.english, exact: true }).click()
+  await expect(controls.getByRole('heading', { name: en.title, exact: true })).toBeVisible()
+  if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click()
+  await expect(controls.getByTestId('preview-settings-menu')).toBeHidden()
+  await scenario('settings-preferences', 'settings-preferences-states', en)
+  await expect(product.locator('html')).toHaveAttribute('lang', LOCALES.en.tag)
+  await expect(product.getByTestId('preview-settings-host')).toBeVisible()
+  await product.screenshot({ path: testInfo.outputPath('hidden-settings-en.png'), animations: 'disabled' })
+  await controls.screenshot({ path: testInfo.outputPath('catalog-console-en.png'), animations: 'disabled' })
+  const clientModules = [...server.environments.client.moduleGraph.idToModuleMap.keys()]
+    .map(id => id.replaceAll('\\', '/')).sort()
+  expect(clientModules.some(id => id.endsWith('/src/pdfe/entry.tsx'))).toBe(true)
+  expect(clientModules.some(id => id.endsWith('/src/pdfe/console/Console.tsx'))).toBe(true)
+  expect(clientModules.filter(id => id.includes('/src/pdfe/server/'))).toEqual([])
+  writeFileSync(testInfo.outputPath('pdfe-client-modules.json'), JSON.stringify(clientModules, null, 2))
+  writeFileSync(testInfo.outputPath('domain-evidence.json'), JSON.stringify(observations, null, 2))
+})
+
+test('native PDFE isolates two live instances through scenario switching, reset and close', async ({}, testInfo) => {
+  testInfo.setTimeout(120_000)
+  const first = { product, controls }
+  const firstId = new URL(first.product.url()).searchParams.get(PREVIEW_INSTANCE_PARAMETER)
+  const otherDirectory = resolve(application, '..', 'second-instance')
+  mkdirSync(otherDirectory)
+  const otherManifest = { ...manifest, instance: randomUUID() }
+  for (const entry of ['package.json', 'pdfe-clipboard.json', 'main.cjs', 'preload.cjs', ...readdirSync(application).filter(name => name.endsWith('.node') || name.endsWith('.dll'))])
+    copyFileSync(resolve(application, entry), resolve(otherDirectory, entry))
+  writeFileSync(resolve(otherDirectory, 'pdfe.json'), JSON.stringify(otherManifest), { mode: 0o600 })
+  const grant = grantDiagnostics(otherManifest.instance)
+  const otherApp = await _electron.launch({ executablePath: require('electron'), args: [otherDirectory], env: pdfeLaunchEnvironment(grant), timeout: 60_000 })
+  try {
+    await expect.poll(() => otherApp.windows().filter(page => page.url().includes('pdfe=')).length).toBe(2)
+    const other = {
+      product: otherApp.windows().find(page => new URL(page.url()).searchParams.get('pdfe') === 'product'),
+      controls: otherApp.windows().find(page => new URL(page.url()).searchParams.get('pdfe') === 'controls'),
+    }
+    async function createProject(instance, name) {
+      await scenario('page-home', 'home-empty', zh, instance)
+      await instance.product.getByTestId('home-project-create-empty').click()
+      await instance.product.getByTestId('project-create-name').fill(name)
+      await instance.product.getByTestId('project-create').click()
+      await expect(instance.product.getByTestId('project-navigation')).toContainText(name)
+    }
+    const nameA = 'M2 PDFE instance A'
+    const nameB = 'M2 PDFE instance B'
+    await createProject(first, nameA)
+    await createProject(other, nameB)
+    const a = await nativeArchiveState(firstId, first.product)
+    const b = await nativeArchiveState(otherManifest.instance, other.product)
+    expect(a.projects.map(project => project.name)).toEqual([nameA])
+    expect(b.projects.map(project => project.name)).toEqual([nameB])
+    const profileA = await app.evaluate(({ app }) => app.getPath('userData'))
+    const profileB = await otherApp.evaluate(({ app }) => app.getPath('userData'))
+    expect(profileA).not.toBe(profileB)
+    await first.product.screenshot({ path: testInfo.outputPath('instance-a.png') })
+    await other.product.screenshot({ path: testInfo.outputPath('instance-b.png') })
+    await scenario('page-resource', 'resource-browse', zh, first)
+    await expect(first.product.getByTestId('project-navigation')).toBeVisible()
+    const switched = await nativeArchiveState(firstId, first.product)
+    expect(switched.generation).not.toBe(a.generation)
+    expect(switched.projects.map(project => project.name)).not.toContain(nameA)
+    await first.controls.getByTestId('preview-scene-page-resource-resource-browse').click()
+    await expect.poll(async () => (await nativeArchiveState(firstId, first.product)).generation).not.toBe(switched.generation)
+    const reset = await nativeArchiveState(firstId, first.product)
+    await app.close()
+    app = undefined
+    await expect(other.product.getByTestId('project-navigation')).toContainText(nameB)
+    const surviving = await nativeArchiveState(otherManifest.instance, other.product)
+    expect(surviving).toMatchObject({ generation: b.generation, projects: b.projects })
+    await other.product.screenshot({ path: testInfo.outputPath('instance-b-after-a-close.png') })
+    writeFileSync(testInfo.outputPath('isolation.json'), JSON.stringify({
+      first: { instance: firstId, profile: profileA, generations: [a.generation, switched.generation, reset.generation] },
+      second: { instance: otherManifest.instance, profile: profileB, generation: surviving.generation, projects: surviving.projects.map(project => project.name) },
+    }, null, 2))
+  } finally {
+    await otherApp.close()
+    grant.revoke()
+    for (const id of [firstId, otherManifest.instance]) {
+      const response = await fetch(manifest.origin + '/__preview/state?previewInstance=' + id, { method: 'DELETE', signal: AbortSignal.timeout(DIALOG_ACTION_TIMEOUT_MS) })
+      expect([200, 404]).toContain(response.status)
+    }
+  }
+})
 
 test('native PDFE project and conversation search shortcuts use isolated samples', async ({}, testInfo) => {
   const { pageId, sceneId, sample: { markdown, control, conversation } } = PROJECT_SEARCH_SCENARIO
@@ -4325,10 +4491,10 @@ function nativeArchivedProjectResponse() {
   return product.waitForResponse(response => response.request().method() === 'GET' && nativeArchivedProjectQuery(new URL(response.url())))
 }
 
-async function nativeArchiveState(instance = manifest.instance) {
+async function nativeArchiveState(instance = manifest.instance, page = product) {
   const url = new URL('/__preview/state', manifest.origin)
   url.searchParams.set('previewInstance', instance)
-  const response = await product.request.get(url.href)
+  const response = await page.request.get(url.href)
   expect(response.status()).toBe(200)
   return response.json()
 }

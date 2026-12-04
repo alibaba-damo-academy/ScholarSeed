@@ -10,9 +10,8 @@ const DESKTOP = resolve(__dirname, '../../..')
 const SOLUTION = resolve(DESKTOP, 'tsconfig.json')
 const TYPESCRIPT_FILE = /\.(?:[cm]?ts|tsx)$/
 const NODE_PREVIEW_ENTRIES = [
-  'preview/plugin.ts',
-  'preview/verify.ts',
-  'preview/report.ts',
+  'scripts/ci/verify.ts',
+  'scripts/ci/report.ts',
   'vite.preview.config.ts',
 ]
 
@@ -83,6 +82,8 @@ test('previously uncovered integration tests belong to the explicit test project
     'e2e/startup.spec.ts',
     'e2e/fixtures/installer.test.ts',
     'endpoints.test.ts',
+    'src/pdfe/server/service.ts',
+    'src/pdfe/bridge/bridge.ts',
   ]) {
     assert.ok(testing.roots.has(filename), filename)
   }
@@ -102,7 +103,11 @@ test('preview host tools have an explicit mixed tools project while browser entr
     assert.ok(tools.roots.has(filename), filename)
     assert.equal(web.roots.has(filename), false, filename)
   }
-  for (const filename of ['preview/entry.tsx', 'preview/host.tsx', 'preview/Navigation.tsx']) {
+  for (const filename of ['src/pdfe/server/plugin.ts', 'src/pdfe/server/service.ts']) {
+    assert.ok(tools.files.has(filename), filename)
+    assert.equal(web.files.has(filename), false, filename)
+  }
+  for (const filename of ['src/pdfe/entry.tsx', 'src/pdfe/host.tsx', 'src/pdfe/console/Navigation.tsx']) {
     assert.ok(web.roots.has(filename), filename)
     assert.equal(node.roots.has(filename), false, filename)
   }

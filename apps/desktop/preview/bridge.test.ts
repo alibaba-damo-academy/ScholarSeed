@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createPreviewBridge, previewScenarioSimulation, previewStatePath, readPreviewState, readPreviewAccountState } from './bridge.ts'
+import { createPreviewBridge, previewScenarioSimulation, previewStatePath, readPreviewState, readPreviewAccountState } from '../src/pdfe/bridge/bridge.ts'
 import { defaultRendererPreferences, sanitizeRendererPreferences } from '../src/preferences.ts'
 import { unavailablePermissionRecords } from '../src/permissions.ts'
-import { PreviewAccount } from './accounts.ts'
-import { PREVIEW_STORAGE_READ, previewDirectoryPicker } from './directory.ts'
+import { PreviewAccount } from '../src/pdfe/server/accounts.ts'
+import { PREVIEW_STORAGE_READ, previewDirectoryPicker } from '../src/pdfe/bridge/directory.ts'
 import type { PdfeNativeBridge } from '../src/pdfe.ts'
 
 test('preview bridge forwards the native feedback shortcut and its unsubscribe lifecycle', () => {

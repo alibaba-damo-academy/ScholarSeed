@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PREVIEW_CATALOG, type PreviewScenario } from './catalog.ts'
-import { pdfeIterationPages } from './collaboration.ts'
+import { PREVIEW_CATALOG, type PreviewScenario } from '../src/pdfe/catalog.ts'
+import { pdfeIterationPages } from '../src/pdfe/console/collaboration.ts'
 import registry from '../../../PDFE-iterations.json' with { type: 'json' }
 import { readPdfeIterations } from '../src/iterations.ts'
 import {
@@ -13,7 +13,7 @@ import {
   readIterationFilter,
   reducePdfeIterations,
   type PdfeFeature,
-} from './iterations.ts'
+} from '../src/pdfe/console/iterations.ts'
 
 const manifest = readPdfeIterations(JSON.stringify(registry))
 

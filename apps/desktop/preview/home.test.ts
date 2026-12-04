@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer, request as httpRequest } from 'node:http'
 import test, { type TestContext } from 'node:test'
-import { PREVIEW_CATALOG } from './catalog.ts'
-import { homeSeed, homeSessionPage, PreviewHomeRead, PREVIEW_HOME } from './home.ts'
-import { createPreviewService } from './service.ts'
-import { MEMORY_REVIEW_SESSIONS } from './fixtures/memories.ts'
-import { pdfeNavigationGroup, PDFE_PAGE_GROUPS } from './hierarchy.ts'
+import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
+import { homeSeed, homeSessionPage, PreviewHomeRead, PREVIEW_HOME } from '../src/renderer/src/features/home/scenarios/home.ts'
+import { createPreviewService } from '../src/pdfe/server/service.ts'
+import { MEMORY_REVIEW_SESSIONS } from '../src/renderer/src/features/memory/scenarios/memories.ts'
+import { pdfeNavigationGroup, PDFE_PAGE_GROUPS } from '../src/pdfe/console/hierarchy.ts'
 import { PROJECT_NAME_MAX } from '../src/renderer/src/contracts/content.ts'
-import { PREVIEW_LOGIN } from './accounts.ts'
+import { PREVIEW_LOGIN } from '../src/pdfe/bridge/accounts.ts'
 import {
   pdfeTitle,
   pdfeSceneClipboard,
@@ -19,10 +19,10 @@ import {
   pdfeNavigationScenarios,
   pdfeStateLabel,
   type PdfeTranslate,
-} from './collaboration.ts'
+} from '../src/pdfe/console/collaboration.ts'
 import { createLocalization } from '../src/localization/engine.ts'
-import zh from './locales/zh.json' with { type: 'json' }
-import en from './locales/en.json' with { type: 'json' }
+import zh from '../src/pdfe/console/locales/zh.json' with { type: 'json' }
+import en from '../src/pdfe/console/locales/en.json' with { type: 'json' }
 
 const LIFECYCLE_TIMEOUT_MS = 10_000
 const LIFECYCLE_POLL_MS = 10

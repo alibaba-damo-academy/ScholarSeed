@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import test from 'node:test'
-import { createPreviewService } from './service.ts'
-import { PREVIEW_CATALOG } from './catalog.ts'
+import { createPreviewService } from '../src/pdfe/server/service.ts'
+import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
 
 test('global Mock appearance and login survive navigation and resets without overriding fixed account policies', async (context) => {
   const service = createPreviewService()

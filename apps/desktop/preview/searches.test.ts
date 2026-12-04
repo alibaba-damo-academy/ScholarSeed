@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PreviewSearches, PREVIEW_SEARCH } from './searches.ts'
+import { PreviewSearches, PREVIEW_SEARCH } from '../src/pdfe/server/searches.ts'
 
 test('closing a search removes only its instance-owned task and is idempotent', () => {
   const searches = new PreviewSearches()

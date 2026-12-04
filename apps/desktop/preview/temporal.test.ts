@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import test from 'node:test'
-import { createPreviewService } from './service.ts'
-import { PREVIEW_HOME } from './home.ts'
+import { createPreviewService } from '../src/pdfe/server/service.ts'
+import { PREVIEW_HOME } from '../src/renderer/src/features/home/scenarios/home.ts'
 import { recentTasks } from '../src/renderer/src/features/home/catalog.ts'
 
 const OBSERVATION_TIMEOUT_MS = 10_000

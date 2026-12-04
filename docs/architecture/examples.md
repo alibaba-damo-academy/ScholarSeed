@@ -9,10 +9,10 @@ updated: 2026-11-03
 keywords: [architecture, evaluation, test-gate, desktop-app, persistence]
 summary: Simplifies evaluation, automated testing, and PDFE with reproducible, portable example projects; defines shared preparation, business invariants, database and path boundaries, and acceptance across execution computers and directories.
 code_refs:
-  - apps/desktop/preview/documents.ts
-  - apps/desktop/preview/samples.ts
-  - apps/desktop/preview/files.ts
-  - apps/desktop/preview/home.ts
+  - apps/desktop/src/renderer/src/features/workbench/scenarios/documents.ts
+  - apps/desktop/src/pdfe/server/samples.ts
+  - apps/desktop/src/pdfe/server/files.ts
+  - apps/desktop/src/renderer/src/features/home/scenarios/home.ts
   - apps/desktop/e2e/fixtures/runtime.ts
   - apps/desktop/e2e/fixtures/builders/project.ts
   - scripts/shared/examples.cjs
@@ -244,7 +244,7 @@ examples/
 │  └─ files/                   Reviewed source materials specific to this project; create as needed
 └─ workspaces/<workspace-id>.json  Recipes for empty, multi-project, or large-data cases only when needed
 
-apps/desktop/preview/           Scenario policies, generators, and VFS/DTO adapters that reference shared definitions
+apps/desktop/src/pdfe/server/   VFS and DTO adapters that reference shared definitions
 apps/desktop/e2e/fixtures/      Adapters for real-project preparation and isolated lifecycles
 ```
 
