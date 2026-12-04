@@ -606,7 +606,7 @@ export function MonacoDocument({
   useEffect(() => {
     const editor = editorRef.current
     const model = editor?.getModel()
-    if (!active || !editor || !model || !reveal || session?.loadState !== 'ready') return
+    if (!active || !frame || !editor || !model || !reveal || session?.loadState !== 'ready') return
     const requestKey = `${tabId}:${reveal.sequence}`
     if (handledRevealRef.current === requestKey) return
     handledRevealRef.current = requestKey
@@ -620,7 +620,7 @@ export function MonacoDocument({
     } finally {
       applyingRevealRef.current = false
     }
-  }, [active, reveal, session?.loadState, session?.revision, tabId])
+  }, [active, frame, reveal, session?.loadState, session?.revision, tabId])
 
   useEffect(() => {
     const editor = editorRef.current
