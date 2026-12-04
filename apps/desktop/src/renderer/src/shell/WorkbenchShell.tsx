@@ -43,7 +43,6 @@ import { connectWorkbenchToolBridge } from './workbench-tools'
 import { pageToolRegistry } from './webmcp'
 import { Workspace } from './Workspace'
 import { ModulePanelCollapseContext } from '../contracts/layout'
-import { shouldCollapseModulePanel } from './layout'
 import {
   MODULE_PANEL_DEFAULT_WIDTH,
   MODULE_PANEL_MAX_WIDTH,
@@ -278,15 +277,6 @@ export function WorkbenchShell(): React.JSX.Element {
   const collapseModulePanel = useCallback(() => {
     set((current) => (current.modulePanelOpen ? { modulePanelOpen: false } : current))
   }, [set])
-  const previousCollapseRequest = useRef(false)
-  useLayoutEffect(() => {
-    const requested = state.modulePanelCollapseRequested
-    if (
-      shouldCollapseModulePanel(previousCollapseRequest.current, requested, state.modulePanelOpen)
-    )
-      collapseModulePanel()
-    previousCollapseRequest.current = requested
-  }, [state.modulePanelCollapseRequested, state.modulePanelOpen, collapseModulePanel])
 
   // 未选项目时整条模块面板隐藏：面板内容全都以项目为参数，留着只会展示一棵
   // 报错的树。「展开侧栏」按钮一起收掉 —— 没有面板可展开时它是个死入口。

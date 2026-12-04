@@ -3398,6 +3398,35 @@ test('literature PDF keeps reading position when the page input loses focus to t
   } finally { await desktop.attachArtifacts() }
 })
 
+test('each split PDF information panel can collapse the workbench sidebar', async ({}, testInfo) => {
+  const runtime = createRuntime(testInfo)
+  const desktop = new DesktopSession(runtime, testInfo)
+  try {
+    const page = await desktop.launch()
+    await openSeededLiteraturePdf(page, runtime)
+    await page.locator('[data-testid^="document-tab-"][aria-selected="true"]').click({ button: 'right' })
+    await page.getByTestId('tab-split-right').click()
+    const documents = page.locator('[data-testid="pdf-document"]:visible')
+    await expect(documents).toHaveCount(2)
+    const sidebar = page.getByTestId('topbar-panel-toggle')
+    const information = documents.getByTestId('document-panel-toggle-literature-information')
+    await expect(information).toHaveCount(2)
+    await expect(sidebar).toHaveAccessibleName('收起侧栏')
+    await information.first().click()
+    await expect(information.first()).toHaveAttribute('aria-pressed', 'true')
+    await expect(sidebar).toHaveAccessibleName('展开侧栏')
+
+    await sidebar.click()
+    await expect(sidebar).toHaveAccessibleName('收起侧栏')
+    await expect(information.first()).toHaveAttribute('aria-pressed', 'true')
+    await information.last().click()
+    await expect(information.last()).toHaveAttribute('aria-pressed', 'true')
+    await expect(sidebar).toHaveAccessibleName('展开侧栏')
+    await page.screenshot({ path: join(runtime.artifacts, 'split-pdf-sidebar-collapsed.png') })
+    desktop.assertNoPageErrors()
+  } finally { await desktop.attachArtifacts() }
+})
+
 test('literature PDF opens annotations from the right rail and excludes the resource-only global control', async ({}, testInfo) => {
   const runtime = createRuntime(testInfo)
   const desktop = new DesktopSession(runtime, testInfo)
