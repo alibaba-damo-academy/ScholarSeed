@@ -362,9 +362,26 @@ test('recent-file rows show the bare file name and a project-relative path', () 
   )
 })
 
-test('the panel is dismissible from the backdrop, the escape key and its stable test ids', () => {
-  assert.match(searchSource, /className="vds-modal-backdrop" onClick=\{close\}/)
-  assert.match(searchSource, /if \(event\.key === 'Escape'\) close\(\)/)
+test('the panel dismisses from the backdrop and Escape and restores focus to the opener', () => {
+  assert.match(searchSource, /className="vds-modal-backdrop" onClick=\{dismiss\}/)
+  assert.match(searchSource, /if \(event\.key === 'Escape'\) dismiss\(\)/)
+  const dismissActions: unknown[] = []
+  const opener = {
+    isConnected: true,
+    focus: (options: FocusOptions) => dismissActions.push(options),
+  }
+  const dismiss = evaluateExpression(
+    (node) =>
+      ts.isVariableDeclaration(node) && node.name.getText(parsedSearch) === 'dismiss'
+        ? node.initializer
+        : undefined,
+    { close: () => dismissActions.push('close'), returnFocus: { current: opener } }
+  ) as () => void
+  dismiss()
+  opener.isConnected = false
+  dismiss()
+  assert.deepEqual(dismissActions, ['close', { preventScroll: true }, 'close'])
+
   assert.match(searchSource, /data-testid="global-search"/)
   assert.match(searchSource, /data-testid="global-search-input"/)
   assert.match(searchSource, /data-testid="global-search-results"/)
