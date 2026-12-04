@@ -33,7 +33,7 @@ test('recursive exact-output scan tolerates legitimate preview terminology', () 
 })
 
 test('each precise preview endpoint, console and service marker is rejected in nested JS/HTML/CSS', () => {
-  for (const marker of ['/__preview/state', '/__preview/reset', 'scholarseed-preview-console', 'preview_unimplemented', '/pdfe/entry.tsx', '/pdfe/server/service.ts', '/pdfe/console/Console.tsx']) {
+  for (const marker of ['/__preview/state', '/__preview/reset', 'scholarseed-preview-console', 'preview_unimplemented', '/pdfe/entry.tsx', '/pdfe/server/service.ts', '/pdfe/console/Console.tsx', '/*/scenarios']) {
     for (const extension of ['js', 'html', 'css']) fixture((_root, options) => {
       writeFileSync(join(options.outputRoot, 'renderer', 'nested', `leak.${extension}`), marker)
       assert.throws(() => verifyProductionPreviewExclusion(options), /Preview marker/)

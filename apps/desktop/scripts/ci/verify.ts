@@ -22,7 +22,7 @@ const OUTPUT_DIRECTORIES = ['main', 'preload', 'renderer'] as const
 const OUTPUT_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.html', '.css'])
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']
 const PREVIEW_MARKERS = [
-  '/__preview/', 'scholarseed-preview-console', 'preview_unimplemented', '/pdfe/entry.tsx', '/pdfe/server/service.ts', '/pdfe/console/Console.tsx',
+  '/__preview/', 'scholarseed-preview-console', 'preview_unimplemented', '/pdfe/entry.tsx', '/pdfe/server/service.ts', '/pdfe/console/Console.tsx', '/*/scenarios',
   PROJECT_SEARCH_SCENARIO.sceneId,
   PROJECT_SEARCH_SCENARIO.sample.markdown.query,
   PROJECT_SEARCH_SCENARIO.sample.control.id,
