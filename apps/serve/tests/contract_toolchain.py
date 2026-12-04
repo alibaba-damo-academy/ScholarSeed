@@ -186,7 +186,9 @@ class ToolResourceContracts(unittest.TestCase):
             patch.object(
                 access,
                 "grant_access",
-                side_effect=lambda handle, sid, mask: events.append(("grant", handle, mask))
+                side_effect=lambda handle, sid, mask, **kwargs: events.append(
+                    ("grant", handle, mask)
+                )
                 or True,
             ),
         ):
@@ -629,7 +631,11 @@ class ToolResourceContracts(unittest.TestCase):
 
     def test_metadata_grants_only_explicit_owned_directories(self) -> None:
         home = Path("C:/Account/.scholarseed")
-        owned = (home, home / "service", home / "service/sessions")
+        owned = (
+            (home, access.DirectoryKind.PRODUCT_HOME),
+            (home / "service", access.DirectoryKind.SERVICE_STATE),
+            (home / "service/sessions", access.DirectoryKind.SESSION_RUNTIME),
+        )
         workspace = Path("C:/Unrelated/workspace")
         with (
             patch.object(access, "local_group_sid", return_value=object()),
@@ -643,14 +649,51 @@ class ToolResourceContracts(unittest.TestCase):
                 (), "sandbox", workspace=workspace, metadata_directories=owned
             )
             self.assertEqual(
-                tuple(call.args[0] for call in opened.call_args_list), (*owned, workspace)
+                tuple(call.args[0] for call in opened.call_args_list),
+                (*[path for path, _ in owned], workspace),
             )
             self.assertTrue(
                 all(call.args[2] == access.DIRECTORY_ATTRIBUTES for call in grant.call_args_list)
             )
+            self.assertEqual(
+                [call.kwargs["directory_kind"] for call in grant.call_args_list],
+                [*[kind for _, kind in owned], access.DirectoryKind.WORKSPACE],
+            )
+
+    def test_metadata_reopen_denial_records_role_and_masks_without_disclosing_path(self) -> None:
+        path = Path("C:/private-install/test-root")
+        snapshot = access.AccessSnapshot(OWNER, 0, ())
+        denied = PermissionError(5, "private-install/test-root")
+        denied.permission_incident_id = "original-denial"
+        with (
+            patch.object(access, "local_group_sid", return_value=object()),
+            patch.object(access.windows, "sid_text", return_value=PRINCIPAL),
+            patch.object(access, "canonical_root", side_effect=lambda path: path),
+            patch.object(access, "open_directory"),
+            patch.object(access, "resource_mutex"),
+            patch.object(access, "security_snapshot") as snapshot_reader,
+            patch.object(windows, "open_relative", side_effect=denied) as reopened,
+            self.assertLogs(access.LOGGER, "WARNING") as logs,
+            self.assertRaises(PermissionError) as caught,
+        ):
+            snapshot_reader.return_value.__enter__.return_value = (snapshot, None)
+            access.prepare_tool_access((), "sandbox", directories=(path,))
+
+        self.assertIs(caught.exception, denied)
+        self.assertEqual(reopened.call_args.kwargs["access"], access.DACL_UPDATE_ACCESS)
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn("directory_kind=installation_lookup stage=open_write_dac", logs.output[0])
+        self.assertIn(
+            f"requested_access=0x{access.DACL_UPDATE_ACCESS:08x} "
+            f"sandbox_access=0x{access.DIRECTORY_LOOKUP:08x} system_code=5 "
+            "correlation_id=original-denial",
+            logs.output[0],
+        )
+        self.assertNotIn("private-install", logs.output[0])
 
     def test_absent_session_storage_is_rechecked_without_creating_or_granting(self) -> None:
         path = Path("C:/Account/.scholarseed/service/sessions")
+        metadata = ((path, access.DirectoryKind.SESSION_RUNTIME),)
         with (
             patch.object(access, "local_group_sid", return_value=object()),
             patch.object(access.windows, "sid_text", return_value=PRINCIPAL),
@@ -659,7 +702,7 @@ class ToolResourceContracts(unittest.TestCase):
             patch.object(access, "grant_access") as grant,
         ):
             for _ in range(2):
-                access.prepare_tool_access((), "sandbox", metadata_directories=(path,))
+                access.prepare_tool_access((), "sandbox", metadata_directories=metadata)
             self.assertEqual(opened.call_count, 2)
             grant.assert_not_called()
             with self.assertRaises(FileNotFoundError):
@@ -667,6 +710,7 @@ class ToolResourceContracts(unittest.TestCase):
 
     def test_owned_metadata_reappears_and_permission_errors_remain_fatal(self) -> None:
         path = Path("C:/Account/.scholarseed/service/sessions")
+        metadata = ((path, access.DirectoryKind.SESSION_RUNTIME),)
         with (
             patch.object(access, "local_group_sid", return_value=object()),
             patch.object(access.windows, "sid_text", return_value=PRINCIPAL),
@@ -677,21 +721,25 @@ class ToolResourceContracts(unittest.TestCase):
             patch.object(access, "resource_mutex"),
             patch.object(access, "grant_access") as grant,
         ):
-            access.prepare_tool_access((), "sandbox", metadata_directories=(path,))
+            access.prepare_tool_access((), "sandbox", metadata_directories=metadata)
             grant.assert_not_called()
-            access.prepare_tool_access((), "sandbox", metadata_directories=(path,))
+            access.prepare_tool_access((), "sandbox", metadata_directories=metadata)
             grant.assert_called_once()
             opened.side_effect = PermissionError("denied")
-            with self.assertRaises(PermissionError):
-                access.prepare_tool_access((), "sandbox", metadata_directories=(path,))
+            with (
+                self.assertLogs(access.LOGGER, "WARNING") as logs,
+                self.assertRaises(PermissionError),
+            ):
+                access.prepare_tool_access((), "sandbox", metadata_directories=metadata)
+            self.assertIn("directory_kind=session_runtime stage=open_directory", logs.output[0])
             opened.side_effect = FileNotFoundError()
             with self.assertRaises(FileNotFoundError):
                 access.prepare_tool_access(
-                    (), "sandbox", workspace=path, metadata_directories=(path,)
+                    (), "sandbox", workspace=path, metadata_directories=metadata
                 )
             with self.assertRaises(FileNotFoundError):
                 access.prepare_tool_access(
-                    (), "sandbox", directories=(path,), metadata_directories=(path,)
+                    (), "sandbox", directories=(path,), metadata_directories=metadata
                 )
 
     def test_missing_libraries_cannot_match_a_component_product(self) -> None:
@@ -1472,7 +1520,9 @@ class NativeToolAccess(unittest.TestCase):
                         "CodexSandboxUsers",
                         (installation,) if parent == installation else (),
                         workspace if parent == workspace else None,
-                        metadata_directories=(home,) if parent == home else (),
+                        metadata_directories=(
+                            ((home, access.DirectoryKind.PRODUCT_HOME),) if parent == home else ()
+                        ),
                     )
                     with access.security_snapshot(pinned.native_handles[-1]) as (after, _):
                         access.verify_increment(before, after, principal, required)
