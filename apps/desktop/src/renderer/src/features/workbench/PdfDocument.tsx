@@ -373,7 +373,6 @@ export function PdfDocument({
 }): React.JSX.Element {
   const { t, i18n } = useTranslation('pdf')
   const { set, state: appState, act: appActions } = useApp()
-  const { requestModulePanelCollapse } = appActions
   const collapseModulePanel = useContext(ModulePanelCollapseContext)
   const [readingSplit, setReadingSplit] = useState(READING_SPLIT_SIZES)
   const [readingPanelMinimum, setReadingPanelMinimum] = useState(READING_SPLIT_MINIMUM)
@@ -2069,15 +2068,8 @@ export function PdfDocument({
   const activeDocumentPanelId = activeDocumentPanel?.id
   const rightPanelOpen = Boolean(analysis.sidePanel || (activeDocumentPanelId && !analysis.panel))
   useEffect(() => {
-    if (!active) return
-    requestModulePanelCollapse(rightPanelOpen)
-  }, [active, rightPanelOpen, requestModulePanelCollapse])
-  useEffect(
-    () => () => {
-      if (active) requestModulePanelCollapse(false)
-    },
-    [active, requestModulePanelCollapse]
-  )
+    if (active && rightPanelOpen) collapseModulePanel()
+  }, [active, rightPanelOpen, collapseModulePanel])
   const encrypted = loadError?.kind === PDF_LOAD_FAILURE_KIND.encrypted
   const canOpenEncryptedExternally = Boolean(session && isLocatedDocumentSource(session.source))
   const openEncryptedExternally = async (): Promise<void> => {

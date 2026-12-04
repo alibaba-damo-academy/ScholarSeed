@@ -2368,9 +2368,8 @@ test('initial state starts with an empty composer, the overview tab and closed o
   assert.match(initialBlock, /workspaceFilesOpen: false/)
   assert.match(initialBlock, /confirmDelete: null/)
   assert.match(initialBlock, /projectForm: null/)
-  // 模块面板是唯一默认展开的常驻面板；PDF 侧栏默认收起。
+  // 模块面板是唯一默认展开的常驻面板。
   assert.match(initialBlock, /modulePanelOpen: true/)
-  assert.match(initialBlock, /modulePanelCollapseRequested: false/)
 })
 
 test('permission, collaboration and usage defaults initialize consistently', () => {

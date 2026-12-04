@@ -783,7 +783,6 @@ export interface AppState {
   recentProjectId: string | null
   /** 模块面板是否展开（原型「收起」按钮）。 */
   modulePanelOpen: boolean
-  modulePanelCollapseRequested: boolean
 }
 
 function resourceDocumentTabIdForSelection(state: AppState): string | null {
@@ -1049,7 +1048,6 @@ const INITIAL: AppState = {
   recentSessions: INITIAL_PREFERENCES.recentSessions,
   recentProjectId: INITIAL_PREFERENCES.recentProjectId,
   modulePanelOpen: true,
-  modulePanelCollapseRequested: false,
 }
 
 const MENU_KEYS: (keyof AppState)[] = [
@@ -1520,7 +1518,6 @@ export interface Actions extends AssistantIngress {
   /** 打开指定回合的文本变更审阅，并保留右侧当前会话。 */
   /** 模块面板开合。 */
   toggleModulePanel: () => void
-  requestModulePanelCollapse: (requested: boolean) => void
   /** AI 面板开合。 */
   toggleAiPanel: () => void
   /** 在原型定义的右侧停靠与悬浮窗口之间切换。 */
@@ -4355,12 +4352,6 @@ export function StoreProvider({
           ...current,
           modulePanelOpen: !current.modulePanelOpen,
         })),
-      requestModulePanelCollapse: (requested: boolean) =>
-        setState((current) =>
-          current.modulePanelCollapseRequested === requested
-            ? current
-            : { ...current, modulePanelCollapseRequested: requested }
-        ),
       toggleAiPanel: () => {
         setState((value) => ({
           ...value,
