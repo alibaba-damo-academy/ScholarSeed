@@ -65,7 +65,7 @@ func TestApplicationToolAdmissionExactGrantAndReuse(t *testing.T) {
 	}
 	for _, filename := range filenames {
 		after := applicationSnapshot(t, policy.toolAdmission, filename)
-		if !applicationHasAccess(after, policy.toolAdmission.principal) || after.owner != before.owner || after.control != before.control {
+		if !applicationHasAccess(after, policy.toolAdmission.principal, toolReadExecute) || after.owner != before.owner || after.control != before.control {
 			t.Fatalf("incorrect exact application grant %#v", after)
 		}
 		for key, mask := range before.entries {
@@ -182,7 +182,7 @@ func TestApplicationToolAdmissionGrantDoesNotPropagate(t *testing.T) {
 		t.Fatal(err)
 	}
 	asset := applicationAsset{path: parent, handle: handle, security: snapshot}
-	if err := policy.toolAdmission.grantApplicationAsset(asset); err != nil {
+	if err := policy.toolAdmission.grantApplicationAsset(asset, toolReadExecute); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(beforeChild, applicationSnapshot(t, policy.toolAdmission, filenames[0])) {
@@ -206,7 +206,7 @@ func TestApplicationToolAdmissionRejectsConcurrentACLChange(t *testing.T) {
 	}
 	admissionPermissions(t, filenames[0], "D:P(A;;FA;;;"+policy.toolAdmission.owner+")(A;;FA;;;SY)(A;;FA;;;BA)")
 	asset := applicationAsset{path: filenames[0], handle: handle, security: snapshot}
-	if err := policy.toolAdmission.grantApplicationAsset(asset); err == nil {
+	if err := policy.toolAdmission.grantApplicationAsset(asset, toolReadExecute); err == nil {
 		t.Fatal("grant accepted a changed preflight security snapshot")
 	}
 }
