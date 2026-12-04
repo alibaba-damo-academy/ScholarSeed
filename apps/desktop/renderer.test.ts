@@ -120,7 +120,7 @@ test('viewer boundary isolates lazy/render errors, survives language changes and
         import { createRoot } from 'react-dom/client'
         import { I18nextProvider } from 'react-i18next'
         import { createInstance } from 'i18next'
-        import { withViewerBoundary } from '/src/app/viewer.tsx'
+        import { withViewerBoundary } from '/app/viewer.tsx'
         import { Button } from '/components/ui/index.ts'
         import zh from ${JSON.stringify('/@fs/' + normalizePath(path.join(DESKTOP_ROOT, 'src', 'localization', 'locales', 'zh', 'workbench.json')))}
         import en from ${JSON.stringify('/@fs/' + normalizePath(path.join(DESKTOP_ROOT, 'src', 'localization', 'locales', 'en', 'workbench.json')))}
