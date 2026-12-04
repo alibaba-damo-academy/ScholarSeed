@@ -13,7 +13,7 @@ import { renderServers } from '../../../test-helpers/render.ts'
 const servers = renderServers({ after })
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const PACKAGES = path.resolve(ROOT, '../../../../../skills/community')
+const PACKAGES = path.resolve(ROOT, '../../../../skills/community')
 const OFFICIAL = JSON.parse(
   readFileSync(path.resolve(PACKAGES, '../../packages/ui/manifest.json'), 'utf8')
 ) as { compatibility: string; version: string; components: { slot: string }[] }

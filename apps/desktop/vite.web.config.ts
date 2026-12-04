@@ -19,7 +19,8 @@ import { RENDERER_OPTIMIZE_DEPS, RENDERER_SHARED_DEPENDENCIES, supportedFontSour
 
 // 指向任意已在运行的 serve，与 `scholarseed-desktop --attach` 共用同一个环境变量。
 const SERVE_URL = process.env.SCHOLARSEED_SERVE_URL || DEFAULT_SERVE_URL
-const API_PREFIX = '/api'
+// Keep the /api.ts renderer module on Vite while proxying backend routes.
+const API_ROUTE = '^/api(?:/|\\?|$)'
 const BRIDGE_ENTRY = '/browser.ts'
 const WEB_OUT_DIR = 'out/web'
 // 运行在 npm/pnpm script 下时由包管理器注入；直接调 vite 时退化成占位符。
@@ -59,6 +60,6 @@ export default defineConfig(({ command }) => ({
       'Cross-Origin-Opener-Policy': 'same-origin',
       'Cross-Origin-Embedder-Policy': 'require-corp'
     },
-    proxy: { [API_PREFIX]: { target: SERVE_URL, changeOrigin: true, ws: true } }
+    proxy: { [API_ROUTE]: { target: SERVE_URL, changeOrigin: true, ws: true } }
   }
 }))

@@ -1189,7 +1189,7 @@ test(
       expect(effortBox && menuBox && effortBox.x + effortBox.width <= menuBox.x + 1).toBe(true)
       expect(menuBox!.x - effortBox!.x - effortBox!.width).toBe(8)
       await page.screenshot({
-        path: path.resolve(ROOT, '../../../test-results/model-menu-groups.png'),
+        path: path.resolve(ROOT, '../../test-results/model-menu-groups.png'),
       })
       await page.setViewportSize({ width: 480, height: 800 })
       await expect.poll(async () => (await boxOf(menu))!.width).toBeLessThanOrEqual(224)
