@@ -54,6 +54,58 @@ async function changePromptLanguage(page: Page, language: PreferenceLanguage): P
   await expect(page.locator('html')).toHaveAttribute('lang', language === 'en' ? 'en-US' : 'zh-CN')
 }
 
+for (const existingSoundAlerts of [undefined, false]) {
+  const scenario = existingSoundAlerts === undefined ? 'default on' : 'historical preference off'
+  test(`notification sound starts from ${scenario} and saves across restart`, async ({}, testInfo) => {
+    const runtime = createRuntime(testInfo)
+    const preferencesPath = join(runtime.userData, PREFERENCES_FILE)
+    const readPreferences = () => JSON.parse(readFileSync(preferencesPath, 'utf8'))
+    if (existingSoundAlerts !== undefined) {
+      writeFileSync(
+        preferencesPath,
+        JSON.stringify({ ...readPreferences(), soundAlerts: existingSoundAlerts })
+      )
+    }
+    const desktop = new DesktopSession(runtime, testInfo, {
+      nativeWindowLifecycle: true,
+      recordTrace: false,
+    })
+    const initial = existingSoundAlerts ?? true
+    try {
+      let page = await desktop.launch()
+      let settings = await openAccountSettings(page)
+      const navigation = settings.getByTestId('account-settings-shell').getByRole('navigation')
+      const leadingPages = await navigation
+        .getByRole('button')
+        .evaluateAll((buttons) =>
+          buttons.slice(0, 3).map((button) => button.getAttribute('data-testid'))
+        )
+      expect(leadingPages).toEqual([
+        'account-settings-nav-general',
+        'account-settings-nav-notifications',
+        'account-settings-nav-translation',
+      ])
+      await settings.getByTestId('account-settings-nav-notifications').click()
+      const sound = settings.getByTestId('notification-sound')
+      await expect(sound).toBeChecked({ checked: initial })
+      await settings.screenshot({ path: join(runtime.artifacts, 'notifications-initial.png') })
+      await sound.press('Space')
+      await expect(sound).toBeChecked({ checked: !initial })
+      await expect.poll(() => readPreferences().soundAlerts).toBe(!initial)
+
+      await desktop.close()
+      page = await desktop.launch()
+      settings = await openAccountSettings(page)
+      await settings.getByTestId('account-settings-nav-notifications').click()
+      await expect(settings.getByTestId('notification-sound')).toBeChecked({ checked: !initial })
+      await settings.screenshot({ path: join(runtime.artifacts, 'notifications-restarted.png') })
+      desktop.assertNoPageErrors()
+    } finally {
+      await desktop.attachArtifacts()
+    }
+  })
+}
+
 for (const scenario of [
   {
     name: 'English',
