@@ -11,7 +11,7 @@ import { PRODUCT_EVENT_SCHEMA_VERSION } from './api.ts'
 import type { ConvItem, QueuedMessage } from './model'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
-const SCREENSHOTS = path.resolve(ROOT, '../../../test-results')
+const SCREENSHOTS = path.resolve(ROOT, '../../test-results')
 const FIXTURE_STARTUP_TIMEOUT_MS = 60_000
 const INSTANCE = 'launch-instance'
 const SESSION = 'd'.repeat(32)

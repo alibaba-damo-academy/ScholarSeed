@@ -1425,7 +1425,7 @@ test(
     })
     await server.listen()
     const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
-    const evidenceRoot = path.resolve(ROOT, '../../../../../tmp/test_snapshot/browser-focus')
+    const evidenceRoot = path.resolve(ROOT, '../../../../tmp/test_snapshot/browser-focus')
     mkdirSync(evidenceRoot, { recursive: true })
     const evidence = mkdtempSync(path.join(evidenceRoot, 'run-'))
     let context: BrowserContext | undefined

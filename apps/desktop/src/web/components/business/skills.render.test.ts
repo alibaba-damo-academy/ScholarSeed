@@ -752,7 +752,7 @@ test(
       await expect(updateTag).toHaveCSS('border-color', 'rgb(190, 240, 189)')
       await expect(updateTag).toHaveCSS('font-weight', '400')
       await card.hover()
-      const directory = path.resolve(ROOT, '../../../../../tmp/test_snapshot/list-ui-mock')
+      const directory = path.resolve(ROOT, '../../../../tmp/test_snapshot/list-ui-mock')
       await card.screenshot({ path: path.join(directory, 'update-card.png') })
       await page.getByTestId('skill-more-skill-6').click()
       await expect(page.getByRole('menuitem', { name: '更新技能', exact: true })).toBeVisible()

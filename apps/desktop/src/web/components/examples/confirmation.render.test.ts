@@ -18,8 +18,8 @@ const plugin: Plugin = {
       import React, {useState} from 'react'
       import {createRoot} from 'react-dom/client'
       import {I18nextProvider} from 'react-i18next'
-      import {createLocalization} from '/@fs/${path.resolve(ROOT, '../../localization/engine.ts')}'
-      import {resources} from '/@fs/${path.resolve(ROOT, '../../localization/resources.ts')}'
+      import {createLocalization} from '/@fs/${path.resolve(ROOT, '../localization/engine.ts')}'
+      import {resources} from '/@fs/${path.resolve(ROOT, '../localization/resources.ts')}'
       import {HilCard} from '/components/business/Stream.tsx'
       import {InteractionPolicyProvider} from '/components/business/Interactions.tsx'
       import {fileRecovery, saveRecovery} from '/features/assistant/recovery.ts'
@@ -49,8 +49,8 @@ const plugin: Plugin = {
       import React, {useState} from 'react'
       import {createRoot} from 'react-dom/client'
       import {I18nextProvider} from 'react-i18next'
-      import {createLocalization} from '/@fs/${path.resolve(ROOT, '../../localization/engine.ts')}'
-      import {resources} from '/@fs/${path.resolve(ROOT, '../../localization/resources.ts')}'
+      import {createLocalization} from '/@fs/${path.resolve(ROOT, '../localization/engine.ts')}'
+      import {resources} from '/@fs/${path.resolve(ROOT, '../localization/resources.ts')}'
       import {ConfirmationExample} from '/components/examples/Confirmation.tsx'
       import {ButtonScenes} from '/components/examples/Buttons.tsx'
       import {FieldScenes} from '/components/examples/Fields.tsx'
@@ -65,8 +65,8 @@ const plugin: Plugin = {
         await import('/browser.ts')
         const {ComponentsPage,AtomicExample,ComponentSample,ConversationMaterialExample,ContextScenes,TextMessageExample,ConversationMaterialScenes} = await import('/components/examples/ComponentsPage.tsx')
         const {ResearchToggleScenes:ToggleExamples} = await import('/components/examples/InputExamples.tsx')
-        const {PdfeMaterialsProvider} = await import('/@fs/${path.resolve(ROOT, '../../../preview/Materials.tsx')}')
-        const {default:pdfeText} = await import('/@fs/${path.resolve(ROOT, '../../pdfe/console/locales/zh.json')}')
+        const {PdfeMaterialsProvider} = await import('/@fs/${path.resolve(ROOT, '../../preview/Materials.tsx')}')
+        const {default:pdfeText} = await import('/@fs/${path.resolve(ROOT, '../pdfe/console/locales/zh.json')}')
         const {OpenUIScenes} = await import('/components/examples/OpenUI.tsx')
         const {ProcessingScenes} = await import('/components/examples/Processing.tsx')
         const {ArtifactScenes} = await import('/components/examples/Artifacts.tsx')

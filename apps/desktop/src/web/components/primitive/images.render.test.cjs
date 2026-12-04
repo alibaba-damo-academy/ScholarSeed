@@ -4,7 +4,7 @@ const fs = require('node:fs/promises')
 const { test, before, after } = require('node:test')
 const { chromium, expect } = require('@playwright/test')
 const rendering = import('../../../test-helpers/render.ts')
-const evidence = path.resolve(__dirname, '../../../../../../../work/ui-sdk')
+const evidence = path.resolve(__dirname, '../../../../../../work/ui-sdk')
 let fixture
 
 before(async () => {

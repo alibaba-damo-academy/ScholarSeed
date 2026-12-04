@@ -88,12 +88,12 @@ test(
   'explicit card copy requires authenticated trusted clicks, current revision and binding without replacing registered text',
   { timeout: 60_000 },
   async () => {
-    const work = path.resolve(ROOT, '../../../../../work/ui-runtime-repair')
+    const work = path.resolve(ROOT, '../../../../work/ui-runtime-repair')
     await mkdir(work, { recursive: true })
     const directory = await mkdtemp(path.join(work, 'copy-container-'))
     const containerModule = path.join(directory, 'container.cjs')
     await build({
-      entryPoints: [path.resolve(ROOT, '../../main/plugins.ts')],
+      entryPoints: [path.resolve(ROOT, '../main/plugins.ts')],
       outfile: containerModule,
       bundle: true,
       platform: 'node',
@@ -454,7 +454,7 @@ for (const mode of ['draft-preview', 'draft-boundary']) {
 
 const REVIEW_PACKAGE = path.resolve(
   ROOT,
-  '../../../../../skills/community/literature-review/components'
+  '../../../../skills/community/literature-review/components'
 )
 const PACKAGE_ROOT = path.resolve(REVIEW_PACKAGE, '../..')
 const { buildOfficialUI } = createRequire(import.meta.url)(
