@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PreviewFiles, PREVIEW_FILE_ERROR } from '../src/pdfe/server/files.ts'
 import { PreviewBrowsing } from '../src/pdfe/server/browsing.ts'
-import { PREVIEW_BROWSING } from '../src/renderer/src/features/project/scenarios/listing.ts'
-import type { PreviewBrowsingPolicy } from '../src/renderer/src/features/project/scenarios/listing.ts'
+import { PREVIEW_BROWSING } from '../src/web/features/project/scenarios/listing.ts'
+import type { PreviewBrowsingPolicy } from '../src/web/features/project/scenarios/listing.ts'
 
 test('sample tree and recursive listing derive directories and files from the original VFS', async () => {
   const files = new PreviewFiles('reviewed')

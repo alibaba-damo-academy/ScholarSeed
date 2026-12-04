@@ -1,13 +1,13 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
-import sampleUrl from '../../renderer/src/features/literature/scenarios/psydepth.pdf?url'
+import sampleUrl from '../../web/features/literature/scenarios/psydepth.pdf?url'
 import {
   BROWSER_ERROR,
   type BrowserBridge,
   type BrowserFrame,
   type BrowserFrameBridge,
 } from '../../browser.ts'
-import { previewPaperPage } from '../../renderer/src/features/browser/scenarios/browser.ts'
+import { previewPaperPage } from '../../web/features/browser/scenarios/browser.ts'
 
 const HEADER_HEIGHT = 32
 const PAGE_MARGIN = 16

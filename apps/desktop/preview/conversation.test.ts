@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PREVIEW_CONVERSATION, previewConversationPolicy, previewConversationStream, previewConversationTool } from '../src/renderer/src/features/assistant/scenarios/conversation.ts'
-import type { PreviewConversationPolicy } from '../src/renderer/src/features/assistant/scenarios/conversation.ts'
+import { PREVIEW_CONVERSATION, previewConversationPolicy, previewConversationStream, previewConversationTool } from '../src/web/features/assistant/scenarios/conversation.ts'
+import type { PreviewConversationPolicy } from '../src/web/features/assistant/scenarios/conversation.ts'
 
 test('raw public scenes resolve through the registry without interpreting catalog identities', () => {
   for (const mode of ['chat', 'tools', 'approval', 'failure', 'streaming'] as const) {

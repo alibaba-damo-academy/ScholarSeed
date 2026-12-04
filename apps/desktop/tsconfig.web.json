@@ -39,7 +39,7 @@
     "src/pdfe/**/*",
     "renderer.ts",
     "endpoints.ts",
-    "src/renderer/**/*",
+    "src/web/**/*",
     "src/browser.ts",
     "src/browserdiagnostics.ts",
     "src/startup.ts",

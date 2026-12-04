@@ -1,9 +1,9 @@
 import {
   PREVIEW_DEVELOPER,
   type PreviewDeveloperPolicy,
-} from '../../renderer/src/features/settings/scenarios/keys.ts'
+} from '../../web/features/settings/scenarios/keys.ts'
 import { randomUUID } from 'node:crypto'
-import type { ApiKeyCreated, ApiKeySummary } from '../../renderer/src/account.ts'
+import type { ApiKeyCreated, ApiKeySummary } from '../../web/account.ts'
 
 export class PreviewDeveloperError extends Error {
   constructor(

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Separator } from '../../renderer/src/components/ui'
+import { Separator } from '../../web/components/ui'
 import { PDFE_DOCK_STEP } from '../../pdfe.ts'
 
 export function PdfeDivider({

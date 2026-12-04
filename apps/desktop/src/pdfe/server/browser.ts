@@ -2,7 +2,7 @@ import {
   PREVIEW_BROWSER,
   type PreviewBrowserPolicy,
   previewPaperPage,
-} from '../../renderer/src/features/browser/scenarios/browser.ts'
+} from '../../web/features/browser/scenarios/browser.ts'
 import {
   BROWSER_CDP_STATUS,
   BROWSER_ERROR,

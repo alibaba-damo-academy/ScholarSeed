@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { WORKSPACE_WINDOW_MINIMUM } from '../src/window'
 import { apiBase, DesktopSession, liveStatus, waitForFinishedTurn } from './fixtures/electron'
 import { createRuntime, seedLiveConfig, type RuntimePaths } from './fixtures/runtime'
-import type { OpenResp } from '../src/renderer/src/api'
+import type { OpenResp } from '../src/web/api'
 
 const GREETING = '请用一句话确认本次桌面端端到端测试已收到。'
 const BRANCH_FIRST_MARKER = 'BRANCH_FIRST_87828014'

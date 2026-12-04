@@ -2,11 +2,11 @@ const { resolve, sep } = require('node:path')
 const tailwind = require('@tailwindcss/postcss')
 
 const SOURCES = Object.freeze({
-  product: resolve(__dirname, '../../src/renderer'),
+  product: resolve(__dirname, '../../src/web'),
   pdfe: resolve(__dirname, '../..'),
 })
-const PRODUCT_STYLESHEET = resolve(SOURCES.product, 'src/styles.css')
-const FEATURE_SCENARIOS = resolve(SOURCES.product, 'src/features').split(sep).join('/') + '/*/scenarios'
+const PRODUCT_STYLESHEET = resolve(SOURCES.product, 'styles.css')
+const FEATURE_SCENARIOS = resolve(SOURCES.product, 'features').split(sep).join('/') + '/*/scenarios'
 
 const productSources = {
   postcssPlugin: 'scholarseed-product-sources',

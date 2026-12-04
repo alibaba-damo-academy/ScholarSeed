@@ -1,5 +1,5 @@
 import { Copy } from 'lucide-react'
-import { CopyButton } from '../../renderer/src/components/ui'
+import { CopyButton } from '../../web/components/ui'
 import type { PdfeTranslate } from './collaboration'
 
 export interface ComponentReference {
@@ -18,7 +18,7 @@ export function formatComponentReference(reference: ComponentReference, guidance
     description,
     ...(usage?.length ? [usage.join(' / ')] : []),
     guidance,
-    'apps/desktop/src/renderer/src/components/examples/ComponentsPage.tsx',
+    'apps/desktop/src/web/components/examples/ComponentsPage.tsx',
     'PDFE-COMPONENT/1',
     JSON.stringify({
       pageId: 'development-components',

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import postcss from 'postcss'
 
-import { UI_REGISTRY } from '../../src/renderer/src/components/ui/registry.ts'
+import { UI_REGISTRY } from '../../src/web/components/ui/registry.ts'
 import { scan as scanReuse } from './reuse.mjs'
 import { cssDebtErrors } from './css.mjs'
 import { layerTokenFindings, visualErrors } from './visual.mjs'
@@ -132,7 +132,7 @@ export function moduleSpecifiers(source, filename = 'source.tsx') {
 }
 
 export function scanArchitecture(desktopDir = DESKTOP_DIR) {
-  const root = join(desktopDir, 'src/renderer/src')
+  const root = join(desktopDir, 'src/web')
   const deepImports = []
   const reverseDependencies = []
   const featureCompositionImports = []
@@ -141,7 +141,7 @@ export function scanArchitecture(desktopDir = DESKTOP_DIR) {
     const source = readFileSync(path, 'utf8')
     for (const specifier of moduleSpecifiers(source, path)) {
       const isTestSurface = /(?:\.test\.|\.fixture\.)/.test(pathKey) || pathKey.includes('/components/examples/')
-      if (!isTestSurface && pathKey.startsWith('src/renderer/src/features/') &&
+      if (!isTestSurface && pathKey.startsWith('src/web/features/') &&
           resolve(dirname(path), specifier).replace(/\.[jt]sx?$/, '') === join(root, 'app/composition')) {
         featureCompositionImports.push({ path: pathKey, specifier })
       }
@@ -163,7 +163,7 @@ export function scanArchitecture(desktopDir = DESKTOP_DIR) {
 
 /** Unlike page debt, shared UI must never retain a numeric z-index allowance. */
 export function checkUiLayerTokens() {
-  const root = join(DESKTOP_DIR, 'src/renderer/src/components/ui')
+  const root = join(DESKTOP_DIR, 'src/web/components/ui')
   const errors = []
   for (const path of walk(root, ['.ts', '.tsx', '.css']).sort()) {
     if (/\.(?:test|fixture)\./.test(path)) continue
@@ -189,7 +189,7 @@ export function validateEnglishRegistry(registry, translations) {
 }
 
 function generateComponents() {
-  const sourceRoot = '../../src/renderer/src/components'
+  const sourceRoot = '../../src/web/components'
   const translations = readJson(REGISTRY_EN_PATH)
   validateEnglishRegistry(UI_REGISTRY, translations)
   const rows = Object.entries(UI_REGISTRY).sort(([a], [b]) => a.localeCompare(b)).map(([family, entry]) => {
@@ -197,7 +197,7 @@ function generateComponents() {
     return `| ${family} | ${entry.exports.map((name) => `\`${name}\``).join(', ')} | ${translated.intents.join(', ')} | ${translated.use.replaceAll('|', '\\|')} | ${translated.avoid.replaceAll('|', '\\|')} |`
   })
   const sections = ['business', 'primitive'].map((owner) => {
-    const files = walk(join(DESKTOP_DIR, 'src/renderer/src/components', owner), ['.tsx', '.ts'])
+    const files = walk(join(DESKTOP_DIR, 'src/web/components', owner), ['.tsx', '.ts'])
       .filter((path) => !/\/(?:download)\/|\.(?:test|fixture)\./.test(path)).sort()
     const program = ts.createProgram(files, { noResolve: true, jsx: ts.JsxEmit.Preserve })
     const checker = program.getTypeChecker()
@@ -207,7 +207,7 @@ function generateComponents() {
       if (!symbol) return []
       const names = checker.getExportsOfModule(symbol).map((item) => item.name).sort()
       if (!names.length) return []
-      const file = relative(join(DESKTOP_DIR, 'src/renderer/src/components'), path).split(/[\\/]/).join('/')
+      const file = relative(join(DESKTOP_DIR, 'src/web/components'), path).split(/[\\/]/).join('/')
       const imports = moduleSpecifiers(sourceFile.text, path)
       return [`| [${file}](${sourceRoot}/${file}) | ${names.map((name) => `\`${name}\``).join(', ')} | ${[...new Set(imports)].map((name) => `\`${name}\``).join(', ')} |`]
     })
@@ -217,8 +217,8 @@ function generateComponents() {
 }
 
 function generateTokens() {
-  const designDir = join(DESKTOP_DIR, 'src/renderer/src/design')
-  const definitionFiles = [...walk(designDir, ['.css']), join(DESKTOP_DIR, 'src/renderer/src/styles.css')].filter(existsSync).sort()
+  const designDir = join(DESKTOP_DIR, 'src/web/design')
+  const definitionFiles = [...walk(designDir, ['.css']), join(DESKTOP_DIR, 'src/web/styles.css')].filter(existsSync).sort()
   const definitions = new Map()
   for (const path of definitionFiles) {
     postcss.parse(readFileSync(path, 'utf8').replaceAll('\r\n', '\n'), { from: path }).walkDecls(/^--/, (declaration) => {
@@ -231,7 +231,7 @@ function generateTokens() {
   const rows = [...definitions.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, items]) =>
     `| \`${name}\` | ${items.map((item) => `\`${item.path}\` · \`${item.selector}\``).join('<br>')} | ${items.length > 1 ? `variants (${items.length})` : 'single'} |`
   )
-  return `${GENERATED_NOTICE}\n<a id="token-库存"></a>\n# Token Inventory\n\nSources: \`src/renderer/src/design/*.css\` and the compatibility entry \`src/renderer/src/styles.css\`. A token may have multiple variants under theme selectors; duplication across compatibility entries still warrants review.\n\n| Token | Definition contexts | Definitions |\n| --- | --- | --- |\n${rows.join('\n')}\n`
+  return `${GENERATED_NOTICE}\n<a id="token-库存"></a>\n# Token Inventory\n\nSources: \`src/web/design/*.css\` and the compatibility entry \`src/web/styles.css\`. A token may have multiple variants under theme selectors; duplication across compatibility entries still warrants review.\n\n| Token | Definition contexts | Definitions |\n| --- | --- | --- |\n${rows.join('\n')}\n`
 }
 
 function totalStyle(counts) {
@@ -289,7 +289,7 @@ export function unresolvedTokens(sources) {
 }
 
 export function checkTokenReferences() {
-  const root = join(DESKTOP_DIR, 'src/renderer/src')
+  const root = join(DESKTOP_DIR, 'src/web')
   const paths = [...walk(join(root, 'design'), ['.css']), ...walk(join(root, 'components/ui'), ['.ts', '.tsx'])]
   return unresolvedTokens(paths.map((path) => [key(path), readFileSync(path, 'utf8')]))
 }
@@ -312,7 +312,7 @@ export function foundationCssErrors(source, path) {
 }
 
 function checkFoundationCss() {
-  const root = join(DESKTOP_DIR, 'src/renderer/src')
+  const root = join(DESKTOP_DIR, 'src/web')
   return [
     ...walk(join(root, 'design'), ['.css']).flatMap((path) => foundationCssErrors(readFileSync(path, 'utf8'), key(path))),
     ...walk(join(root, 'components/ui'), ['.css']).map((path) => `${key(path)}: UI styles must use Tailwind`)
@@ -325,8 +325,8 @@ export function checkStandards() {
   catch (error) { errors.push(`visual gate failed: ${error.message}; ensure the audited Git base in scripts/ci/visual.mjs is available (fetch full history in shallow clones)`) }
   errors.push(...checkUiLayerTokens())
   errors.push(...checkFoundationCss())
-  const renderer = join(DESKTOP_DIR, 'src/renderer/src')
-  const cssSources = walk(renderer, ['.css']).filter((path) => !key(path).startsWith('src/renderer/src/design/'))
+  const renderer = join(DESKTOP_DIR, 'src/web')
+  const cssSources = walk(renderer, ['.css']).filter((path) => !key(path).startsWith('src/web/design/'))
     .map((path) => [key(path), readFileSync(path, 'utf8')])
   const cssBaseline = readJson(join(SCRIPTS_DIR, 'css.baseline.json'))
   // The immutable CSS audit predates the token rename. Match the old spelling

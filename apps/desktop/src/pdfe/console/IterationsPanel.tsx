@@ -21,7 +21,7 @@ import {
   Input,
   Label,
   Textarea,
-} from '../../renderer/src/components/ui'
+} from '../../web/components/ui'
 import {
   PDFE_ITERATION_LIMIT,
   pdfeIterationDeletionBlocker,

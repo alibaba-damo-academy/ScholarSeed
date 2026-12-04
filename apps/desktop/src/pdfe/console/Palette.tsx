@@ -19,13 +19,13 @@ import {
   TabsContent,
   Button,
   CopyButton,
-} from '../../renderer/src/components/ui'
-import tokens from '../../renderer/src/design/tokens.css?raw'
-import theme from '../../renderer/src/design/theme.css?raw'
-import layout from '../../renderer/src/design/layout.css?raw'
-import legacy from '../../renderer/src/design/legacy.css?raw'
-import styles from '../../renderer/src/styles.css?raw'
-import { useAppliedTheme } from '../../renderer/src/theme'
+} from '../../web/components/ui'
+import tokens from '../../web/design/tokens.css?raw'
+import theme from '../../web/design/theme.css?raw'
+import layout from '../../web/design/layout.css?raw'
+import legacy from '../../web/design/legacy.css?raw'
+import styles from '../../web/styles.css?raw'
+import { useAppliedTheme } from '../../web/theme'
 import { colorTokenNames } from './colors'
 import { readThemeTokens } from './colorThemes'
 import { TOKEN_GROUPS } from './tokenGroups'

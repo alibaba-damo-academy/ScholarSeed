@@ -46,7 +46,7 @@
     "test:coverage": "node scripts/ci/test.cjs --coverage",
     "test:native": "node --test native/security.test.cjs native/lease.test.cjs native/family.test.cjs native/fonts.test.cjs native/staging.test.cjs native/relaunch.test.cjs native/reclamation.test.cjs",
     "native:contract": "node scripts/ci/native-contract.cjs",
-    "test:literature-search": "node --experimental-transform-types --test src/renderer/src/features/literature/search.test.ts",
+    "test:literature-search": "node --experimental-transform-types --test src/web/features/literature/search.test.ts",
     "test:preview": "node --experimental-transform-types --test preview/*.test.ts preview/*.test.mjs",
     "test:preview:ui": "node --experimental-transform-types node_modules/@playwright/test/cli.js test --config preview/native.config.ts --project pdfe",
     "i18n:test": "node --test scripts/ci/localization/__tests__/*.test.mjs",

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PreviewAuthorization } from '../src/pdfe/server/authorization.ts'
-import { PREVIEW_AUTHORIZATION } from '../src/renderer/src/features/literature/scenarios/authorization.ts'
+import { PREVIEW_AUTHORIZATION } from '../src/web/features/literature/scenarios/authorization.ts'
 
 test('review authorization uses its real question identity and preserves the full scope on renewal', () => {
   const owner = new PreviewAuthorization('review-session', 'review')

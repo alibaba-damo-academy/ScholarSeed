@@ -1,4 +1,4 @@
-import type { createBrowserBridge } from '../../renderer/src/app/browser.ts'
+import type { createBrowserBridge } from '../../web/app/browser.ts'
 
 export type PreviewRootScope = Parameters<
   ReturnType<typeof createBrowserBridge>['syncAuthorizedRoots']

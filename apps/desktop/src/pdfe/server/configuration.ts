@@ -3,7 +3,7 @@ import type {
   FileVersionRetentionPreview,
   FileVersionScanSummary,
   FileVersionSettings,
-} from '../../renderer/src/features/resources/settings.ts'
+} from '../../web/features/resources/settings.ts'
 import { PREVIEW_VERSION_SETTINGS } from './versions.ts'
 
 export const PREVIEW_FILE_SETTINGS = {

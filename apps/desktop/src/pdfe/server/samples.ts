@@ -1,18 +1,18 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { CsvModel } from '../../renderer/src/features/workbench/csv/model.ts'
-import type { ContentKind } from '../../renderer/src/contracts/workbench.ts'
-import { PREVIEW_DOCUMENTS } from '../../renderer/src/features/workbench/scenarios/documents.ts'
+import { CsvModel } from '../../web/features/workbench/csv/model.ts'
+import type { ContentKind } from '../../web/contracts/workbench.ts'
+import { PREVIEW_DOCUMENTS } from '../../web/features/workbench/scenarios/documents.ts'
 import type {
   PreviewDocumentFormat,
   ReviewedPreviewDocument,
-} from '../../renderer/src/features/workbench/scenarios/documents.ts'
+} from '../../web/features/workbench/scenarios/documents.ts'
 
 const BINARY_UNSUPPORTED = 'binary_preview_unsupported'
 const CSV_UNSAFE = 'spreadsheet_unsafe_roundtrip'
 const DECODER = new TextDecoder('utf-8', { fatal: true })
 export const PREVIEW_DOCUMENT_BASE = new URL(
-  '../../renderer/src/features/workbench/scenarios/',
+  '../../web/features/workbench/scenarios/',
   import.meta.url
 )
 

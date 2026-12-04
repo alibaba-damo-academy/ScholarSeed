@@ -1,6 +1,24 @@
 import { execFileSync } from 'node:child_process'
 
 const MAX_GIT_OUTPUT = 64 * 1024 * 1024
+export const WEB_SOURCE_PREFIX = 'apps/desktop/src/web/'
+export const AUDITED_WEB_SOURCE_PREFIX = 'apps/desktop/src/renderer/src/'
+
+export function auditedWebPath(path) {
+  return path.startsWith(WEB_SOURCE_PREFIX)
+    ? AUDITED_WEB_SOURCE_PREFIX + path.slice(WEB_SOURCE_PREFIX.length)
+    : path
+}
+
+export function currentWebPath(path) {
+  return path.startsWith(AUDITED_WEB_SOURCE_PREFIX)
+    ? WEB_SOURCE_PREFIX + path.slice(AUDITED_WEB_SOURCE_PREFIX.length)
+    : path
+}
+
+export function previousWebPath(path, previousPaths) {
+  return previousPaths.has(path) ? path : auditedWebPath(path)
+}
 
 export function readGitBlobs(specifications, { root } = {}) {
   const unique = [...new Set(specifications)]

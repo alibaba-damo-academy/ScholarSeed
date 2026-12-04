@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { PREVIEW_FILE_ERROR, PreviewFileError, PreviewFiles } from '../src/pdfe/server/files.ts'
-import { PREVIEW_DOCUMENTS } from '../src/renderer/src/features/workbench/scenarios/documents.ts'
+import { PREVIEW_DOCUMENTS } from '../src/web/features/workbench/scenarios/documents.ts'
 import { PREVIEW_DOCUMENT_BASE, previewDocumentFormat, verifyReviewedSample } from '../src/pdfe/server/samples.ts'
 
 const text = (value: string): Uint8Array => new TextEncoder().encode(value)

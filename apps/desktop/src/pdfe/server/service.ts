@@ -1,19 +1,19 @@
 import {
   PREVIEW_STARTER_SKILLS,
   PREVIEW_SKILLS,
-} from '../../renderer/src/features/skills/scenarios/examples.ts'
+} from '../../web/features/skills/scenarios/examples.ts'
 import {
   MEMORY_REVIEW_ENTRIES,
   MEMORY_REVIEW_SESSIONS,
-} from '../../renderer/src/features/memory/scenarios/memories.ts'
+} from '../../web/features/memory/scenarios/memories.ts'
 import {
   PREVIEW_REVISION,
   PREVIEW_REVISION_TURNS,
   revisionReferences,
   revisionSnapshot,
-} from '../../renderer/src/features/assistant/scenarios/revisions.ts'
-import type { MessageRevisionResult } from '../../renderer/src/contracts/editing.ts'
-import type { ForkOrigin } from '../../renderer/src/features/assistant/fork.ts'
+} from '../../web/features/assistant/scenarios/revisions.ts'
+import type { MessageRevisionResult } from '../../web/contracts/editing.ts'
+import type { ForkOrigin } from '../../web/features/assistant/fork.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { posix } from 'node:path'
@@ -44,23 +44,23 @@ import type {
   ProductSubagentData,
   ServeSession,
   SkillInfo,
-} from '../../renderer/src/api.ts'
+} from '../../web/api.ts'
 import { SKILLS_PATH, SKILL_SURFACE_CONVERSATION, SKILL_SURFACE_SETTINGS } from '../../skills.ts'
-import { ASSISTANT_CONTEXT_REVISION_CONFLICT } from '../../renderer/src/contracts/assistant.ts'
+import { ASSISTANT_CONTEXT_REVISION_CONFLICT } from '../../web/contracts/assistant.ts'
 import type {
   AnswerAnnotation,
   AssistantContextSelection,
-} from '../../renderer/src/contracts/assistant.ts'
+} from '../../web/contracts/assistant.ts'
 import type {
   OpenDocumentResult,
   PdfRecordSnapshot,
-} from '../../renderer/src/contracts/workbench.ts'
-import type { ProjectTreePage } from '../../renderer/src/features/project/api.ts'
-import type { FileEvent } from '../../renderer/src/contracts/content.ts'
+} from '../../web/contracts/workbench.ts'
+import type { ProjectTreePage } from '../../web/features/project/api.ts'
+import type { FileEvent } from '../../web/contracts/content.ts'
 import type {
   ResourceCapability,
   ResourcePending,
-} from '../../renderer/src/features/resources/api.ts'
+} from '../../web/features/resources/api.ts'
 import { PREVIEW_CATALOG, type PreviewScenario } from '../catalog.ts'
 import {
   PREVIEW_REFERENCE_FILES,
@@ -70,14 +70,14 @@ import {
   previewSubmittedReferences,
   previewMixedReferences,
   previewReferenceAnnotations,
-} from '../../renderer/src/features/assistant/scenarios/references.ts'
+} from '../../web/features/assistant/scenarios/references.ts'
 import {
   homeSeed,
   homeSessionPage,
   PreviewHomeRead,
   PreviewHomeError,
   PREVIEW_HOME,
-} from '../../renderer/src/features/home/scenarios/home.ts'
+} from '../../web/features/home/scenarios/home.ts'
 import {
   PREVIEW_PROJECT_ID,
   PREVIEW_SESSION_ID,
@@ -92,11 +92,11 @@ import { previewDocumentFormat, loadReviewedRevisions } from './samples.ts'
 import {
   PREVIEW_DOCUMENTS,
   PREVIEW_PDF_TRANSLATION,
-} from '../../renderer/src/features/workbench/scenarios/documents.ts'
+} from '../../web/features/workbench/scenarios/documents.ts'
 import { PreviewVersions, PreviewVersionError, previewVersionRange } from './versions.ts'
 import { PreviewReviews } from './reviews.ts'
 import { ProjectSimulation, PreviewProjectError } from './project.ts'
-import type { PreviewProject } from '../../renderer/src/features/project/scenarios/identity.ts'
+import type { PreviewProject } from '../../web/features/project/scenarios/identity.ts'
 import { PreviewDiagnostics } from './diagnostics.ts'
 import type { PreviewDiagnosticAuthorize } from './access.ts'
 import { PreviewSearches, PreviewSearchError } from './searches.ts'
@@ -112,52 +112,52 @@ import {
   PreviewContent,
   PreviewContentError,
   PREVIEW_CONTENT,
-} from '../../renderer/src/features/workbench/scenarios/content.ts'
+} from '../../web/features/workbench/scenarios/content.ts'
 import { previewPdfRegions, PreviewRegionError } from './regions.ts'
 import { MCP_SETTINGS_PATH } from '../../mcp-settings.ts'
 import { PreviewMcp, PreviewMcpError, PREVIEW_MCP } from './mcp.ts'
 import { PreviewModels, PreviewModelError } from './models.ts'
-import { PREVIEW_MODELS } from '../../renderer/src/features/settings/scenarios/profiles.ts'
+import { PREVIEW_MODELS } from '../../web/features/settings/scenarios/profiles.ts'
 import { PreviewConfiguration, PreviewConfigurationError } from './configuration.ts'
 import { PreviewStorage, PreviewStorageError, PREVIEW_STORAGE } from './storage.ts'
 import { PreviewBrowsing, PreviewBrowsingError } from './browsing.ts'
-import { PREVIEW_BROWSING } from '../../renderer/src/features/project/scenarios/listing.ts'
+import { PREVIEW_BROWSING } from '../../web/features/project/scenarios/listing.ts'
 import { PREVIEW_STORAGE_READ } from '../bridge/directory.ts'
 import { PreviewArchive, PreviewArchiveError } from './archive.ts'
-import { PREVIEW_ARCHIVE } from '../../renderer/src/features/project/scenarios/policies.ts'
+import { PREVIEW_ARCHIVE } from '../../web/features/project/scenarios/policies.ts'
 import { PREVIEW_ROOTS_PATH } from '../bridge/roots.ts'
 import { PreviewRoots } from './roots.ts'
 import { PreviewDeveloper, PreviewDeveloperError } from './developer.ts'
-import { PREVIEW_DEVELOPER } from '../../renderer/src/features/settings/scenarios/keys.ts'
+import { PREVIEW_DEVELOPER } from '../../web/features/settings/scenarios/keys.ts'
 import {
   PREVIEW_CONVERSATION,
   PREVIEW_SUBAGENTS,
   previewConversationPolicy,
   previewConversationStream,
   previewConversationTool,
-} from '../../renderer/src/features/assistant/scenarios/conversation.ts'
+} from '../../web/features/assistant/scenarios/conversation.ts'
 import type {
   PreviewConversationPolicy,
   PreviewSubagentAssignment,
-} from '../../renderer/src/features/assistant/scenarios/conversation.ts'
+} from '../../web/features/assistant/scenarios/conversation.ts'
 import { PreviewAuthorization, PreviewAuthorizationError } from './authorization.ts'
-import { PREVIEW_AUTHORIZATION } from '../../renderer/src/features/literature/scenarios/authorization.ts'
+import { PREVIEW_AUTHORIZATION } from '../../web/features/literature/scenarios/authorization.ts'
 import type {
   PreviewAuthorizationKind,
   PreviewAuthorizationState,
-} from '../../renderer/src/features/literature/scenarios/authorization.ts'
+} from '../../web/features/literature/scenarios/authorization.ts'
 import { PreviewTransport, PreviewTransportError } from './transport.ts'
 import {
   PreviewLiterature,
   PreviewLiteratureError,
   parsePreviewLiteratureQuery,
 } from './literature.ts'
-import { PREVIEW_LITERATURE } from '../../renderer/src/features/literature/scenarios/library.ts'
+import { PREVIEW_LITERATURE } from '../../web/features/literature/scenarios/library.ts'
 import { PreviewBrowser, PreviewBrowserError } from './browser.ts'
-import { PREVIEW_BROWSER } from '../../renderer/src/features/browser/scenarios/browser.ts'
+import { PREVIEW_BROWSER } from '../../web/features/browser/scenarios/browser.ts'
 import { BROWSER_ERROR } from '../../browser.ts'
 import { PreviewArtifacts, PreviewArtifactsError } from './artifacts.ts'
-import { PREVIEW_ARTIFACTS } from '../../renderer/src/features/assistant/scenarios/publications.ts'
+import { PREVIEW_ARTIFACTS } from '../../web/features/assistant/scenarios/publications.ts'
 import type { PreviewFiles } from './files.ts'
 import { PreviewSchedules, previewScheduleRoute } from './scheduling.ts'
 import {
@@ -165,20 +165,20 @@ import {
   PREVIEW_CREATED_SCHEDULE,
   PREVIEW_CREATED_SCHEDULE_REPLY,
   PREVIEW_SCHEDULE_INTERESTS,
-} from '../../renderer/src/features/schedules/scenarios/examples.ts'
-import { SCHEDULE_CARD } from '../../renderer/src/features/schedules/model.ts'
+} from '../../web/features/schedules/scenarios/examples.ts'
+import { SCHEDULE_CARD } from '../../web/features/schedules/model.ts'
 import {
   PREVIEW_DISCOVERY,
   PREVIEW_DISCOVERY_SAVED,
   previewDiscoveryIds,
   previewDiscoveryPaper,
-} from '../../renderer/src/features/literature/scenarios/discovery.ts'
+} from '../../web/features/literature/scenarios/discovery.ts'
 import {
   PREVIEW_PROJECT_SEARCH,
   previewProjectSearch,
   previewResourceHits,
   previewSessionHit,
-} from '../../renderer/src/features/search/scenarios/search.ts'
+} from '../../web/features/search/scenarios/search.ts'
 
 const CONFIG = {
   origin: 'http://preview.local',

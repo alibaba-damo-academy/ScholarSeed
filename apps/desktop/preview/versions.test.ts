@@ -68,7 +68,7 @@ test('immutable version snapshots share VFS identity and current bytes, never un
   const files = new PreviewFiles('reviewed')
   const original = files.read('readme.md')
   const modified = new Uint8Array(
-    readFileSync(new URL('../src/renderer/src/features/workbench/scenarios/samples/readme.modified.md', import.meta.url))
+    readFileSync(new URL('../src/web/features/workbench/scenarios/samples/readme.modified.md', import.meta.url))
   )
   assert.deepEqual(loadReviewedRevisions(), [{ path: 'readme.md', bytes: modified }])
   const versions = new PreviewVersions(files, [{ path: 'readme.md', bytes: modified }])

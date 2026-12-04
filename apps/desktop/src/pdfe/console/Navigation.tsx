@@ -7,7 +7,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   CopyButton,
-} from '../../renderer/src/components/ui'
+} from '../../web/components/ui'
 import type { PreviewPage, PreviewScenario } from '../catalog.ts'
 import type { PdfeIterationManifest } from '../../iterations.ts'
 import { formatPdfeSceneReference, type PdfeTarget } from '../../pdfe.ts'

@@ -1,7 +1,7 @@
 import {
   PREVIEW_ARCHIVE,
   type PreviewArchivePolicy,
-} from '../../renderer/src/features/project/scenarios/policies.ts'
+} from '../../web/features/project/scenarios/policies.ts'
 export class PreviewArchiveError extends Error {
   readonly status: number
   constructor(code: string, status: number) {

@@ -26,7 +26,7 @@ const SCRIPT_DOMAINS = ['pre', 'dev', 'ci', 'cd', 'shared']
 const COMPILATION_DIRECTORIES = ['runtime', 'scripts', ...SCRIPT_DOMAINS.map(domain => `scripts/${domain}`)]
 const SOURCE_LOADERS: Record<string, Loader> = { '.ts': 'ts', '.tsx': 'tsx', '.js': 'js', '.jsx': 'jsx', '.cjs': 'js', '.mjs': 'js', '.json': 'json' }
 const GENERATED_CODE_QUERIES = new Set(['commonjs-proxy', 'commonjs-entry', 'commonjs-es-import'])
-const FORBIDDEN = /(?:\/src\/renderer\/src\/(?:api|store|browser|live)\.(?:ts|tsx)$|\/src\/preload\/index\.ts$|\/src\/renderer\/src\/app\/|\/vite\/.*client|(?:^|\/)@vite\/client)/
+const FORBIDDEN = /(?:\/src\/web\/(?:api|store|browser|live)\.(?:ts|tsx)$|\/src\/preload\/index\.ts$|\/src\/web\/app\/|\/vite\/.*client|(?:^|\/)@vite\/client)/
 const OUTPUT_PARENT = 'out/protected'
 export const PROTECTED_DEFINE = { generation: '__VAULT_PROTECTED_GENERATION__', digest: '__VAULT_PROTECTED_MANIFEST_DIGEST__', binding: '__VAULT_PROTECTED_BINDING__', watch: '__VAULT_PROTECTED_WATCH_UNSUPPORTED__' } as const
 export function protectedWatchPolicy(): Plugin {
@@ -151,11 +151,11 @@ export async function buildProtected(options: { desktopRoot: string; command: 's
   try {
     process.env.NODE_ENV = mode === 'production' ? 'production' : 'development'
     mkdirSync(staging, { recursive: true })
-    await buildRenderer({ configFile: false, mode, root: join(root, 'src/renderer'), base: './', publicDir: false,
+    await buildRenderer({ configFile: false, mode, root: join(root, 'src/web'), base: './', publicDir: false,
       resolve: { dedupe: RENDERER_SHARED_DEPENDENCIES },
       plugins: [...closedCompilation.vitePlugins(), react(), supportedFontSources(), inventory], logLevel: 'error',
       build: { outDir: join(staging, 'renderer'), emptyOutDir: true, watch: null, manifest: true, sourcemap: false, assetsInlineLimit: 0,
-        rollupOptions: { input: join(root, 'src/renderer/vault.html') } } })
+        rollupOptions: { input: join(root, 'src/web/vault.html') } } })
     const preload = await buildPreload({ absWorkingDir: root, entryPoints: ['src/preload/vault.ts'], outfile: join(staging, PROTECTED_ASSETS.preload),
       bundle: true, platform: 'node', format: 'cjs', external: ['electron'], metafile: true,
       plugins: [closedCompilation.esbuildPlugin(() => false)] })

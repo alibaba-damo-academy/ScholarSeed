@@ -5,7 +5,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import { MAIN_VIEWS, SETTINGS_PAGES, sanitizeNavigationLocation } from '../src/navigation.ts'
 import { PREVIEW_CATALOG, previewLaunchUrl } from '../src/pdfe/catalog.ts'
-import { PREVIEW_CONVERSATION } from '../src/renderer/src/features/assistant/scenarios/conversation.ts'
+import { PREVIEW_CONVERSATION } from '../src/web/features/assistant/scenarios/conversation.ts'
 
 test('workspace layout scene reuses the existing resource target without an artificial panel host', () => {
   const page = PREVIEW_CATALOG.find((page) => page.id === 'page-resource')!

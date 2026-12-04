@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
-import type { SessionArtifact } from '../../renderer/src/model.ts'
+import type { SessionArtifact } from '../../web/model.ts'
 import type { PreviewFileContent } from './files.ts'
 import {
   PREVIEW_ARTIFACTS,
   type PreviewArtifactPolicy,
-} from '../../renderer/src/features/assistant/scenarios/publications.ts'
+} from '../../web/features/assistant/scenarios/publications.ts'
 import { previewDocumentFormat } from './samples.ts'
 
 type ReadKind = 'catalog' | 'history' | 'content'

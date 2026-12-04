@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PreviewArtifacts } from '../src/pdfe/server/artifacts.ts'
 import { PreviewFiles } from '../src/pdfe/server/files.ts'
-import { PREVIEW_ARTIFACTS, type PreviewArtifactPolicy } from '../src/renderer/src/features/assistant/scenarios/publications.ts'
+import { PREVIEW_ARTIFACTS, type PreviewArtifactPolicy } from '../src/web/features/assistant/scenarios/publications.ts'
 
 const POLICY: PreviewArtifactPolicy = { seed: 'sample' }
 const CLOSED = { message: PREVIEW_ARTIFACTS.disposed, status: 410 }

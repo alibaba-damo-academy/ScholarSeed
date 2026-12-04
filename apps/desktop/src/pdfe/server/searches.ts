@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto'
 import type {
   LiteratureSearchPaper,
   LiteratureSearchTask,
-} from '../../renderer/src/contracts/literature.ts'
-import { WEB_SEARCH_CANDIDATE_LIMIT } from '../../renderer/src/features/resources/search.ts'
-import { CURATED_PAPERS } from '../../renderer/src/features/literature/recommendations.ts'
-import { REASONING_SEARCH } from '../../renderer/src/features/literature/scenarios/reasoning.ts'
+} from '../../web/contracts/literature.ts'
+import { WEB_SEARCH_CANDIDATE_LIMIT } from '../../web/features/resources/search.ts'
+import { CURATED_PAPERS } from '../../web/features/literature/recommendations.ts'
+import { REASONING_SEARCH } from '../../web/features/literature/scenarios/reasoning.ts'
 
 export const PREVIEW_SEARCH = {
   hostname: 'example.invalid',

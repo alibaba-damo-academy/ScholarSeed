@@ -25,7 +25,7 @@ This document governs the use of color, typography, spacing, radius, shadow, lay
 
 ## Source of truth
 
-Effective values are defined in `src/renderer/src/design/*.css` and its entry point `design/index.css`; see [`../_generated/tokens.md`](../_generated/tokens.md) for the complete derived inventory. `tokens.ts` provides typed access for compatibility with legacy variables; it is not a second source of numeric values.
+Effective values are defined in `src/web/design/*.css` and its entry point `design/index.css`; see [`../_generated/tokens.md`](../_generated/tokens.md) for the complete derived inventory. `tokens.ts` provides typed access for compatibility with legacy variables; it is not a second source of numeric values.
 
 ## Current / Required / Gap / Advisory
 
@@ -242,7 +242,7 @@ Rule identity includes the complete parent selector/@rule context, declaration o
 
 ```json
 {
-  "path": "src/renderer/src/features/example/vendor.css",
+  "path": "src/web/features/example/vendor.css",
   "scope": ".document-integration",
   "selector": ".document-integration .vendor-generated-text",
   "library": "enter the actual dependency name and version",

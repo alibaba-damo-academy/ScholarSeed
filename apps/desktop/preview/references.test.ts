@@ -7,8 +7,8 @@ import {
   previewMixedReferences,
   previewReferenceAnnotations,
   PREVIEW_REFERENCE_SESSION,
-} from '../src/renderer/src/features/assistant/scenarios/references.ts'
-import { selectionReferenceGroups } from '../src/renderer/src/features/assistant/grouping.ts'
+} from '../src/web/features/assistant/scenarios/references.ts'
+import { selectionReferenceGroups } from '../src/web/features/assistant/grouping.ts'
 
 test('reference scene preserves submitted identity independently of draft edits', () => {
   const draft = previewContextReferences()

@@ -9,8 +9,8 @@ import { renderFixture } from '../src/test-helpers/render.ts'
 import { RENDERER_OPTIMIZE_DEPS, supportedFontSources } from '../renderer.ts'
 import { WORKSPACE_WINDOW_SIZE } from '../src/window.ts'
 import { createPreviewService } from '../src/pdfe/server/service.ts'
-import { PREVIEW_HOME } from '../src/renderer/src/features/home/scenarios/home.ts'
-import { MEMORY_REVIEW_SESSIONS } from '../src/renderer/src/features/memory/scenarios/memories.ts'
+import { PREVIEW_HOME } from '../src/web/features/home/scenarios/home.ts'
+import { MEMORY_REVIEW_SESSIONS } from '../src/web/features/memory/scenarios/memories.ts'
 import zh from '../src/pdfe/console/locales/zh.json' with { type: 'json' }
 import en from '../src/pdfe/console/locales/en.json' with { type: 'json' }
 import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
@@ -68,7 +68,7 @@ test(
   async (context) => {
     const service = createPreviewService()
     const source = (file: string) => '/@fs/' + join(ROOT, file).split('\\').join('/')
-    const fixture = await renderFixture(join(ROOT, 'src/renderer'), {
+    const fixture = await renderFixture(join(ROOT, 'src/web'), {
       launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
       create: (config) =>
         createServer({
@@ -117,7 +117,7 @@ test(
         `
               },
               transformIndexHtml(html) {
-                return html.replace('/src/main.tsx', ENTRY)
+                return html.replace('/main.tsx', ENTRY)
               },
               configureServer(server) {
                 server.middlewares.use((request, response, next) => {

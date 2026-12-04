@@ -40,7 +40,7 @@ test('hidden settings reuse real content and providers while production navigati
   const source = (path: string): string => '/@fs/' + join(DESKTOP_ROOT, path).split('\\').join('/')
   const server = await createServer({
     configFile: false,
-    root: join(DESKTOP_ROOT, 'src/renderer'),
+    root: join(DESKTOP_ROOT, 'src/web'),
     cacheDir: cache,
     plugins: [react(), supportedFontSources(), {
       name: 'settings-public-consumer',
@@ -60,15 +60,15 @@ test('hidden settings reuse real content and providers while production navigati
           if (query.get('permissionVariant') === 'loading') window.scholarseed.systemPermissions = async () => new Promise(() => {});
           if (query.get('permissionVariant') === 'error') window.scholarseed.systemPermissions = async () => { throw new Error('Fixture permission query failed'); };
           if (query.has('accountVariant')) {
-            const { setAccountBase } = await import(${JSON.stringify(source('src/renderer/src/account.ts'))});
+            const { setAccountBase } = await import(${JSON.stringify(source('src/web/account.ts'))});
             setAccountBase(location.origin);
             window.scholarseed.getAuthToken = async () => query.get('accountVariant') === 'anonymous' ? '' : 'fixture-only-token';
           }
           const page = query.get('page');
           if (query.has('production')) {
-            const { mountRenderer } = await import(${JSON.stringify(source('src/renderer/src/app/mount.tsx'))});
-            const { AccountPanel } = await import(${JSON.stringify(source('src/renderer/src/components/business/AccountPanel.tsx'))});
-            const { featureRegistry } = await import(${JSON.stringify(source('src/renderer/src/app/composition.tsx'))});
+            const { mountRenderer } = await import(${JSON.stringify(source('src/web/app/mount.tsx'))});
+            const { AccountPanel } = await import(${JSON.stringify(source('src/web/components/business/AccountPanel.tsx'))});
+            const { featureRegistry } = await import(${JSON.stringify(source('src/web/app/composition.tsx'))});
             mountRenderer(React.createElement(AccountPanel, { embedded: true, pages: featureRegistry.settingsPages, page: query.get('settingsPage') ?? page.replace('settings-', ''), onPage() {}, onClose() {}, onLogin() {}, onLogout: async () => ({ok:true,data:{local_cleared:true}}) }));
           } else {
             const { mountPreviewHost } = await import(${JSON.stringify(source('src/pdfe/host.tsx'))});
@@ -76,7 +76,7 @@ test('hidden settings reuse real content and providers while production navigati
           }
         `
       },
-      transformIndexHtml(html) { return html.replace('/src/main.tsx', CONSUMER_ENTRY) },
+      transformIndexHtml(html) { return html.replace('/main.tsx', CONSUMER_ENTRY) },
       configureServer(vite) { vite.middlewares.use(service.middleware) },
     }],
     optimizeDeps: RENDERER_OPTIMIZE_DEPS,

@@ -1,7 +1,7 @@
 import React from 'react'
 import i18next from 'i18next'
 import { I18nextProvider } from 'react-i18next'
-import { ToastProvider, Toaster } from '../../apps/desktop/src/renderer/src/components/ui'
+import { ToastProvider, Toaster } from '../../apps/desktop/src/web/components/ui'
 import zh from '../../apps/desktop/src/localization/locales/zh/literature.json'
 import en from '../../apps/desktop/src/localization/locales/en/literature.json'
 import zhUi from '../../apps/desktop/src/localization/locales/zh/ui.json'

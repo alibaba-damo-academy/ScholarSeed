@@ -302,7 +302,7 @@ const SHELL_SOURCE = fs
   .readFileSync(path.join(sourceDirectory, '../../src/main/index.ts'), 'utf8')
   .replace(/\r\n/g, '\n')
 const UPDATE_FEATURE_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/renderer/src/features/updates/state.ts'),
+  path.join(sourceDirectory, '../../src/web/features/updates/state.ts'),
   'utf8'
 )
 const PRELOAD_SOURCE = fs.readFileSync(
@@ -310,23 +310,23 @@ const PRELOAD_SOURCE = fs.readFileSync(
   'utf8'
 )
 const BRIDGE_TYPES_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/renderer/src/global.d.ts'),
+  path.join(sourceDirectory, '../../src/web/global.d.ts'),
   'utf8'
 )
 const BROWSER_BRIDGE_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/renderer/src/app/browser.ts'),
+  path.join(sourceDirectory, '../../src/web/app/browser.ts'),
   'utf8'
 )
 const UPDATE_PANEL_SOURCE = fs
   .readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/components/business/UpdatePanel.tsx'
+    path.join(sourceDirectory, '../../src/web/components/business/UpdatePanel.tsx'
     ),
     'utf8'
   )
   .replace(/\r\n/g, '\n')
 const ACCOUNT_PANEL_SOURCE = fs
   .readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/components/business/AccountPanel.tsx'
+    path.join(sourceDirectory, '../../src/web/components/business/AccountPanel.tsx'
     ),
     'utf8'
   )
@@ -710,7 +710,7 @@ test('data location is runtime read-only; container root is the only runtime-mut
   assert.match(PRELOAD_SOURCE, /ipcRenderer\.invoke\('scholarseed:storage-config'\)/)
   assert.match(PRELOAD_SOURCE, /ipcRenderer\.invoke\('scholarseed:commit-data-home', parent\)/)
   const GLOBAL_D_SOURCE = fs.readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/global.d.ts'),
+    path.join(sourceDirectory, '../../src/web/global.d.ts'),
     'utf8'
   )
   assert.match(GLOBAL_D_SOURCE, /storageConfig: \(\) => Promise<StorageConfig>/)
@@ -719,7 +719,7 @@ test('data location is runtime read-only; container root is the only runtime-mut
     /commitDataHome: \(parent: string\) => Promise<CommitDataHomeResult>/
   )
   const BROWSER_SOURCE = fs.readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/browser.ts'),
+    path.join(sourceDirectory, '../../src/web/browser.ts'),
     'utf8'
   )
   assert.match(BROWSER_SOURCE, /import \{ createBrowserBridge \} from '\.\/app\/browser'/)
@@ -727,7 +727,7 @@ test('data location is runtime read-only; container root is the only runtime-mut
   assert.match(BROWSER_BRIDGE_SOURCE, /storageConfig: async \(\)/)
   assert.match(BROWSER_BRIDGE_SOURCE, /firstLaunchEligible: false/)
   const ACCOUNT_PANEL_SOURCE = fs.readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/components/business/AccountPanel.tsx'
+    path.join(sourceDirectory, '../../src/web/components/business/AccountPanel.tsx'
     ),
     'utf8'
   )
@@ -748,7 +748,7 @@ test('data location is runtime read-only; container root is the only runtime-mut
   assert.match(storagePage[0], /data-testid="storage-container-root-failed"/)
   // 首启一次性「高级」入口：独立组件，四条件门控 + storageFirstLaunchSeen 消费一次。
   const FIRST_LAUNCH_SOURCE = fs.readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/components/business/StorageFirstLaunch.tsx'
+    path.join(sourceDirectory, '../../src/web/components/business/StorageFirstLaunch.tsx'
     ),
     'utf8'
   )
@@ -756,13 +756,13 @@ test('data location is runtime read-only; container root is the only runtime-mut
   assert.match(FIRST_LAUNCH_SOURCE, /window\.scholarseed\.commitDataHome/)
   assert.match(FIRST_LAUNCH_SOURCE, /storageFirstLaunchSeen: true/)
   const APP_SOURCE = fs.readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/App.tsx'),
+    path.join(sourceDirectory, '../../src/web/App.tsx'),
     'utf8'
   )
   assert.match(APP_SOURCE, /<StorageFirstLaunchDialog \/>/)
   // 容器根入口不再埋在项目侧栏（原 bug 痛点），设置页为唯一配置面。
   const PROJECT_PANEL_SOURCE = fs.readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/features/project/ProjectPanel.tsx'),
+    path.join(sourceDirectory, '../../src/web/features/project/ProjectPanel.tsx'),
     'utf8'
   )
   assert.doesNotMatch(

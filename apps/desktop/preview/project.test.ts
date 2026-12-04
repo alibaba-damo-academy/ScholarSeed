@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ProjectSimulation } from '../src/pdfe/server/project.ts'
 import { PreviewArchive } from '../src/pdfe/server/archive.ts'
-import { PREVIEW_ARCHIVE } from '../src/renderer/src/features/project/scenarios/policies.ts'
+import { PREVIEW_ARCHIVE } from '../src/web/features/project/scenarios/policies.ts'
 
 const ROOT = '/preview/workspace'
 const SEED = { id: 'owned-project', name: 'Owned project', root: `${ROOT}/owned`, layout: 'managed' as const, available: true, created_at: 1, archived_at: 1 }

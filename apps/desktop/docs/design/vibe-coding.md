@@ -10,7 +10,7 @@ Default layouts are product design decisions and do not imply that MasterGo cont
 ## Source of truth
 
 [DESIGN.md](../../DESIGN.md) is the entry point; this page owns page-composition rules.
-[Foundations](foundations.md) owns visual rules, [interaction](interaction.md) owns behavior rules, and [component assets](assets.md) plus the UI registry own the actual APIs. Values are defined only in [design](../../src/renderer/src/design/index.css) and generated into the [token inventory](../_generated/tokens.md); this document does not duplicate the full value table.
+[Foundations](foundations.md) owns visual rules, [interaction](interaction.md) owns behavior rules, and [component assets](assets.md) plus the UI registry own the actual APIs. Values are defined only in [design](../../src/web/design/index.css) and generated into the [token inventory](../_generated/tokens.md); this document does not duplicate the full value table.
 The [public design contract](foundations.md) records direct evidence by layer and state.
 Detailed visual values remain with the design owner and are not copied into AGENTS/CLAUDE instructions or business-page templates.
 

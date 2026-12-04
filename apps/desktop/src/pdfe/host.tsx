@@ -2,21 +2,21 @@ import { PreviewMemoryProvider } from './bridge/memory'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Root } from 'react-dom/client'
 import { useTranslation } from 'react-i18next'
-import { mountRenderer } from '../renderer/src/app/mount'
-import { featureRegistry } from '../renderer/src/app/composition'
-import { App } from '../renderer/src/App'
+import { mountRenderer } from '../web/app/mount'
+import { featureRegistry } from '../web/app/composition'
+import { App } from '../web/App'
 import { PdfeMaterialsProvider } from './console/Materials'
-import { DiscoveryFeedContext } from '../renderer/src/features/literature/feed'
+import { DiscoveryFeedContext } from '../web/features/literature/feed'
 import {
   DISCOVERY_COLD_START,
   DISCOVERY_PERSONALIZED,
-} from '../renderer/src/features/literature/scenarios/interests'
-import { ErrorBoundary } from '../renderer/src/app/Error'
-import { rendererLocalization } from '../renderer/src/app/localization'
-import { SettingsContent } from '../renderer/src/components/business/AccountPanel'
-import { Browser } from '../renderer/src/features/browser/Browser'
-import { browserSettingsPage } from '../renderer/src/features/browser/feature'
-import { LanguageSwitchDialog } from '../renderer/src/components/business/Preferences'
+} from '../web/features/literature/scenarios/interests'
+import { ErrorBoundary } from '../web/app/Error'
+import { rendererLocalization } from '../web/app/localization'
+import { SettingsContent } from '../web/components/business/AccountPanel'
+import { Browser } from '../web/features/browser/Browser'
+import { browserSettingsPage } from '../web/features/browser/feature'
+import { LanguageSwitchDialog } from '../web/components/business/Preferences'
 import {
   Button,
   Dialog,
@@ -32,17 +32,17 @@ import {
   RadioGroup,
   RadioGroupItem,
   useToast,
-} from '../renderer/src/components/ui'
-import { WindowCloseContent } from '../renderer/src/shell/Close'
+} from '../web/components/ui'
+import { WindowCloseContent } from '../web/shell/Close'
 import type { WindowCloseAction, WindowCloseReply } from '../window.ts'
-import { dropSession } from '../renderer/src/account'
-import { useAccountIdentity } from '../renderer/src/components/business/AccountMenu'
-import { Feedback } from '../renderer/src/components/business/Feedback'
+import { dropSession } from '../web/account'
+import { useAccountIdentity } from '../web/components/business/AccountMenu'
+import { Feedback } from '../web/components/business/Feedback'
 import type { AccountSettingsPage, BrowserSettingsSection } from '../navigation.ts'
-import { useApp } from '../renderer/src/store'
-import { useThemeEffect } from '../renderer/src/theme'
-import { Annotator } from '../renderer/src/features/feedback-recorder/Annotator'
-import { Recorder } from '../renderer/src/features/feedback-recorder/Recorder'
+import { useApp } from '../web/store'
+import { useThemeEffect } from '../web/theme'
+import { Annotator } from '../web/features/feedback-recorder/Annotator'
+import { Recorder } from '../web/features/feedback-recorder/Recorder'
 import { FEEDBACK_RECORDER_START_EVENT, FEEDBACK_SCREENSHOT_MIME_TYPE } from '../feedback'
 import { PREVIEW_CATALOG, type PreviewScenario } from './catalog.ts'
 import {
@@ -53,14 +53,14 @@ import {
 import zh from './console/locales/zh.json'
 import en from './console/locales/en.json'
 import { previewDirectoryPicker, type PreviewDirectoryChoice } from './bridge/directory.ts'
-import { TranslationProvider } from '../renderer/src/features/translation/context'
-import { createPreviewTranslation } from '../renderer/src/features/translation/scenarios/translation'
+import { TranslationProvider } from '../web/features/translation/context'
+import { createPreviewTranslation } from '../web/features/translation/scenarios/translation'
 import {
   LiteratureConversationContext,
   MessageRevisionContext,
-} from '../renderer/src/contracts/navigation'
-import type { ReviseMessage } from '../renderer/src/contracts/editing'
-import { PREVIEW_REVISION } from '../renderer/src/features/assistant/scenarios/revisions'
+} from '../web/contracts/navigation'
+import type { ReviseMessage } from '../web/contracts/editing'
+import { PREVIEW_REVISION } from '../web/features/assistant/scenarios/revisions'
 
 const reviseMessage: ReviseMessage = async (revision) => {
   const response = await fetch(

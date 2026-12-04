@@ -2,9 +2,9 @@ import {
   PREVIEW_MODELS,
   PREVIEW_MODEL_SAMPLE,
   type PreviewModelPolicy,
-} from '../../renderer/src/features/settings/scenarios/profiles.ts'
+} from '../../web/features/settings/scenarios/profiles.ts'
 import { randomUUID } from 'node:crypto'
-import type { PersonalApiProfilesResp, ModelProvidersResp } from '../../renderer/src/api.ts'
+import type { PersonalApiProfilesResp, ModelProvidersResp } from '../../web/api.ts'
 
 export class PreviewModelError extends Error {
   readonly status: number

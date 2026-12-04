@@ -6,7 +6,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../../renderer/src/components/ui'
+} from '../../web/components/ui'
 import type { PdfeIteration, PdfeIterationManifest } from '../../iterations.ts'
 import { PDFE_ITERATION_SCOPES, type PdfeIterationFilter } from './iterations.ts'
 import type { PdfeTranslate } from './collaboration.ts'

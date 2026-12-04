@@ -17,7 +17,7 @@ import {
   DialogTitle,
   IconButton,
   Tooltip,
-} from '../../renderer/src/components/ui'
+} from '../../web/components/ui'
 import { FEEDBACK_SHORTCUT } from '../../feedback.ts'
 import { PDFE_DOCK_STEP, type PdfeDock, type PdfeToolbarPosition } from '../../pdfe.ts'
 import type zh from './locales/zh.json'

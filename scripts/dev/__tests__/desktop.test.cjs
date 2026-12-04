@@ -38,7 +38,7 @@ test('automatic reload reports its triggering paths before notifying the supervi
     resolveChange()
   })
   context.after(close)
-  assert.equal(watchers.some(watcher => watcher.filename.includes(path.join('src', 'renderer'))), false)
+  assert.equal(watchers.some(watcher => watcher.filename.includes(path.join('src', 'web'))), false)
   fs.writeFileSync(path.join(main, 'index.ts'), 'after')
   watchers.find(watcher => watcher.filename === main).listener('change', 'index.ts')
   await Promise.race([changed, new Promise((resolve, reject) => {
@@ -125,7 +125,7 @@ test('real filesystem monitoring ignores renderer edits and survives repeated at
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'reload-native-'))
   const desktop = path.join(directory, 'apps/desktop')
   const main = path.join(desktop, 'src/main')
-  const renderer = path.join(desktop, 'src/renderer')
+  const renderer = path.join(desktop, 'src/web')
   fs.mkdirSync(main, { recursive: true })
   fs.mkdirSync(renderer)
   const config = path.join(desktop, 'electron.vite.config.ts')

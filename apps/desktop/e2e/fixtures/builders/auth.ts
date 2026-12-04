@@ -6,7 +6,7 @@ import type { RuntimePaths } from '../runtime'
 // auth.ts — 账号双态（未登录 / 已登录）的确定性测试基建。
 //
 // 产品链路里有两条独立的取数腿（src/main/handoff.ts、src/main/auth-refresh.ts、
-// src/renderer/src/account.ts）：
+// src/web/account.ts）：
 //
 // 1. 渲染层腿：serve 的 /api/auth/status、/api/auth/me（身份投影）+ 账号服务的
 //    /api/account/me、/api/account/credits（Bearer 直连）。这条腿用 `page.route`
@@ -20,7 +20,7 @@ import type { RuntimePaths } from '../runtime'
 // 交给主进程 —— access 写 httpOnly session cookie、refresh 由 safeStorage 加密落
 // 产品家目录，与真实登录采纳完全同一条实现（src/main/index.ts:adoptAuthTokens）。
 
-/** 与 `/api/auth/status` 的 wire 形状对齐（src/renderer/src/api.ts:AuthStatus）。 */
+/** 与 `/api/auth/status` 的 wire 形状对齐（src/web/api.ts:AuthStatus）。 */
 export interface MockAuthStatus {
   enabled: boolean
   bootstrap: boolean
@@ -29,7 +29,7 @@ export interface MockAuthStatus {
   methods?: string[]
 }
 
-/** 与 `/api/auth/me` 的 wire 形状对齐（src/renderer/src/api.ts:AuthUser）。 */
+/** 与 `/api/auth/me` 的 wire 形状对齐（src/web/api.ts:AuthUser）。 */
 export interface MockAuthUser {
   user_id: string
   email: string
@@ -63,7 +63,7 @@ export const MOCK_ACCOUNT_BASE = 'http://127.0.0.1:9'
 /** seed 描述文件名；落在 runtime.root（测试自有目录），不进产品家目录。 */
 const AUTH_SEED_FILE = 'auth-seed.json'
 
-/** 与 src/renderer/src/account.ts 的账号服务端点对齐。 */
+/** 与 src/web/account.ts 的账号服务端点对齐。 */
 const AUTH_STATUS_PATH = '**/api/auth/status'
 const AUTH_ME_PATH = '**/api/auth/me'
 const AUTH_LOGOUT_PATH = '**/api/auth/logout'

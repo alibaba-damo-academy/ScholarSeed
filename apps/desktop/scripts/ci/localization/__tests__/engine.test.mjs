@@ -75,14 +75,14 @@ test('English product surfaces use the ScholarSeed brand', () => {
   assert.equal(packageConfig.build.productName, ENGLISH_BRAND)
   assert.equal(packageConfig.build.protocols.name, ENGLISH_BRAND)
 
-  const rendererDocument = readFileSync(join(DESKTOP, 'src/renderer/index.html'), 'utf8')
+  const rendererDocument = readFileSync(join(DESKTOP, 'src/web/index.html'), 'utf8')
   assert.match(rendererDocument, /<title>ScholarSeed<\/title>/)
 
   const storageSource = readFileSync(join(DESKTOP, 'src/main/storage.ts'), 'utf8')
   assert.match(storageSource, /DEFAULT_HOME_WORKSPACE_DIRNAME = 'ScholarSeed'/)
   assert.match(storageSource, /SCHOLARSEED_HOME_DIRNAME = '\.scholarseed'/)
 
-  const projectCards = readFileSync(join(DESKTOP, 'src/renderer/src/features/project/ProjectCards.tsx'), 'utf8')
+  const projectCards = readFileSync(join(DESKTOP, 'src/web/features/project/ProjectCards.tsx'), 'utf8')
   assert.match(projectCards, /project-card-path/)
   assert.match(projectCards, /project\.path/)
 })

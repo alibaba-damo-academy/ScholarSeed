@@ -1,5 +1,5 @@
-import { PREVIEW_CONVERSATION } from '../../renderer/src/features/assistant/scenarios/conversation.ts'
-import type { PreviewConversationPolicy } from '../../renderer/src/features/assistant/scenarios/conversation.ts'
+import { PREVIEW_CONVERSATION } from '../../web/features/assistant/scenarios/conversation.ts'
+import type { PreviewConversationPolicy } from '../../web/features/assistant/scenarios/conversation.ts'
 
 const CLOSED = Object.freeze({ code: 'preview_transport_disposed', status: 410 })
 

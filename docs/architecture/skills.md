@@ -143,7 +143,7 @@ For “installed on disk but unavailable for selection,” check runtime-root re
 product surface, and UI request generation separately; do not work around it by broadening discovery
 directories. The current surface selects entries through named Skills or permitted sources; it does
 not use the old wildcard-display design. User-source passthrough still occurs only after the product
-owning root has been decided. When [Composer](../../apps/desktop/src/renderer/src/components/business/Composer.tsx) settings open, the picker request is invalidated and
+owning root has been decided. When [Composer](../../apps/desktop/src/web/components/business/Composer.tsx) settings open, the picker request is invalidated and
 the list is fetched again when reopened; a late response cannot overwrite the new list.
 
 [Adapter inventory](../../packages/adapters/codex/scholarseed_codex/provider.py) borrows the

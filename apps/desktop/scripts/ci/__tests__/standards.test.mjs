@@ -50,7 +50,7 @@ test('coverage thresholds are enforced instead of report-only metadata', () => {
 })
 
 test('resource tree depth uses custom properties without relaxing visual inline checks', () => {
-  const source = readFileSync(new URL('src/renderer/src/features/resources/Listing.tsx', DESKTOP_ROOT), 'utf8')
+  const source = readFileSync(new URL('src/web/features/resources/Listing.tsx', DESKTOP_ROOT), 'utf8')
   assert.equal(classifyStyleSource(source, 'Listing.tsx').visualInlineStyle, 0)
   assert.equal(classifyStyleSource(`
     const row = <div style={{ '--library-tree-depth': depth }} />
@@ -72,9 +72,9 @@ test('Desktop E2E CI installs the Electron runtime before launching smoke tests'
 })
 
 test('extracted API modules do not depend on the legacy API barrel', () => {
-  const apiRoot = new URL('src/renderer/src/app/api/', DESKTOP_ROOT)
+  const apiRoot = new URL('src/web/app/api/', DESKTOP_ROOT)
   for (const file of readdirSync(apiRoot).filter((entry) => entry.endsWith('.ts'))) {
-    const source = readFileSync(new URL(`src/renderer/src/app/api/${file}`, DESKTOP_ROOT), 'utf8')
+    const source = readFileSync(new URL(`src/web/app/api/${file}`, DESKTOP_ROOT), 'utf8')
     assert.ok(!moduleSpecifiers(source).some((specifier) => specifier.endsWith('/api')))
   }
 })
@@ -125,14 +125,14 @@ test('architecture scan rejects feature imports of composition and keeps test ex
     'app/composition.tsx': "export { Library } from '../features/project/Library'"
   }
   for (const [path, source] of Object.entries(files)) {
-    const file = join(desktopDir, 'src/renderer/src', path)
+    const file = join(desktopDir, 'src/web', path)
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, source)
   }
 
   assert.deepEqual(scanArchitecture(desktopDir).featureCompositionImports, [
-    { path: 'src/renderer/src/features/project/Async.ts', specifier: '../../app/composition.tsx' },
-    { path: 'src/renderer/src/features/project/Library.tsx', specifier: '../../app/composition' }
+    { path: 'src/web/features/project/Async.ts', specifier: '../../app/composition.tsx' },
+    { path: 'src/web/features/project/Library.tsx', specifier: '../../app/composition' }
   ])
 })
 
@@ -188,7 +188,7 @@ function luminance(hex) {
 }
 
 test('brand text contrast covers light, explicit dark and system dark states', () => {
-  const css = postcss.parse(readFileSync(new URL('../../../src/renderer/src/design/tokens.css', import.meta.url), 'utf8'))
+  const css = postcss.parse(readFileSync(new URL('../../../src/web/design/tokens.css', import.meta.url), 'utf8'))
   const contexts = []
   css.walkRules((rule) => {
     const values = new Map()
@@ -221,8 +221,8 @@ test('brand text contrast covers light, explicit dark and system dark states', (
 
 
 test('carousel indicator colors belong to the design owner without changing their aliases', () => {
-  const theme = postcss.parse(readFileSync(new URL('../../../src/renderer/src/design/theme.css', import.meta.url), 'utf8'))
-  const styles = postcss.parse(readFileSync(new URL('../../../src/renderer/src/styles.css', import.meta.url), 'utf8'))
+  const theme = postcss.parse(readFileSync(new URL('../../../src/web/design/theme.css', import.meta.url), 'utf8'))
+  const styles = postcss.parse(readFileSync(new URL('../../../src/web/styles.css', import.meta.url), 'utf8'))
   for (const [name, value] of [
     ['--carousel-indicator-track', 'var(--fill-5)'],
     ['--carousel-indicator-value', 'var(--brand-bg-default)']

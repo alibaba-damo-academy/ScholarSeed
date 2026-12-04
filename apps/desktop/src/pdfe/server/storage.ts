@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { WorkspaceRootState } from '../../renderer/src/features/project/api.ts'
+import type { WorkspaceRootState } from '../../web/features/project/api.ts'
 import type { StorageConfig } from '../../storage.ts'
 import { PREVIEW_STORAGE_READ } from '../bridge/directory.ts'
 import type {

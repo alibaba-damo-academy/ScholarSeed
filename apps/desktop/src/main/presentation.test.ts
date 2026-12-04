@@ -39,7 +39,7 @@ test(
       console.log('MOCK update runtime/profile/session data removed')
     })
     const server = await servers.create({
-      root: resolve(DESKTOP, 'src/renderer/src'),
+      root: resolve(DESKTOP, 'src/web'),
       cacheKey: 'mock-native-update',
       configFile: false,
       plugins: [react()],

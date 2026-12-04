@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { apiBase, DesktopSession } from './fixtures/electron'
 import { createRuntime } from './fixtures/runtime'
-import { HOME_PROJECT_PAGE_SIZE } from '../src/renderer/src/features/home/catalog'
+import { HOME_PROJECT_PAGE_SIZE } from '../src/web/features/home/catalog'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectCenterAppearance } from './fixtures/appearance'

@@ -12,7 +12,7 @@ const ENTRY = '/__layout.tsx'
 
 test('controls reload releases the native overlay after theme selection', async context => {
   const source = (file: string) => '/@fs/' + join(ROOT, file).split('\\').join('/')
-  const fixture = await renderFixture(join(ROOT, 'src/renderer'), {
+  const fixture = await renderFixture(join(ROOT, 'src/web'), {
     create: config => createServer({
       ...config,
       css: { postcss: styles('pdfe') },
@@ -34,7 +34,7 @@ test('controls reload releases the native overlay after theme selection', async 
             import { PdfeControls } from ${JSON.stringify(source('src/pdfe/console/Controls.tsx'))}
             import { useWorkbenchLayout } from ${JSON.stringify(source('src/pdfe/console/Layout.tsx'))}
             import zh from ${JSON.stringify(source('src/pdfe/console/locales/zh.json'))}
-            import ${JSON.stringify(source('src/renderer/src/styles.css'))}
+            import ${JSON.stringify(source('src/web/styles.css'))}
             const theme = sessionStorage.getItem('theme') ?? 'light'
             document.documentElement.dataset.theme = theme
             const native = {

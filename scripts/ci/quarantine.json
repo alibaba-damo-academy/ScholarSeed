@@ -323,17 +323,17 @@
   ],
   "nodeCases": [
     {"file":"protected.test.ts","title":"same snapshot freezes package metadata and rejects mutations","reason":"native_fixture_host_contention","restoreCondition":"在隔离的构建资源下通过原包元数据冻结与篡改拒绝断言，保留 60 秒超时后移除隔离"},
-    {"file":"src/renderer/src/features/browser/browser.render.test.ts","title":"already focused address click reopens after native dismiss and Escape without automatic restore reopening","reason":"ui_transition_temporary_defer","restoreCondition":"迁移当前 Playwright 下的原生建议菜单焦点夹具，保留关闭、Escape 和禁止自动重开断言；严格模式通过后移除隔离"},
+    {"file":"src/web/features/browser/browser.render.test.ts","title":"already focused address click reopens after native dismiss and Escape without automatic restore reopening","reason":"ui_transition_temporary_defer","restoreCondition":"迁移当前 Playwright 下的原生建议菜单焦点夹具，保留关闭、Escape 和禁止自动重开断言；严格模式通过后移除隔离"},
     {"stage":"desktop-extra-node","file":"../../scripts/cd/__tests__/package.test.cjs","title":"desktop package wrapper forwards installer result paths through the npm CLI","reason":"npm_wrapper_fixture_requires_npm_locked_dependencies","restoreCondition":"将 npm 专用包装器夹具迁移到独立的 npm 锁定依赖根，不再读取或准备 pnpm 工作区的实际依赖；原参数转发断言通过后移除隔离"},
     {"file":"protected.test.ts","title":"compilation snapshot gates are disabled for ordinary merged watch only","reason":"native_fixture_host_contention","restoreCondition":"在隔离的构建资源下验证原 watch 受保护快照断言，原 60 秒超时内通过后移除隔离"},
     {"file":"e2e/fixtures/installer.test.ts","title":"a mountable empty DMG fails during installed-app selection","reason":"native_dmg_attach_resource_unavailable","restoreCondition":"在可用的真实 macOS 磁盘挂载环境通过原空 DMG 安装选择拒绝断言后移除隔离"},
-    {"file":"src/renderer/src/features/browser/browser.render.test.ts","title":"browser tooltip buttons suppress native titles while preserving accessible names","reason":"browser_tooltip_render_fixture_load_timeout","restoreCondition":"原浏览器渲染夹具在既有超时内加载，保留并通过去除原生 title 与无障碍名称断言"},
+    {"file":"src/web/features/browser/browser.render.test.ts","title":"browser tooltip buttons suppress native titles while preserving accessible names","reason":"browser_tooltip_render_fixture_load_timeout","restoreCondition":"原浏览器渲染夹具在既有超时内加载，保留并通过去除原生 title 与无障碍名称断言"},
     {"file":"renderer.test.ts","title":"both renderer builds register the font source rewrite","reason":"renderer_config_fixture_protected_assets_unavailable","restoreCondition":"隔离两种 renderer 构建配置的受保护资产准备，保留资产门禁，原字体源改写注册断言通过"},
-    {"file":"src/renderer/src/components/browser-approval.render.test.ts","title":"browser approval focuses its labelled alertdialog, handles Escape and Enter, and restores focus","reason":"browser_approval_render_fixture_load_timeout","restoreCondition":"原渲染夹具在既有超时内加载，保留并通过告警对话框焦点、Escape、Enter 和焦点恢复断言"},
+    {"file":"src/web/components/browser-approval.render.test.ts","title":"browser approval focuses its labelled alertdialog, handles Escape and Enter, and restores focus","reason":"browser_approval_render_fixture_load_timeout","restoreCondition":"原渲染夹具在既有超时内加载，保留并通过告警对话框焦点、Escape、Enter 和焦点恢复断言"},
     {"file":"src/main/chromium.test.ts","title":"pipe transport rejects an oversized partial frame after a complete event","reason":"chromium_pipe_oversized_frame_timeout_under_coverage","restoreCondition":"定位覆盖率运行下的帧读取超时，原超限帧拒绝断言通过"},
-    {"file":"src/renderer/src/features/browser/browser.render.test.ts","title":"browser contribution and controls project Main snapshots in both languages","reason":"browser_render_fixture_load_timeout","restoreCondition":"原双语言 Main snapshot 夹具在既有超时内完成加载并通过"},
-    {"file":"src/renderer/src/features/browser/history.render.test.ts","title":"close intent rejects a mounted reopen before React commits and cannot affect a new settings instance","reason":"browser_history_close_intent_fixture_timeout","restoreCondition":"原关闭意图和新设置实例隔离断言在既有超时内通过"},
-    {"file":"src/renderer/src/store.test.ts","title":"selectors return the home fallback and null scopes instead of undefined","reason":"merged_store_selector_source_contract"}
+    {"file":"src/web/features/browser/browser.render.test.ts","title":"browser contribution and controls project Main snapshots in both languages","reason":"browser_render_fixture_load_timeout","restoreCondition":"原双语言 Main snapshot 夹具在既有超时内完成加载并通过"},
+    {"file":"src/web/features/browser/history.render.test.ts","title":"close intent rejects a mounted reopen before React commits and cannot affect a new settings instance","reason":"browser_history_close_intent_fixture_timeout","restoreCondition":"原关闭意图和新设置实例隔离断言在既有超时内通过"},
+    {"file":"src/web/store.test.ts","title":"selectors return the home fallback and null scopes instead of undefined","reason":"merged_store_selector_source_contract"}
   ],
   "evidence": "docs/runbooks/development.md"
 }

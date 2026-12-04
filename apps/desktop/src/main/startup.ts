@@ -5,7 +5,7 @@ import { app, BrowserWindow } from 'electron'
 import { applicationIcon } from './resources.ts'
 import { readFileSync } from 'node:fs'
 
-import startupLogoPath from '../renderer/src/assets/logo.svg?asset'
+import startupLogoPath from '../web/assets/logo.svg?asset'
 import { mainLocalization } from './localization'
 
 const STARTUP_WINDOW_WIDTH = 440

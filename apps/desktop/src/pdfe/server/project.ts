@@ -1,6 +1,6 @@
-import { type PreviewProject } from '../../renderer/src/features/project/scenarios/identity.ts'
+import { type PreviewProject } from '../../web/features/project/scenarios/identity.ts'
 import { randomUUID } from 'node:crypto'
-import { PROJECT_NAME_MAX } from '../../renderer/src/contracts/content.ts'
+import { PROJECT_NAME_MAX } from '../../web/contracts/content.ts'
 import { PreviewFiles } from './files.ts'
 import type { PreviewFileSeed } from './files.ts'
 

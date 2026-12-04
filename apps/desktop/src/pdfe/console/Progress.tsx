@@ -6,7 +6,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../../renderer/src/components/ui'
+} from '../../web/components/ui'
 import type { PdfeTranslate } from './collaboration.ts'
 
 export const PDFE_STAGES = [

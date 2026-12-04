@@ -17,15 +17,15 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '../../renderer/src/components/ui'
+} from '../../web/components/ui'
 import {
   applyRendererLanguage,
   LocalizationProvider,
   rendererLocalization,
-} from '../../renderer/src/app/localization'
-import { useThemeEffect } from '../../renderer/src/theme'
-import { PREVIEW_HOME } from '../../renderer/src/features/home/scenarios/home.ts'
-import '../../renderer/src/styles.css'
+} from '../../web/app/localization'
+import { useThemeEffect } from '../../web/theme'
+import { PREVIEW_HOME } from '../../web/features/home/scenarios/home.ts'
+import '../../web/styles.css'
 import type { PreferenceLanguage, PreferenceTheme, RendererPreferences } from '../../preferences.ts'
 import { rendererLanguagePatch } from '../../preferences.ts'
 import { PREVIEW_CATALOG, type PreviewScenario } from '../catalog.ts'
@@ -44,12 +44,12 @@ import type {
   PdfeIterationSaveResult,
   PdfeIterationSnapshot,
 } from '../../iterations.ts'
-import { PREVIEW_ARCHIVE } from '../../renderer/src/features/project/scenarios/policies.ts'
-import { PREVIEW_BROWSER } from '../../renderer/src/features/browser/scenarios/browser.ts'
-import { PREVIEW_ARTIFACTS } from '../../renderer/src/features/assistant/scenarios/publications.ts'
+import { PREVIEW_ARCHIVE } from '../../web/features/project/scenarios/policies.ts'
+import { PREVIEW_BROWSER } from '../../web/features/browser/scenarios/browser.ts'
+import { PREVIEW_ARTIFACTS } from '../../web/features/assistant/scenarios/publications.ts'
 import { PREVIEW_STORAGE_READ } from '../bridge/directory.ts'
-import { PREVIEW_BROWSING } from '../../renderer/src/features/project/scenarios/listing.ts'
-import { PREVIEW_CONTENT } from '../../renderer/src/features/workbench/scenarios/content.ts'
+import { PREVIEW_BROWSING } from '../../web/features/project/scenarios/listing.ts'
+import { PREVIEW_CONTENT } from '../../web/features/workbench/scenarios/content.ts'
 import { PREVIEW_SCHEDULE_RECOVERY } from '../constants.ts'
 import {
   pdfeFeatureTarget,

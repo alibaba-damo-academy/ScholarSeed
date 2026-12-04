@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { checkSources, generateDebt, productLocalizationCandidates } from '../git.mjs'
 
 test('product localization audits feature UI while PDFE data uses its own locale checks', () => {
-  const root = 'apps/desktop/src/renderer/src/features'
+  const root = 'apps/desktop/src/web/features'
   const product = [root + '/search/GlobalSearch.tsx', root + '/project/scenarios.ts']
   assert.deepEqual(productLocalizationCandidates([
     ...product,
@@ -19,7 +19,7 @@ test('product localization audits feature UI while PDFE data uses its own locale
 test('audited localization budget works without historical Git objects and still blocks staged debt', () => {
   const root = mkdtempSync(join(tmpdir(), 'scholarseed-i18n-portable-'))
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' }).trim()
-  const dir = join(root, 'apps/desktop/src/renderer/src')
+  const dir = join(root, 'apps/desktop/src/web')
   const file = join(dir, 'PortableFixture.tsx')
   const options = { root, debtPath: join(root, 'debt.json') }
   const previous = process.env.I18N_BASE_REF
@@ -58,7 +58,7 @@ test('audited localization budget works without historical Git objects and still
 test('real Git fixture covers staged, unstaged, untracked, missing refs and debt tightening', () => {
   const root = mkdtempSync(join(tmpdir(), 'scholarseed-i18n-git-'))
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
-  const dir = join(root, 'apps/desktop/src/renderer/src')
+  const dir = join(root, 'apps/desktop/src/web')
   const file = join(dir, 'Page.tsx')
   const options = { root, debtPath: join(root, 'debt.json') }
   try {

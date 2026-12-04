@@ -39,14 +39,14 @@ test(
     const renderer = join(temporary, 'renderer')
     const preload = join(temporary, 'menu.js')
     await buildRenderer({
-      root: join(directory, 'src/renderer'),
+      root: join(directory, 'src/web'),
       configFile: false,
       base: './',
       plugins: [react(), supportedFontSources()],
       build: {
         minify: false,
         outDir: renderer,
-        rollupOptions: { input: join(directory, 'src/renderer/menu.html') },
+        rollupOptions: { input: join(directory, 'src/web/menu.html') },
       },
     })
     await bundle({

@@ -1,12 +1,12 @@
-import { MEMORY_REVIEW_ENTRIES } from '../../renderer/src/features/memory/scenarios/memories'
-import { SAMPLE_ENTRIES } from '../../renderer/src/features/memory/scenarios/entries'
+import { MEMORY_REVIEW_ENTRIES } from '../../web/features/memory/scenarios/memories'
+import { SAMPLE_ENTRIES } from '../../web/features/memory/scenarios/entries'
 import React, { useState } from 'react'
-import { useApp } from '../../renderer/src/store'
+import { useApp } from '../../web/store'
 import {
   MemoryContext,
   MEMORY_DIMENSION_SCOPE,
   type MemoryScope,
-} from '../../renderer/src/features/memory/context'
+} from '../../web/features/memory/context'
 import { PREVIEW_PROJECT_ID } from '../constants'
 
 const MEMORY_SAMPLE_GLOBAL = 'global'

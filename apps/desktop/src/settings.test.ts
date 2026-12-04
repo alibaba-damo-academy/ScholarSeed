@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseSettingsLease, parseSettingsMessage, settingsLeaseMatches, visibleSettingsPages } from './settings.ts'
-import { createAvailabilityPolicy } from './renderer/src/app/policy.ts'
+import { createAvailabilityPolicy } from './web/app/policy.ts'
 
 const identifier = '12345678-1234-4234-8234-123456789abc'
 const lease = { ownerId: identifier, windowGeneration: 1, productDocumentGeneration: 1, sessionId: identifier,

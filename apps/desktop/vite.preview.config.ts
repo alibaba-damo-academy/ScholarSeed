@@ -11,7 +11,7 @@ import { styles } from './scripts/shared/styles.cjs'
 const PREVIEW_VERSION = 'preview'
 
 export default defineConfig(({ command }) => ({
-  root: 'src/renderer',
+  root: 'src/web',
   base: './',
   css: { postcss: styles('pdfe') },
   cacheDir: resolve(__dirname, PREVIEW_CACHE_DIRECTORY),
@@ -32,10 +32,10 @@ export default defineConfig(({ command }) => ({
         resolve(__dirname, 'src/pdfe/entry.tsx'),
         resolve(__dirname, 'src/pdfe/host.tsx'),
         resolve(__dirname, 'src/pdfe/console/Console.tsx'),
-        './src/app/root.tsx',
-        './src/App.tsx',
-        './src/store.tsx',
-        './src/components/business/AccountPanel.tsx',
+        './app/root.tsx',
+        './App.tsx',
+        './store.tsx',
+        './components/business/AccountPanel.tsx',
       ],
     },
     fs: {

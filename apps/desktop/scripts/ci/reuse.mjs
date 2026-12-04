@@ -7,7 +7,7 @@
  * - 本文件 CLI                 报告与基线重写
  *
  * 策略是数据: 禁用标签、扫描根、豁免路径都在 `reuse.policy.json`;
- * 意图与替代关系在 `../src/renderer/src/components/ui/registry.ts`。
+ * 意图与替代关系在 `../src/web/components/ui/registry.ts`。
  *
  * CLI:
  *   node --experimental-transform-types scripts/ci/reuse.mjs --report
@@ -21,15 +21,15 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { NATIVE_TAGS, NON_COMPONENT_EXPORTS, UI_REGISTRY } from '../../src/renderer/src/components/ui/registry.ts'
+import { NATIVE_TAGS, NON_COMPONENT_EXPORTS, UI_REGISTRY } from '../../src/web/components/ui/registry.ts'
 
 const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url))
 
 export const DESKTOP_DIR = resolve(SCRIPTS_DIR, '../..')
 export const POLICY_PATH = join(SCRIPTS_DIR, 'reuse.policy.json')
 export const BASELINE_PATH = join(SCRIPTS_DIR, 'reuse.baseline.json')
-export const INDEX_PATH = join(DESKTOP_DIR, 'src/renderer/src/components/ui/index.ts')
-export const PREVIEW_PATH = join(DESKTOP_DIR, 'src/renderer/src/components/examples/ComponentsPage.tsx')
+export const INDEX_PATH = join(DESKTOP_DIR, 'src/web/components/ui/index.ts')
+export const PREVIEW_PATH = join(DESKTOP_DIR, 'src/web/components/examples/ComponentsPage.tsx')
 
 const BASELINE_COMMENT_KEY = '$comment'
 const TYPE_EXPORT_PREFIX = 'type '

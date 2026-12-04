@@ -647,7 +647,7 @@ the login dialog is closed, onboarding has been skipped or completed, at least o
 Closing the login dialog does not require logging into an account; model authorization must still be verified independently. If a fresh Home lacks these prerequisites, first attribute the
 specific blocker; do not directly classify an unmounted Composer as a product regression, and do not skip actual first-launch acceptance.
 
-The current `harnessBlocker` and `onSay` submission-failure branch in [App.tsx](../../apps/desktop/src/renderer/src/App.tsx)
+The current `harnessBlocker` and `onSay` submission-failure branch in [App.tsx](../../apps/desktop/src/web/App.tsx)
 provide the following foreground feedback keys:
 
 | Feedback key | Unsatisfied prerequisite indicated |
@@ -663,7 +663,7 @@ message or `foreground.runtimeNotReady` takes precedence; other unrecognized blo
 Do not claim that all three harnesses currently use this classification consistently: `--mode-check` also has runtime preflight /
 AI panel-not-ready failures, while `say` in `--drive` returns `typed` / `sent` acknowledgments through input/click actions.
 The Skill summarizes a missing model profile as `runtimeNotReady`, but the current
-[Composer](../../apps/desktop/src/renderer/src/components/business/Composer.tsx) also distinguishes
+[Composer](../../apps/desktop/src/web/components/business/Composer.tsx) also distinguishes
 the notice that no model is available from submission being blocked; do not classify every missing-model case under one foreground key. Retain the prerequisites and
 requirement to name the diagnosis; verify the specific error against the actual UI, ack, and logs, and do not treat implementation differences as grounds to relax the requirement.
 
@@ -816,12 +816,12 @@ incident has been reproduced; record actual versions, conditions, results, and e
 
 ## Feedback Evidence and Screenshot Privacy
 
-[The feedback recording probe](../../apps/desktop/src/renderer/src/features/feedback-recorder/probe.ts)
+[The feedback recording probe](../../apps/desktop/src/web/features/feedback-recorder/probe.ts)
 installs under a single lease. dispose removes listeners and restores fetch/XHR only if the wrapper still belongs to this probe,
 avoiding overwriting a later installer. Keep raw recorded steps separate from the user's description; network redaction is not screenshot redaction.
 
-[Open feedback](../../apps/desktop/src/renderer/src/store.tsx) attempts a screenshot before mounting the dialog;
-feedback still opens if capture fails. The [feedback form](../../apps/desktop/src/renderer/src/components/business/Feedback.tsx)
+[Open feedback](../../apps/desktop/src/web/store.tsx) attempts a screenshot before mounting the dialog;
+feedback still opens if capture fails. The [feedback form](../../apps/desktop/src/web/components/business/Feedback.tsx)
 shows the screenshot as a prominent, independently removable pre-attachment, and merges it with manually added images on submission. The recording-entry toggle is separate from
 the screenshot bridge; turning off the recording entry does not prove screenshots are disabled.
 

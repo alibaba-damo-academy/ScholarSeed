@@ -1,5 +1,5 @@
-import type { AccountProfile } from '../../renderer/src/account.ts'
-import type { AuthUser } from '../../renderer/src/app/api/auth.ts'
+import type { AccountProfile } from '../../web/account.ts'
+import type { AuthUser } from '../../web/app/api/auth.ts'
 
 import {
   PREVIEW_CREDITS,

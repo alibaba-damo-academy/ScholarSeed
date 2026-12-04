@@ -1,4 +1,4 @@
-import type { McpConfigurationView, McpServerConfig } from '../../renderer/src/api.ts'
+import type { McpConfigurationView, McpServerConfig } from '../../web/api.ts'
 
 export const PREVIEW_MCP = {
   delayMs: 2_000,

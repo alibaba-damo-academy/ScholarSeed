@@ -6,8 +6,8 @@ import type {
   ResourceVersion,
   ResourceVersionDeletePreview,
   ResourceVersionQuery,
-} from '../../renderer/src/features/resources/api.ts'
-import { PREVIEW_DOCUMENTS } from '../../renderer/src/features/workbench/scenarios/documents.ts'
+} from '../../web/features/resources/api.ts'
+import { PREVIEW_DOCUMENTS } from '../../web/features/workbench/scenarios/documents.ts'
 import type { PreviewFiles, PreviewFileContent } from './files.ts'
 import { PreviewFileError, PREVIEW_FILE_ERROR } from './files.ts'
 import { previewDocumentFormat } from './samples.ts'
