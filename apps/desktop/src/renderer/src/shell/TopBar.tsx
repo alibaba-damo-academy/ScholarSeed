@@ -2,6 +2,7 @@ import React, { type CSSProperties, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import aiAssistantIcon from '../assets/ai_assistant.webp'
+import { featureRegistry } from '../app/composition'
 import {
   Button,
   NavigationButton,
@@ -23,14 +24,12 @@ const TOPBAR_LEFT_GROUP_CLASS_NAME =
   'vds-topbar-left-group relative flex h-[var(--workbench-header-height)] w-full flex-none items-center gap-[var(--space-2)] border-y border-l border-[var(--divider-default)] bg-[var(--bg-gray-default)] [padding-left:var(--window-controls-left-space)] pr-[var(--space-1)]'
 const TOPBAR_RIGHT_DIVIDER_CLASS_NAME =
   ' after:pointer-events-none after:absolute after:right-0 after:top-0 after:h-full after:w-[var(--border-width-1)] after:bg-[var(--divider-default)] after:content-[""]'
-const TOPBAR_ICON_BUTTON_CLASS_NAME =
-  '!flex !size-[var(--control-height-sm)] !items-center !justify-center !p-0 !leading-none'
 const TOPBAR_ACTIONS_WIDTH_PROPERTY = '--top-bar-actions-width'
 const AI_ENTRY_CLASS_NAME =
   'rounded-[var(--radius-4)] !border-0 ![background:var(--bg-gray-default-transparent)] enabled:hover:![background:var(--bg-gray-hover-transparent)] enabled:active:![background:var(--bg-gray-active-transparent)] !text-[var(--brand-bg-default)]'
 
 /**
- * 顶栏（对齐原型截图）：左上项目切换 / 搜索 / 侧栏折叠，右侧 AI 助手。
+ * 顶栏（对齐原型截图）：左上项目切换 / 扩展操作 / 侧栏折叠，右侧 AI 助手。
  *
  * 项目切换复用 0.1 既有状态（homeProjectMenuOpen），不另起一套。
  * 账号入口不在这里 —— PRD 把它定在左侧活动栏最下方，见 `ActivityRail`。
@@ -55,7 +54,6 @@ export function TopBarLeft({
     (state.mainView === 'home' ? t('chrome.projectOverview') : overviewTitle) ??
     selectedProject(state)?.name ??
     t('chrome.selectProject')
-  const showGlobalSearch = !useOverviewHeader
   const projectNavigationLabel =
     state.mainView !== 'home' && selectedProject(state)
       ? `${layoutText('projects')} / ${projectLabel}`
@@ -102,20 +100,10 @@ export function TopBarLeft({
       <div
         className={`flex h-[var(--control-height-md)] shrink-0 items-center gap-[var(--space-1)]${compactOverviewHeader ? '' : ' ml-auto'}`}
       >
-        {showGlobalSearch ? (
-          <Tooltip content={t('chrome.search')} side="bottom">
-            <Button
-              variant="ghostIcon"
-              size="sm"
-              className={TOPBAR_ICON_BUTTON_CLASS_NAME}
-              aria-label={t('chrome.search')}
-              data-testid="topbar-search"
-              onClick={() => set({ globalSearchOpen: true, globalSearchMode: 'all' })}
-            >
-              <IconFont type="line-operation-search" />
-            </Button>
-          </Tooltip>
-        ) : null}
+        {!useOverviewHeader &&
+          featureRegistry.panels
+            .filter((panel) => panel.slot === 'topbar-action')
+            .map((panel) => <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>)}
 
         {hasModulePanel && (
           <Tooltip

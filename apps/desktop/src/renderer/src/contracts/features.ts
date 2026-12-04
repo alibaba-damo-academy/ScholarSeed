@@ -181,6 +181,7 @@ export interface PanelContribution {
     | 'page'
     | 'project-page'
     | 'project-action'
+    | 'topbar-action'
     | 'conversation-header'
     | 'conversation-actions'
     | 'conversation-title-prefix'

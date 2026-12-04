@@ -1,15 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  Archive,
-  ArchiveRestore,
-  ArchiveX,
-  Box,
-  ChevronDown,
-  Folders,
-  Plus,
-  Search,
-} from 'lucide-react'
+import { Archive, ArchiveRestore, ArchiveX, Box, ChevronDown, Folders, Plus } from 'lucide-react'
 
 import {
   listAllSessions,
@@ -24,7 +15,6 @@ import {
   type SessionOrderPlacement,
 } from '../../api'
 import { sessionDisplayTitle } from '../../session'
-import { currentShortcutPlatform, formatShortcut } from '../../shortcuts'
 import emptyFolder from '../../assets/empty_img.webp'
 import { createScrollbarVisibility } from '../../components/business/scroll'
 import { IconFont } from '../../components/primitive/Iconfont'
@@ -618,28 +608,6 @@ export function ProjectNavigation({
               <Plus className="text-[var(--icon-outline-default)]" />
               {t('newTask')}
             </Button>
-            <Tooltip
-              content={shellText('chrome.projectSearchShortcut', {
-                shortcut: formatShortcut(
-                  { key: 'k', modifiers: ['primary'] },
-                  currentShortcutPlatform()
-                ),
-              })}
-              side="right"
-              portalled
-              className="!w-full"
-            >
-              <Button
-                variant="ghost"
-                data-testid="project-search"
-                aria-expanded={state.globalSearchOpen}
-                className="w-full !h-[var(--project-navigation-action-height)] !justify-start !gap-[var(--navigation-button-gap)] !px-[var(--space-2)] !font-[var(--fw-regular)] !leading-[var(--control-label-line-height)]"
-                onClick={() => set({ globalSearchOpen: true, globalSearchMode: 'all' })}
-              >
-                <Search className="text-[var(--icon-outline-default)]" />
-                {shellText('chrome.search')}
-              </Button>
-            </Tooltip>
             {actions}
             <Button
               variant="ghost"
