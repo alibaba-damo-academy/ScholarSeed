@@ -423,6 +423,69 @@ test('browser settings are reachable from the settings sidebar and direct histor
   }, '?store')
 })
 
+test('removing the notifications contribution falls back to General and restores its navigation position', async () => {
+  await fixture(async (page) => {
+    const navigation = page.getByTestId('account-settings-shell').getByRole('navigation')
+    const navigationIds = () =>
+      navigation
+        .getByRole('button')
+        .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-testid')))
+    const registerNotifications = (registered: boolean) =>
+      page.evaluate((enabled) => {
+        const host = window as unknown as { settingsRegisterNotifications(value: boolean): void }
+        host.settingsRegisterNotifications(enabled)
+      }, registered)
+
+    const notificationsId = 'account-settings-nav-notifications'
+    const notifications = page.getByTestId(notificationsId)
+    const initialOrder = await navigationIds()
+    assert.deepEqual(initialOrder.slice(0, 3), [
+      'account-settings-nav-general',
+      notificationsId,
+      'account-settings-nav-translation',
+    ])
+    await notifications.click()
+    await expect(page.getByTestId('account-settings-notifications')).toBeVisible()
+
+    await registerNotifications(false)
+    await expect(notifications).toHaveCount(0)
+    await expect(page.getByTestId('account-settings-notifications')).toHaveCount(0)
+    await expect(navigation.getByTestId('account-settings-nav-general')).toHaveAttribute(
+      'data-active',
+      'true'
+    )
+    assert.deepEqual(
+      await navigationIds(),
+      initialOrder.filter((id) => id !== notificationsId)
+    )
+    await navigation.getByTestId('account-settings-nav-translation').click()
+    await expect(navigation.getByTestId('account-settings-nav-translation')).toHaveAttribute(
+      'data-active',
+      'true'
+    )
+
+    await registerNotifications(true)
+    await expect(notifications).toHaveCount(1)
+    assert.deepEqual(await navigationIds(), initialOrder)
+    await notifications.click()
+    await expect(page.getByTestId('account-settings-notifications')).toBeVisible()
+  }, '?store')
+})
+
+test('notification actions retain localized failure feedback', async () => {
+  await fixture(async (page) => {
+    await page.getByTestId('account-settings-nav-notifications').click()
+    const settings = page.getByTestId('account-settings-notifications')
+    await settings.getByTestId('notification-desktop').click()
+    await expect(settings.getByRole('alert')).toHaveText(
+      '无法打开系统设置，请手动进入系统的通知设置。'
+    )
+    await settings.getByTestId('notification-mark-read').click()
+    await expect(settings.getByRole('alert')).toHaveText('未能清除提醒，请重试。')
+    await expect(settings.getByTestId('notification-mark-read')).toBeEnabled()
+  }, '?store')
+})
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 test('collapsed history dates stack without reserving space and empty results show no dates', async () => {

@@ -17,16 +17,19 @@ import { Button, ToastProvider, Toaster } from '../../components/ui'
 import { SettingsSurface } from '../../navigation'
 import { StoreProvider, useApp } from '../../store'
 import { AccountPanel, legacySettingsPages } from '../../components/business/AccountPanel'
+import { notificationSettingsFeature } from '../assistant/notifications/feature'
 import { browserSettingsPage } from './feature'
 import { composeFeatures } from '../../contracts/features'
 import { BrowserSettings } from './Settings'
 import { translationSettingsPage } from '../translation/Settings'
 
-const { settingsPages } = composeFeatures([
+const settingsModules = [
   { id: 'settings', settingsPages: legacySettingsPages },
   { id: 'browser', settingsPages: [browserSettingsPage] },
   { id: 'translation', settingsPages: [translationSettingsPage] },
-])
+]
+const { settingsPages } = composeFeatures([...settingsModules, notificationSettingsFeature()])
+const settingsWithoutNotifications = composeFeatures(settingsModules).settingsPages
 
 const localization = createLocalization('zh', resources, { report: () => undefined })
 const requests: BrowserHistoryRequest[] = []
@@ -116,6 +119,7 @@ let capturedStoreSurface = () => false
 function StoreFixture(): React.JSX.Element {
   const { state, act, set, composerDraft } = useApp()
   const [closed, setClosed] = useState(0)
+  const [notificationsRegistered, setNotificationsRegistered] = useState(true)
   useEffect(() => {
     act.openSettings('browser')
   }, [act])
@@ -125,6 +129,7 @@ function StoreFixture(): React.JSX.Element {
       act.openSettings('browser', section),
     historyStoreClose: () => act.openSettings(null),
     historyStorePatch: (patch: Parameters<typeof set>[0]) => set(patch),
+    settingsRegisterNotifications: setNotificationsRegistered,
     historyStoreDraft: () => composerDraft.getSnapshot(),
     historyStoreCapture: () => {
       capturedStoreSurface = act.captureSettingsSurface()
@@ -151,7 +156,7 @@ function StoreFixture(): React.JSX.Element {
       <output data-testid="store-close-count">{closed}</output>
       {state.accountSettingsPage && (
         <AccountPanel
-          pages={settingsPages}
+          pages={notificationsRegistered ? settingsPages : settingsWithoutNotifications}
           embedded
           page={state.accountSettingsPage}
           browserSettingsSection={state.browserSettingsSection}
