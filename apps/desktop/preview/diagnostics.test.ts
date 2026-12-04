@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PreviewDiagnostics } from './diagnostics.ts'
+import { PreviewDiagnostics } from '../src/pdfe/server/diagnostics.ts'
 import { PDFE_DIAGNOSTIC_BUDGET } from '../src/pdfe.ts'
 
 const origin = 'http://preview.local'

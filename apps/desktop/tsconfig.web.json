@@ -20,10 +20,7 @@
   "exclude": [
     "preview/*.test.ts",
     "preview/*.spec.ts",
-    "preview/plugin.ts",
-    "preview/service.ts",
-    "preview/verify.ts",
-    "preview/report.ts"
+    "src/pdfe/server/**/*"
   ],
   "include": [
     "src/markdown/**/*",
@@ -39,7 +36,7 @@
     "../../packages/ui/messages.ts",
     "../../packages/ui/validation.ts",
     "../../packages/ui/validation.worker.ts",
-    "preview/**/*",
+    "src/pdfe/**/*",
     "renderer.ts",
     "endpoints.ts",
     "src/renderer/**/*",

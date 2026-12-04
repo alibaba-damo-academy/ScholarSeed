@@ -3,9 +3,9 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import test from 'node:test'
 import { resolveExample, readExampleFile } from '../../../scripts/shared/examples.cjs'
-import { PreviewFiles } from './files.ts'
-import { ProjectSimulation } from './project.ts'
-import { createPreviewService } from './service.ts'
+import { PreviewFiles } from '../src/pdfe/server/files.ts'
+import { ProjectSimulation } from '../src/pdfe/server/project.ts'
+import { createPreviewService } from '../src/pdfe/server/service.ts'
 
 const ROOT = '/preview/examples'
 const SEED = { id: 'example-project', name: 'Example project', root: `${ROOT}/project`, layout: 'managed' as const, available: true, created_at: 1 }

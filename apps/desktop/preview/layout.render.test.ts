@@ -5,7 +5,7 @@ import { expect } from '@playwright/test'
 import { createServer, transformWithEsbuild } from 'vite'
 import { renderFixture } from '../src/test-helpers/render.ts'
 import { styles } from '../scripts/shared/styles.cjs'
-import zh from './locales/zh.json' with { type: 'json' }
+import zh from '../src/pdfe/console/locales/zh.json' with { type: 'json' }
 
 const ROOT = join(import.meta.dirname, '..')
 const ENTRY = '/__layout.tsx'
@@ -31,9 +31,9 @@ test('controls reload releases the native overlay after theme selection', async 
           return transformWithEsbuild(`
             import React from 'react'
             import { createRoot } from 'react-dom/client'
-            import { PdfeControls } from ${JSON.stringify(source('preview/Controls.tsx'))}
-            import { useWorkbenchLayout } from ${JSON.stringify(source('preview/Layout.tsx'))}
-            import zh from ${JSON.stringify(source('preview/locales/zh.json'))}
+            import { PdfeControls } from ${JSON.stringify(source('src/pdfe/console/Controls.tsx'))}
+            import { useWorkbenchLayout } from ${JSON.stringify(source('src/pdfe/console/Layout.tsx'))}
+            import zh from ${JSON.stringify(source('src/pdfe/console/locales/zh.json'))}
             import ${JSON.stringify(source('src/renderer/src/styles.css'))}
             const theme = sessionStorage.getItem('theme') ?? 'light'
             document.documentElement.dataset.theme = theme

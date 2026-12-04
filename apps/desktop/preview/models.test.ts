@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PreviewModels, PreviewModelError, PREVIEW_MODELS, PREVIEW_MODEL_SAMPLE } from './models.ts'
+import { PreviewModels, PreviewModelError } from '../src/pdfe/server/models.ts'
+import { PREVIEW_MODELS, PREVIEW_MODEL_SAMPLE } from '../src/renderer/src/features/settings/scenarios/profiles.ts'
 
 test('model profiles preserve the complete redacted DTO with immutable disabled sample and distinct instance identities', async () => {
   const owner = new PreviewModels({ read: 'sample' })

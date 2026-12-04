@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PREVIEW_CATALOG } from './catalog.ts'
-import { previewConsumption, previewCoverage } from './coverage.ts'
+import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
+import { previewConsumption, previewCoverage } from '../src/pdfe/console/coverage.ts'
 
 function report(annotations: { type: string; description: string }[], results: unknown[] = []) {
   return { suites: [{ suites: [{ specs: [{ file: 'surfaces.spec.ts', title: 'actual renderer consumption', tests: [{ projectName: 'preview', annotations, results }] }] }] }] }

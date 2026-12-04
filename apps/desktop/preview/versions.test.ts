@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { PreviewFiles } from './files.ts'
-import { PreviewVersions, previewVersionRange } from './versions.ts'
-import { loadReviewedRevisions } from './samples.ts'
+import { PreviewFiles } from '../src/pdfe/server/files.ts'
+import { PreviewVersions, previewVersionRange } from '../src/pdfe/server/versions.ts'
+import { loadReviewedRevisions } from '../src/pdfe/server/samples.ts'
 
 test('historical deletion is fenced, idempotent and preserves current files and monotonic sequences', () => {
   const files = new PreviewFiles('reviewed')
@@ -68,7 +68,7 @@ test('immutable version snapshots share VFS identity and current bytes, never un
   const files = new PreviewFiles('reviewed')
   const original = files.read('readme.md')
   const modified = new Uint8Array(
-    readFileSync(new URL('./fixtures/readme.modified.md', import.meta.url))
+    readFileSync(new URL('../src/renderer/src/features/workbench/scenarios/samples/readme.modified.md', import.meta.url))
   )
   assert.deepEqual(loadReviewedRevisions(), [{ path: 'readme.md', bytes: modified }])
   const versions = new PreviewVersions(files, [{ path: 'readme.md', bytes: modified }])

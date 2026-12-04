@@ -246,7 +246,7 @@ function check(argv) {
   }
   if (target === 'ui' && !rest.length) return task('ci check ui', [node('apps/desktop/scripts/ci/reuse.mjs')])
   if (target === 'preview-bundle' && !rest.length) return task('ci check preview-bundle', [desktop('check:preview:bundle')])
-  if (target === 'preview-report' && rest.length === 1) return task('ci check preview-report', [node('apps/desktop/preview/report.ts', rest, { types: true, stdin: rest[0] === '-' })])
+  if (target === 'preview-report' && rest.length === 1) return task('ci check preview-report', [node('apps/desktop/scripts/ci/report.ts', rest, { types: true, stdin: rest[0] === '-' })])
   invalid('Unknown ci check target')
 }
 

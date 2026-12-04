@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PreviewStorage, PREVIEW_STORAGE } from './storage.ts'
-import { PREVIEW_STORAGE_READ, readPreviewStorageBootstrap } from './directory.ts'
-import type { PreviewStoragePolicy } from './directory.ts'
+import { PreviewStorage, PREVIEW_STORAGE } from '../src/pdfe/server/storage.ts'
+import { PREVIEW_STORAGE_READ, readPreviewStorageBootstrap } from '../src/pdfe/bridge/directory.ts'
+import type { PreviewStoragePolicy } from '../src/pdfe/bridge/directory.ts'
 
 const ROOT = '/preview/workspace'
 

@@ -8,12 +8,12 @@ import { createServer } from 'vite'
 import { renderFixture } from '../src/test-helpers/render.ts'
 import { RENDERER_OPTIMIZE_DEPS, supportedFontSources } from '../renderer.ts'
 import { WORKSPACE_WINDOW_SIZE } from '../src/window.ts'
-import { createPreviewService } from './service.ts'
-import { PREVIEW_HOME } from './home.ts'
-import { MEMORY_REVIEW_SESSIONS } from './fixtures/memories.ts'
-import zh from './locales/zh.json' with { type: 'json' }
-import en from './locales/en.json' with { type: 'json' }
-import { PREVIEW_CATALOG } from './catalog.ts'
+import { createPreviewService } from '../src/pdfe/server/service.ts'
+import { PREVIEW_HOME } from '../src/renderer/src/features/home/scenarios/home.ts'
+import { MEMORY_REVIEW_SESSIONS } from '../src/renderer/src/features/memory/scenarios/memories.ts'
+import zh from '../src/pdfe/console/locales/zh.json' with { type: 'json' }
+import en from '../src/pdfe/console/locales/en.json' with { type: 'json' }
+import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
 import { styles } from '../scripts/shared/styles.cjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -85,7 +85,7 @@ test(
               load(id) {
                 if (id !== ENTRY) return
                 return `
-          import { installPreviewBridge } from ${JSON.stringify(source('preview/bridge.ts'))};
+          import { installPreviewBridge } from ${JSON.stringify(source('src/pdfe/bridge/bridge.ts'))};
           const controls = new URL(location.href).searchParams.has('testControls');
           if (controls) window.pdfe = {
             kind: 'controls', dock: 'detached', platform: 'browser', version: 'test',
@@ -103,10 +103,10 @@ test(
           try {
             await installPreviewBridge();
             if (controls) {
-              const { mountConsole } = await import(${JSON.stringify(source('preview/Console.tsx'))});
+              const { mountConsole } = await import(${JSON.stringify(source('src/pdfe/console/Console.tsx'))});
               mountConsole();
             } else {
-              const { mountPreviewHost } = await import(${JSON.stringify(source('preview/host.tsx'))});
+              const { mountPreviewHost } = await import(${JSON.stringify(source('src/pdfe/host.tsx'))});
               mountPreviewHost('page-home');
             }
             document.documentElement.setAttribute(${JSON.stringify(BOOTSTRAP_ATTRIBUTE)}, ${JSON.stringify(BOOTSTRAP_READY)});

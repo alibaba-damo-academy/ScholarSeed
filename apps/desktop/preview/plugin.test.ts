@@ -5,14 +5,14 @@ import { test } from 'node:test'
 import { randomUUID } from 'node:crypto'
 import { sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { previewHeaders, previewRequestAllowed, previewEntryHtml, requirePreviewDevelopment } from './plugin.ts'
+import { previewHeaders, previewRequestAllowed, previewEntryHtml, requirePreviewDevelopment } from '../src/pdfe/server/plugin.ts'
 
 test('preview entry is explicit and production builds cannot select the mock environment', () => {
   assert.throws(() => requirePreviewDevelopment('build'), /development/)
   assert.doesNotThrow(() => requirePreviewDevelopment('serve'))
   const html = previewEntryHtml('<script type="module" src="/src/main.tsx"></script>')
   assert.ok(html.includes('/@fs/'))
-  assert.ok(html.includes('preview/entry.tsx'))
+  assert.ok(html.includes('src/pdfe/entry.tsx'))
   assert.ok(!html.includes('src="/src/main.tsx"'))
   const renderer = fileURLToPath(new URL('../src/renderer/index.html', import.meta.url))
   assert.equal(previewEntryHtml('<script type="module" src="/src/main.tsx"></script>', renderer.split(sep).join('/')), html)

@@ -5,7 +5,7 @@ import ts from 'typescript'
 
 test('preview-only locale resources have matching keys, parameters and nonempty values', () => {
   const [chinese, english] = ['zh', 'en'].map(locale => {
-    const filename = new URL(`./locales/${locale}.json`, import.meta.url)
+    const filename = new URL(`../src/pdfe/console/locales/${locale}.json`, import.meta.url)
     const text = readFileSync(filename, 'utf8')
     const source = ts.parseJsonText(filename.pathname, text)
     const statement = source.statements[0]

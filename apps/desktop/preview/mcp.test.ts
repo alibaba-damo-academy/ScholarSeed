@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PreviewMcp, PreviewMcpError, PREVIEW_MCP } from './mcp.ts'
+import { PreviewMcp, PreviewMcpError, PREVIEW_MCP } from '../src/pdfe/server/mcp.ts'
 
 const HTTP_SERVER = { id: 'test-http', transport: 'http', name: 'Mock configuration', enabled: true, url: 'https://arbitrary.example.invalid/mcp' }
 const replacement = (expected_revision: number, servers: unknown[] = [HTTP_SERVER]) => ({ expected_revision, servers, wait_for_application: true })

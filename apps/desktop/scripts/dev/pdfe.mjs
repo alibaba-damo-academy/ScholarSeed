@@ -6,13 +6,13 @@ import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { build } from 'esbuild'
 import { createServer } from 'vite'
-import { PREVIEW_CATALOG } from '../../preview/catalog.ts'
-import { pdfeSceneClipboard } from '../../preview/collaboration.ts'
+import { PREVIEW_CATALOG } from '../../src/pdfe/catalog.ts'
+import { pdfeSceneClipboard } from '../../src/pdfe/console/collaboration.ts'
 import i18next from 'i18next'
-import zh from '../../preview/locales/zh.json' with { type: 'json' }
-import en from '../../preview/locales/en.json' with { type: 'json' }
-import { PREVIEW_ORIGIN } from '../../preview/constants.ts'
-import { createPreviewDiagnosticAccess, PREVIEW_DIAGNOSTIC_ACCESS_PLUGIN } from '../../preview/access.ts'
+import zh from '../../src/pdfe/console/locales/zh.json' with { type: 'json' }
+import en from '../../src/pdfe/console/locales/en.json' with { type: 'json' }
+import { PREVIEW_ORIGIN } from '../../src/pdfe/constants.ts'
+import { createPreviewDiagnosticAccess, PREVIEW_DIAGNOSTIC_ACCESS_PLUGIN } from '../../src/pdfe/server/access.ts'
 import { PDFE_DIAGNOSTIC_ENV, PDFE_REAL_FEEDBACK_ENV, PDFE_RESTART_ENV, PDFE_RESTART_EXIT } from '../../src/pdfe.ts'
 import { PDFE_ITERATION_EDIT_ENV, PDFE_ITERATION_WORKTREE_ENV } from '../../src/iterations.ts'
 

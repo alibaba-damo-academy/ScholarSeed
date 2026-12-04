@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PREVIEW_CONVERSATION } from './conversation.ts'
-import { PreviewTransport, PreviewTransportError } from './transport.ts'
+import { PREVIEW_CONVERSATION } from '../src/renderer/src/features/assistant/scenarios/conversation.ts'
+import { PreviewTransport, PreviewTransportError } from '../src/pdfe/server/transport.ts'
 
 const POLICY = { mode: 'failure', disconnectAfterDeltas: 2 } as const
 const CLOSED = { code: 'preview_transport_disposed', message: 'preview_transport_disposed', status: 410 }

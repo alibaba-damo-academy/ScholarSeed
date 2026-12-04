@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PREVIEW_LITERATURE, PreviewLiterature, parsePreviewLiteratureQuery } from './literature.ts'
-import type { PreviewLiteraturePolicy } from './literature.ts'
+import { PreviewLiterature, parsePreviewLiteratureQuery } from '../src/pdfe/server/literature.ts'
+import { PREVIEW_LITERATURE } from '../src/renderer/src/features/literature/scenarios/library.ts'
+import type { PreviewLiteraturePolicy } from '../src/renderer/src/features/literature/scenarios/library.ts'
 
 const PROJECT = { id: 'project-one', name: '模拟当前项目', archived_at: null as number | null }
 const PDF = { path: 'sample.pdf', name: 'sample.pdf', size: 123, revision: 'sha256:reviewed', identity: 'file-reviewed' }

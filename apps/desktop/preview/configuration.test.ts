@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PreviewConfiguration, PreviewConfigurationError, PREVIEW_FILE_SETTINGS } from './configuration.ts'
+import { PreviewConfiguration, PreviewConfigurationError, PREVIEW_FILE_SETTINGS } from '../src/pdfe/server/configuration.ts'
 
 const SCAN = { status: 'idle' as const, projects: 1, managed: 3, created: 0, ignored: 0, oversized: 0, unsupported: 1, failed: 0 }
 const POLICY = { mode: 'blacklist' as const, max_versions_per_file: 25, max_file_size_kb: 2048, include_patterns: [' *.md ', '', '*.py', '*.md'], ignore_patterns: [' *.bak '] }
