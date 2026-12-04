@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import postcss from 'postcss'
 import './visual.test.mjs'
 import './git.test.mjs'
@@ -105,6 +107,33 @@ test('English component descriptions reject missing, incomplete, untranslated, a
 
 test('UI uses its barrel and Renderer features have no reverse dependency on composition', () => {
   assert.deepEqual(scanArchitecture(), { deepImports: [], reverseDependencies: [], featureCompositionImports: [] })
+})
+
+test('architecture scan rejects feature imports of composition and keeps test exceptions', (t) => {
+  const desktopDir = mkdtempSync(join(tmpdir(), 'desktop-architecture-'))
+  t.after(() => rmSync(desktopDir, { recursive: true, force: true }))
+
+  const compositionImport = "import { featureRegistry } from '../../app/composition'"
+  const files = {
+    'features/project/Library.tsx': compositionImport,
+    'features/project/Async.ts': "const load = () => import('../../app/composition.tsx')",
+    'features/project/Allowed.ts': "import type { FeatureModule } from '../../contracts/feature'",
+    'features/project/Library.test.tsx': compositionImport,
+    'features/project/Library.fixture.tsx': compositionImport,
+    'components/examples/Library.tsx': compositionImport,
+    'features-preview/project/Library.tsx': compositionImport,
+    'app/composition.tsx': "export { Library } from '../features/project/Library'"
+  }
+  for (const [path, source] of Object.entries(files)) {
+    const file = join(desktopDir, 'src/renderer/src', path)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, source)
+  }
+
+  assert.deepEqual(scanArchitecture(desktopDir).featureCompositionImports, [
+    { path: 'src/renderer/src/features/project/Async.ts', specifier: '../../app/composition.tsx' },
+    { path: 'src/renderer/src/features/project/Library.tsx', specifier: '../../app/composition' }
+  ])
 })
 
 test('style scan exposes categorized per-file debt for the ratchet', () => {
