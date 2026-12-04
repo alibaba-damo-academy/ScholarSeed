@@ -32,6 +32,8 @@ from service.chat.constants import (
     PRODUCT_TURN_OUTCOME_INTERRUPTED,
     PRODUCT_TURN_OUTCOME_UNKNOWN,
     QUEUED_ASSISTANT_REFERENCES,
+    QUEUED_COMPONENT_CONTINUATION,
+    QUEUED_DISPLAY_TEXT,
 )
 from service.chat.persistence.artifacts import (
     SessionArtifactRecord,
@@ -366,7 +368,11 @@ def queued_message_payload(
             else (
                 [{"type": "text", "text": AUTOMATIC_RECOVERY_MESSAGE}]
                 if record.purpose == QUEUE_PURPOSE_RECOVERY
-                else record.body.get("input", [])
+                else (
+                    [{"type": "text", "text": record.body[QUEUED_DISPLAY_TEXT]}]
+                    if record.body.get(QUEUED_COMPONENT_CONTINUATION)
+                    else record.body.get("input", [])
+                )
             )
         ),
         "assistant_context_revision": record.body.get("assistant_context_revision"),
