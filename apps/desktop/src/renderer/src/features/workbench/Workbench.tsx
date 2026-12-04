@@ -87,7 +87,10 @@ export function Workbench(): React.JSX.Element {
     (activeTabNeedsSync && focusedDocument) ||
     (tab && !contributedViewActive && Object.keys(documents.tabs).length > 0)
   )
-  const retainDock = tab?.kind === 'browser' && pageTabs.some((page) => visibleTabs.includes(page))
+  const retainDock =
+    contributedViewActive &&
+    viewer?.retainDocumentDock === true &&
+    pageTabs.some((page) => visibleTabs.includes(page))
 
   return (
     <>
