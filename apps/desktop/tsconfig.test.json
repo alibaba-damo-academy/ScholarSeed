@@ -52,7 +52,7 @@
     "src/main/vaultstorage.ts",
     "src/main/version.ts",
     "src/main/writer.ts",
-    "src/renderer/**/*",
+    "src/web/**/*",
     "src/pdfe/**/*",
     "src/localization/**/*",
     "src/test-helpers/**/*",

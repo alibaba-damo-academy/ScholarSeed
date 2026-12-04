@@ -16,27 +16,27 @@ import {
   TabsList,
   TabsTrigger,
   cx,
-} from '../../renderer/src/components/ui'
+} from '../../web/components/ui'
 import { ComponentReferenceButton } from './Reference'
 import { DesignPrinciples } from './Principles'
 import { ColorManagement } from './Palette'
-import { useApp } from '../../renderer/src/store'
-import { useThemeEffect } from '../../renderer/src/theme'
-import { descriptionKeys } from '../../renderer/src/components/examples/descriptions'
-import { ConversationDirectory } from '../../renderer/src/components/examples/Directory'
-import { ExampleNavigationContext } from '../../renderer/src/components/examples/context'
+import { useApp } from '../../web/store'
+import { useThemeEffect } from '../../web/theme'
+import { descriptionKeys } from '../../web/components/examples/descriptions'
+import { ConversationDirectory } from '../../web/components/examples/Directory'
+import { ExampleNavigationContext } from '../../web/components/examples/context'
 import {
   businessMenuItems,
   businessExamplesUnderConstruction,
   exampleMenuItems,
   primitiveMenuItems,
   atomicExamplesUnderConstruction,
-} from '../../renderer/src/components/examples/catalog'
+} from '../../web/components/examples/catalog'
 import {
   componentDirectoryLabel,
   conversationEntries,
-} from '../../renderer/src/components/examples/navigation'
-import { openUIEntries, openUITitle } from '../../renderer/src/components/examples/OpenUI'
+} from '../../web/components/examples/navigation'
+import { openUIEntries, openUITitle } from '../../web/components/examples/OpenUI'
 import { PREVIEW_INSTANCE_PARAMETER } from '../../pdfe.ts'
 import type { PdfeTranslate } from './collaboration'
 

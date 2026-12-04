@@ -13,7 +13,7 @@ When evaluating a change, separately identify: request purpose and trigger condi
 
 | Egress surface | Current entry points | Conclusions that must not be inferred |
 | --- | --- | --- |
-| Model connections and custom endpoints | [Serve settings API](../../apps/serve/service/chat/api/settings.py), [model assembly](../../apps/serve/service/chat/service/models.py), [Settings UI](../../apps/desktop/src/renderer/src/components/business/Settings.tsx) | A prefilled provider form does not mean requests are sent by default; an existing API does not prove that real credentials/protocol connections work; do not reuse the obsolete claim that "all routes are stubs" |
+| Model connections and custom endpoints | [Serve settings API](../../apps/serve/service/chat/api/settings.py), [model assembly](../../apps/serve/service/chat/service/models.py), [Settings UI](../../apps/desktop/src/web/components/business/Settings.tsx) | A prefilled provider form does not mean requests are sent by default; an existing API does not prove that real credentials/protocol connections work; do not reuse the obsolete claim that "all routes are stubs" |
 | PaperHub / Brave Skill search | [PaperHub tool](../../skills/community/agentic-search/tools/paperhub.py), [local configuration](../../skills/community/agentic-search/tools/localconf.py), [Brave tool](../../skills/community/agentic-search/tools/brave.py) | The actual Skill source and configuration are authoritative; a removed transport file cannot prove a fixed origin allowlist |
 | Literature metadata and full text | [OpenAlex](../../apps/serve/service/literature/service/openalex.py), [DOI full text](../../apps/serve/service/literature/service/fulltext.py), [failure classification](../../apps/serve/service/literature/service/outcome.py) | Redirect rules for anonymous requests do not apply to credentialed requests; a dynamic PDF host does not mean arbitrary files or content are acceptable |
 | Update and distribution sources | [product configuration validation](../../apps/desktop/src/main/product.ts), [updater](../../apps/desktop/src/main/updater.ts), [build contract](../runbooks/build.md) | Changing an update source changes the installer's trust boundary; do not remove protocol, signature, digest, or platform checks to make the source "replaceable" |
@@ -263,8 +263,8 @@ Verification must cover actual loading paths, build artifacts, and runtime reque
 Changes to these local assets must not silently introduce remote-download, font, stylesheet, or telemetry dependencies. If new egress is needed,
 obtain authorization for the relevant scope first and record the source, data, and verification evidence. Regression checks must cover actual consumption and artifacts;
 do not reuse CDN assertions from an old page that current tests do not contain, and do not treat missing assertions as permission to add egress.
-The entry points are [Office preview](../../apps/desktop/src/renderer/src/features/workbench/OfficeDocument.tsx),
-[font imports](../../apps/desktop/src/renderer/src/main.tsx), and the
+The entry points are [Office preview](../../apps/desktop/src/web/features/workbench/OfficeDocument.tsx),
+[font imports](../../apps/desktop/src/web/main.tsx), and the
 [citation-style registry](../../skills/community/literature-review/lib/citation_styles.py).
 
 Built-in Skills are compiled offline from repository source. User-installed Skills through the API use a separate path; the current

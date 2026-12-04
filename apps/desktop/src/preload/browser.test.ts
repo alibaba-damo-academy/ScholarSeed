@@ -203,7 +203,7 @@ test('preload exposes exact browser methods and removes only its snapshot subscr
 
 test('web mode browser methods return desktop_bridge_unavailable without native side effects', async () => {
   const result = await build({
-    entryPoints: ['src/renderer/src/browser.ts'],
+    entryPoints: ['src/web/browser.ts'],
     bundle: true,
     write: false,
     platform: 'browser',

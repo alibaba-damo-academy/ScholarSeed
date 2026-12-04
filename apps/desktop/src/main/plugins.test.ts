@@ -418,7 +418,7 @@ test(
     const fixture = join(directory, 'main.cjs')
     const font = (
       await readFile(
-        resolve(DESKTOP, 'src/renderer/src/components/primitive/Iconfont/download/iconfont.woff2')
+        resolve(DESKTOP, 'src/web/components/primitive/Iconfont/download/iconfont.woff2')
       )
     ).toString('base64')
     await build({

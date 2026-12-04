@@ -10,8 +10,8 @@ import { apiBase, DesktopSession, enterWorkbenchShell, liveStatus, waitForFinish
 import { importBibliography } from './fixtures/workbench'
 import { createRuntime, seedLiveConfig } from './fixtures/runtime'
 import { skipQuarantined } from './fixtures/quarantine'
-import { sseData } from '../src/renderer/src/sse'
-import type { AssistantSelectionActionResult } from '../src/renderer/src/contracts/assistant'
+import { sseData } from '../src/web/sse'
+import type { AssistantSelectionActionResult } from '../src/web/contracts/assistant'
 import { ONBOARDING_GROUPS } from '../src/onboarding'
 import { WORKSPACE_WINDOW_MINIMUM } from '../src/window'
 

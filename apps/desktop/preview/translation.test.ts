@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createPreviewTranslation } from '../src/renderer/src/features/translation/scenarios/translation.ts'
+import { createPreviewTranslation } from '../src/web/features/translation/scenarios/translation.ts'
 
 function memory() {
   const values = new Map<string, string>()

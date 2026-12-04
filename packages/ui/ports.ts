@@ -1,4 +1,4 @@
-import { cardPorts, type CardRequest, type LiteratureCardPorts } from '../../apps/desktop/src/renderer/src/features/literature/ports'
+import { cardPorts, type CardRequest, type LiteratureCardPorts } from '../../apps/desktop/src/web/features/literature/ports'
 
 export function createLiteraturePorts(
   request: (action: string, values: Record<string, unknown>) => Promise<unknown>,

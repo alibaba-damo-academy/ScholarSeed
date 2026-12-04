@@ -26,7 +26,7 @@ const TEST_FILES = Object.freeze([
   '../../packages/ui/layout.test.ts',
   '../../packages/ui/messages.test.ts',
   '../../packages/ui/preview/native.test.cjs',
-  'src/renderer/src/components/primitive/images.render.test.cjs',
+  'src/web/components/primitive/images.render.test.cjs',
   '../../packages/ui/build.test.cjs',
   '../../packages/ui/catalog.test.cjs',
   '../../packages/ui/plugins.test.cjs',

@@ -10,7 +10,7 @@ import (
 	"unsafe"
 )
 
-// Rasterized at 4x from src/renderer/src/assets/logo.svg; retain its transparent
+// Rasterized at 4x from src/web/assets/logo.svg; retain its transparent
 // canvas. This embedded asset is available before any runtime has downloaded.
 //
 //go:embed logo.png

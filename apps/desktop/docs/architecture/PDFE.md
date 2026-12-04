@@ -57,14 +57,14 @@ checks of security, consumers, and data compatibility.
 
 | Responsibility | Source of truth |
 | --- | --- |
-| Normal product pages, operations, and reachability | [Composition root](../../src/renderer/src/app/composition.tsx), owning feature, and [renderer contract](renderer.md) |
+| Normal product pages, operations, and reachability | [Composition root](../../src/web/app/composition.tsx), owning feature, and [renderer contract](renderer.md) |
 | Page identity, scenario policies, behavior hints, and ownership | [catalog.ts](../../src/pdfe/catalog.ts) and [Chinese/English resources](../../src/pdfe/console/locales/) |
 | Navigation groups and a few conditional direct-display rules | [hierarchy.ts](../../src/pdfe/console/hierarchy.ts), [Navigation.tsx](../../src/pdfe/console/Navigation.tsx), [collaboration.ts](../../src/pdfe/console/collaboration.ts) |
 | Shared controls, information dialog, and workbench layout | [Console.tsx](../../src/pdfe/console/Console.tsx), [Header.tsx](../../src/pdfe/console/Header.tsx), [Controls.tsx](../../src/pdfe/console/Controls.tsx), [Divider.tsx](../../src/pdfe/console/Divider.tsx) |
-| Scenario data and runtime ledger | [home.ts](../../src/renderer/src/features/home/scenarios/home.ts), [project.ts](../../src/pdfe/server/project.ts), [service.ts](../../src/pdfe/server/service.ts), and owning domain modules |
-| Document samples and virtual files | [documents.ts](../../src/renderer/src/features/workbench/scenarios/documents.ts), [samples.ts](../../src/pdfe/server/samples.ts), [files.ts](../../src/pdfe/server/files.ts) |
+| Scenario data and runtime ledger | [home.ts](../../src/web/features/home/scenarios/home.ts), [project.ts](../../src/pdfe/server/project.ts), [service.ts](../../src/pdfe/server/service.ts), and owning domain modules |
+| Document samples and virtual files | [documents.ts](../../src/web/features/workbench/scenarios/documents.ts), [samples.ts](../../src/pdfe/server/samples.ts), [files.ts](../../src/pdfe/server/files.ts) |
 | Electron host, bridge, and startup | [main](../../src/main/pdfe.ts), [preload](../../src/preload/pdfe.ts), [contract](../../src/pdfe.ts), [launcher](../../scripts/dev/pdfe.mjs) |
-| UI assets, components, styles, and interactions | [DESIGN](../../DESIGN.md), [component guidelines](../design/components.md), [asset entry point](../../src/renderer/src/components/examples/ComponentsPage.tsx) |
+| UI assets, components, styles, and interactions | [DESIGN](../../DESIGN.md), [component guidelines](../design/components.md), [asset entry point](../../src/web/components/examples/ComponentsPage.tsx) |
 | Acceptance criteria and production isolation | [testing guidelines](../quality/testing.md), [interface inventory](../work/preview-contracts.md), [output isolation check](../../scripts/ci/verify.ts) |
 
 Source code describes current mechanisms; documentation describes design intent and constraints.

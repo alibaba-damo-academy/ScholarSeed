@@ -111,16 +111,16 @@ export async function desktopConfiguration({
       },
     },
     renderer: {
-      root: 'src/renderer',
+      root: 'src/web',
       base: './',
       build: {
         outDir: 'out/renderer',
         rolldownOptions: {
           input: {
-            index: resolve(__dirname, 'src/renderer/index.html'),
-            overlay: resolve(__dirname, 'src/renderer/overlay.html'),
-            menu: resolve(__dirname, 'src/renderer/menu.html'),
-            monaco: resolve(__dirname, 'src/renderer/monaco.html'),
+            index: resolve(__dirname, 'src/web/index.html'),
+            overlay: resolve(__dirname, 'src/web/overlay.html'),
+            menu: resolve(__dirname, 'src/web/menu.html'),
+            monaco: resolve(__dirname, 'src/web/monaco.html'),
           },
           output: {
             manualChunks(id: string) {

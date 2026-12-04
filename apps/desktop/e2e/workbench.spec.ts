@@ -9,7 +9,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { createServer, loadConfigFromFile, type UserConfig } from 'vite'
 import { PDFDocument } from 'pdf-lib'
 import { IMPORT_PICKER_TARGET, supportsImportPickerTarget } from '../src/picker'
-import type { PdfRecordSnapshot } from '../src/renderer/src/features/workbench/api'
+import type { PdfRecordSnapshot } from '../src/web/features/workbench/api'
 import { ONBOARDING_GROUPS } from '../src/onboarding'
 import { WORKSPACE_WINDOW_MINIMUM, WORKSPACE_WINDOW_SIZE } from '../src/window'
 import type { NavigationLocation } from '../src/navigation'
@@ -4482,7 +4482,7 @@ test('development Markdown documents keep table editors alive across tab switchi
   const server = await createServer({
     ...renderer,
     configFile: false,
-    root: join(desktopRoot, 'src', 'renderer'),
+    root: join(desktopRoot, 'src', 'web'),
     cacheDir: join(runtime.root, 'vite-cache'),
     server: { ...renderer.server, port: 0, strictPort: false }
   })

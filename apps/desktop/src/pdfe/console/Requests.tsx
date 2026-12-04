@@ -8,7 +8,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '../../renderer/src/components/ui'
+} from '../../web/components/ui'
 import {
   PDFE_UNMATCHED_ROUTE,
   type PdfeDiagnosticDetail,

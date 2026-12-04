@@ -5,7 +5,7 @@ import type {
   ResourceReviewBatchResult,
   ResourceReviewBatchState,
   ResourceReviewConflict,
-} from '../../renderer/src/features/resources/api.ts'
+} from '../../web/features/resources/api.ts'
 import { PreviewVersionError, type PreviewVersions } from './versions.ts'
 
 const POLICY = {

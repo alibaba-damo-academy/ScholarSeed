@@ -9,14 +9,14 @@ import { fileURLToPath } from 'node:url'
 import { buildPdfe, createPdfeServer, pdfeLaunchEnvironment } from '../scripts/dev/pdfe.mjs'
 import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
 import { PDFE_ITERATION_FILENAME, PDFE_ITERATION_WORKTREE_ENV } from '../src/iterations.ts'
-import { PREVIEW_HOME } from '../src/renderer/src/features/home/scenarios/home.ts'
-import { PREVIEW_ARCHIVE } from '../src/renderer/src/features/project/scenarios/policies.ts'
-import { conversationEntries } from '../src/renderer/src/components/examples/navigation.ts'
-import { markdownTypes } from '../src/renderer/src/components/examples/prose.ts'
+import { PREVIEW_HOME } from '../src/web/features/home/scenarios/home.ts'
+import { PREVIEW_ARCHIVE } from '../src/web/features/project/scenarios/policies.ts'
+import { conversationEntries } from '../src/web/components/examples/navigation.ts'
+import { markdownTypes } from '../src/web/components/examples/prose.ts'
 import examplesZh from '../src/localization/locales/zh/examples.json' with { type: 'json' }
 import examplesEn from '../src/localization/locales/en/examples.json' with { type: 'json' }
-import iconfontCatalog from '../src/renderer/src/components/primitive/Iconfont/download/iconfont.json' with { type: 'json' }
-import { exampleMenuItems, primitiveMenuItems } from '../src/renderer/src/components/examples/catalog.ts'
+import iconfontCatalog from '../src/web/components/primitive/Iconfont/download/iconfont.json' with { type: 'json' }
+import { exampleMenuItems, primitiveMenuItems } from '../src/web/components/examples/catalog.ts'
 import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
 import { NOTIFICATION_PATH } from '../src/notifications.ts'
 import { previewConsumption } from '../src/pdfe/console/coverage.ts'
@@ -27,22 +27,22 @@ import en from '../src/pdfe/console/locales/en.json' with { type: 'json' }
 import { projectCenterAppearance } from '../e2e/fixtures/appearance.ts'
 import { verifySearchEntry } from '../e2e/fixtures/search.ts'
 import { DIALOG_APPLICATIONS } from '../src/pdfe/scenarios/dialogs.ts'
-import { PREVIEW_AUTHORIZATION } from '../src/renderer/src/features/literature/scenarios/authorization.ts'
+import { PREVIEW_AUTHORIZATION } from '../src/web/features/literature/scenarios/authorization.ts'
 import { PREVIEW_CREDITS } from '../src/pdfe/bridge/accounts.ts'
 import { resolveExample } from '../../../scripts/shared/examples.cjs'
 import { WINDOW_CLOSE_ACTION } from '../src/window.ts'
 import { PREVIEW_DIAGNOSTIC_EVENT } from '../src/pdfe/bridge/bridge.ts'
 import { defaultSelectionPrompts } from '../src/prompts.ts'
-import { PREVIEW_DOCUMENTS } from '../src/renderer/src/features/workbench/scenarios/documents.ts'
+import { PREVIEW_DOCUMENTS } from '../src/web/features/workbench/scenarios/documents.ts'
 import { PREVIEW_SEARCH } from '../src/pdfe/server/searches.ts'
-import { PROJECT_SEARCH_SCENARIO } from '../src/renderer/src/features/search/scenarios/index.ts'
-import { PREVIEW_CONTENT } from '../src/renderer/src/features/workbench/scenarios/content.ts'
-import { PREVIEW_ARTIFACTS } from '../src/renderer/src/features/assistant/scenarios/publications.ts'
-import { PREVIEW_CONVERSATION } from '../src/renderer/src/features/assistant/scenarios/conversation.ts'
-import { PREVIEW_CREATED_SCHEDULE } from '../src/renderer/src/features/schedules/scenarios/examples.ts'
+import { PROJECT_SEARCH_SCENARIO } from '../src/web/features/search/scenarios/index.ts'
+import { PREVIEW_CONTENT } from '../src/web/features/workbench/scenarios/content.ts'
+import { PREVIEW_ARTIFACTS } from '../src/web/features/assistant/scenarios/publications.ts'
+import { PREVIEW_CONVERSATION } from '../src/web/features/assistant/scenarios/conversation.ts'
+import { PREVIEW_CREATED_SCHEDULE } from '../src/web/features/schedules/scenarios/examples.ts'
 import schedulesZh from '../src/localization/locales/zh/schedules.json' with { type: 'json' }
 import schedulesEn from '../src/localization/locales/en/schedules.json' with { type: 'json' }
-import { previewContextReferences, previewDraftReferences } from '../src/renderer/src/features/assistant/scenarios/references.ts'
+import { previewContextReferences, previewDraftReferences } from '../src/web/features/assistant/scenarios/references.ts'
 import layoutZh from '../src/localization/locales/zh/layout.json' with { type: 'json' }
 import layoutEn from '../src/localization/locales/en/layout.json' with { type: 'json' }
 import assistantZh from '../src/localization/locales/zh/assistant.json' with { type: 'json' }
@@ -52,15 +52,15 @@ import shellZh from '../src/localization/locales/zh/shell.json' with { type: 'js
 import literatureZh from '../src/localization/locales/zh/literature.json' with { type: 'json' }
 import literatureEn from '../src/localization/locales/en/literature.json' with { type: 'json' }
 import skillsZh from '../src/localization/locales/zh/skills.json' with { type: 'json' }
-import { PREVIEW_LITERATURE } from '../src/renderer/src/features/literature/scenarios/library.ts'
-import { PREVIEW_BROWSER } from '../src/renderer/src/features/browser/scenarios/browser.ts'
+import { PREVIEW_LITERATURE } from '../src/web/features/literature/scenarios/library.ts'
+import { PREVIEW_BROWSER } from '../src/web/features/browser/scenarios/browser.ts'
 import { BROWSER_ERROR } from '../src/browser.ts'
 import browserZh from '../src/localization/locales/zh/browser.json' with { type: 'json' }
 import browserEn from '../src/localization/locales/en/browser.json' with { type: 'json' }
-import { PREVIEW_DEVELOPER } from '../src/renderer/src/features/settings/scenarios/keys.ts'
+import { PREVIEW_DEVELOPER } from '../src/web/features/settings/scenarios/keys.ts'
 import { PREVIEW_STORAGE } from '../src/pdfe/server/storage.ts'
 import { PREVIEW_STORAGE_READ } from '../src/pdfe/bridge/directory.ts'
-import { PREVIEW_BROWSING } from '../src/renderer/src/features/project/scenarios/listing.ts'
+import { PREVIEW_BROWSING } from '../src/web/features/project/scenarios/listing.ts'
 import { PREVIEW_PROJECT_ID, PREVIEW_RUNTIME_RECONFIGURATION } from '../src/pdfe/constants.ts'
 import componentsZh from '../src/localization/locales/zh/components.json' with { type: 'json' }
 import componentsEn from '../src/localization/locales/en/components.json' with { type: 'json' }

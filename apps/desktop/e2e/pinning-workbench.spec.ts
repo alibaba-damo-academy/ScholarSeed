@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { WORKSPACE_WINDOW_MINIMUM } from '../src/window'
 import { LOCALES } from '../src/localization/catalog'
 import { apiBase, DesktopSession } from './fixtures/electron'
-import type { ServeSession, ServeSessionCatalog } from '../src/renderer/src/api'
+import type { ServeSession, ServeSessionCatalog } from '../src/web/api'
 import {
   assertRuntimeSourceOwnership,
   seedRendererPreferences,

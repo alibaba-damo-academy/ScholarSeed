@@ -1,7 +1,7 @@
-import { createBrowserBridge } from '../../renderer/src/app/browser.ts'
+import { createBrowserBridge } from '../../web/app/browser.ts'
 import { sanitizeRendererPreferences, type RendererPreferences } from '../../preferences.ts'
 import { PREVIEW_CATALOG, type PreviewScenario } from '../catalog.ts'
-import { setAccountBase } from '../../renderer/src/account.ts'
+import { setAccountBase } from '../../web/account.ts'
 import {
   previewAccountBase,
   previewAccountMode,
@@ -16,7 +16,7 @@ import {
   type PreviewStorageBootstrap,
 } from './directory.ts'
 import { PREVIEW_ROOTS_PATH, PREVIEW_ROOT_MODES, previewRootUpdate } from './roots.ts'
-import { PREVIEW_BROWSER } from '../../renderer/src/features/browser/scenarios/browser.ts'
+import { PREVIEW_BROWSER } from '../../web/features/browser/scenarios/browser.ts'
 import type { BrowserBridge } from '../../browser.ts'
 import {
   PREVIEW_INSTANCE_PARAMETER,

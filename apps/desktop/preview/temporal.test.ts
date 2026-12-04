@@ -3,8 +3,8 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import test from 'node:test'
 import { createPreviewService } from '../src/pdfe/server/service.ts'
-import { PREVIEW_HOME } from '../src/renderer/src/features/home/scenarios/home.ts'
-import { recentTasks } from '../src/renderer/src/features/home/catalog.ts'
+import { PREVIEW_HOME } from '../src/web/features/home/scenarios/home.ts'
+import { recentTasks } from '../src/web/features/home/catalog.ts'
 
 const OBSERVATION_TIMEOUT_MS = 10_000
 const POLL_MS = 10

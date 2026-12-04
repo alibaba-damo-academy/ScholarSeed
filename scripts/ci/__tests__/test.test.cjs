@@ -447,7 +447,7 @@ test('native probes and unit coverage partition the complete Desktop-owned test 
   const expected = unitTestFiles()
   const all = platformTestFiles(testFiles())
   for (const filename of ['editor', 'composer']) {
-    const relative = `src/renderer/src/components/business/${filename}.render.test.ts`
+    const relative = `src/web/components/business/${filename}.render.test.ts`
     assert.equal(expected.filter(item => item === relative).length, 1)
   }
   assert.equal(QUARANTINE.playwright.some(item => item.file === 'editor-workbench.spec.ts'), false)
@@ -765,7 +765,7 @@ test('the quarantined Desktop unit launch includes active literature attachment 
   const stage = planStages('darwin', {}, { profile: 'offline', quarantine: true })
     .find(item => item.id === 'desktop-unit')
   const { args } = stageLaunch(stage, os.tmpdir())
-  assert.ok(args.includes('src/renderer/src/features/workbench/scope.test.ts'))
+  assert.ok(args.includes('src/web/features/workbench/scope.test.ts'))
   const option = '--test-skip-pattern='
   const pattern = args.find(argument => argument.startsWith(option))
   assert.ok(pattern)
@@ -1100,8 +1100,8 @@ test('native stage plan covers macOS Python and both supported Desktop platforms
     planStages('win32', process.env, { profile: 'offline', quarantine: false })]) {
     assert.equal(stages.some(stage => stage.kind === 'bun'), false)
     const unit = stages.find(stage => stage.id === 'desktop-unit')
-    assert.ok(unit.args.includes('src/renderer/src/directive.test.ts'))
-    assert.ok(unit.args.includes('src/renderer/src/drag.test.ts'))
+    assert.ok(unit.args.includes('src/web/directive.test.ts'))
+    assert.ok(unit.args.includes('src/web/drag.test.ts'))
   }
   assert.ok(mac.some(stage => stage.id === 'desktop-extra-node'))
   assert.equal(mac.find(stage => stage.id === 'desktop-pretest').env.SCHOLARSEED_NATIVE_MATRIX, '1')

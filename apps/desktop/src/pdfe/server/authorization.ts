@@ -1,11 +1,11 @@
 import {
   type PreviewAuthorizationKind,
   PREVIEW_AUTHORIZATION,
-} from '../../renderer/src/features/literature/scenarios/authorization.ts'
+} from '../../web/features/literature/scenarios/authorization.ts'
 import { randomUUID } from 'node:crypto'
 
-import type { ProductHilData } from '../../renderer/src/api.ts'
-import type { ConversationSearchResult } from '../../renderer/src/contracts/literature.ts'
+import type { ProductHilData } from '../../web/api.ts'
+import type { ConversationSearchResult } from '../../web/contracts/literature.ts'
 
 const AUTHORIZATION_POLICIES = {
   precise: {

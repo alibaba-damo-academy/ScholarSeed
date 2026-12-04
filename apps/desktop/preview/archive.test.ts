@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PreviewArchive } from '../src/pdfe/server/archive.ts'
-import { PREVIEW_ARCHIVE, type PreviewArchivePolicy } from '../src/renderer/src/features/project/scenarios/policies.ts'
+import { PREVIEW_ARCHIVE, type PreviewArchivePolicy } from '../src/web/features/project/scenarios/policies.ts'
 
 const POLICY: PreviewArchivePolicy = { seed: 'sample', read: 'normal', history: 'normal', write: 'normal' }
 const CLOSED = { message: PREVIEW_ARCHIVE.disposed, status: 410 }

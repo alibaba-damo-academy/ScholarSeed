@@ -7,8 +7,8 @@ import { principlesDocument } from './document.ts'
 import { PREVIEW_DIAGNOSTIC_ACCESS_PLUGIN, type PreviewDiagnosticAuthorize } from './access.ts'
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
-const APP_ENTRY = '/src/main.tsx'
-const APP_HTML = fileURLToPath(new URL('../../renderer/index.html', import.meta.url))
+const APP_ENTRY = '/main.tsx'
+const APP_HTML = fileURLToPath(new URL('../../web/index.html', import.meta.url))
   .split(sep)
   .join('/')
 const PREVIEW_ENTRY = `/@fs/${fileURLToPath(new URL('../entry.tsx', import.meta.url))

@@ -14,8 +14,8 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-} from '../../renderer/src/components/ui'
-import { Markdown } from '../../renderer/src/components/primitive'
+} from '../../web/components/ui'
+import { Markdown } from '../../web/components/primitive'
 import { parseGuidelines, type Guidelines } from './guidelines'
 import type { PdfeTranslate } from './collaboration'
 

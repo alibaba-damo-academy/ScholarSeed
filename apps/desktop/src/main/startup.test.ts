@@ -66,7 +66,7 @@ function fixture(platform = 'darwin', loadError?: Error, minimized = false, allo
     electron: { app: {}, BrowserWindow: WindowConstructor },
     './resources.ts': { applicationIcon: () => undefined },
     'node:fs': { readFileSync: () => Buffer.from('<svg/>') },
-    '../renderer/src/assets/logo.svg?asset': { default: 'logo' },
+    '../web/assets/logo.svg?asset': { default: 'logo' },
     './localization': {
       mainLocalization: () => ({ language: 'zh', getFixedT: () => (key: string) => key }),
     },

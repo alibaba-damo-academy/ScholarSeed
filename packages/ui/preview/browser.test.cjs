@@ -1175,7 +1175,7 @@ test('every public preview export is discovered while internal utilities retain 
               filename:
                 '/@fs/' +
                 path
-                  .join(fixture, 'apps/desktop/src/renderer/src/features/literature/Summary.tsx')
+                  .join(fixture, 'apps/desktop/src/web/features/literature/Summary.tsx')
                   .split(path.sep)
                   .join('/'),
               content: data.content,
@@ -1191,7 +1191,7 @@ test('every public preview export is discovered while internal utilities retain 
               filename:
                 '/@fs/' +
                 path
-                  .join(fixture, 'apps/desktop/src/renderer/src/features/literature/projection.ts')
+                  .join(fixture, 'apps/desktop/src/web/features/literature/projection.ts')
                   .split(path.sep)
                   .join('/'),
               content: data.content,
@@ -1843,7 +1843,7 @@ test('editing official source and adding an export updates automatically without
     const count = await page.locator('nav [data-export]').count()
     await fs.appendFile(
       exports,
-      "\nexport { FileMenuItems as NewlyDiscoveredAlias } from '../../apps/desktop/src/renderer/src/components/business/Artifact'\n"
+      "\nexport { FileMenuItems as NewlyDiscoveredAlias } from '../../apps/desktop/src/web/components/business/Artifact'\n"
     )
     await expect(page.locator('nav [data-export=FileMenuItems]')).toHaveAttribute(
       'data-aliases',

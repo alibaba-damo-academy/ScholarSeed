@@ -5,7 +5,7 @@ import { format, getFileInfo, resolveConfig } from 'prettier'
 import { DESKTOP } from '../resources.mjs'
 
 test('Desktop format configuration is explicit and idempotent across platforms', async () => {
-  const filepath = resolve(DESKTOP, 'src/renderer/src/features/workbench/links.ts')
+  const filepath = resolve(DESKTOP, 'src/web/features/workbench/links.ts')
   const config = await resolveConfig(filepath)
   assert.equal(config.endOfLine, 'lf')
   assert.equal(config.semi, false)
@@ -21,6 +21,6 @@ test('generated localization artifacts keep the generator as their formatting ow
     const info = await getFileInfo(resolve(DESKTOP, 'src/localization', filename), { ignorePath })
     assert.equal(info.ignored, true)
   }
-  const source = await getFileInfo(resolve(DESKTOP, 'src/renderer/src/features/workbench/links.ts'), { ignorePath })
+  const source = await getFileInfo(resolve(DESKTOP, 'src/web/features/workbench/links.ts'), { ignorePath })
   assert.equal(source.ignored, false)
 })

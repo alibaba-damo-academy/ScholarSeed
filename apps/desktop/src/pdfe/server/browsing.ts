@@ -1,10 +1,10 @@
 import { posix } from 'node:path'
 import type { PreviewFiles, PreviewFileEntry } from './files.ts'
-import { PREVIEW_BROWSING } from '../../renderer/src/features/project/scenarios/listing.ts'
+import { PREVIEW_BROWSING } from '../../web/features/project/scenarios/listing.ts'
 import type {
   PreviewBrowsingPolicy,
   PreviewBrowsingRead,
-} from '../../renderer/src/features/project/scenarios/listing.ts'
+} from '../../web/features/project/scenarios/listing.ts'
 
 export class PreviewBrowsingError extends Error {
   constructor(

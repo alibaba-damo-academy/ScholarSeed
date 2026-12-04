@@ -11,7 +11,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../../renderer/src/components/ui'
+} from '../../web/components/ui'
 import {
   PREFERENCE_LANGUAGES,
   PREFERENCE_THEMES,

@@ -79,7 +79,7 @@ test('subscription browser capability rejects arbitrary external URLs and path i
 test('subscription error codes retain localized presentation', () => {
   const main = readFileSync(new URL('./main/index.ts', import.meta.url), 'utf8')
   const consumer = readFileSync(
-    new URL('./renderer/src/components/business/SubscriptionConnections.tsx', import.meta.url),
+    new URL('./web/components/business/SubscriptionConnections.tsx', import.meta.url),
     'utf8'
   )
   // 源码形态契约：守卫与主机头一旦漂移，订阅 IPC 会静默降级。正则对换行空白容忍，

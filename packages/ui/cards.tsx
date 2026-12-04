@@ -1,19 +1,19 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { LiteratureResults } from "../../apps/desktop/src/renderer/src/features/literature/Summary";
-import { LiteratureDetails } from "../../apps/desktop/src/renderer/src/features/literature/Details";
-import { LiteratureReviewCard } from "../../apps/desktop/src/renderer/src/features/literature/Review";
+import { LiteratureResults } from "../../apps/desktop/src/web/features/literature/Summary";
+import { LiteratureDetails } from "../../apps/desktop/src/web/features/literature/Details";
+import { LiteratureReviewCard } from "../../apps/desktop/src/web/features/literature/Review";
 import {
   literatureCopy,
   reviewCopy,
-} from "../../apps/desktop/src/renderer/src/features/literature/copy";
+} from "../../apps/desktop/src/web/features/literature/copy";
 import { useCopyContent, withCopyText } from "./copying";
-import { MarkdownContent } from "../../apps/desktop/src/renderer/src/components/primitive/Markdown";
-import { Formula as FormulaView } from "../../apps/desktop/src/renderer/src/components/primitive/Formula";
-import { Tabulation as TabulationView } from "../../apps/desktop/src/renderer/src/components/primitive/Tabulation";
-import { Artifact as ArtifactView } from "../../apps/desktop/src/renderer/src/components/business/Artifact";
-import { artifactText } from "../../apps/desktop/src/renderer/src/components/business/representation";
+import { MarkdownContent } from "../../apps/desktop/src/web/components/primitive/Markdown";
+import { Formula as FormulaView } from "../../apps/desktop/src/web/components/primitive/Formula";
+import { Tabulation as TabulationView } from "../../apps/desktop/src/web/components/primitive/Tabulation";
+import { Artifact as ArtifactView } from "../../apps/desktop/src/web/components/business/Artifact";
+import { artifactText } from "../../apps/desktop/src/web/components/business/representation";
 import { visibleMarkdownText } from "../../apps/desktop/src/markdown/source.ts";
 
 function card<Props extends object>(

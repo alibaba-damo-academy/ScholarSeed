@@ -6,10 +6,10 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import postcss from 'postcss'
-import { readGitBlobs } from './git.mjs'
+import { AUDITED_WEB_SOURCE_PREFIX, WEB_SOURCE_PREFIX, auditedWebPath, previousWebPath, readGitBlobs } from './git.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
-const PREFIX = 'apps/desktop/src/renderer/src/'
+const PREFIX = WEB_SOURCE_PREFIX
 // Audited before the Page migration; never HEAD (committing must not forgive new debt).
 export const VISUAL_BASE = 'a0e89c828949f83168fcf3687e21380238b42565'
 const MAX_GIT_OUTPUT = 64 * 1024 * 1024
@@ -295,8 +295,8 @@ function findingsForComparison(source, path) {
 /** Check both worktree and index against the exact audited historical findings. */
 export function visualSnapshotErrors({ root = ROOT } = {}) {
   const snapshot = auditedSnapshot()
-  const files = visualCandidates(git(['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', PREFIX], root).split('\0').filter(Boolean))
-  const entries = git(['ls-files', '--stage', '-z', '--', PREFIX], root).split('\0').filter(Boolean)
+  const files = visualCandidates(git(['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', WEB_SOURCE_PREFIX], root).split('\0').filter(Boolean))
+  const entries = git(['ls-files', '--stage', '-z', '--', WEB_SOURCE_PREFIX], root).split('\0').filter(Boolean)
   const staged = new Map()
   for (const entry of entries) {
     const match = /^(\d+) ([a-f0-9]{40}) (\d)\t([\s\S]+)$/.exec(entry)
@@ -307,7 +307,7 @@ export function visualSnapshotErrors({ root = ROOT } = {}) {
   const index = readGitBlobs(indexPaths.map(path => `:${path}`), { root })
   const errors = []
   for (const path of files) {
-    const previous = (snapshot.files[path]?.identities ?? []).map(identity => ({ identity: migratedFindingIdentity(identity) }))
+    const previous = (snapshot.files[auditedWebPath(path)]?.identities ?? []).map(identity => ({ identity: migratedFindingIdentity(identity) }))
     const surfaces = []
     if (existsSync(resolve(root, path))) surfaces.push(['worktree', readFileSync(resolve(root, path), 'utf8')])
     if (index.has(`:${path}`)) surfaces.push(['index', index.get(`:${path}`)])
@@ -325,8 +325,8 @@ export function visualSnapshotErrors({ root = ROOT } = {}) {
 export function visualErrors({ root = ROOT, base = VISUAL_BASE } = {}) {
   const errors = []
   const bases = [...new Set([VISUAL_BASE, base])]
-  const current = visualCandidates(git(['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', PREFIX], root).split('\0').filter(Boolean))
-  const indexed = new Set(git(['ls-files', '-z', '--', PREFIX], root).split('\0').filter(Boolean))
+  const current = visualCandidates(git(['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', WEB_SOURCE_PREFIX], root).split('\0').filter(Boolean))
+  const indexed = new Set(git(['ls-files', '-z', '--', WEB_SOURCE_PREFIX], root).split('\0').filter(Boolean))
   for (const ref of bases) {
     let commit
     try {
@@ -337,17 +337,19 @@ export function visualErrors({ root = ROOT, base = VISUAL_BASE } = {}) {
       errors.push(...visualSnapshotErrors({ root }))
       continue
     }
-    const previousFiles = new Set(git(['ls-tree', '-r', '--name-only', '-z', commit, '--', PREFIX], root).split('\0').filter(Boolean))
+    const previousFiles = new Set(git(['ls-tree', '-r', '--name-only', '-z', commit, '--', WEB_SOURCE_PREFIX, AUDITED_WEB_SOURCE_PREFIX], root).split('\0').filter(Boolean))
     // Read only changed files. Untracked source files still have a zero budget.
-    const changed = new Set(git(['diff', '--name-only', '-z', commit, '--', PREFIX], root).split('\0').filter(Boolean))
-    const staged = new Set(git(['diff', '--cached', '--name-only', '-z', commit, '--', PREFIX], root).split('\0').filter(Boolean))
+    const changed = new Set(git(['diff', '--name-only', '-z', commit, '--', WEB_SOURCE_PREFIX], root).split('\0').filter(Boolean))
+    const staged = new Set(git(['diff', '--cached', '--name-only', '-z', commit, '--', WEB_SOURCE_PREFIX], root).split('\0').filter(Boolean))
     const paths = current.filter((path) => changed.has(path) || staged.has(path) || !indexed.has(path))
+    const previousPaths = new Map(paths.map(path => [path, previousWebPath(path, previousFiles)]))
     const blobs = readGitBlobs(paths.flatMap((path) => [
-      ...(previousFiles.has(path) ? [`${commit}:${path}`] : []),
+      ...(previousFiles.has(previousPaths.get(path)) ? [`${commit}:${previousPaths.get(path)}`] : []),
       ...(indexed.has(path) && staged.has(path) ? [`:${path}`] : []),
     ]), { root })
     for (const path of paths) {
-      const previous = previousFiles.has(path) ? findingsForComparison(blobs.get(`${commit}:${path}`), path) : []
+      const previousPath = previousPaths.get(path)
+      const previous = previousFiles.has(previousPath) ? findingsForComparison(blobs.get(`${commit}:${previousPath}`), previousPath) : []
       const snapshots = []
       if (existsSync(resolve(root, path))) snapshots.push(['worktree', readFileSync(resolve(root, path), 'utf8')])
       if (indexed.has(path) && staged.has(path)) snapshots.push(['index', blobs.get(`:${path}`)])

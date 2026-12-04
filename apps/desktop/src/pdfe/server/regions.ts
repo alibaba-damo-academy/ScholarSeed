@@ -1,6 +1,6 @@
 import { PDFDocument } from 'pdf-lib'
 import type { PreviewFileContent } from './files.ts'
-import type { PdfVisualRegionManifest } from '../../renderer/src/features/workbench/pdf/analysis.ts'
+import type { PdfVisualRegionManifest } from '../../web/features/workbench/pdf/analysis.ts'
 
 const REGION = {
   schemaVersion: 1,

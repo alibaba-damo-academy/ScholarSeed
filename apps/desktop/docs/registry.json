@@ -2,7 +2,7 @@
   "documents": [
     {
       "path": "architecture/PDFE.md",
-      "sources": ["src/pdfe/catalog.ts", "src/pdfe/console/hierarchy.ts", "src/pdfe/console/Navigation.tsx", "src/pdfe/console/collaboration.ts", "src/pdfe/console/Console.tsx", "src/renderer/src/features/home/scenarios/home.ts", "src/pdfe/server/service.ts", "src/pdfe/server/files.ts", "src/main/pdfe.ts", "src/preload/pdfe.ts", "docs/architecture/preview.md", "docs/work/pdfe.md"],
+      "sources": ["src/pdfe/catalog.ts", "src/pdfe/console/hierarchy.ts", "src/pdfe/console/Navigation.tsx", "src/pdfe/console/collaboration.ts", "src/pdfe/console/Console.tsx", "src/web/features/home/scenarios/home.ts", "src/pdfe/server/service.ts", "src/pdfe/server/files.ts", "src/main/pdfe.ts", "src/preload/pdfe.ts", "docs/architecture/preview.md", "docs/work/pdfe.md"],
       "enforcedBy": ["pnpm ops ci check docs workspace", "pnpm ops ci check docs desktop", "artifact-specific runtime acceptance remains required"]
     },
     {
@@ -17,7 +17,7 @@
         "vite.preview.config.ts",
         "scripts/shared/styles.cjs",
         "src/pdfe/catalog.ts",
-        "src/renderer/src/features/home/scenarios/home.ts",
+        "src/web/features/home/scenarios/home.ts",
         "src/pdfe/console/hierarchy.ts",
         "src/pdfe/console/Header.tsx",
         "src/pdfe/console/Navigation.tsx",
@@ -32,11 +32,11 @@
         "scripts/dev/pdfe.mjs",
         "preview/native.spec.mjs",
         "preview/native.config.ts",
-        "src/renderer/src/main.tsx",
-        "src/renderer/src/features/home/HomeOverview.tsx",
-        "src/renderer/src/app/composition.tsx",
-        "src/renderer/src/browser.ts",
-        "src/renderer/src/api.ts"
+        "src/web/main.tsx",
+        "src/web/features/home/HomeOverview.tsx",
+        "src/web/app/composition.tsx",
+        "src/web/browser.ts",
+        "src/web/api.ts"
       ],
       "enforcedBy": [
         "pnpm ops ci check docs desktop",
@@ -59,14 +59,14 @@
     },
     {
       "path": "work/preview-contracts.md",
-      "sources": ["src/pdfe/server/service.ts", "src/pdfe/server/files.ts", "src/renderer/src/api.ts"],
+      "sources": ["src/pdfe/server/service.ts", "src/pdfe/server/files.ts", "src/web/api.ts"],
       "enforcedBy": ["pnpm ops ci check docs desktop", "pnpm ops ci test integration --scope desktop --suite preview-contract", "independent source review"]
     },
     {
       "path": "architecture/renderer.md",
       "sources": [
-        "src/renderer/src/contracts/features.ts",
-        "src/renderer/src/app/composition.tsx"
+        "src/web/contracts/features.ts",
+        "src/web/app/composition.tsx"
       ],
       "enforcedBy": [
         "scripts/ci/__tests__/standards.test.mjs",
@@ -78,7 +78,7 @@
       "sources": [
         "src/main",
         "src/preload",
-        "src/renderer/src"
+        "src/web"
       ],
       "enforcedBy": [
         "scripts/ci/__tests__/standards.test.mjs",
@@ -90,7 +90,7 @@
       "sources": [
         "postcss.config.cjs",
         "scripts/shared/styles.cjs",
-        "src/renderer/src/design",
+        "src/web/design",
         "scripts/ci/css.mjs",
         "scripts/ci/css.baseline.json",
         "scripts/ci/css.exceptions.json"
@@ -103,8 +103,8 @@
     {
       "path": "design/components.md",
       "sources": [
-        "src/renderer/src/components/ui/registry.ts",
-        "src/renderer/src/components/ui/index.ts",
+        "src/web/components/ui/registry.ts",
+        "src/web/components/ui/index.ts",
         "scripts/ci/reuse.mjs"
       ],
       "enforcedBy": [
@@ -115,11 +115,11 @@
     {
       "path": "design/interaction.md",
       "sources": [
-        "src/renderer/src/components/ui/README.md",
-        "src/renderer/src/components/ui"
+        "src/web/components/ui/README.md",
+        "src/web/components/ui"
       ],
       "enforcedBy": [
-        "src/renderer/src/components/ui.render.test.ts",
+        "src/web/components/ui.render.test.ts",
         "apps/desktop/e2e"
       ]
     },
@@ -143,7 +143,7 @@
       "path": "design/mastergo.md",
       "sources": [
         "docs/design/foundations.md",
-        "src/renderer/src/components/ui/registry.ts"
+        "src/web/components/ui/registry.ts"
       ],
       "enforcedBy": [
         "pnpm ops ci check docs desktop",
@@ -163,10 +163,10 @@
     {
       "path": "design/assets.md",
       "sources": [
-        "src/renderer/src/components/ui/registry.ts",
-        "src/renderer/src/components/business",
-        "src/renderer/src/components/primitive",
-        "src/renderer/src/components/examples/ComponentsPage.tsx"
+        "src/web/components/ui/registry.ts",
+        "src/web/components/business",
+        "src/web/components/primitive",
+        "src/web/components/examples/ComponentsPage.tsx"
       ],
       "enforcedBy": [
         "scripts/ci/__tests__/standards.test.mjs",
@@ -177,8 +177,8 @@
     {
       "path": "work/plan/infrastructure.md",
       "sources": [
-        "src/renderer/src/design",
-        "src/renderer/src/components/ui",
+        "src/web/design",
+        "src/web/components/ui",
         "scripts/ci/standards.mjs"
       ],
       "enforcedBy": [
@@ -189,8 +189,8 @@
     {
       "path": "design/alignment.md",
       "sources": [
-        "src/renderer/src/components/ui",
-        "src/renderer/src/components/examples/ComponentsPage.tsx",
+        "src/web/components/ui",
+        "src/web/components/examples/ComponentsPage.tsx",
         "docs/design/tooling.md"
       ],
       "enforcedBy": [
@@ -202,7 +202,7 @@
       "path": "design/vibe-coding.md",
       "sources": [
         "DESIGN.md",
-        "src/renderer/src/design/layout.css"
+        "src/web/design/layout.css"
       ],
       "enforcedBy": [
         "pnpm ops ci check docs desktop",
@@ -224,7 +224,7 @@
       "path": "design/migration-report.md",
       "sources": [
         "DESIGN.md",
-        "src/renderer/src/components/business/AccountPanel.tsx"
+        "src/web/components/business/AccountPanel.tsx"
       ],
       "enforcedBy": [
         "pnpm ops ci check docs desktop"

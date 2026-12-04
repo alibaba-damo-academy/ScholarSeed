@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PreviewDeveloper } from '../src/pdfe/server/developer.ts'
-import { PREVIEW_DEVELOPER } from '../src/renderer/src/features/settings/scenarios/keys.ts'
+import { PREVIEW_DEVELOPER } from '../src/web/features/settings/scenarios/keys.ts'
 
 test('sample keys and idempotent ensure are isolated summaries without usable credentials', async () => {
   const owner = new PreviewDeveloper()

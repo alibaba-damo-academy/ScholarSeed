@@ -16,58 +16,58 @@ import {
 import {
   browserSurfaceScenarios,
   BROWSER_SCENARIOS,
-} from '../renderer/src/features/browser/scenarios/index.ts'
-import { HOME_SCENARIOS } from '../renderer/src/features/home/scenarios/index.ts'
+} from '../web/features/browser/scenarios/index.ts'
+import { HOME_SCENARIOS } from '../web/features/home/scenarios/index.ts'
 import {
   LITERATURE_SCENARIOS,
   PROJECT_LITERATURE_SCENARIOS,
-} from '../renderer/src/features/literature/scenarios/index.ts'
+} from '../web/features/literature/scenarios/index.ts'
 import {
   CONVERSATION_SCENARIOS,
   OUTPUTS_SCENARIOS,
-} from '../renderer/src/features/assistant/scenarios/index.ts'
+} from '../web/features/assistant/scenarios/index.ts'
 import {
   PROJECT_SCENARIOS,
   EXPLORER_SCENARIOS,
-} from '../renderer/src/features/project/scenarios/index.ts'
-import { FEEDBACK_SCENARIOS } from '../renderer/src/features/feedback-recorder/scenarios/index.ts'
+} from '../web/features/project/scenarios/index.ts'
+import { FEEDBACK_SCENARIOS } from '../web/features/feedback-recorder/scenarios/index.ts'
 import {
   REVIEW_SCENARIOS,
   FILES_SCENARIOS,
   MATERIAL_LIST_SCENARIOS,
-} from '../renderer/src/features/resources/scenarios/index.ts'
+} from '../web/features/resources/scenarios/index.ts'
 import { CLOSE_SCENARIOS } from './scenarios/window.ts'
-import { PERMISSION_SCENARIOS } from '../renderer/src/features/settings/scenarios/permissions.ts'
-import { ACCOUNT_SCENARIOS } from '../renderer/src/features/settings/scenarios/account.ts'
+import { PERMISSION_SCENARIOS } from '../web/features/settings/scenarios/permissions.ts'
+import { ACCOUNT_SCENARIOS } from '../web/features/settings/scenarios/account.ts'
 import {
   PROJECT_LAYOUT_SCENARIOS,
   contentReadScenarios,
   CONTENT_READ_VIEWERS,
-} from '../renderer/src/features/workbench/scenarios/index.ts'
+} from '../web/features/workbench/scenarios/index.ts'
 import {
   MEMORY_SCENARIOS,
   HOME_MEMORY_REVIEW,
-} from '../renderer/src/features/memory/scenarios/index.ts'
-import { TRANSLATION_SCENARIOS } from '../renderer/src/features/translation/scenarios/index.ts'
+} from '../web/features/memory/scenarios/index.ts'
+import { TRANSLATION_SCENARIOS } from '../web/features/translation/scenarios/index.ts'
 import {
   ARCHIVES_SCENARIOS,
   PROJECT_ARCHIVE_SCENARIOS,
-} from '../renderer/src/features/project/scenarios/archive.ts'
-import { DEVELOPER_SCENARIOS } from '../renderer/src/features/settings/scenarios/developer.ts'
-import { STORAGE_SCENARIOS } from '../renderer/src/features/settings/scenarios/storage.ts'
-import { MODELS_SCENARIOS } from '../renderer/src/features/settings/scenarios/models.ts'
-import { NOTIFICATIONS_SCENARIOS } from '../renderer/src/features/assistant/scenarios/notifications.ts'
-import { ABOUT_SCENARIOS } from '../renderer/src/features/updates/scenarios/index.ts'
+} from '../web/features/project/scenarios/archive.ts'
+import { DEVELOPER_SCENARIOS } from '../web/features/settings/scenarios/developer.ts'
+import { STORAGE_SCENARIOS } from '../web/features/settings/scenarios/storage.ts'
+import { MODELS_SCENARIOS } from '../web/features/settings/scenarios/models.ts'
+import { NOTIFICATIONS_SCENARIOS } from '../web/features/assistant/scenarios/notifications.ts'
+import { ABOUT_SCENARIOS } from '../web/features/updates/scenarios/index.ts'
 import {
   SCHEDULE_SCENARIOS,
   SCHEDULE_CREATED,
   SCHEDULE_CLARIFICATION,
   SCHEDULE_ARCHIVED_RUNS,
-} from '../renderer/src/features/schedules/scenarios/index.ts'
+} from '../web/features/schedules/scenarios/index.ts'
 import { PAPER_DISCOVERY, PAPER_SEARCH, PAPER_FULLTEXT } from './scenarios/discovery.ts'
 import zh from './console/locales/zh.json' with { type: 'json' }
 import { dialogPages } from './scenarios/dialogs.ts'
-import { PROJECT_SEARCH_SCENARIO } from '../renderer/src/features/search/scenarios/index.ts'
+import { PROJECT_SEARCH_SCENARIO } from '../web/features/search/scenarios/index.ts'
 
 export type { PreviewPage, PreviewScenario } from './scenarios/contracts.ts'
 
@@ -239,26 +239,26 @@ const PROJECT_SEARCH: PreviewScenario = {
 }
 
 const PAGE_DEFINITIONS: readonly [MainView, string, string, string, PreviewAvailability][] = [
-  ['home', '项目中心', 'app', 'src/renderer/src/features/home/HomeOverview.tsx', PENDING],
-  ['conversation', '会话', 'assistant', 'src/renderer/src/shell/ConversationSurface.tsx', PENDING],
-  ['projects', '项目列表', 'project', 'src/renderer/src/features/project/feature.tsx', PENDING],
-  ['resource', '资料库', 'resources', 'src/renderer/src/features/resources/feature.tsx', PENDING],
+  ['home', '项目中心', 'app', 'src/web/features/home/HomeOverview.tsx', PENDING],
+  ['conversation', '会话', 'assistant', 'src/web/shell/ConversationSurface.tsx', PENDING],
+  ['projects', '项目列表', 'project', 'src/web/features/project/feature.tsx', PENDING],
+  ['resource', '资料库', 'resources', 'src/web/features/resources/feature.tsx', PENDING],
   [
     'literature',
     '文献库',
     'literature',
-    'src/renderer/src/features/literature/feature.tsx',
+    'src/web/features/literature/feature.tsx',
     PENDING,
   ],
   [
     'discovery',
     '论文发现',
     'literature',
-    'src/renderer/src/features/literature/Discovery.tsx',
+    'src/web/features/literature/Discovery.tsx',
     PENDING,
   ],
-  ['browser', '内置浏览器', 'browser', 'src/renderer/src/features/browser/feature.tsx', 'hidden'],
-  ['skills', '技能中心', 'skills', 'src/renderer/src/features/skills/feature.tsx', PENDING],
+  ['browser', '内置浏览器', 'browser', 'src/web/features/browser/feature.tsx', 'hidden'],
+  ['skills', '技能中心', 'skills', 'src/web/features/skills/feature.tsx', PENDING],
 ]
 
 const SETTINGS_SCENARIOS: Partial<Record<AccountSettingsPage, readonly PreviewScenario[]>> = {
@@ -323,18 +323,18 @@ const VIEWER_DEFINITIONS: readonly [string, string, string][] = [
 ]
 
 const SURFACE_DEFINITIONS: readonly [string, string, string, string][] = [
-  ['login', '登录与首次引导', 'account', 'src/renderer/src/App.tsx'],
+  ['login', '登录与首次引导', 'account', 'src/web/App.tsx'],
   [
     'project-form',
     '项目新建与编辑',
     'project',
-    'src/renderer/src/components/business/ProjectForm.tsx',
+    'src/web/components/business/ProjectForm.tsx',
   ],
-  ['menus', '项目、文件与会话菜单', 'shell', 'src/renderer/src/shell/ProjectMenu.tsx'],
-  ['approval', '会话审批', 'assistant', 'src/renderer/src/components/business/Stream.tsx'],
-  ['feedback', '反馈弹层', 'feedback', 'src/renderer/src/components/business/Feedback.tsx'],
-  ['close', '关闭确认', 'shell', 'src/renderer/src/shell/Close.tsx'],
-  ['error', '加载失败与错误边界', 'app', 'src/renderer/src/app/Error.tsx'],
+  ['menus', '项目、文件与会话菜单', 'shell', 'src/web/shell/ProjectMenu.tsx'],
+  ['approval', '会话审批', 'assistant', 'src/web/components/business/Stream.tsx'],
+  ['feedback', '反馈弹层', 'feedback', 'src/web/components/business/Feedback.tsx'],
+  ['close', '关闭确认', 'shell', 'src/web/shell/Close.tsx'],
+  ['error', '加载失败与错误边界', 'app', 'src/web/app/Error.tsx'],
 ]
 
 const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
@@ -424,7 +424,7 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
     title: zh.scheduleTitle,
     titleKey: 'scheduleTitle',
     owner: 'schedules',
-    source: 'src/renderer/src/features/schedules/Page.tsx',
+    source: 'src/web/features/schedules/Page.tsx',
     entry: 'schedules',
     category: 'page',
     availability: PENDING,
@@ -437,7 +437,7 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
     id: `settings-${page}`,
     title,
     owner: 'account',
-    source: 'src/renderer/src/components/business/AccountPanel.tsx',
+    source: 'src/web/components/business/AccountPanel.tsx',
     entry: page,
     category: 'settings',
     availability,
@@ -473,7 +473,7 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
     id: `viewer-${kind}`,
     title,
     owner,
-    source: `src/renderer/src/features/${owner}/feature.tsx`,
+    source: `src/web/features/${owner}/feature.tsx`,
     entry: kind,
     category: 'viewer',
     availability: kind === 'browser' ? 'hidden' : PENDING,
@@ -663,7 +663,7 @@ const PRODUCT_PREVIEW_CATALOG: readonly PreviewPage[] = [
     title: '设计系统',
     titleKey: 'componentsEntry',
     owner: 'design',
-    source: 'src/renderer/src/components/examples/ComponentsPage.tsx',
+    source: 'src/web/components/examples/ComponentsPage.tsx',
     entry: '?dev=components',
     category: 'development',
     availability: PENDING,

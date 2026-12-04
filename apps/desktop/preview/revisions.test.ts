@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { revisionSnapshot } from '../src/renderer/src/features/assistant/scenarios/revisions.ts'
+import { revisionSnapshot } from '../src/web/features/assistant/scenarios/revisions.ts'
 
 const turns = [
   { kind: 'user', text: 'first', turn_id: 'one', item_id: 'user-one' },

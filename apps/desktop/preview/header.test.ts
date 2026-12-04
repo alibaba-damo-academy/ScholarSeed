@@ -10,7 +10,7 @@ import zh from '../src/pdfe/console/locales/zh.json' with { type: 'json' }
 import en from '../src/pdfe/console/locales/en.json' with { type: 'json' }
 import { supportedFontSources } from '../renderer.ts'
 import { styles } from '../scripts/shared/styles.cjs'
-import { PREVIEW_HOME } from '../src/renderer/src/features/home/scenarios/home.ts'
+import { PREVIEW_HOME } from '../src/web/features/home/scenarios/home.ts'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const ENTRY = '/__pdfe-header.tsx'
@@ -19,7 +19,7 @@ const OUTPUT = join(ROOT, 'test-results', 'pdfe-header-unit')
 
 test('headless workbench chrome regression: public controls, assets navigation, icons and dock divider interaction', { timeout: 120_000 }, async context => {
   const source = (file: string) => '/@fs/' + join(ROOT, file).split('\\').join('/')
-  const fixture = await renderFixture(join(ROOT, 'src/renderer'), {
+  const fixture = await renderFixture(join(ROOT, 'src/web'), {
     create: config => createServer({ ...config, css: { postcss: styles('pdfe') }, server: { ...config.server, fs: { allow: [ROOT, join(ROOT, '../../packages/ui')] } }, plugins: [...config.plugins ?? [], supportedFontSources(), {
       name: 'pdfe-header-unit',
       configureServer(server) {
@@ -40,10 +40,10 @@ test('headless workbench chrome regression: public controls, assets navigation, 
           import { PdfeDivider } from ${JSON.stringify(source('src/pdfe/console/Divider.tsx'))}
           import { PdfeNavigation } from ${JSON.stringify(source('src/pdfe/console/Navigation.tsx'))}
           import { PREVIEW_CATALOG } from ${JSON.stringify(source('src/pdfe/catalog.ts'))}
-          import { Dialog, DialogContent, DialogHeader, DialogTitle } from ${JSON.stringify(source('src/renderer/src/components/ui/index.ts'))}
+          import { Dialog, DialogContent, DialogHeader, DialogTitle } from ${JSON.stringify(source('src/web/components/ui/index.ts'))}
           import zh from ${JSON.stringify(source('src/pdfe/console/locales/zh.json'))}
           import en from ${JSON.stringify(source('src/pdfe/console/locales/en.json'))}
-          import ${JSON.stringify(source('src/renderer/src/styles.css'))}
+          import ${JSON.stringify(source('src/web/styles.css'))}
           import { createLocalization } from ${JSON.stringify(source('src/localization/engine.ts'))}
           const parameters = new URLSearchParams(location.search)
           document.documentElement.dataset.theme = parameters.get('theme')

@@ -4,14 +4,14 @@ import { dirname, extname, isAbsolute, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import ts from 'typescript'
 import { resolveExample } from '../../../../scripts/shared/examples.cjs'
-import { PROJECT_SEARCH_SCENARIO } from '../../src/renderer/src/features/search/scenarios/index.ts'
-import { PREVIEW_DOCUMENTS } from '../../src/renderer/src/features/workbench/scenarios/documents.ts'
+import { PROJECT_SEARCH_SCENARIO } from '../../src/web/features/search/scenarios/index.ts'
+import { PREVIEW_DOCUMENTS } from '../../src/web/features/workbench/scenarios/documents.ts'
 import { PREVIEW_DOCUMENT_BASE } from '../../src/pdfe/server/samples.ts'
 
 const DESKTOP_ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const REPOSITORY_ROOT = resolve(DESKTOP_ROOT, '../..')
 const PDFE_ROOT = resolve(DESKTOP_ROOT, 'src/pdfe')
-const FEATURE_ROOT = resolve(DESKTOP_ROOT, 'src/renderer/src/features')
+const FEATURE_ROOT = resolve(DESKTOP_ROOT, 'src/web/features')
 const DEVELOPMENT_ROOTS = [
   ...readdirSync(FEATURE_ROOT, { withFileTypes: true })
     .filter(entry => entry.isDirectory()).map(entry => resolve(FEATURE_ROOT, entry.name, 'scenarios')),
@@ -31,7 +31,7 @@ const PREVIEW_MARKERS = [
 const PRODUCTION_ENTRIES = [
   'src/main/index.ts', 'src/main/persistor.ts', 'src/main/data-inspection.ts',
   'src/preload/index.ts', 'src/preload/overlay.ts', 'src/preload/menu.ts', 'src/preload/portal.ts', 'src/preload/vault.ts',
-  'src/renderer/index.html', 'src/renderer/overlay.html', 'src/renderer/menu.html', 'src/renderer/monaco.html', 'src/renderer/vault.html',
+  'src/web/index.html', 'src/web/overlay.html', 'src/web/menu.html', 'src/web/monaco.html', 'src/web/vault.html',
 ] as const
 
 export interface PreviewExclusionOptions {

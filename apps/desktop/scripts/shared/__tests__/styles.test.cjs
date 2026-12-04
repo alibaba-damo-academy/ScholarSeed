@@ -7,9 +7,9 @@ const configuration = require('../../../postcss.config.cjs')
 const { styles } = require('../styles.cjs')
 
 const ROOT = resolve(__dirname, '../../..')
-const STYLES = resolve(ROOT, 'src/renderer/src/styles.css')
-const RENDERER = resolve(ROOT, 'src/renderer')
-const FEATURES = resolve(RENDERER, 'src/features')
+const STYLES = resolve(ROOT, 'src/web/styles.css')
+const RENDERER = resolve(ROOT, 'src/web')
+const FEATURES = resolve(RENDERER, 'features')
 const SCENARIO_SAMPLE = resolve(FEATURES, 'search/scenarios/index.ts')
 const PDFE_FRAME_WIDTH = /width:\s*var\(--pdfe-frame-width\)/
 

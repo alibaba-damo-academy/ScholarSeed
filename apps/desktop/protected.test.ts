@@ -63,7 +63,7 @@ function isolatedSource() {
 test('isolated protected source excludes renderer dependency caches', () => {
   const fixture = isolatedSource()
   try {
-    assert.equal(existsSync(join(fixture.root, 'src/renderer/src/node_modules')), false)
+    assert.equal(existsSync(join(fixture.root, 'src/web/node_modules')), false)
   } finally { fixture.dispose() }
 })
 
@@ -87,7 +87,7 @@ test('actual standalone serve/build generation includes local fonts and minimal 
     assert.equal(manifest.sources.some((file: { path: string }) => file.path.includes('/__tests__/')), false)
     assert.ok(manifest.files.some((file: { path: string }) => file.path.endsWith('.woff2')))
     assert.ok(manifest.files.some((file: { path: string }) => file.path.endsWith('.css')))
-    assert.equal(manifest.modules.some((name: string) => /src\/renderer\/src\/(?:api|store|app\/policy)\./.test(name)), false)
+    assert.equal(manifest.modules.some((name: string) => /src\/web\/(?:api|store|app\/policy)\./.test(name)), false)
     assert.equal(readFileSync(join(serve.directory, 'preload/vault.js'), 'utf8').includes('getApiBase'), false)
     assert.ok(verifyProtectedAssets(serve.directory, serve.generation, serve.manifestDigest).resources.size > 1)
     for (const name of ['main', 'preload', 'renderer']) assert.equal(readFileSync(join(fixture.root, 'out', name, 'sentinel'), 'utf8'), name)

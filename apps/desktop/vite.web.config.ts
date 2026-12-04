@@ -6,7 +6,7 @@
  * SSE 与会话 cookie 因此不需要跨源特例。
  *
  * 与 Electron 的唯一差别是没有 preload，所以这里把浏览器版 `window.scholarseed` 桥
- * （src/renderer/src/browser.ts）注入到 index.html，且必须排在 main.tsx 之前。
+ * （src/web/browser.ts）注入到 index.html，且必须排在 main.tsx 之前。
  */
 
 import { resolve } from 'path'
@@ -20,7 +20,7 @@ import { RENDERER_OPTIMIZE_DEPS, RENDERER_SHARED_DEPENDENCIES, supportedFontSour
 // 指向任意已在运行的 serve，与 `scholarseed-desktop --attach` 共用同一个环境变量。
 const SERVE_URL = process.env.SCHOLARSEED_SERVE_URL || DEFAULT_SERVE_URL
 const API_PREFIX = '/api'
-const BRIDGE_ENTRY = '/src/browser.ts'
+const BRIDGE_ENTRY = '/browser.ts'
 const WEB_OUT_DIR = 'out/web'
 // 运行在 npm/pnpm script 下时由包管理器注入；直接调 vite 时退化成占位符。
 const WEB_VERSION = process.env.npm_package_version || 'dev'
@@ -44,7 +44,7 @@ function browserBridge(): PluginOption {
 }
 
 export default defineConfig(({ command }) => ({
-  root: 'src/renderer',
+  root: 'src/web',
   base: './',
   plugins: [react({ babel: developmentLocalization(command) }), supportedFontSources(), browserBridge()],
   optimizeDeps: RENDERER_OPTIMIZE_DEPS,

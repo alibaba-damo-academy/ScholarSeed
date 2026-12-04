@@ -4,14 +4,14 @@
  * 存在理由: `components/ui/README.md` 是字母序清单, 从「做一个可多选的筛选栏」映射不到
  * 组件名, 于是手写 `<button>` 比查文档便宜。本脚本把检索成本压到一条命令。
  *
- * 真源是 `apps/desktop/src/renderer/src/components/ui/registry.ts` 与
+ * 真源是 `apps/desktop/src/web/components/ui/registry.ts` 与
  * `apps/desktop/scripts/ci/reuse.mjs`, 本脚本不另存组件清单, 因此不会过期。
  *
  * 用法(仓库根目录):
  *   node --experimental-transform-types apps/desktop/scripts/ci/find.mjs "多选 筛选"
- *   ... find.mjs "筛选" --from apps/desktop/src/renderer/src/features/literature/LiteratureList.tsx
+ *   ... find.mjs "筛选" --from apps/desktop/src/web/features/literature/LiteratureList.tsx
  *   ... find.mjs --tag button
- *   ... find.mjs --check apps/desktop/src/renderer/src/features/literature/LiteratureList.tsx
+ *   ... find.mjs --check apps/desktop/src/web/features/literature/LiteratureList.tsx
  *   ... find.mjs --list
  */
 
@@ -32,7 +32,7 @@ import {
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
 
-const UI_DIR = resolve(DESKTOP_DIR, 'src/renderer/src/components/ui')
+const UI_DIR = resolve(DESKTOP_DIR, 'src/web/components/ui')
 const DEFAULT_LIMIT = 5
 const CJK_PATTERN = /[\u4e00-\u9fa5]/
 const TOKEN_SPLIT = /[\s,，、/|]+/

@@ -170,13 +170,13 @@ test('an omitted scope uses the role default; explicit invalid scopes fail', () 
 
 test('prototype proposals distinguish a scene source from cross-layer handoffs without confirming either', () => {
   const task = { intent: 'prototype', role: 'frontend', task: '调整项目中心', pageId: 'page-home', sceneId: 'home-no-tasks' }
-  const local = { file: 'apps/desktop/src/renderer/src/features/home/HomeOverview.tsx', behavior: '调整无任务时的展示文案' }
+  const local = { file: 'apps/desktop/src/web/features/home/HomeOverview.tsx', behavior: '调整无任务时的展示文案' }
   const mixed = { ...local, behavior: '在展示文件内更改接口请求和共享状态语义' }
   const crossLayer = [
-    { file: 'apps/desktop/src/renderer/src/store.tsx', behavior: '调整全局状态' },
-    { file: 'apps/desktop/src/renderer/src/api.ts', behavior: '调整接口协议' },
-    { file: 'apps/desktop/src/renderer/src/components/ui/index.ts', behavior: '调整共享组件' },
-    { file: 'apps/desktop/src/renderer/src/shell/ConversationSurface.tsx', behavior: '调整另一页面' },
+    { file: 'apps/desktop/src/web/store.tsx', behavior: '调整全局状态' },
+    { file: 'apps/desktop/src/web/api.ts', behavior: '调整接口协议' },
+    { file: 'apps/desktop/src/web/components/ui/index.ts', behavior: '调整共享组件' },
+    { file: 'apps/desktop/src/web/shell/ConversationSurface.tsx', behavior: '调整另一页面' },
   ]
   const context = pdfeTaskContext({ ...task, proposedChanges: [local, mixed, ...crossLayer] })
   assert.deepEqual(context.candidateFiles, [local.file])

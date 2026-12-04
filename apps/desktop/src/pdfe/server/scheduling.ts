@@ -2,7 +2,7 @@ import {
   type PreviewSchedulePolicy,
   PREVIEW_CREATED_SCHEDULE,
   SAMPLE_TASKS,
-} from '../../renderer/src/features/schedules/scenarios/examples.ts'
+} from '../../web/features/schedules/scenarios/examples.ts'
 import { randomUUID } from 'node:crypto'
 import {
   schedulePayload,
@@ -10,7 +10,7 @@ import {
   type Schedule,
   type ScheduledRun,
   type ScheduledTask,
-} from '../../renderer/src/features/schedules/model.ts'
+} from '../../web/features/schedules/model.ts'
 
 const ROUTE = /^\/api\/serve\/projects\/([^/]+)\/schedules(?:\/([^/]+)(?:\/(conversation|run))?)?$/
 const MOCK_NEXT_OFFSET_SECONDS = 3600

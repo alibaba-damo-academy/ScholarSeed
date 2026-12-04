@@ -1,19 +1,19 @@
 import type { RendererPreferences } from '../../preferences.ts'
 import type { AccountSettingsPage } from '../../navigation.ts'
-import type { PreviewDeveloperPolicy } from '../../renderer/src/features/settings/scenarios/keys.ts'
-import type { PreviewConversationPolicy } from '../../renderer/src/features/assistant/scenarios/conversation.ts'
-import type { PreviewLiteraturePolicy } from '../../renderer/src/features/literature/scenarios/library.ts'
-import type { PreviewArchivePolicy } from '../../renderer/src/features/project/scenarios/policies.ts'
-import type { PreviewBrowserPolicy } from '../../renderer/src/features/browser/scenarios/browser.ts'
-import type { PreviewArtifactPolicy } from '../../renderer/src/features/assistant/scenarios/publications.ts'
+import type { PreviewDeveloperPolicy } from '../../web/features/settings/scenarios/keys.ts'
+import type { PreviewConversationPolicy } from '../../web/features/assistant/scenarios/conversation.ts'
+import type { PreviewLiteraturePolicy } from '../../web/features/literature/scenarios/library.ts'
+import type { PreviewArchivePolicy } from '../../web/features/project/scenarios/policies.ts'
+import type { PreviewBrowserPolicy } from '../../web/features/browser/scenarios/browser.ts'
+import type { PreviewArtifactPolicy } from '../../web/features/assistant/scenarios/publications.ts'
 import type { PreviewStoragePolicy } from '../bridge/directory.ts'
-import type { PreviewBrowsingPolicy } from '../../renderer/src/features/project/scenarios/listing.ts'
+import type { PreviewBrowsingPolicy } from '../../web/features/project/scenarios/listing.ts'
 import type {
   PreviewSchedulePolicy,
   PreviewScheduleRecommendations,
-} from '../../renderer/src/features/schedules/scenarios/examples.ts'
-import type { PROJECT_SEARCH_SCENARIO } from '../../renderer/src/features/search/scenarios/index.ts'
-import type { PreviewHomePolicy } from '../../renderer/src/features/home/scenarios/home.ts'
+} from '../../web/features/schedules/scenarios/examples.ts'
+import type { PROJECT_SEARCH_SCENARIO } from '../../web/features/search/scenarios/index.ts'
+import type { PreviewHomePolicy } from '../../web/features/home/scenarios/home.ts'
 import type zh from '../console/locales/zh.json'
 
 export type PreviewTarget = NonNullable<RendererPreferences['lastLocation']>

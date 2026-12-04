@@ -21,8 +21,8 @@
 Run from `apps/desktop`, explicitly substituting the source paths touched by the change:
 
 ```bash
-npx --no-install prettier --write src/renderer/src/features/workbench/links.ts
-npx --no-install prettier --check src/renderer/src/features/workbench/links.ts
+npx --no-install prettier --write src/web/features/workbench/links.ts
+npx --no-install prettier --check src/web/features/workbench/links.ts
 npm run i18n:generate
 node --test scripts/ci/localization/__tests__/prettier.test.mjs
 ```

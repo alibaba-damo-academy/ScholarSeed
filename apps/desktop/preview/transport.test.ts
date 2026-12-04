@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PREVIEW_CONVERSATION } from '../src/renderer/src/features/assistant/scenarios/conversation.ts'
+import { PREVIEW_CONVERSATION } from '../src/web/features/assistant/scenarios/conversation.ts'
 import { PreviewTransport, PreviewTransportError } from '../src/pdfe/server/transport.ts'
 
 const POLICY = { mode: 'failure', disconnectAfterDeltas: 2 } as const

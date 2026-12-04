@@ -19,7 +19,7 @@ before(async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ui-research-'))
   await buildOfficialUI(directory)
   await buildComponents(path.join(directory, 'review'))
-  preview = (await build({ entryPoints: [path.resolve(__dirname, '../../apps/desktop/src/renderer/src/components/business/preview.ts')], bundle: true, format: 'iife', globalName: 'preview', write: false })).outputFiles[0].text
+  preview = (await build({ entryPoints: [path.resolve(__dirname, '../../apps/desktop/src/web/components/business/preview.ts')], bundle: true, format: 'iife', globalName: 'preview', write: false })).outputFiles[0].text
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
 })
 after(async () => {

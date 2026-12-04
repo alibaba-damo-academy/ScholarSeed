@@ -5,29 +5,29 @@ import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createPreviewService } from '../src/pdfe/server/service.ts'
-import { PREVIEW_REVISION } from '../src/renderer/src/features/assistant/scenarios/revisions.ts'
-import type { HistoryResult } from '../src/renderer/src/api.ts'
-import { parseForkOrigin } from '../src/renderer/src/features/assistant/fork.ts'
+import { PREVIEW_REVISION } from '../src/web/features/assistant/scenarios/revisions.ts'
+import type { HistoryResult } from '../src/web/api.ts'
+import { parseForkOrigin } from '../src/web/features/assistant/fork.ts'
 import { createPreviewDiagnosticAccess } from '../src/pdfe/server/access.ts'
 import { PDFE_DIAGNOSTIC_HEADER, PDFE_DIAGNOSTIC_PATH, PREVIEW_INSTANCE_PARAMETER, type PdfeDiagnosticStatus } from '../src/pdfe.ts'
-import { sseData } from '../src/renderer/src/sse.ts'
+import { sseData } from '../src/web/sse.ts'
 import { NOTIFICATION_IDLE_MS, NOTIFICATION_PATH, notificationFrame } from '../src/notifications.ts'
-import { readReading } from '../src/renderer/src/components/business/comprehension.ts'
+import { readReading } from '../src/web/components/business/comprehension.ts'
 import {
   hasAcceptedMessageAwaitingRuntime,
   optimisticQueuedMessage,
   settleOptimisticQueuedMessage,
-} from '../src/renderer/src/queue.ts'
+} from '../src/web/queue.ts'
 import { DEFAULT_PROJECT_LAYOUT } from '../src/layout.ts'
-import { resolveContentResponse } from '../src/renderer/src/app/api/content.ts'
-import { PROJECT_NAME_MAX } from '../src/renderer/src/contracts/content.ts'
+import { resolveContentResponse } from '../src/web/app/api/content.ts'
+import { PROJECT_NAME_MAX } from '../src/web/contracts/content.ts'
 import { ProjectSimulation } from '../src/pdfe/server/project.ts'
 import { PreviewFiles } from '../src/pdfe/server/files.ts'
-import { PREVIEW_DOCUMENTS } from '../src/renderer/src/features/workbench/scenarios/documents.ts'
+import { PREVIEW_DOCUMENTS } from '../src/web/features/workbench/scenarios/documents.ts'
 import {
   resolveDocumentLocation,
   loadDocument,
-} from '../src/renderer/src/features/workbench/api.ts'
+} from '../src/web/features/workbench/api.ts'
 import {
   fetchVersionCapability,
   fetchResourceVersions,
@@ -38,8 +38,8 @@ import {
   fetchReviewMemberContent,
   fetchReviewMemberCurrent,
   decideResourceReviewBatch,
-} from '../src/renderer/src/features/resources/api.ts'
-import { versionDiffTab, parseVersionDiffTab } from '../src/renderer/src/features/workbench/tabs.ts'
+} from '../src/web/features/resources/api.ts'
+import { versionDiffTab, parseVersionDiffTab } from '../src/web/features/workbench/tabs.ts'
 import { createPreviewBridge, readPreviewAccountState } from '../src/pdfe/bridge/bridge.ts'
 import {
   submitFeedback,
@@ -58,7 +58,7 @@ import {
   setPersonalApiProfileEnabled,
   type ProductEvent,
   type ProductSubagentData,
-} from '../src/renderer/src/api.ts'
+} from '../src/web/api.ts'
 import {
   loadTrashHistory,
   loadWorkspaceRoot,
@@ -68,12 +68,12 @@ import {
   forgetProject,
   listExternalRoots,
   selectExternalRootProject,
-} from '../src/renderer/src/features/project/api.ts'
+} from '../src/web/features/project/api.ts'
 import {
   listArtifactLibraryLinks,
   getAssistantContext,
   listAnswerAnnotations,
-} from '../src/renderer/src/features/assistant/api.ts'
+} from '../src/web/features/assistant/api.ts'
 import {
   listLiteratureSearches,
   loadSearchLibraryStatus,
@@ -86,12 +86,12 @@ import {
   addLiteratureNote,
   updateLiteratureNote,
   deleteLiteratureNote,
-} from '../src/renderer/src/features/literature/api.ts'
+} from '../src/web/features/literature/api.ts'
 import {
   loadFileVersionSettings,
   waitForFileVersionScan,
   saveFileVersionSettings,
-} from '../src/renderer/src/features/resources/settings.ts'
+} from '../src/web/features/resources/settings.ts'
 import {
   accountBase,
   accountMe,
@@ -101,23 +101,23 @@ import {
   createApiKey,
   revokeApiKey,
   rotateApiKey,
-} from '../src/renderer/src/account.ts'
+} from '../src/web/account.ts'
 import { previewAccountBase } from '../src/pdfe/bridge/accounts.ts'
-import { PREVIEW_MODELS, PREVIEW_MODEL_SAMPLE } from '../src/renderer/src/features/settings/scenarios/profiles.ts'
+import { PREVIEW_MODELS, PREVIEW_MODEL_SAMPLE } from '../src/web/features/settings/scenarios/profiles.ts'
 import { PREVIEW_FILE_SETTINGS } from '../src/pdfe/server/configuration.ts'
 import { PREVIEW_STORAGE } from '../src/pdfe/server/storage.ts'
 import { PREVIEW_STORAGE_READ } from '../src/pdfe/bridge/directory.ts'
 import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
-import { PREVIEW_BROWSING } from '../src/renderer/src/features/project/scenarios/listing.ts'
-import { PREVIEW_CONTENT } from '../src/renderer/src/features/workbench/scenarios/content.ts'
+import { PREVIEW_BROWSING } from '../src/web/features/project/scenarios/listing.ts'
+import { PREVIEW_CONTENT } from '../src/web/features/workbench/scenarios/content.ts'
 import { PREVIEW_FOLLOW_UP, PREVIEW_PROJECT_ID, PREVIEW_SESSION_ID } from '../src/pdfe/constants.ts'
-import { PREVIEW_ARCHIVE } from '../src/renderer/src/features/project/scenarios/policies.ts'
-import { PREVIEW_BROWSER } from '../src/renderer/src/features/browser/scenarios/browser.ts'
+import { PREVIEW_ARCHIVE } from '../src/web/features/project/scenarios/policies.ts'
+import { PREVIEW_BROWSER } from '../src/web/features/browser/scenarios/browser.ts'
 import { PREVIEW_ROOTS_PATH } from '../src/pdfe/bridge/roots.ts'
-import { PREVIEW_CONVERSATION } from '../src/renderer/src/features/assistant/scenarios/conversation.ts'
-import { PREVIEW_ARTIFACTS } from '../src/renderer/src/features/assistant/scenarios/publications.ts'
-import { projectStreamDelta } from '../src/renderer/src/transcript.ts'
-import { type ConvItem } from '../src/renderer/src/model.ts'
+import { PREVIEW_CONVERSATION } from '../src/web/features/assistant/scenarios/conversation.ts'
+import { PREVIEW_ARTIFACTS } from '../src/web/features/assistant/scenarios/publications.ts'
+import { projectStreamDelta } from '../src/web/transcript.ts'
+import { type ConvItem } from '../src/web/model.ts'
 
 const CONVERSATION_POLL_MS = 10
 
@@ -4614,7 +4614,7 @@ test('real review consumers share VFS identity, immutable candidate, and fenced 
       const current = await fetchReviewMemberCurrent('preview-project', batch.id, member.file_id)
       assert.deepEqual(
         candidate,
-        new Uint8Array(readFileSync(new URL('../src/renderer/src/features/workbench/scenarios/samples/readme.modified.md', import.meta.url)))
+        new Uint8Array(readFileSync(new URL('../src/web/features/workbench/scenarios/samples/readme.modified.md', import.meta.url)))
       )
       assert.deepEqual(current?.content, candidate)
       assert.equal(current?.revision, capability?.disk_revision)
@@ -4866,7 +4866,7 @@ test('real version-history and comparison consumers freeze two revisions of the 
     )
     assert.deepEqual(
       current,
-      new Uint8Array(readFileSync(new URL('../src/renderer/src/features/workbench/scenarios/samples/readme.modified.md', import.meta.url)))
+      new Uint8Array(readFileSync(new URL('../src/web/features/workbench/scenarios/samples/readme.modified.md', import.meta.url)))
     )
     const opened = await loadDocument({
       kind: 'project',

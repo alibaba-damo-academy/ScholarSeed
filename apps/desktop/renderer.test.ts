@@ -14,7 +14,7 @@ import { createServer, loadConfigFromFile, normalizePath, type Plugin, type User
 import { RENDERER_SHARED_DEPENDENCIES, RENDERER_OPTIMIZE_DEPS, supportedFontSources } from './renderer.ts'
 
 const DESKTOP_ROOT = path.dirname(fileURLToPath(import.meta.url))
-const RENDERER_ROOT = path.join(DESKTOP_ROOT, 'src', 'renderer')
+const RENDERER_ROOT = path.join(DESKTOP_ROOT, 'src', 'web')
 const PROBE_PATH = '/__renderer_probe'
 const INITIAL_ENTRY = 'virtual:renderer-initial'
 const LATE_ENTRY = 'virtual:renderer-late'
@@ -121,7 +121,7 @@ test('viewer boundary isolates lazy/render errors, survives language changes and
         import { I18nextProvider } from 'react-i18next'
         import { createInstance } from 'i18next'
         import { withViewerBoundary } from '/src/app/viewer.tsx'
-        import { Button } from '/src/components/ui/index.ts'
+        import { Button } from '/components/ui/index.ts'
         import zh from ${JSON.stringify('/@fs/' + normalizePath(path.join(DESKTOP_ROOT, 'src', 'localization', 'locales', 'zh', 'workbench.json')))}
         import en from ${JSON.stringify('/@fs/' + normalizePath(path.join(DESKTOP_ROOT, 'src', 'localization', 'locales', 'en', 'workbench.json')))}
         const i18n = createInstance()
@@ -211,7 +211,7 @@ test('font rewrite only applies to published @fontsource stylesheets', () => {
   const published = normalizePath(path.join(FONT_ROOT, ...PUBLISHED_SHEETS[0].split('/')))
   const source = readFileSync(path.join(FONT_ROOT, ...PUBLISHED_SHEETS[0].split('/')), 'utf8')
   assert.equal(count(rewriteFontCss(source, `${published}?direct`) ?? '', /\.woff\)/g), 0)
-  const product = normalizePath(path.join(DESKTOP_ROOT, 'src', 'renderer', 'src', 'design', 'tokens.css'))
+  const product = normalizePath(path.join(DESKTOP_ROOT, 'src', 'web', 'design', 'tokens.css'))
   assert.equal(rewriteFontCss(source, product), null)
   assert.equal(rewriteFontCss(source, published.replace(/\.css$/, '.ts')), null)
 })

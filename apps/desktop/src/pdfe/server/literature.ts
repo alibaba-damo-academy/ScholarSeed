@@ -1,7 +1,7 @@
 import {
   PREVIEW_LITERATURE,
   type PreviewLiteraturePolicy,
-} from '../../renderer/src/features/literature/scenarios/library.ts'
+} from '../../web/features/literature/scenarios/library.ts'
 import { randomUUID } from 'node:crypto'
 import type {
   LiteratureAttachmentSummary,
@@ -17,7 +17,7 @@ import type {
   LiteratureSummary,
   LiteratureTagFacet,
   LiteratureTagFacets,
-} from '../../renderer/src/contracts/literature.ts'
+} from '../../web/contracts/literature.ts'
 
 export interface PreviewLiteratureOptions {
   currentProjectId: string

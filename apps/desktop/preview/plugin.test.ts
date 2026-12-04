@@ -10,15 +10,15 @@ import { previewHeaders, previewRequestAllowed, previewEntryHtml, requirePreview
 test('preview entry is explicit and production builds cannot select the mock environment', () => {
   assert.throws(() => requirePreviewDevelopment('build'), /development/)
   assert.doesNotThrow(() => requirePreviewDevelopment('serve'))
-  const html = previewEntryHtml('<script type="module" src="/src/main.tsx"></script>')
+  const html = previewEntryHtml('<script type="module" src="/main.tsx"></script>')
   assert.ok(html.includes('/@fs/'))
   assert.ok(html.includes('src/pdfe/entry.tsx'))
-  assert.ok(!html.includes('src="/src/main.tsx"'))
-  const renderer = fileURLToPath(new URL('../src/renderer/index.html', import.meta.url))
-  assert.equal(previewEntryHtml('<script type="module" src="/src/main.tsx"></script>', renderer.split(sep).join('/')), html)
+  assert.ok(!html.includes('src="/main.tsx"'))
+  const renderer = fileURLToPath(new URL('../src/web/index.html', import.meta.url))
+  assert.equal(previewEntryHtml('<script type="module" src="/main.tsx"></script>', renderer.split(sep).join('/')), html)
   assert.throws(() => previewEntryHtml('<html></html>'), /entry/)
-  const monaco = '<script type="module" src="/src/monaco.ts"></script>'
-  assert.equal(previewEntryHtml(monaco, new URL('../src/renderer/monaco.html', import.meta.url).pathname), monaco)
+  const monaco = '<script type="module" src="/monaco.ts"></script>'
+  assert.equal(previewEntryHtml(monaco, new URL('../src/web/monaco.html', import.meta.url).pathname), monaco)
 })
 
 test('preview network policy blocks external origins while allowing only the loopback instance', async () => {

@@ -7,7 +7,7 @@ import {
   type PdfeHttpDiagnostic,
   type PdfeStreamDiagnostic,
 } from '../../pdfe.ts'
-import { PREVIEW_BROWSING } from '../../renderer/src/features/project/scenarios/listing.ts'
+import { PREVIEW_BROWSING } from '../../web/features/project/scenarios/listing.ts'
 
 const PROJECTS = '/api/content/projects'
 const UNKNOWN = '(unknown)'
