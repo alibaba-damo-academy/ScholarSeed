@@ -36,8 +36,8 @@ export function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'))
 }
 
-function key(path) {
-  return relative(DESKTOP_DIR, path).split(/[\\/]/).join(POSIX)
+function key(path, desktopDir = DESKTOP_DIR) {
+  return relative(desktopDir, path).split(/[\\/]/).join(POSIX)
 }
 
 function walk(directory, extensions = null, out = []) {
@@ -131,17 +131,17 @@ export function moduleSpecifiers(source, filename = 'source.tsx') {
   return specifiers
 }
 
-export function scanArchitecture() {
-  const root = join(DESKTOP_DIR, 'src/renderer/src')
+export function scanArchitecture(desktopDir = DESKTOP_DIR) {
+  const root = join(desktopDir, 'src/renderer/src')
   const deepImports = []
   const reverseDependencies = []
   const featureCompositionImports = []
   for (const path of walk(root, ['.ts', '.tsx']).sort()) {
-    const pathKey = key(path)
+    const pathKey = key(path, desktopDir)
     const source = readFileSync(path, 'utf8')
     for (const specifier of moduleSpecifiers(source, path)) {
       const isTestSurface = /(?:\.test\.|\.fixture\.)/.test(pathKey) || pathKey.includes('/components/examples/')
-      if (!isTestSurface && pathKey.includes('/src/renderer/src/features/') &&
+      if (!isTestSurface && pathKey.startsWith('src/renderer/src/features/') &&
           resolve(dirname(path), specifier).replace(/\.[jt]sx?$/, '') === join(root, 'app/composition')) {
         featureCompositionImports.push({ path: pathKey, specifier })
       }
@@ -150,7 +150,7 @@ export function scanArchitecture() {
       }
       if (pathKey.includes('/components/ui/')) {
         const resolved = resolve(dirname(path), specifier)
-        const normalized = `/${key(resolved)}`
+        const normalized = `/${key(resolved, desktopDir)}`
         const policy = readJson(POLICY_PATH)
         if (policy.uiForbiddenDependencies.some((fragment) => normalized.includes(fragment))) {
           reverseDependencies.push({ path: pathKey, specifier })
