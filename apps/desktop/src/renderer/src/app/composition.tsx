@@ -22,6 +22,7 @@ import {
   type RouteKey,
 } from '../contracts/features'
 import { assistantFeature } from '../features/assistant/feature'
+import { notificationSettingsFeature } from '../features/assistant/notifications/feature'
 import { canvasFeature } from '../features/canvas/feature'
 import { memoryWorkbenchTools } from '../features/memory/tools'
 import { browserFeature } from '../features/browser/feature'
@@ -47,6 +48,7 @@ const MODULES: readonly FeatureModule[] = [
   projectFeature(),
   skillsFeature(),
   settingsFeature(),
+  notificationSettingsFeature(),
   { id: 'translation', settingsPages: [translationSettingsPage] },
   schedulesFeature(),
   resourcesFeature(),
