@@ -46,8 +46,8 @@ test(
             return `import React, {useCallback,useState} from 'react';
           import {createRoot} from 'react-dom/client';
           import {I18nextProvider} from 'react-i18next';
-          import {createLocalization} from '/../../localization/engine';
-          import {resources} from '/../../localization/resources';
+          import {createLocalization} from '/../localization/engine';
+          import {resources} from '/../localization/resources';
           import {NewTab} from '/features/project/NewTab';
           import {RowTags,TagFilter} from '/features/literature/Tags';
           import {TagPicker} from '/features/literature/Tags';

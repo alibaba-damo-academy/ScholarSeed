@@ -65,8 +65,8 @@ test(
             import {createRoot} from 'react-dom/client';
             import {createPortal} from 'react-dom';
             import {I18nextProvider} from 'react-i18next';
-            import {createLocalization} from '/../../localization/engine';
-            import {resources} from '/../../localization/resources';
+            import {createLocalization} from '/../localization/engine';
+            import {resources} from '/../localization/resources';
             import {Library} from '/features/project/Library';
             import {ViewerQueryContext} from '/contracts/viewers';
             import {Groups} from '/features/literature/Groups';
