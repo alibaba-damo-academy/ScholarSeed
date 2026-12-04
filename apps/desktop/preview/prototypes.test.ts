@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { PREVIEW_PROJECT_ID, PREVIEW_SCHEDULE_RECOVERY } from './constants.ts'
 import { createPreviewService } from './service.ts'
 import { PREVIEW_DISCOVERY, PREVIEW_DISCOVERY_SAVED } from './discovery.ts'
 import { PREVIEW_PROJECT_SEARCH } from './search.ts'
+import { PROJECT_SEARCH_SCENARIO } from '../src/renderer/src/features/search/scenarios/index.ts'
 import { PREVIEW_CREATED_SCHEDULE, PREVIEW_CREATED_SCHEDULE_REPLY } from './scheduling.ts'
 import { CURATED_PAPERS } from '../src/renderer/src/features/literature/recommendations.ts'
 import { searchPapersBibtex } from '../src/renderer/src/features/literature/result.ts'
@@ -347,7 +349,8 @@ test('PDFE discovery admits only bundled metadata and does not leak across insta
 })
 
 test('PDFE project search returns navigable scoped hits from the isolated sample', async () => {
-  const runtime = await fixture(PREVIEW_PROJECT_SEARCH.scene)
+  const { pageId, sceneId, sample: { markdown, control, conversation } } = PROJECT_SEARCH_SCENARIO
+  const runtime = await fixture(sceneId)
   const otherScene = await fixture('resource-states')
   const search = (query: string, project = PREVIEW_PROJECT_ID, instance = 'first', base = runtime.base) => {
     const params = new URLSearchParams({ q: query, project })
@@ -363,13 +366,41 @@ test('PDFE project search returns navigable scoped hits from the isolated sample
     const other = await (await search('可复现研究流程', PREVIEW_PROJECT_ID, 'second')).json()
     assert.equal(papers.groups.literature.total, 1)
     assert.notEqual(papers.hits[0].id, other.hits[0].id)
-    const sessions = await (await search(PREVIEW_PROJECT_SEARCH.keyword)).json()
+    const sessions = await (await search(conversation.keyword)).json()
     assert.equal(sessions.groups.session.total, 1)
     assert.equal(sessions.hits[0].locator.count, 2)
     assert.equal(typeof sessions.hits[0].locator.item_id, 'string')
     assert.deepEqual((await (await search('nothing-matches-this')).json()).hits, [])
-    assert.equal((await search(PREVIEW_PROJECT_SEARCH.keyword, 'foreign-project')).status, 400)
-    assert.equal((await search(PREVIEW_PROJECT_SEARCH.keyword, PREVIEW_PROJECT_ID, 'first', otherScene.base)).status, 501)
+    assert.equal((await search(conversation.keyword, 'foreign-project')).status, 400)
+    assert.equal((await search(conversation.keyword, PREVIEW_PROJECT_ID, 'first', otherScene.base)).status, 501)
+
+    const lines = markdown.text.split('\n')
+    assert.deepEqual(lines.flatMap((line, index) => line.includes(markdown.query) ? [index + 1] : []), [markdown.line])
+    const body = await (await search(markdown.query)).json()
+    assert.equal(body.groups.resource.total, 1)
+    assert.deepEqual(body.hits.map(({ id, reveal }: { id: string; reveal: unknown }) => [id, reveal]), [[markdown.path, {
+      kind: 'find', query: markdown.query, source_revision: 'sha256:' + createHash('sha256').update(markdown.text).digest('hex'),
+    }]])
+    const outside = await (await search(markdown.query, control.id)).json()
+    assert.deepEqual(outside.hits.map(({ id }: { id: string }) => id), [control.path])
+    const filename = await (await search('long-search.md')).json()
+    assert.equal(filename.hits[0].id, markdown.path)
+    assert.equal(filename.hits[0].reveal, null)
+
+    const write = await runtime.request('/api/resource/write?project=' + PREVIEW_PROJECT_ID, 'first', {
+      path: markdown.path, content: markdown.heading,
+    })
+    assert.equal(write.status, 200)
+    assert.deepEqual((await (await search(markdown.query)).json()).hits, [])
+    assert.deepEqual((await (await search(markdown.query, PREVIEW_PROJECT_ID, 'second')).json()).hits, body.hits)
+
+    const reset = await runtime.request('/__preview/reset', 'first', { pageId, scene: sceneId })
+    assert.equal(reset.status, 200)
+    const resetSession = await (await search(conversation.keyword)).json()
+    assert.notEqual(resetSession.hits[0].locator.item_id, sessions.hits[0].locator.item_id)
+    assert.deepEqual((await (await search(markdown.query)).json()).hits, body.hits)
+    const secondSession = await (await search(conversation.keyword, PREVIEW_PROJECT_ID, 'second')).json()
+    assert.notEqual(secondSession.hits[0].locator.item_id, resetSession.hits[0].locator.item_id)
   } finally {
     runtime.close()
     otherScene.close()

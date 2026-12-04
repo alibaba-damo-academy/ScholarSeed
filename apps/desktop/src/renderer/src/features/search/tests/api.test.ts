@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { FIND_TEXT_REVEAL_KIND, type FindTextReveal } from '../../contracts/workbench.ts'
-import { searchEverything, type GlobalHit } from './api.ts'
+import { FIND_TEXT_REVEAL_KIND, type FindTextReveal } from '../../../contracts/workbench.ts'
+import { searchEverything, type GlobalHit } from '../api.ts'
 
 const API_BASE = 'http://serve.test'
 
@@ -24,7 +24,7 @@ function searchBrowser(
   const calls: RecordedCall[] = []
   Object.defineProperty(globalThis, 'window', {
     configurable: true,
-    value: { scholarseed: bridge }
+    value: { scholarseed: bridge },
   })
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     calls.push({ url: String(input), init })
@@ -36,21 +36,21 @@ function searchBrowser(
       globalThis.fetch = priorFetch
       if (priorWindow) Object.defineProperty(globalThis, 'window', priorWindow)
       else Reflect.deleteProperty(globalThis, 'window')
-    }
+    },
   }
 }
 
 function jsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { 'content-type': 'application/json' }
+    headers: { 'content-type': 'application/json' },
   })
 }
 
 const resourceReveal: FindTextReveal = {
   kind: FIND_TEXT_REVEAL_KIND,
   query: '湿度',
-  source_revision: 'sha256:revision-1'
+  source_revision: 'sha256:revision-1',
 }
 
 const resourceHit: GlobalHit = {
@@ -58,7 +58,7 @@ const resourceHit: GlobalHit = {
   id: 'resources/notes/perovskite.md',
   title: '钙钛矿稳定性笔记',
   subtitle: 'resources/notes/perovskite.md',
-  reveal: resourceReveal
+  reveal: resourceReveal,
 }
 
 const sessionHit: GlobalHit = {
@@ -67,7 +67,7 @@ const sessionHit: GlobalHit = {
   title: '文献场景：全流程',
   subtitle: '',
   reveal: null,
-  locator: { turn_id: 'turn-3', item_id: 'item-9', role: 'assistant', count: 1 }
+  locator: { turn_id: 'turn-3', item_id: 'item-9', role: 'assistant', count: 1 },
 }
 
 test('cross-domain search sends the query and project scope to the unified endpoint', async () => {
@@ -85,7 +85,7 @@ test('cross-domain search sends the query and project scope to the unified endpo
     assert.equal(browser.calls[0].init?.credentials, 'include')
     assert.deepEqual(result, {
       hits: [resourceHit],
-      groups: { resource: { total: 1, truncated: false } }
+      groups: { resource: { total: 1, truncated: false } },
     })
   } finally {
     browser.restore()
@@ -103,7 +103,7 @@ test('global search leaves the project parameter out instead of sending an empty
       [
         `${API_BASE}/api/search?q=perovskite`,
         `${API_BASE}/api/search?q=perovskite`,
-        `${API_BASE}/api/search?q=perovskite`
+        `${API_BASE}/api/search?q=perovskite`,
       ]
     )
   } finally {
@@ -134,7 +134,7 @@ test('a sparse payload is normalized so the panel never reads undefined rows', a
   try {
     assert.deepEqual(await searchEverything('x'), {
       hits: [],
-      groups: { session: { total: 12, truncated: true } }
+      groups: { session: { total: 12, truncated: true } },
     })
   } finally {
     groupsOnly.restore()
@@ -147,8 +147,8 @@ test('navigation payload survives the transform for both resource and session hi
       hits: [resourceHit, sessionHit],
       groups: {
         resource: { total: 1, truncated: false },
-        session: { total: 1, truncated: false }
-      }
+        session: { total: 1, truncated: false },
+      },
     })
   )
   try {
@@ -160,7 +160,7 @@ test('navigation payload survives the transform for both resource and session hi
       turn_id: 'turn-3',
       item_id: 'item-9',
       role: 'assistant',
-      count: 1
+      count: 1,
     })
   } finally {
     browser.restore()
@@ -191,7 +191,9 @@ test('an HTTP failure stays distinguishable from a genuine empty result', async 
 })
 
 test('a non-JSON body degrades to null rather than throwing into the panel', async () => {
-  const browser = searchBrowser(async () => new Response('<html>gateway error</html>', { status: 200 }))
+  const browser = searchBrowser(
+    async () => new Response('<html>gateway error</html>', { status: 200 })
+  )
   try {
     assert.equal(await searchEverything('x'), null)
   } finally {

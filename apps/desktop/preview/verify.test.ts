@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { verifyProductionPreviewExclusion } from './verify.ts'
+import { PROJECT_SEARCH_SCENARIO } from '../src/renderer/src/features/search/scenarios/index.ts'
 
 function fixture(run: (root: string, options: { outputRoot: string; sourceEntries: string[]; previewRoot: string }) => void): void {
   const root = mkdtempSync(join(tmpdir(), 'preview-exclusion-'))
@@ -46,6 +47,13 @@ test('missing and empty exact output directories fail instead of skipping', () =
     assert.throws(() => verifyProductionPreviewExclusion(options), /Missing production output/)
     mkdirSync(join(options.outputRoot, 'preload'))
     assert.throws(() => verifyProductionPreviewExclusion(options), /No JS\/HTML\/CSS/)
+  })
+})
+
+test('a bundled Search scenario marker is rejected in production output', () => {
+  fixture((_root, options) => {
+    writeFileSync(join(options.outputRoot, 'renderer', 'nested', 'search.js'), PROJECT_SEARCH_SCENARIO.sample.markdown.query)
+    assert.throws(() => verifyProductionPreviewExclusion(options), /Preview marker/)
   })
 })
 
