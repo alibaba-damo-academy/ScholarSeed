@@ -4,10 +4,10 @@ import { createRequire } from 'node:module'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import * as engine from '../../localization/engine.ts'
-import * as catalog from '../../localization/catalog.ts'
+import * as engine from '../../common/localization/engine.ts'
+import * as catalog from '../../common/localization/catalog.ts'
 import type * as Localization from './localization'
-import type { DesktopNotificationInput } from '../../notifications.ts'
+import type { DesktopNotificationInput } from './notification.ts'
 import { notificationXml } from './notification.ts'
 
 const source = new URL('./localization.ts', import.meta.url)
@@ -19,7 +19,7 @@ for (const language of ['zh', 'en'] as const) {
       const main = mainInstance()
       await main.applyMainLanguage(language)
       const summary = String.raw`/bin/zsh "quoted" 'single' https://example.test/?a=1&b=2 C:\Users\name <tag> &quot; &#x2F;`
-      const resource = requireResource(`../../localization/locales/${language}/native.json`)
+      const resource = requireResource(`../../common/localization/locales/${language}/native.json`)
       const expected = resource.notifications[kind].replace('{{summary}}', summary)
       const captured: DesktopNotificationInput[] = []
       const reminderExports = {} as { DesktopReminders: { prototype: object } }
@@ -93,8 +93,8 @@ function mainInstance(): typeof Localization {
   runInNewContext(compiled, {
     exports,
     require: (name: string) => {
-      if (name === '../../localization/engine') return engine
-      if (name === '../../localization/catalog') return catalog
+      if (name === '../../common/localization/engine') return engine
+      if (name === '../../common/localization/catalog') return catalog
       return requireResource(name)
     },
   })
@@ -112,9 +112,9 @@ for (const language of ['zh', 'en'] as const) {
   test(`main reports update recovery in ${language} without a localization fallback`, async () => {
     const main = mainInstance()
     await main.applyMainLanguage(language)
-    const account = requireResource(`../../localization/locales/${language}/account.json`)
-    const foundation = requireResource(`../../localization/locales/${language}/foundation.json`)
-    const native = requireResource(`../../localization/locales/${language}/native.json`)
+    const account = requireResource(`../../common/localization/locales/${language}/account.json`)
+    const foundation = requireResource(`../../common/localization/locales/${language}/foundation.json`)
+    const native = requireResource(`../../common/localization/locales/${language}/native.json`)
     const recovery = main.startupAdmissionText()
     for (const status of ['installing', 'restoring', 'unconfirmed'] as const)
       assert.equal(recovery[status], native.admissionRecovery[status])

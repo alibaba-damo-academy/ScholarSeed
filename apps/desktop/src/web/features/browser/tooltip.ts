@@ -1,7 +1,7 @@
-import type { BrowserOverlayBridge, OverlayBounds } from '../../../overlay.ts'
-import { OVERLAY_LIMIT } from '../../../overlay.ts'
-import { BROWSER_ERROR } from '../../../browser.ts'
-import { reportBrowserFailure } from '../../../browserdiagnostics.ts'
+import type { BrowserOverlayBridge, OverlayBounds } from '../../../common/contracts/overlay.ts'
+import { OVERLAY_LIMIT } from '../../../common/contracts/overlay.ts'
+import { BROWSER_ERROR } from '../../../common/contracts/browser.ts'
+import { reportBrowserFailure } from '../../../common/diagnostics/browser.ts'
 
 const TOOLTIP_ROLE = 'tooltip'
 const INTERACTIVE_SELECTOR =

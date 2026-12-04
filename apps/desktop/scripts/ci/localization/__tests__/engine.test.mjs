@@ -12,7 +12,7 @@ const LEGACY_ENGLISH_BRAND = new RegExp(`\\b${['Shu', 'shen'].join('')}\\b`)
 
 const directory = mkdtempSync(join(tmpdir(), 'scholarseed-i18n-contract-'))
 const output = join(directory, 'engine.mjs')
-await build({ entryPoints: [join(DESKTOP, 'src/localization/engine.ts')], outfile: output, bundle: true, platform: 'node', format: 'esm' })
+await build({ entryPoints: [join(DESKTOP, 'src/common/localization/engine.ts')], outfile: output, bundle: true, platform: 'node', format: 'esm' })
 const { createLocalization } = await import(pathToFileURL(output).href)
 const mainOutput = join(directory, 'main.mjs')
 await build({ entryPoints: [join(DESKTOP, 'src/electron/main/localization.ts')], outfile: mainOutput, bundle: true, platform: 'node', format: 'esm' })
@@ -61,7 +61,7 @@ test('startup failure reporting works before initialization and follows the conf
 })
 
 test('English product surfaces use the ScholarSeed brand', () => {
-  const localeDirectory = join(DESKTOP, 'src/localization/locales/en')
+  const localeDirectory = join(DESKTOP, 'src/common/localization/locales/en')
   const englishResources = readdirSync(localeDirectory)
     .filter((name) => name.endsWith('.json'))
     .map((name) => readFileSync(join(localeDirectory, name), 'utf8'))

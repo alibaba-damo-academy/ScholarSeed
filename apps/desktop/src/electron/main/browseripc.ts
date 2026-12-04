@@ -12,7 +12,7 @@ import {
   parseBrowserDownloadRequest,
   parseBrowserHistoryRequest,
   parseBrowserPolicyRequest,
-} from '../../browser.ts'
+} from '../../common/contracts/browser.ts'
 import type {
   BrowserDataReply,
   BrowserDownloadReply,
@@ -20,13 +20,13 @@ import type {
   BrowserHistoryReply,
   BrowserPolicyReply,
   BrowserReply,
-} from '../../browser.ts'
+} from '../../common/contracts/browser.ts'
 import type { ActiveBrowserHost } from './browserhost.ts'
 import type { createBrowserPolicy } from './policy.ts'
-import { BROWSER_PAGE_CHANNEL, parsePageRequest } from '../../browser.ts'
-import type { PageReply } from '../../browser.ts'
-import { createBrowserFailureReporter } from '../../browserdiagnostics.ts'
-import type { BrowserFailureContext } from '../../browserdiagnostics.ts'
+import { BROWSER_PAGE_CHANNEL, parsePageRequest } from '../../common/contracts/browser.ts'
+import type { PageReply } from '../../common/contracts/browser.ts'
+import { createBrowserFailureReporter } from '../../common/diagnostics/browser.ts'
+import type { BrowserFailureContext } from '../../common/diagnostics/browser.ts'
 
 const HISTORY_DELIVERY_DRAIN_TIMEOUT_MS = 30_000
 

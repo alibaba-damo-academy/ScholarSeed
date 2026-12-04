@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process'
 import { PreparedArchive, PreparedArtifactChangedError } from './prepared.ts'
 import { squirrelFeed } from './squirrel.ts'
 import { UpdateArchiveSourceMismatch } from './archive.ts'
-import type { LatestVersionMeta } from '../../updates.ts'
+import type { LatestVersionMeta } from '../../common/contracts/updates.ts'
 
 const macOnly = { skip: process.platform !== 'darwin' }
 function fixture(t: TestContext) {

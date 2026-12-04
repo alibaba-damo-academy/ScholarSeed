@@ -1,5 +1,5 @@
 import type { BrowserWindow, WebContentsView } from 'electron'
-import { PORTAL_LAYERS } from '../../portal.ts'
+import { PORTAL_LAYERS } from '../../common/contracts/portal.ts'
 
 export const NATIVE_LAYERS = PORTAL_LAYERS
 export type NativeLayer = (typeof NATIVE_LAYERS)[number]

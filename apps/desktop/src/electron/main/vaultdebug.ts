@@ -1,4 +1,4 @@
-import { VAULT_ERROR, type VaultError } from '../../vault.ts'
+import { VAULT_ERROR, type VaultError } from '../../common/contracts/vault.ts'
 
 const DEBUG_SWITCHES = ['remote-debugging-port', 'remote-debugging-pipe'] as const
 const NODE_DEBUG_OPTION = /^--(?:inspect(?:-brk|-wait|-port)?|debug(?:-brk|-port)?)(?:=|$)/

@@ -1,4 +1,4 @@
-import type { MainView } from '../../../navigation'
+import type { MainView } from '../../../common/contracts/navigation'
 import type { BuiltinProjectRole } from '../../api'
 
 export function builtinProjectView(role: BuiltinProjectRole): 'discovery' | 'literature' {

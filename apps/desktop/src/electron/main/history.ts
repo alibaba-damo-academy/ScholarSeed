@@ -3,13 +3,13 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
-import { BROWSER_ERROR, MAX_HISTORY_SEARCH_CHARS } from '../../browser.ts'
+import { BROWSER_ERROR, MAX_HISTORY_SEARCH_CHARS } from '../../common/contracts/browser.ts'
 import type {
   BrowserHistoryPage,
   BrowserHistoryQuery,
   BrowserSnapshot,
   BrowserVisit,
-} from '../../browser.ts'
+} from '../../common/contracts/browser.ts'
 import type { ChromiumBrowserRegistry, ChromiumHistoryEvent } from './chromiumregistry.ts'
 import type { BrowserReadScope } from './grant.ts'
 import { normalizeBrowserInput } from './navigation.ts'

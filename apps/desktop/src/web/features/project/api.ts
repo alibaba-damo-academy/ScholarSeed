@@ -16,7 +16,7 @@ import {
   resolveContentResponse,
   requestProjectWrite,
 } from '../../app/api/content.ts'
-import { CONTENT_PROJECTS_PATH } from '../../../requests.ts'
+import { CONTENT_PROJECTS_PATH } from '../../../common/contracts/requests.ts'
 import { apiFetch, LIVE_CATALOG_REQUEST } from '../../app/api/client.ts'
 
 import type { ContentErrorCode, ExternalRootRef, ProjectRef } from '../../contracts/content'

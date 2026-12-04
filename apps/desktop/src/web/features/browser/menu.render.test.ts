@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 
-import type { MenuModel } from '../../../menu.ts'
-import type { FindState } from '../../../browser.ts'
+import type { MenuModel } from '../../../common/contracts/menu.ts'
+import type { FindState } from '../../../common/contracts/browser.ts'
 import { renderServers } from '../../../test-helpers/render.ts'
 
 const servers = renderServers({ after })

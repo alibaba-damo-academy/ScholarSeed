@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import rocketGlyph from '../../assets/update-rocket.png'
-import { updateCandidateKey } from '../../../updates'
+import { updateCandidateKey } from '../../../common/contracts/updates'
 import {
   hasMoreReleaseNotes,
   isUpdateCompletionVisible,

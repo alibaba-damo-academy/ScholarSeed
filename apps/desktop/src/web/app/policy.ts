@@ -1,4 +1,4 @@
-import { browserSettingsSection } from '../../navigation.ts'
+import { browserSettingsSection } from '../../common/contracts/navigation.ts'
 
 const BROWSER_FEATURE = 'browser'
 const SAFE_VIEW = 'home'

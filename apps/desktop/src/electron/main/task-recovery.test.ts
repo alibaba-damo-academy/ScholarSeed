@@ -10,7 +10,7 @@ import {
   TaskRecovery,
   TASK_RECOVERY_FILENAME,
 } from './task-recovery.ts'
-import { STARTUP_TASK_RECOVERY_MS } from '../../window.ts'
+import { STARTUP_TASK_RECOVERY_MS } from '../../common/contracts/window.ts'
 
 function fixture(context: { after: (cleanup: () => void) => void }) {
   const profile = mkdtempSync(join(tmpdir(), 'scholarseed-task-recovery-'))

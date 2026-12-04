@@ -1,9 +1,9 @@
 import {
   NOTIFICATION_PATH,
-  NotificationStream,
   type NotificationFrame,
   type NotificationTopic,
-} from '../../notifications.ts'
+} from '../../common/contracts/notifications.ts'
+import { NotificationStream } from '../../common/notifications.ts'
 import { apiFetch } from './api/client.ts'
 
 const subscriptions = new Set<{

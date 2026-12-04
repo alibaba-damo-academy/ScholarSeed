@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { FEEDBACK_LIMITS } from '../feedback.ts'
+import { FEEDBACK_LIMITS } from '../common/contracts/feedback.ts'
 import { clipboardImageFiles, feedbackImageRoom, mergeFeedbackImages, toScreenshotFile } from './attachments.ts'
 
 function png(name: string, byte: number): File {

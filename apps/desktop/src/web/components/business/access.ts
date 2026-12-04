@@ -1,7 +1,7 @@
 import React from 'react'
 
 import { getAuthMe } from '../../api.ts'
-import { SKILL_CATALOG_CHANGED_EVENT } from '../../../skills.ts'
+import { SKILL_CATALOG_CHANGED_EVENT } from '../../../common/contracts/skills.ts'
 
 const AUTH_REQUIRED_EVENT = 'scholarseed:auth-required'
 const AUTH_RESTORED_EVENT = 'scholarseed:auth-restored'

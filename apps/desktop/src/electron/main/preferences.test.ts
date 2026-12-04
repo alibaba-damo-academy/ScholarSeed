@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { build, type Plugin } from 'esbuild'
 import { _electron } from '@playwright/test'
 import { createPackageWithOptions } from '@electron/asar'
-import type { RendererPreferences } from '../../preferences.ts'
-import { PREFERENCE_DIAGNOSTIC_PREFIX } from '../../preference-diagnostics.ts'
+import type { RendererPreferences } from '../../common/contracts/preferences.ts'
+import { PREFERENCE_DIAGNOSTIC_PREFIX } from '../../common/diagnostics/preferences.ts'
 
 const DESKTOP = fileURLToPath(new URL('../../../', import.meta.url))
 
@@ -61,7 +61,7 @@ for (const mode of ['directory', 'asar'] as const)
       import { writeFileSync } from 'node:fs'
       import { join } from 'node:path'
       import { loadRendererPreferences, saveRendererPreferences, saveBrowserAutomationPreference } from './src/electron/main/preferences.ts'
-      import { PreferenceDiagnostics } from './src/preference-diagnostics.ts'
+      import { PreferenceDiagnostics } from './src/common/diagnostics/preferences.ts'
       import { selectStorage, publishStorage } from './src/electron/main/storage.ts'
       app.setPath('userData', ${JSON.stringify(join(temporary, 'profile'))})
       const unexpectedPointer = () => { throw Error('Unexpected pointer') }

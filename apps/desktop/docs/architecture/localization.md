@@ -7,7 +7,7 @@ This document is a consumer guide for the [i18n architecture](i18n.md); it does 
 
 ## Source of truth
 
-`src/localization/` owns language registration, resources, the core, and generated types; `src/persistence.ts` is the sole write queue for preferences; `scripts/ci/localization/` owns resource, call-parameter, and source checks; `i18n:*` scripts in `package.json` are the entry points.
+`src/common/localization/` owns language registration, messages, the shared i18next engine, and generated types. `src/web/localization/` owns renderer resource registration and formatting. `src/web/app/persistence.ts` owns the preference write queue, and `scripts/ci/localization/` owns the resource, call-parameter, and source checks exposed by the `i18n:*` package scripts.
 
 ## Current / Required / Gap / Advisory
 
@@ -23,7 +23,7 @@ React business code uses `react-i18next` directly; plain TypeScript receives an 
 <a id="最短接入流程"></a>
 ### Minimal Integration Flow
 
-1. Add complete sentences under the owning namespace in `src/localization/locales/zh/*.json` and `en/*.json`. The resource aggregation module is generated from the JSON inventory and statically imports resources into the package. When adding a language, also update `LOCALES`; checks reject mismatches between registration and resources.
+1. Add complete sentences under the owning namespace in `src/common/localization/locales/zh/*.json` and `en/*.json`. The resource aggregation module is generated from the JSON inventory and statically imports resources into the package. When adding a language, also update `LOCALES`; checks reject mismatches between registration and resources.
 2. Consume messages with `useTranslation(namespace)` or `Trans`; remove the old branch/dictionary from the unit migrated in this change. Do not concatenate fragments to imitate word order.
 3. Run `npm run i18n:generate` to generate types and runtime resource imports. Do not edit `types.d.ts` or `resources.ts` by hand.
 4. Run `pnpm ops ci check i18n --base <明确的Git-ref>`, `pnpm ops ci check types desktop`, domain checks, and applicable real-product verification.
@@ -74,7 +74,7 @@ Persisted or redrawable state stores a stable error code/message ID plus paramet
 <a id="可执行接入示例"></a>
 ### Executable Integration Example
 
-The `example` namespace below exists only in virtual resources for the document contract test and is not included in the product package. The test extracts code from this document and checks it using actual i18next/react-i18next types, the resource generator, and parameter checker. To use this pattern in the project, first create English and Chinese JSON for the actual business namespace, then adjust relative imports for the module location. The relative paths below assume `src/localization/`.
+The `example` namespace below exists only in virtual resources for the document contract test and is not included in the product package. The test extracts code from this document and checks it using actual i18next/react-i18next types, the resource generator, and parameter checker. To use this pattern in the project, first create English and Chinese JSON for the actual business namespace, then adjust relative imports for the module location. The relative paths below assume `src/common/localization/`.
 
 ```json i18n-example-zh
 {"welcome":"你好 {{name}}","files_other":"{{count}} 个文件","failure":"无法打开 {{name}}。","rich":"阅读 <strong>{{name}}</strong>"}
@@ -87,8 +87,8 @@ The `example` namespace below exists only in virtual resources for the document 
 ```tsx i18n-example
 import { useTranslation, Trans } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { mainLocalization } from '../main/localization'
-import { createFormatters } from './format'
+import { mainLocalization } from '../../electron/main/localization'
+import { createFormatters } from '../../web/localization/format'
 
 const errors = { unavailable: 'failure' } as const
 type Failure = { code: keyof typeof errors; name: string }

@@ -8,7 +8,7 @@ import { createServer, transformWithEsbuild } from 'vite'
 import { renderFixture } from '../src/test-helpers/render.ts'
 import zh from '../src/pdfe/console/locales/zh.json' with { type: 'json' }
 import en from '../src/pdfe/console/locales/en.json' with { type: 'json' }
-import { supportedFontSources } from '../renderer.ts'
+import { supportedFontSources } from '../scripts/shared/renderer.ts'
 import { styles } from '../scripts/shared/styles.cjs'
 import { PREVIEW_HOME } from '../src/web/features/home/scenarios/home.ts'
 
@@ -44,7 +44,7 @@ test('headless workbench chrome regression: public controls, assets navigation, 
           import zh from ${JSON.stringify(source('src/pdfe/console/locales/zh.json'))}
           import en from ${JSON.stringify(source('src/pdfe/console/locales/en.json'))}
           import ${JSON.stringify(source('src/web/styles.css'))}
-          import { createLocalization } from ${JSON.stringify(source('src/localization/engine.ts'))}
+          import { createLocalization } from ${JSON.stringify(source('src/common/localization/engine.ts'))}
           const parameters = new URLSearchParams(location.search)
           document.documentElement.dataset.theme = parameters.get('theme')
           const dictionary = parameters.get('language') === 'en' ? en : zh

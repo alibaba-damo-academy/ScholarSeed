@@ -30,7 +30,7 @@ import {
   type PdfeIterationEditErrorCode,
   type PdfeIterationSaveResult,
   type PdfeIterationSnapshot,
-} from '../../iterations.ts'
+} from '../../common/contracts/iterations.ts'
 import type { PreviewPage } from '../catalog.ts'
 import type { PdfeTranslate } from './collaboration.ts'
 import { pdfeIterationReferences, type PdfeIterationReadState } from './iterations.ts'

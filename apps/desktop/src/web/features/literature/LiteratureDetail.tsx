@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useId, useRef, useState, useSyncExternal
 import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
 
-import { createFormatters } from '../../../localization/format'
+import { createFormatters } from '../../localization/format'
 import { FileFormatIcon } from '../../components/primitive'
 import { focusComposer } from '../../reference'
 import type { LiteratureDetail as Detail } from '../../contracts/literature'

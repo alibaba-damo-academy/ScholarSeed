@@ -1,6 +1,6 @@
 import React from 'react'
 import emptyImage from '../../assets/empty_img.webp'
-import { createFormatters } from '../../../localization/format'
+import { createFormatters } from '../../localization/format'
 import {
   ArrowLeft,
   Package,
@@ -33,8 +33,8 @@ import {
   previewSkillFile,
   type SkillUploadPreview,
 } from '../../api'
-import { SKILL_SURFACE_SETTINGS } from '../../../skills'
-import type { PluginReport, PluginInstallationReceipt } from '../../../plugins'
+import { SKILL_SURFACE_SETTINGS } from '../../../common/contracts/skills'
+import type { PluginReport, PluginInstallationReceipt } from '../../../common/contracts/plugins'
 import { Icon } from '../../icons'
 import {
   productSkillGroup,

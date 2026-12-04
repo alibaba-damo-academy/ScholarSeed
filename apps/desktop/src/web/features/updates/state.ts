@@ -1,7 +1,7 @@
 /**
  * 客户端更新领域状态（MVP 0.2）。
  *
- * 归属：项目与桌面文件运行时。线上契约在 `src/updates.ts`，这里只负责渲染层的
+ * 归属：项目与桌面文件运行时。线上契约在 `src/common/contracts/updates.ts`，这里只负责渲染层的
  * **一份**订阅与两个表面共用的判定。
  *
  * 为什么状态不能存在组件里：首页活动栏的更新入口、更新卡与设置页「关于书深」的
@@ -17,7 +17,7 @@
 import type { TFunction } from 'i18next'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
-import { primaryLanguageSubtag } from '../../../locale.ts'
+import { primaryLanguageSubtag } from '../../../common/contracts/locale.ts'
 import {
   isUpdatePreflightFailure,
   UPDATE_PREFLIGHT_FAILURE,
@@ -31,7 +31,7 @@ import {
   type UpdateHandoffAction,
   type UpdateInstallFallback,
   type UpdateSnapshot,
-} from '../../../updates.ts'
+} from '../../../common/contracts/updates.ts'
 
 type Listener = () => void
 

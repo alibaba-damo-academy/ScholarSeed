@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { markdownSummary } from '../../../markdown/summary.ts'
+import { markdownSummary } from '../../../common/markdown/summary.ts'
 import { deleteSession, setSessionArchived } from '../../api'
 import { useApp } from '../../store'
 import { IconFont } from '../../components/primitive/Iconfont'

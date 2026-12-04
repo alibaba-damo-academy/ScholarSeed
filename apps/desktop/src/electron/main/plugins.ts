@@ -14,7 +14,7 @@ import {
   type PluginMount,
   type PluginSnapshot,
   type PluginReference,
-} from '../../plugins'
+} from '../../common/contracts/plugins'
 
 const PLUGIN_CONTAINER = '__component.html'
 const PLUGIN_CONNECTION_POLICY = '(response-origin);webrtc=block;redirects=block'

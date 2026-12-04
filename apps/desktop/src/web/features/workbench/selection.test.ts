@@ -361,7 +361,7 @@ function assertLocalized(source: string, namespace: string, key: string, expecte
   const labels = ['zh', 'en'].map((language) => {
     const resource = JSON.parse(
       readFileSync(
-        new URL(`../../../localization/locales/${language}/${namespace}.json`, import.meta.url),
+        new URL(`../../../common/localization/locales/${language}/${namespace}.json`, import.meta.url),
         'utf8'
       )
     )

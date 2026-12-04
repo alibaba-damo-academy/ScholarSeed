@@ -2,8 +2,8 @@ import type * as React from 'react'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { I18nextProvider } from 'react-i18next'
-import { createLocalization } from '../../localization/engine'
-import { resources } from '../../localization/resources'
+import { createLocalization } from '../../common/localization/engine'
+import { resources } from '../localization/resources'
 
 import '../styles.css'
 import {

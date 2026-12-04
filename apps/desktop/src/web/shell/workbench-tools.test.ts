@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import type { WorkbenchToolBridge } from '../../workbenchtools.ts'
+import type { WorkbenchToolBridge } from '../../common/contracts/workbenchtools.ts'
 import { bindWorkbenchTurn, captureWorkbenchTurn } from '../workbench-turn.ts'
 import { pageToolRegistry, type PageTool } from './webmcp.ts'
 import { connectWorkbenchToolBridge } from './workbench-tools.ts'

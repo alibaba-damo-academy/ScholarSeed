@@ -7,7 +7,7 @@ import {
   CONTENT_OPERATIONS_PATH,
   CONTENT_PROJECTS_PATH,
   SESSION_CATALOG_PATH,
-} from '../../../requests.ts'
+} from '../../../common/contracts/requests.ts'
 
 export const API_DIAGNOSTIC_WINDOW_MS = 10_000
 export const API_DIAGNOSTIC_BUCKET_LIMIT = 64

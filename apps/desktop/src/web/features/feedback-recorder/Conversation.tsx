@@ -1,7 +1,7 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { ConversationFeedbackReceipt } from '../../../feedback'
+import type { ConversationFeedbackReceipt } from '../../../common/contracts/feedback'
 import { respondHil } from '../../api'
 import { Feedback } from '../../components/business/Feedback'
 import { FeedbackReceipt } from '../../components/business/Receipt'

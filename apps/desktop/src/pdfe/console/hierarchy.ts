@@ -1,4 +1,4 @@
-import type { MainView } from '../../navigation.ts'
+import type { MainView } from '../../common/contracts/navigation.ts'
 import type { PreviewPage } from '../catalog.ts'
 
 export const PDFE_MIN_GROUP_SCENARIOS = 3

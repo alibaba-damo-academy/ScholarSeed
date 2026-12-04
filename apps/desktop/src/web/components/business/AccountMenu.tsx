@@ -18,7 +18,7 @@ import { getAuthMe, getAuthStatus, type AuthUser } from '../../api'
 import { Icon } from '../../icons'
 import { logoutDesktopSession } from '../../logout'
 import { useApp } from '../../store'
-import { SYSTEM_LANGUAGE_MODE, type PreferenceTheme } from '../../../preferences'
+import { SYSTEM_LANGUAGE_MODE, type PreferenceTheme } from '../../../common/contracts/preferences'
 import {
   MENU_ACTION,
   isAccountMenuAppearanceValue,
@@ -27,7 +27,7 @@ import {
   type MenuDismissReason,
   type MenuPresentationReply,
   type MenuValue,
-} from '../../../menu'
+} from '../../../common/contracts/menu'
 import { createMenuPresenter, type MenuPresentationModel } from '../primitive/presenter'
 import { DropdownMenu, DropdownMenuContent, useToast } from '../ui'
 import { AccountMenuPanel } from './AccountMenuPanel'

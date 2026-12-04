@@ -1,5 +1,5 @@
-import { samePageTarget } from '../../../browser.ts'
-import type { BrowserBridge } from '../../../browser.ts'
+import { samePageTarget } from '../../../common/contracts/browser.ts'
+import type { BrowserBridge } from '../../../common/contracts/browser.ts'
 
 export function subscribeBrowserReveal(
   bridge: Pick<BrowserBridge, 'subscribeReveal' | 'page'>,

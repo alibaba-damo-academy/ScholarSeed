@@ -23,7 +23,7 @@ import {
   parseMenuReason,
   parseMenuSeedRequest,
   sameMenuTarget,
-} from '../../menu.ts'
+} from '../../common/contracts/menu.ts'
 import type {
   MenuAck,
   MenuActionResult,
@@ -37,9 +37,9 @@ import type {
   MenuSurface,
   MenuTarget,
   MenuValue,
-} from '../../menu.ts'
+} from '../../common/contracts/menu.ts'
 import { overlayResources } from './overlay.ts'
-import type { BrowserPageTarget, FindQuery, FindState } from '../../browser.ts'
+import type { BrowserPageTarget, FindQuery, FindState } from '../../common/contracts/browser.ts'
 
 const MENU_ENTRY = 'menu.html'
 const MENU_GEOMETRY_TOLERANCE = 1

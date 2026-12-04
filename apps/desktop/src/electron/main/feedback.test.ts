@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import type { ClipboardItem, NativeImage, WebContents, WebFrameMain } from 'electron'
 
-import { FEEDBACK_SCREENSHOT_MAX_BYTES } from '../../feedback.ts'
+import { FEEDBACK_SCREENSHOT_MAX_BYTES } from '../../common/contracts/feedback.ts'
 import {
   captureFeedbackScreenshot,
   matchesFeedbackShortcut,

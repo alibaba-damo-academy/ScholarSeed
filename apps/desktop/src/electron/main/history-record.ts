@@ -1,4 +1,4 @@
-import type { BrowserVisit } from '../../browser.ts'
+import type { BrowserVisit } from '../../common/contracts/browser.ts'
 
 export const HISTORY_FILE = 'history.sqlite3'
 export const HISTORY_SCHEMA_SQL = `

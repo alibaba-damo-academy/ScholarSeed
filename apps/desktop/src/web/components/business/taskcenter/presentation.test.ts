@@ -9,7 +9,7 @@ import {
   parseTaskProjection,
   type TaskActionRequest,
   type TaskActionState,
-} from '../../../../taskcenter.ts'
+} from './contract.ts'
 import type { TaskSourceContribution } from '../../../contracts/features.ts'
 import type { ProductTask } from '../../../contracts/tasks.ts'
 import {
@@ -52,7 +52,7 @@ await localization.init({
     zh: {
       tasks: JSON.parse(
         readFileSync(
-          new URL('../../../../localization/locales/zh/tasks.json', import.meta.url),
+          new URL('../../../../common/localization/locales/zh/tasks.json', import.meta.url),
           'utf8'
         )
       ),
@@ -60,7 +60,7 @@ await localization.init({
     en: {
       tasks: JSON.parse(
         readFileSync(
-          new URL('../../../../localization/locales/en/tasks.json', import.meta.url),
+          new URL('../../../../common/localization/locales/en/tasks.json', import.meta.url),
           'utf8'
         )
       ),

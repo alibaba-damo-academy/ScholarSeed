@@ -327,7 +327,7 @@ test('shortcut message catalog is complete in both product languages', () => {
     (language) =>
       JSON.parse(
         readFileSync(
-          new URL(`../localization/locales/${language}/shortcuts.json`, import.meta.url),
+          new URL(`../common/localization/locales/${language}/shortcuts.json`, import.meta.url),
           'utf8'
         )
       ) as { commands: Record<string, { description: string; title: string }> }

@@ -1,16 +1,16 @@
 import type { i18n } from 'i18next'
 
-import { applyLocalizationLanguage, createLocalization } from '../../localization/engine'
-import zh from '../../localization/locales/zh/foundation.json'
-import en from '../../localization/locales/en/foundation.json'
-import nativeZh from '../../localization/locales/zh/native.json'
-import nativeEn from '../../localization/locales/en/native.json'
-import accountZh from '../../localization/locales/zh/account.json'
-import accountEn from '../../localization/locales/en/account.json'
-import projectZh from '../../localization/locales/zh/project.json'
-import projectEn from '../../localization/locales/en/project.json'
-import { DEFAULT_LANGUAGE, FOUNDATION_NAMESPACE } from '../../localization/catalog'
-import type { PreferenceLanguage } from '../../preferences'
+import { applyLocalizationLanguage, createLocalization } from '../../common/localization/engine'
+import zh from '../../common/localization/locales/zh/foundation.json'
+import en from '../../common/localization/locales/en/foundation.json'
+import nativeZh from '../../common/localization/locales/zh/native.json'
+import nativeEn from '../../common/localization/locales/en/native.json'
+import accountZh from '../../common/localization/locales/zh/account.json'
+import accountEn from '../../common/localization/locales/en/account.json'
+import projectZh from '../../common/localization/locales/zh/project.json'
+import projectEn from '../../common/localization/locales/en/project.json'
+import { DEFAULT_LANGUAGE, FOUNDATION_NAMESPACE } from '../../common/localization/catalog'
+import type { PreferenceLanguage } from '../../common/contracts/preferences'
 
 let instance: i18n | undefined
 const resources = {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SETTINGS_PORTAL_NAME } from '../../settings'
+import { SETTINGS_PORTAL_NAME } from '../../common/contracts/settings'
 import { useToast } from '../components/ui'
 import { NativeModalPortal, NativeModalProvider } from './Modal'
 

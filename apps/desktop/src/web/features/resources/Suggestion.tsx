@@ -1,4 +1,4 @@
-import { MAX_SELECTION_REQUIREMENT_CHARS, selectionInstruction } from '../../../prompts'
+import { MAX_SELECTION_REQUIREMENT_CHARS, selectionInstruction } from '../../../common/contracts/prompts'
 import React, { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {

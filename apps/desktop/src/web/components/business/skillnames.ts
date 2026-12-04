@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 
-import { SKILL_SURFACE_SETTINGS } from '../../../skills'
+import { SKILL_SURFACE_SETTINGS } from '../../../common/contracts/skills'
 import { getSkills, type SkillInfo } from '../../api'
 import { skillName } from '../../skill'
 import { useAccountAccess } from './access'

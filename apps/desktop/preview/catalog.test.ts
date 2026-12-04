@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import ts from 'typescript'
-import { MAIN_VIEWS, SETTINGS_PAGES, sanitizeNavigationLocation } from '../src/navigation.ts'
+import { MAIN_VIEWS, SETTINGS_PAGES, sanitizeNavigationLocation } from '../src/common/contracts/navigation.ts'
 import { PREVIEW_CATALOG, previewLaunchUrl } from '../src/pdfe/catalog.ts'
 import { PREVIEW_CONVERSATION } from '../src/web/features/assistant/scenarios/conversation.ts'
 

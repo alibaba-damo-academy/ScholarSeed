@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { WORKSPACE_WINDOW_MINIMUM } from '../src/window'
+import { WORKSPACE_WINDOW_MINIMUM } from '../src/common/contracts/window'
 import { apiBase, DesktopSession, waitForFinishedTurn } from './fixtures/electron'
 import { createRuntime, seedLiveConfig } from './fixtures/runtime'
 import { openFile, seedProject } from './fixtures/workbench'

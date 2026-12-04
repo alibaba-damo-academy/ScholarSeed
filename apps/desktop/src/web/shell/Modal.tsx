@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { PORTAL_URL, type PortalBridge } from '../../portal'
+import { PORTAL_URL, type PortalBridge } from '../../common/contracts/portal'
 import { PortalProvider } from '../components/ui'
 import { preparePortalDocument } from './portal'
 

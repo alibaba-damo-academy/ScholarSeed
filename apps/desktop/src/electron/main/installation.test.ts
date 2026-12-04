@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { UpdateProgress } from '../../updates.ts'
+import type { UpdateProgress } from '../../common/contracts/updates.ts'
 import { InstallationProgress, type InstallationDiagnostic } from './installation.ts'
 import { runCommandAsync } from './subprocess.ts'
 

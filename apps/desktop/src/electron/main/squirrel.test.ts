@@ -55,7 +55,7 @@ import {
 import { assertSquirrelArchiveSize, MAX_SQUIRREL_ARCHIVE_BYTES } from './archive.ts'
 import { updaterFunctions } from './previewcache.fixture.ts'
 import { macRestartFailure } from './recovery.ts'
-import { updateHandoffAction } from '../../updates.ts'
+import { updateHandoffAction } from '../../common/contracts/updates.ts'
 import {
   inspectSquirrelIdle,
   inspectSquirrelStartup,

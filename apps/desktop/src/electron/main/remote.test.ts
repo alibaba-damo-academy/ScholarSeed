@@ -6,7 +6,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 
-import * as images from '../../images.ts'
+import * as images from '../../common/contracts/images.ts'
 import { resolveBrowserDestinations } from './network.ts'
 
 interface Reply {
@@ -21,7 +21,7 @@ function reader(replies: Reply[], options: { addresses?: string[]; timeout?: boo
   const resolved: string[] = []
   let aborted = false
   const dependencies: Record<string, unknown> = {
-    '../../images.ts': images,
+    '../../common/contracts/images.ts': images,
     './network.ts': {
       resolveBrowserDestinations: async (url: URL, origin: null) => {
         assert.equal(origin, null)

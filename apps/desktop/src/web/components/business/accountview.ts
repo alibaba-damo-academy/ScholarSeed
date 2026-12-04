@@ -1,20 +1,20 @@
-import { createLocalization } from '../../../localization/engine.ts'
-import english from '../../../localization/locales/en/components.json' with { type: 'json' }
-import chinese from '../../../localization/locales/zh/components.json' with { type: 'json' }
-import englishShell from '../../../localization/locales/en/shell.json' with { type: 'json' }
-import chineseShell from '../../../localization/locales/zh/shell.json' with { type: 'json' }
-import { LOCALES } from '../../../localization/catalog.ts'
+import { createLocalization } from '../../../common/localization/engine.ts'
+import english from '../../../common/localization/locales/en/components.json' with { type: 'json' }
+import chinese from '../../../common/localization/locales/zh/components.json' with { type: 'json' }
+import englishShell from '../../../common/localization/locales/en/shell.json' with { type: 'json' }
+import chineseShell from '../../../common/localization/locales/zh/shell.json' with { type: 'json' }
+import { LOCALES } from '../../../common/localization/catalog.ts'
 import {
   SYSTEM_LANGUAGE_MODE,
   PREFERENCE_THEMES,
   DEFAULT_RENDERER_PREFERENCES,
-} from '../../../preferences.ts'
+} from '../../../common/contracts/preferences.ts'
 import {
   MENU_ACTION,
   type AccountMenuAction,
   type AccountMenuView,
   type MenuItem,
-} from '../../../menu.ts'
+} from '../../../common/contracts/menu.ts'
 
 const localizations = {
   en: createLocalization('en', {

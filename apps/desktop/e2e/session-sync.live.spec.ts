@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { apiBase, DesktopSession, liveStatus, waitForFinishedTurn } from './fixtures/electron'
 import { createRuntime, seedLiveConfig } from './fixtures/runtime'
-import { ONBOARDING_GROUPS } from '../src/onboarding'
+import { ONBOARDING_GROUPS } from '../src/common/contracts/onboarding'
 
 const READY_TIMEOUT_MS = 90_000
 const COMPLETION_TIMEOUT_MS = 240_000

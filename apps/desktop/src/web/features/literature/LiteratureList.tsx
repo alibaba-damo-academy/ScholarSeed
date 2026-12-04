@@ -128,7 +128,7 @@ import {
   replaceLiteratureSummary,
   timestampLabel,
 } from './projection'
-import { createFormatters } from '../../../localization/format'
+import { createFormatters } from '../../localization/format'
 import {
   inheritedZoteroSelection,
   updateZoteroSelection,

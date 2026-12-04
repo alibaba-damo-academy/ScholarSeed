@@ -3,8 +3,8 @@ import path from 'node:path'
 import test from 'node:test'
 import { chromium, expect } from '@playwright/test'
 import { renderFixture } from '../../../test-helpers/render.ts'
-import { WORKSPACE_WINDOW_MINIMUM, WORKSPACE_WINDOW_SIZE } from '../../../window.ts'
-import { SKILLS_PATH } from '../../../skills.ts'
+import { WORKSPACE_WINDOW_MINIMUM, WORKSPACE_WINDOW_SIZE } from '../../../common/contracts/window.ts'
+import { SKILLS_PATH } from '../../../common/contracts/skills.ts'
 import { ANSWER_SOURCES_CHANGED_EVENT } from '../../contracts/citations.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')

@@ -1,12 +1,12 @@
 import { createHmac, randomBytes } from 'node:crypto'
-import { NOTIFICATION_PATH } from '../../notifications.ts'
+import { NOTIFICATION_PATH } from '../../common/contracts/notifications.ts'
 import {
   PDFE_DIAGNOSTIC_BUDGET,
   PDFE_UNMATCHED_ROUTE,
   type PdfeDiagnosticDetail,
   type PdfeHttpDiagnostic,
   type PdfeStreamDiagnostic,
-} from '../../pdfe.ts'
+} from '../../common/contracts/pdfe.ts'
 import { PREVIEW_BROWSING } from '../../web/features/project/scenarios/listing.ts'
 
 const PROJECTS = '/api/content/projects'

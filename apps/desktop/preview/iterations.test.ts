@@ -3,7 +3,7 @@ import test from 'node:test'
 import { PREVIEW_CATALOG, type PreviewScenario } from '../src/pdfe/catalog.ts'
 import { pdfeIterationPages } from '../src/pdfe/console/collaboration.ts'
 import registry from '../../../PDFE-iterations.json' with { type: 'json' }
-import { readPdfeIterations } from '../src/iterations.ts'
+import { readPdfeIterations } from '../src/common/contracts/iterations.ts'
 import {
   PDFE_ITERATION_INITIAL,
   PDFE_ITERATION_DEFAULT,

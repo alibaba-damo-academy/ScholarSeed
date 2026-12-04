@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import i18next from 'i18next'
-import en from '../../../localization/locales/en/assistant.json' with { type: 'json' }
+import en from '../../../common/localization/locales/en/assistant.json' with { type: 'json' }
 import type { CitationResolution } from '../../contracts/citations'
 import type { ConvItem } from '../../model'
 import { copyAnswer } from './copy.ts'

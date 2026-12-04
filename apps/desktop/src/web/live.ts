@@ -6,14 +6,14 @@ import { expireJoinedPapers } from './features/literature/joinState'
 import { libraryStatusCache } from './features/literature/status'
 import { hasOpenFileEventStream } from './features/project/events'
 import { projectLiveDisplayCard } from './features/canvas/session'
-import { DirtyRefresh } from '../notifications'
-import { STARTUP_PHASE } from '../startup'
+import { DirtyRefresh } from '../common/notifications'
+import { STARTUP_PHASE } from '../common/contracts/startup'
 import {
   RECONFIGURATION_POLL_MS,
   RECONFIGURATION_REQUEST_TIMEOUT_MS,
   RECONFIGURATION_RECOVERY,
   reconfigurationRecovery,
-} from '../reconfiguration'
+} from './app/reconfiguration'
 import { mergedSessionTitle, openedSessionTitle, sessionTitleFallback } from './session'
 import { feedback } from './contracts/feedback'
 import { useTranslation } from 'react-i18next'

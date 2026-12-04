@@ -11,7 +11,7 @@ import {
   parseBrowserDataRequest,
   parsePageRequest,
   samePageTarget,
-} from '../../browser.ts'
+} from '../../common/contracts/browser.ts'
 import type {
   BrowserAgentContinuity,
   BrowserPageTarget,
@@ -19,7 +19,7 @@ import type {
   FindState,
   PageRequest,
   PageReply,
-} from '../../browser.ts'
+} from '../../common/contracts/browser.ts'
 import { createPageActions, pageFindShortcut } from './page.ts'
 import type { PageActions } from './page.ts'
 import type {
@@ -35,8 +35,8 @@ import type {
   BrowserTabSnapshot,
   DownloadLoginChoice,
   DownloadLoginPrompt,
-} from '../../browser.ts'
-import type { MenuTarget } from '../../menu.ts'
+} from '../../common/contracts/browser.ts'
+import type { MenuTarget } from '../../common/contracts/menu.ts'
 import {
   createBrowserHistory,
   createHistoryAgentAuthority,

@@ -318,7 +318,7 @@ test('reasoning display localizes known values and preserves unknown provider va
       {
         conversation: JSON.parse(
           readFileSync(
-            new URL(`../localization/locales/${language}/conversation.json`, import.meta.url),
+            new URL(`../common/localization/locales/${language}/conversation.json`, import.meta.url),
             'utf8'
           )
         ),

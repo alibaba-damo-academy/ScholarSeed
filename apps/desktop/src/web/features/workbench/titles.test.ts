@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createInstance } from 'i18next'
-import zh from '../../../localization/locales/zh/literature.json' with { type: 'json' }
-import en from '../../../localization/locales/en/literature.json' with { type: 'json' }
-import zhWorkbench from '../../../localization/locales/zh/workbench.json' with { type: 'json' }
-import enWorkbench from '../../../localization/locales/en/workbench.json' with { type: 'json' }
+import zh from '../../../common/localization/locales/zh/literature.json' with { type: 'json' }
+import en from '../../../common/localization/locales/en/literature.json' with { type: 'json' }
+import zhWorkbench from '../../../common/localization/locales/zh/workbench.json' with { type: 'json' }
+import enWorkbench from '../../../common/localization/locales/en/workbench.json' with { type: 'json' }
 import {
   PROJECTS_TAB,
   literatureResultTab,

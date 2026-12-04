@@ -25,8 +25,8 @@ import {
   type MarkdownCitationOccurrence,
   rehypeScholarSeedDecorations,
 } from '../markdown/decorate'
-import { GFM_PLUGIN } from '../../../markdown/gfm.ts'
-import { remarkLiteralHtml } from '../../../markdown/literal.ts'
+import { GFM_PLUGIN } from '../../../common/markdown/gfm.ts'
+import { remarkLiteralHtml } from '../../../common/markdown/literal.ts'
 import {
   CITATION_MARKER,
   CITATION_PENDING,
@@ -41,13 +41,13 @@ import {
   prepareMarkdownSource,
   prepareMathSource,
   visibleMarkdownText,
-} from '../../../markdown/source.ts'
+} from '../../../common/markdown/source.ts'
 import {
   FORMULA_SOURCE,
   INLINE_FORMULA_SOURCE,
   rehypeAnswerMath,
   remarkAnswerMath,
-} from '../../../markdown/math.ts'
+} from '../../../common/markdown/math.ts'
 import { Code } from './Code'
 import { SourceBoundary } from './Recovery'
 import { Link } from './Link'

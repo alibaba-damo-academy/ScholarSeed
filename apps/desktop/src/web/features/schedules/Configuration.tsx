@@ -37,9 +37,9 @@ import {
   IMPORT_PICKER_TARGET,
   supportsImportPickerTarget,
   type ImportPickerTarget,
-} from '../../../picker'
-import { SKILL_SURFACE_CONVERSATION } from '../../../skills'
-import { OFFICE_IMAGE_MEDIA_TYPE } from '../../../images'
+} from '../../../common/contracts/picker'
+import { SKILL_SURFACE_CONVERSATION } from '../../../common/contracts/skills'
+import { OFFICE_IMAGE_MEDIA_TYPE } from '../../../common/contracts/images'
 import {
   Alert,
   Dialog,

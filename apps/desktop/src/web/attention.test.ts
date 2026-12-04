@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { AttentionItem } from '../attention.ts'
+import type { AttentionItem } from '../common/contracts/attention.ts'
 import { attentionRequest, matchingAttentionAnchors, sessionNeedsAttention, visibleAttentionIds } from './attention.ts'
 
 test('attention depends on unread reminders rather than task business status', () => {

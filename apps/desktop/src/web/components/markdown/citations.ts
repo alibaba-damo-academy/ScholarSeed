@@ -4,8 +4,8 @@ import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 
 import { isCitationUrl } from '../../contracts/citations.ts'
-import { remarkAnswerMath } from '../../../markdown/math.ts'
-import { prepareMathSource } from '../../../markdown/source.ts'
+import { remarkAnswerMath } from '../../../common/markdown/math.ts'
+import { prepareMathSource } from '../../../common/markdown/source.ts'
 
 export const CITATION_MARKER = 'dataCitationMarker'
 export const CITATION_PENDING = 'dataCitationPending'

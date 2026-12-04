@@ -1,4 +1,4 @@
-import type { PluginScenario, PreviewResponse } from '../../../plugins'
+import type { PluginScenario, PreviewResponse } from '../../../common/contracts/plugins'
 
 const PREVIEW_MAX_DEPTH = 32
 const PREVIEW_UNSAFE_KEYS = new Set(['__proto__', 'prototype', 'constructor'])

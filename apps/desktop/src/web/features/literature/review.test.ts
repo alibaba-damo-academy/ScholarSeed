@@ -103,7 +103,7 @@ const resources = {
   zh: {
     literature: JSON.parse(
       readFileSync(
-        new URL('../../../localization/locales/zh/literature.json', import.meta.url),
+        new URL('../../../common/localization/locales/zh/literature.json', import.meta.url),
         'utf8'
       )
     ),
@@ -111,7 +111,7 @@ const resources = {
   en: {
     literature: JSON.parse(
       readFileSync(
-        new URL('../../../localization/locales/en/literature.json', import.meta.url),
+        new URL('../../../common/localization/locales/en/literature.json', import.meta.url),
         'utf8'
       )
     ),

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { createFormatters } from '../localization/format'
+import type { createFormatters } from './localization/format'
 import type { Project } from './api'
 import type { SessionNode } from './model'
 

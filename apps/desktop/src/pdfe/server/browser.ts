@@ -17,7 +17,7 @@ import {
   type BrowserReply,
   type BrowserSnapshot,
   type BrowserVisit,
-} from '../../browser.ts'
+} from '../../common/contracts/browser.ts'
 
 export class PreviewBrowserError extends Error {
   readonly status: number

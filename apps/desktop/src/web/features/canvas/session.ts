@@ -1,5 +1,5 @@
-import { changeProjectLayout, type ProjectLayout } from '../../../layout.ts'
-import { PLUGIN_DISPLAY_TYPE } from '../../../plugins.ts'
+import { changeProjectLayout, type ProjectLayout } from '../../../common/contracts/layout.ts'
+import { PLUGIN_DISPLAY_TYPE } from '../../../common/contracts/plugins.ts'
 import { CANVAS_SLOT } from '../../../../../../packages/ui/canvas.ts'
 import type { ProductEvent } from '../../api'
 import type { Thread } from '../../model'

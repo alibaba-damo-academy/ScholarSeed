@@ -12,7 +12,7 @@ test('login codes redraw while same-named raw diagnostics are preserved', async 
       {
         account: JSON.parse(
           readFileSync(
-            new URL(`../../../localization/locales/${language}/account.json`, import.meta.url),
+            new URL(`../../../common/localization/locales/${language}/account.json`, import.meta.url),
             'utf8'
           )
         ),

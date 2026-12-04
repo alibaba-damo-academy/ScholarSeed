@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createInstance } from 'i18next'
-import zh from '../../../localization/locales/zh/assistant.json' with { type: 'json' }
-import en from '../../../localization/locales/en/assistant.json' with { type: 'json' }
+import zh from '../../../common/localization/locales/zh/assistant.json' with { type: 'json' }
+import en from '../../../common/localization/locales/en/assistant.json' with { type: 'json' }
 import { feedback, renderFeedback } from '../../contracts/feedback.ts'
 import { candidateLabel, candidateHint, sessionTimeLabel } from './text.ts'
 import type { AssistantContextCandidate } from '../../contracts/assistant'

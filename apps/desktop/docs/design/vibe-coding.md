@@ -72,7 +72,7 @@ For responsive behavior, first use flex-wrap, min-width: 0, content sizing, and 
 
 ### Desktop Window Layout Boundaries
 
-The sole source of main workbench window dimensions is `src/window.ts`: `WORKSPACE_WINDOW_SIZE` is currently 1280 × 840, and `WORKSPACE_WINDOW_MINIMUM` is currently 1040 × 660. These are Electron logical pixels (DIP), not physical screenshot pixels. On macOS and Windows, the main window applies the same minimum through `BrowserWindow`'s `minWidth` / `minHeight`; the login window has its own size contract.
+The sole source of main workbench window dimensions is `src/common/contracts/window.ts`: `WORKSPACE_WINDOW_SIZE` is currently 1280 × 840, and `WORKSPACE_WINDOW_MINIMUM` is currently 1040 × 660. These are Electron logical pixels (DIP), not physical screenshot pixels. On macOS and Windows, the main window applies the same minimum through `BrowserWindow`'s `minWidth` / `minHeight`; the login window has its own size contract.
 
 Routine layout acceptance for Desktop pages and Settings dialogs covers the default window and actual minimum supported window. It does not require mobile-style 480px or 600px viewports below the main-window minimum. Tests should reference window constants and, where possible, gather evidence by resizing the real window. `page.setViewportSize()` can bypass native window constraints and must not be used to expand the product's supported range. High-DPI screenshots, text zoom, and long content still need verification within the supported window range.
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Globe } from 'lucide-react'
-import type { BrowserBridge, BrowserSnapshot } from '../../../browser'
+import type { BrowserBridge, BrowserSnapshot } from '../../../common/contracts/browser'
 import { Alert, Spinner } from '../../components/ui'
 import type { FeatureModule } from '../../contracts/features'
 import type { SettingsActions, SettingsPageContribution } from '../../contracts/settings'

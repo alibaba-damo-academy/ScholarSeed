@@ -8,7 +8,7 @@ import {
   API_DIAGNOSTIC_PREFIX,
   HTTP_LATENCY_DIAGNOSTIC_PREFIX,
   PROJECT_CREATION_DIAGNOSTIC_PREFIX,
-} from '../../requests.ts'
+} from '../../common/contracts/requests.ts'
 
 import {
   LOG_BACKUPS,

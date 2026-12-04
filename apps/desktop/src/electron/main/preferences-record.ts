@@ -3,7 +3,7 @@ import {
   sanitizeRendererPreferences,
   type PreferenceLanguage,
   type RendererPreferences,
-} from '../../preferences.ts'
+} from '../../common/contracts/preferences.ts'
 
 export const RENDERER_PREFERENCES_FILENAME = 'renderer-preferences.json'
 export const RENDERER_PREFERENCES_MAX_BYTES = 8 * 1024 * 1024

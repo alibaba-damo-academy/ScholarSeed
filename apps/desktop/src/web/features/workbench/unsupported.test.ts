@@ -23,7 +23,7 @@ test('unsupported viewer distinguishes binary and oversized files', () => {
 function assertLocalized(source: string, namespace: string, key: string, expected: string[]): void {
   assert.ok(source.includes(`'${key}'`), `source binds ${namespace}:${key}`)
   const labels = ['zh', 'en'].map(language => {
-    const resource = JSON.parse(readFileSync(new URL(`../../../localization/locales/${language}/${namespace}.json`, import.meta.url), 'utf8'))
+    const resource = JSON.parse(readFileSync(new URL(`../../../common/localization/locales/${language}/${namespace}.json`, import.meta.url), 'utf8'))
     return key.split('.').reduce((value, part) => value[part], resource)
   })
   assert.deepEqual(labels, expected)

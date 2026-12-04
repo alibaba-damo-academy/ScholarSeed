@@ -24,8 +24,8 @@ test(
         import React from 'react';
         import { createRoot } from 'react-dom/client';
         import { I18nextProvider } from 'react-i18next';
-        import { createLocalization } from './src/localization/engine';
-        import { resources } from './src/localization/resources';
+        import { createLocalization } from './src/common/localization/engine';
+        import { resources } from './src/web/localization/resources';
         import { Recorder } from './src/web/features/feedback-recorder/Recorder';
         import { ToastProvider, Toaster } from './src/web/components/ui';
         import { FEEDBACK_RECORDER_START_EVENT } from './src/feedback';

@@ -19,9 +19,9 @@ import { conversationTheme, useConversationMode } from '../../design/conversatio
 import '@openuidev/react-ui/components.css'
 import { init, type EChartsCoreOption } from 'echarts/core'
 
-import { createFormatters } from '../../../localization/format'
-import { DEFAULT_LANGUAGE, LOCALES } from '../../../localization/catalog'
-import type { PreferenceLanguage } from '../../../preferences'
+import { createFormatters } from '../../localization/format'
+import { DEFAULT_LANGUAGE, LOCALES } from '../../../common/localization/catalog'
+import type { PreferenceLanguage } from '../../../common/contracts/preferences'
 import { cx } from './utils'
 import { prepareChart, type ChartModel } from './statistics'
 import { CHART_PALETTE } from './charting'

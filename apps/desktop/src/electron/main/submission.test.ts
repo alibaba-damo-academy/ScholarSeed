@@ -9,7 +9,7 @@ import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 import { unzipSync, strFromU8 } from 'fflate'
 
-import { FEEDBACK_LIMITS } from '../../feedback.ts'
+import { FEEDBACK_LIMITS } from '../../common/contracts/feedback.ts'
 import {
   collectServeFeedbackBundle,
   FeedbackSubmissionService,

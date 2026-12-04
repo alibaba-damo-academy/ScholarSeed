@@ -1,11 +1,11 @@
 import type { ProductHilData } from './api'
-import { FEEDBACK_INTERACTION } from '../feedback.ts'
+import { FEEDBACK_INTERACTION } from '../common/contracts/feedback.ts'
 import { OPENUI_LIMITS, OPENUI_SLOT } from '../../../../packages/ui/document.ts'
 import {
   isPublicComponentFingerprint,
   PUBLIC_COMPONENT_PLUGIN,
   PUBLIC_QUESTION_SLOT,
-} from '../plugins.ts'
+} from '../common/contracts/plugins.ts'
 import type { TFunction } from 'i18next'
 import type {
   ConvItem,

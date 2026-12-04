@@ -1,5 +1,5 @@
 import { sessionDisplayTime, sessionDisplayTitle } from '../../session'
-import { createFormatters } from '../../../localization/format'
+import { createFormatters } from '../../localization/format'
 import React, { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useVirtualizer } from '@tanstack/react-virtual'

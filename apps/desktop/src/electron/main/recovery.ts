@@ -1,4 +1,4 @@
-import type { UpdateInstallFallback } from '../../updates.ts'
+import type { UpdateInstallFallback } from '../../common/contracts/updates.ts'
 
 export interface PreparationPublication {
   publish(operation: () => void): boolean

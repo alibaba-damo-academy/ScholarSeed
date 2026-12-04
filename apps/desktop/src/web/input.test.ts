@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createInstance, type TFunction } from 'i18next'
-import zh from '../localization/locales/zh/assistant.json' with { type: 'json' }
-import en from '../localization/locales/en/assistant.json' with { type: 'json' }
-import zhComponents from '../localization/locales/zh/components.json' with { type: 'json' }
-import enComponents from '../localization/locales/en/components.json' with { type: 'json' }
+import zh from '../common/localization/locales/zh/assistant.json' with { type: 'json' }
+import en from '../common/localization/locales/en/assistant.json' with { type: 'json' }
+import zhComponents from '../common/localization/locales/zh/components.json' with { type: 'json' }
+import enComponents from '../common/localization/locales/en/components.json' with { type: 'json' }
 
 import { buildSessionOpenRequest, getSessionContinuation } from './api.ts'
 import { renderFeedback } from './contracts/feedback.ts'

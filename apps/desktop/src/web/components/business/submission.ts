@@ -1,7 +1,7 @@
 import type { ProjectDraftQuestion } from '../../contracts/assistant.ts'
 import type { ConvItem, Thread } from '../../model'
 import { artifactIsOutput } from '../../model.ts'
-import { visibleMarkdownText } from '../../../markdown/source.ts'
+import { visibleMarkdownText } from '../../../common/markdown/source.ts'
 
 export function isEmptyTurn(thread: Thread, turnId: string): boolean {
   if (thread.turnOutcomes?.[turnId] !== 'completed') return false

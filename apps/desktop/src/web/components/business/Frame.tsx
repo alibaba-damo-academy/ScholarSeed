@@ -31,14 +31,14 @@ import {
   type PluginReference,
   type PluginRequestHandler,
   type PluginCopyContent,
-} from '../../../plugins'
+} from '../../../common/contracts/plugins'
 import {
   pluginErrorCode,
   PLUGIN_RPC_ERRORS,
   PUBLIC_COMPONENT_PLUGIN,
   isPublicComponentFingerprint,
   RETIRED_PUBLIC_COMPONENT_FINGERPRINT,
-} from '../../../plugins'
+} from '../../../common/contracts/plugins'
 import { PublicComponentsContext } from './publicComponents'
 import { DeclarativeContent, RegisteredContent } from './Declarative'
 import type { DraftBuffer } from './drafts'

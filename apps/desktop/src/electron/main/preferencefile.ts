@@ -7,8 +7,8 @@ import {
   SYSTEM_LANGUAGE_MODE,
   type PreferenceLanguage,
   type RendererPreferences,
-} from '../../preferences.ts'
-import type { PreferenceDiagnostics } from '../../preference-diagnostics.ts'
+} from '../../common/contracts/preferences.ts'
+import type { PreferenceDiagnostics } from '../../common/diagnostics/preferences.ts'
 import { readRecord, writeJson } from './journal.ts'
 import { desktopDirectoryWriter } from './writer.ts'
 import { decodeRendererPreferences, RENDERER_PREFERENCES_MAX_BYTES } from './preferences-record.ts'

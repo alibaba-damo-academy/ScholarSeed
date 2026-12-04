@@ -2,13 +2,13 @@ import {
   PLUGIN_RPC_ERRORS,
   type PluginCopyContent,
   type PluginReference,
-} from '../../../plugins.ts'
+} from '../../../common/contracts/plugins.ts'
 import type { AnswerSource, ConvItem } from '../../model'
 import type { i18n } from 'i18next'
 import type { InteractionPolicyContribution } from '../../contracts/features'
 import { literatureResultAuthorization } from '../../features/literature/interaction.ts'
 import { copyCitationLinks } from '../markdown/citations.ts'
-import { referenceRanges, visibleMarkdownText } from '../../../markdown/source.ts'
+import { referenceRanges, visibleMarkdownText } from '../../../common/markdown/source.ts'
 import { artifactText, deliveryText } from './representation.ts'
 
 const CITATION_AT_END = /\[(\d+)\](?:\([^\n)]*\)|\[[^\n\]]*\])?$/

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as preview from './preview.ts'
-import { isPreviewUpdateChannel } from '../../updates.ts'
+import { isPreviewUpdateChannel } from '../../common/contracts/updates.ts'
 import {
   appendMacUpdateFormat,
   buildUpdateCheckUrl,
@@ -16,7 +16,7 @@ import {
   UPDATE_PATH_PREFIX,
 } from './release.ts'
 import { isNewerRelease } from './version.ts'
-import type { LatestVersionMeta, PreviewUpdatePolicy } from '../../updates.ts'
+import type { LatestVersionMeta, PreviewUpdatePolicy } from '../../common/contracts/updates.ts'
 import type * as Updater from './updater.ts'
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import {

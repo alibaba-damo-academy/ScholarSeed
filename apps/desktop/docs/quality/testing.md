@@ -189,7 +189,7 @@ Update this document when the test aggregate entry point, e2e project, harness f
 ## Desktop Layout Acceptance
 
 Desktop layout acceptance follows the [window layout boundaries](../design/vibe-coding.md#desktop-窗口布局边界).
-Use `WORKSPACE_WINDOW_SIZE` and `WORKSPACE_WINDOW_MINIMUM` from `src/window.ts`,
+Use `WORKSPACE_WINDOW_SIZE` and `WORKSPACE_WINDOW_MINIMUM` from `src/common/contracts/window.ts`,
 Use the real main window at default and minimum supported sizes; do not require 480px / 600px viewports below the native minimum.
 Validate container split panes, long text, and text scaling within supported window sizes. Gather macOS and Windows evidence separately; screenshots made with `page.setViewportSize()` that bypasses native constraints do not establish product support.
 

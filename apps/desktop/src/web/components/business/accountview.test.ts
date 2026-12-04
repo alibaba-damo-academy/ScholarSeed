@@ -5,8 +5,8 @@ import {
   MENU_ACTION,
   parseAccountMenuView,
   isAccountMenuAppearanceValue,
-} from '../../../menu.ts'
-import { DEFAULT_RENDERER_PREFERENCES, PREFERENCE_THEMES } from '../../../preferences.ts'
+} from '../../../common/contracts/menu.ts'
+import { DEFAULT_RENDERER_PREFERENCES, PREFERENCE_THEMES } from '../../../common/contracts/preferences.ts'
 
 test('appearance precedes language, defaults to light and validates all theme choices', () => {
   const base = {
@@ -46,8 +46,8 @@ test('appearance precedes language, defaults to light and validates all theme ch
   }
   assert.throws(() => parseAccountMenuView({ ...base, theme: 'invalid' }))
 })
-import * as menu from '../../../menu.ts'
-import { SYSTEM_LANGUAGE_MODE } from '../../../preferences.ts'
+import * as menu from '../../../common/contracts/menu.ts'
+import { SYSTEM_LANGUAGE_MODE } from '../../../common/contracts/preferences.ts'
 
 for (const locale of ['en', 'zh-CN'] as const)
   for (const languageMode of [undefined, SYSTEM_LANGUAGE_MODE])

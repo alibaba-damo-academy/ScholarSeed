@@ -1,6 +1,6 @@
 import { isIP } from 'node:net'
 
-import { BROWSER_ERROR } from '../../browser.ts'
+import { BROWSER_ERROR } from '../../common/contracts/browser.ts'
 
 export const BLANK_PAGE = 'about:blank'
 const HTTP_PROTOCOL = 'http:'

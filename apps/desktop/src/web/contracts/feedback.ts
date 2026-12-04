@@ -1,5 +1,5 @@
 import type { i18n, ParseKeys } from 'i18next'
-import { RECONFIGURATION_ERRORS } from '../../reconfiguration.ts'
+import { RECONFIGURATION_ERRORS } from '../app/reconfiguration.ts'
 import { ASSISTANT_CONTEXT_REVISION_CONFLICT } from './assistant.ts'
 
 export const SESSION_OPEN_UNKNOWN = 'runtime_session_open_unknown'

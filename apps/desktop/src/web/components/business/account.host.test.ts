@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import test, { before, after } from 'node:test'
 import { expect } from '@playwright/test'
 import type { ViteDevServer } from 'vite'
-import type { AccountMenuView, MenuDismissReason, MenuModel } from '../../../menu'
+import type { AccountMenuView, MenuDismissReason, MenuModel } from '../../../common/contracts/menu'
 import { renderFixture } from '../../../test-helpers/render.ts'
 
 interface AccountHostTestWindow extends Window {

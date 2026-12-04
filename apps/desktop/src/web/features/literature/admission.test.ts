@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createInstance } from 'i18next'
 
-import tasksZh from '../../../localization/locales/zh/tasks.json' with { type: 'json' }
+import tasksZh from '../../../common/localization/locales/zh/tasks.json' with { type: 'json' }
 import type { LiteratureSearchPaper } from '../../contracts/literature'
 import type { ProductTask } from '../../contracts/tasks'
 import { TaskFeed } from '../../components/business/taskfeed.ts'

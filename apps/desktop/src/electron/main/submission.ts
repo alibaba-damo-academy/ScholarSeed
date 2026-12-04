@@ -8,9 +8,9 @@ import {
   type FeedbackSubmissionRequest,
   type FeedbackSubmissionResult,
   type ConversationFeedbackReceipt,
-} from '../../feedback.ts'
+} from '../../common/contracts/feedback.ts'
 import { redactUpdateLog } from './redaction.ts'
-import { SOURCE_BASELINE_ARCNAME } from '../../feedback.ts'
+import { SOURCE_BASELINE_ARCNAME } from '../../common/contracts/feedback.ts'
 
 const MANAGED_KEY_PATH = '/api/account/api-keys/session'
 const MANAGED_KEY_SLOT = 'scholarseed'

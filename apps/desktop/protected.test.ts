@@ -6,14 +6,14 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import ts from 'typescript'
-import { buildProtected, protectedWatchPolicy } from './protected.ts'
+import { buildProtected, protectedWatchPolicy } from './scripts/cd/protected.ts'
 import { protectedDigest, verifyProtectedAssets } from './src/electron/main/vaultipc.ts'
 import { build as compile, type Plugin } from 'vite'
 import { resolveConfig } from 'electron-vite'
 import { build as compilePreload } from 'esbuild'
 
 test('standalone protected generation builder exists', () => {
-  assert.equal(existsSync(new URL('./protected.ts', import.meta.url)), true)
+  assert.equal(existsSync(new URL('./scripts/cd/protected.ts', import.meta.url)), true)
 })
 
 const desktop = fileURLToPath(new URL('.', import.meta.url))
@@ -32,7 +32,7 @@ function isolatedSource() {
   cpSync(join(desktop, 'src'), join(root, 'src'), {
     recursive: true, filter: source => basename(source) !== DEPENDENCY_DIRECTORY
   })
-  for (const file of ['electron.vite.config.ts', 'protected.ts', 'renderer.ts', 'endpoints.ts', 'package-lock.json', 'package.json', 'tsconfig.base.json', 'tsconfig.web.json']) cpSync(join(desktop, file), join(root, file))
+  for (const file of ['electron.vite.config.ts', 'package-lock.json', 'package.json', 'tsconfig.base.json', 'tsconfig.web.json']) cpSync(join(desktop, file), join(root, file))
   for (const owner of ['runtime', 'scripts', 'native']) cpSync(join(desktop, owner), join(root, owner), { recursive: true })
   mkdirSync(dirname(join(root, HANDOFF_TIMEOUTS)), { recursive: true })
   cpSync(join(desktop, HANDOFF_TIMEOUTS), join(root, HANDOFF_TIMEOUTS))
@@ -77,6 +77,9 @@ test('actual standalone serve/build generation includes local fonts and minimal 
     const manifest = JSON.parse(readFileSync(join(serve.directory, 'manifest.json'), 'utf8'))
     assert.ok(manifest.sources.some((file: { path: string }) => file.path === '../../scripts/shared/python.cjs'))
     assert.ok(manifest.sources.some((file: { path: string }) => file.path === 'scripts/shared/lease.mjs'))
+    for (const path of ['scripts/cd/protected.ts', 'scripts/shared/renderer.ts', 'src/common/config/endpoints.ts', 'src/common/contracts/vault.ts']) {
+      assert.equal(manifest.sources.filter((file: { path: string }) => file.path === path).length, 1, path)
+    }
     assert.ok(manifest.sources.some((file: { path: string }) => file.path === '../../packages/ui/library.tsx'))
     for (const path of COMPONENT_MANIFESTS) {
       assert.ok(
@@ -110,7 +113,7 @@ test('protected preload rejects a dependency on the primary preload', { timeout:
 test('source mutation during actual local build rejects publication rather than falling back to an old generation', { timeout: 60000 }, async () => {
   const fixture = isolatedSource()
   let modified = false
-  const timer = setTimeout(() => { writeFileSync(join(fixture.root, 'src/vault.ts'), readFileSync(join(fixture.root, 'src/vault.ts'), 'utf8') + '\n'); modified = true }, 100)
+  const timer = setTimeout(() => { writeFileSync(join(fixture.root, 'src/common/contracts/vault.ts'), readFileSync(join(fixture.root, 'src/common/contracts/vault.ts'), 'utf8') + '\n'); modified = true }, 100)
   try {
     await assert.rejects(buildProtected({ desktopRoot: fixture.root, command: 'serve', mode: 'development' }), /protected_assets_unavailable/)
     assert.equal(modified, true)
@@ -228,7 +231,7 @@ test('same snapshot rejects protocol and native bridge edits after protected ret
   const fixture = isolatedSource()
   try {
     const bundle = await buildProtected({ desktopRoot: fixture.root, command: 'serve', mode: 'development' })
-    for (const name of ['src/vault.ts', 'native/domains.cjs', 'scripts/shared/lease.mjs']) {
+    for (const name of ['src/common/contracts/vault.ts', 'native/domains.cjs', 'scripts/shared/lease.mjs']) {
       const filename = join(fixture.root, name)
       const original = readFileSync(filename, 'utf8')
       writeFileSync(filename, original + '\n// changed after source capture\n')
@@ -241,12 +244,12 @@ test('same snapshot rejects Main-loaded ABA before restored inventory', { timeou
   const fixture = isolatedSource()
   try {
     const bundle = await buildProtected({ desktopRoot: fixture.root, command: 'serve', mode: 'development' })
-    const protocol = join(fixture.root, 'src/vault.ts')
+    const protocol = join(fixture.root, 'src/common/contracts/vault.ts')
     const original = readFileSync(protocol, 'utf8')
     const changed = original.replace("status: 'vault:status'", "status: 'vault:modified-status'")
     let loaded = false
     const aba: Plugin = { name: 'controlled-protocol-load-aba', enforce: 'pre', load(id) {
-      if (id.endsWith('/src/vault.ts')) {
+      if (id.replaceAll('\\', '/').endsWith('/src/common/contracts/vault.ts')) {
         writeFileSync(protocol, changed)
         const code = readFileSync(protocol, 'utf8')
         writeFileSync(protocol, original)
@@ -356,7 +359,7 @@ test('closed snapshot rejects preload, Main and menu source mutations during com
   const fixture = isolatedSource()
   try {
     const bundle = await buildProtected({ desktopRoot: fixture.root, command: 'build', mode: 'production' })
-    const protocol = join(fixture.root, 'src/vault.ts')
+    const protocol = join(fixture.root, 'src/common/contracts/vault.ts')
     const original = readFileSync(protocol, 'utf8')
     const changed = original.replace("status: 'vault:status'", "status: 'vault:modified-status'")
     const mutation: Plugin = { name: 'controlled-preload-source-mutation', enforce: 'pre', load(id) {
@@ -375,7 +378,7 @@ test('closed snapshot rejects preload, Main and menu source mutations during com
     writeFileSync(vault, vaultSource)
     await compilePreload({ absWorkingDir: fixture.root, entryPoints: ['src/electron/preload/menu.ts'], bundle: true, platform: 'node', format: 'cjs',
       write: false, external: ['electron'], plugins: [bundle.compilation.esbuildPlugin(() => false)] })
-    const menu = join(fixture.root, 'src/menu.ts')
+    const menu = join(fixture.root, 'src/common/contracts/menu.ts')
     writeFileSync(menu, readFileSync(menu, 'utf8') + '\n')
     await assert.rejects(compilePreload({ absWorkingDir: fixture.root, entryPoints: ['src/electron/preload/menu.ts'], bundle: true, platform: 'node', format: 'cjs',
       write: false, external: ['electron'], plugins: [bundle.compilation.esbuildPlugin(() => false)] }), /protected_assets_unavailable/)
@@ -390,9 +393,9 @@ test('compilation snapshot gates are disabled for ordinary merged watch only', {
     const configure = first.configResolved as (config: unknown) => void
     configure({ build: { watch: null } })
     const load = first.load as (id: string) => unknown
-    assert.throws(() => load(join(fixture.root, 'src/vault.ts') + '?uncontrolled-code'), /protected_assets_unavailable/)
+    assert.throws(() => load(join(fixture.root, 'src/common/contracts/vault.ts') + '?uncontrolled-code'), /protected_assets_unavailable/)
     configure({ build: { watch: {} } })
-    const source = join(fixture.root, 'src/vault.ts')
+    const source = join(fixture.root, 'src/common/contracts/vault.ts')
     writeFileSync(source, readFileSync(source, 'utf8') + '\n')
     assert.equal(load(source), null)
     const start = first.buildStart as () => void

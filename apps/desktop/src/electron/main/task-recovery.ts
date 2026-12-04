@@ -8,7 +8,7 @@ import {
   type TaskRecoveryOutcome,
   type TaskRecoverySnapshot,
   type TaskRecoveryStatus,
-} from '../../window.ts'
+} from '../../common/contracts/window.ts'
 import { readRecord, writeJson } from './journal.ts'
 
 export const TASK_RECOVERY_FILENAME = 'startup-task-recovery.json'

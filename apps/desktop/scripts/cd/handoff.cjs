@@ -178,7 +178,7 @@ async function prepareHandoff({ runDirectory, verificationRoot, repo, outputDire
 
 function launcherMessages() {
   return Object.fromEntries(NATIVE_LANGUAGES.map(language => {
-    const source = JSON.parse(fs.readFileSync(path.join(__dirname, '../../src/localization/locales', language, 'native.json'), 'utf8'))
+    const source = JSON.parse(fs.readFileSync(path.join(__dirname, '../../src/common/localization/locales', language, 'native.json'), 'utf8'))
     const text = source.startup
     return [language, { title: text.title, brand: text.brand, elapsed: text.elapsed, preparing: text.stages.components,
       verifying: text.stages.verifying, downloading: text.componentDownloading, extracting: text.componentExpanding,
@@ -189,7 +189,7 @@ function launcherMessages() {
 
 function updateMessages() {
   return Object.fromEntries(Object.entries(launcherMessages()).map(([language, startup]) => {
-    const source = JSON.parse(fs.readFileSync(path.join(__dirname, '../../src/localization/locales', language, 'native.json'), 'utf8'))
+    const source = JSON.parse(fs.readFileSync(path.join(__dirname, '../../src/common/localization/locales', language, 'native.json'), 'utf8'))
     return [language, { ...startup, ...source.updateProgress, checking: source.startup.componentChecking,
       extracting: source.startup.componentExtracting, publishing: source.startup.componentPublishing,
       ready: source.startup.componentReady }]
@@ -198,7 +198,7 @@ function updateMessages() {
 
 function recoveryMessages() {
   return Object.fromEntries(NATIVE_LANGUAGES.map(language => {
-    const filename = path.join(__dirname, '../../src/localization/locales', language, 'native.json')
+    const filename = path.join(__dirname, '../../src/common/localization/locales', language, 'native.json')
     const location = `${filename}#${RECOVERY_MESSAGE_SECTION}`
     let source
     try {

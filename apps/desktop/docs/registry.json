@@ -26,7 +26,7 @@
         "src/pdfe/console/Divider.tsx",
         "src/pdfe/console/collaboration.ts",
         "src/pdfe/server/service.ts",
-        "src/pdfe.ts",
+        "src/common/contracts/pdfe.ts",
         "src/electron/main/pdfe.ts",
         "src/electron/preload/pdfe.ts",
         "scripts/dev/pdfe.mjs",

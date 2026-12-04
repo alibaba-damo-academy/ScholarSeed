@@ -1,5 +1,5 @@
 import { Onboarding } from '../contracts/onboarding'
-import { FEEDBACK_RECORDER_START_EVENT } from '../../feedback'
+import { FEEDBACK_RECORDER_START_EVENT } from '../../common/contracts/feedback'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Blocks, Box, LibraryBig, Newspaper, Triangle } from 'lucide-react'

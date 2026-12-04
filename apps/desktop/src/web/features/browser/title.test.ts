@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { BrowserSnapshot } from '../../../browser'
+import type { BrowserSnapshot } from '../../../common/contracts/browser'
 import { browserPageTitle, subscribeBrowserPages, subscribeBrowserTitle } from './title.ts'
 
 const snapshot = {

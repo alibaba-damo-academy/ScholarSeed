@@ -125,7 +125,7 @@ test('explorer creates entries on blur or Enter and cancels only empty drafts or
         return { ok: true }
       },
     },
-    '../../../picker': { IMPORT_PICKER_TARGET: { FILE: 'file' } },
+    '../../../common/contracts/picker': { IMPORT_PICKER_TARGET: { FILE: 'file' } },
     '../../components/ui': new Proxy(
       { useToast: () => ({ toast: (value: (typeof toasts)[number]) => toasts.push(value) }) },
       {

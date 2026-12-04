@@ -32,7 +32,7 @@ test('import failure descriptors translate at display time and retain unknown di
       zh: {
         resources: JSON.parse(
           readFileSync(
-            new URL('../../../localization/locales/zh/resources.json', import.meta.url),
+            new URL('../../../common/localization/locales/zh/resources.json', import.meta.url),
             'utf8'
           )
         ),
@@ -40,7 +40,7 @@ test('import failure descriptors translate at display time and retain unknown di
       en: {
         resources: JSON.parse(
           readFileSync(
-            new URL('../../../localization/locales/en/resources.json', import.meta.url),
+            new URL('../../../common/localization/locales/en/resources.json', import.meta.url),
             'utf8'
           )
         ),

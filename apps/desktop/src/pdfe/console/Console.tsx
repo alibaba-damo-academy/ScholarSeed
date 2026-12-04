@@ -26,8 +26,8 @@ import {
 import { useThemeEffect } from '../../web/theme'
 import { PREVIEW_HOME } from '../../web/features/home/scenarios/home.ts'
 import '../../web/styles.css'
-import type { PreferenceLanguage, PreferenceTheme, RendererPreferences } from '../../preferences.ts'
-import { rendererLanguagePatch } from '../../preferences.ts'
+import type { PreferenceLanguage, PreferenceTheme, RendererPreferences } from '../../common/contracts/preferences.ts'
+import { rendererLanguagePatch } from '../../common/contracts/preferences.ts'
 import { PREVIEW_CATALOG, type PreviewScenario } from '../catalog.ts'
 import {
   DEFAULT_PREVIEW_SCENE,
@@ -38,12 +38,12 @@ import {
 } from '../bridge/bridge.ts'
 import zh from './locales/zh.json'
 import en from './locales/en.json'
-import type { PdfeDiagnosticStatus, PdfeTarget } from '../../pdfe.ts'
+import type { PdfeDiagnosticStatus, PdfeTarget } from '../../common/contracts/pdfe.ts'
 import type {
   PdfeIterationEdit,
   PdfeIterationSaveResult,
   PdfeIterationSnapshot,
-} from '../../iterations.ts'
+} from '../../common/contracts/iterations.ts'
 import { PREVIEW_ARCHIVE } from '../../web/features/project/scenarios/policies.ts'
 import { PREVIEW_BROWSER } from '../../web/features/browser/scenarios/browser.ts'
 import { PREVIEW_ARTIFACTS } from '../../web/features/assistant/scenarios/publications.ts'
@@ -64,7 +64,7 @@ import { PdfeMaterials } from './Materials'
 import { PDFE_STAGES, PdfeProgressSelect } from './Progress'
 import { PdfeHeader } from './Header'
 import { useWorkbenchLayout, useWorkbenchOverlayReady } from './Layout'
-import { PDFE_HEADER_HEIGHT } from '../../pdfe.ts'
+import { PDFE_HEADER_HEIGHT } from '../../common/contracts/pdfe.ts'
 import { PdfeDivider } from './Divider'
 import { PdfeControls } from './Controls'
 import { PdfeIterationFilter } from './Filter'

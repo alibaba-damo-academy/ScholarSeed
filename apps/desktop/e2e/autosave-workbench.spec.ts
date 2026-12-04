@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ONBOARDING_GROUPS } from '../src/onboarding'
+import { ONBOARDING_GROUPS } from '../src/common/contracts/onboarding'
 import { DesktopSession } from './fixtures/electron'
 import { createRuntime } from './fixtures/runtime'
 import { createReadyProject, openProjectFile, openProjectMenu } from './fixtures/projects'

@@ -22,7 +22,7 @@ import {
   FEEDBACK_SCREENSHOT_MIME_TYPE,
   FEEDBACK_SHORTCUT_CHANNEL,
   type FeedbackSubmissionResult,
-} from '../../feedback'
+} from '../../common/contracts/feedback'
 import {
   captureFeedbackScreenshot,
   matchesFeedbackShortcut,
@@ -61,14 +61,14 @@ import {
   type PdfeEnvironmentDiagnostic,
   type PdfeSurface,
   type PdfeTarget,
-} from '../../pdfe'
-import { WINDOW_FULLSCREEN_CHANNEL } from '../../window'
+} from '../../common/contracts/pdfe'
+import { WINDOW_FULLSCREEN_CHANNEL } from '../../common/contracts/window'
 import { bindPdfeIterationReader } from './iterations'
 import {
   PDFE_ITERATION_EDIT_ENV,
   PDFE_ITERATION_WORKTREE_ENV,
   type PdfeIterationSaveResult,
-} from '../../iterations'
+} from '../../common/contracts/iterations'
 import { createWorkspaceWindowOptions } from './window'
 import { installContentSecurityPolicy, mainWindowContentSecurityPolicy } from './csp'
 import { formatSystemVersion } from './system'

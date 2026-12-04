@@ -15,7 +15,7 @@ import {
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { createFormatters } from '../../../localization/format'
+import { createFormatters } from '../../localization/format'
 import type { AssistantContextCandidate } from '../../contracts/assistant'
 import type { AssistantBrowseNode, AssistantSourceBrowse } from '../../contracts/features'
 import { renderFeedback } from '../../contracts/feedback'

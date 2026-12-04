@@ -168,7 +168,7 @@ test('Monaco source editor uses one global wrapping icon preference', () => {
     (language) =>
       JSON.parse(
         readFileSync(
-          new URL(`../../../localization/locales/${language}/workbench.json`, import.meta.url),
+          new URL(`../../../common/localization/locales/${language}/workbench.json`, import.meta.url),
           'utf8'
         )
       ).code
@@ -196,7 +196,7 @@ test('Markdown switches source and visual modes inside one tab', () => {
     (language) =>
       JSON.parse(
         readFileSync(
-          new URL(`../../../localization/locales/${language}/workbench.json`, import.meta.url),
+          new URL(`../../../common/localization/locales/${language}/workbench.json`, import.meta.url),
           'utf8'
         )
       ).dock.source
@@ -788,7 +788,7 @@ test('Crepe image, link and language inputs receive localized labels from the fr
     (language) =>
       JSON.parse(
         readFileSync(
-          new URL(`../../../localization/locales/${language}/workbench.json`, import.meta.url),
+          new URL(`../../../common/localization/locales/${language}/workbench.json`, import.meta.url),
           'utf8'
         )
       ).markdown
@@ -865,7 +865,7 @@ test('Markdown code block copy uses the desktop clipboard bridge and reports the
     (language) =>
       JSON.parse(
         readFileSync(
-          new URL(`../../../localization/locales/${language}/workbench.json`, import.meta.url),
+          new URL(`../../../common/localization/locales/${language}/workbench.json`, import.meta.url),
           'utf8'
         )
       ).markdown

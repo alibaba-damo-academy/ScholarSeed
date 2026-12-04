@@ -4,7 +4,7 @@ import type { renderComponent } from './componentcheck.ts'
 import type { AgentPreparedAction, AgentReadElement, AgentReadSnapshot } from './agent.ts'
 import { agentFailureCode, OBSERVATION_READ_REQUIRED } from './agent.ts'
 import type { BrowserNavigateProof, BrowserReadProof } from './grant.ts'
-import type { BrowserHistoryPage } from '../../browser.ts'
+import type { BrowserHistoryPage } from '../../common/contracts/browser.ts'
 import type { HistoryAgentProof } from './history.ts'
 import {
   WORKBENCH_TOOL_FAILURE,
@@ -12,7 +12,7 @@ import {
   type WorkbenchOperation,
   type WorkbenchToolResult,
   type WorkbenchTurn,
-} from '../../workbenchtools.ts'
+} from '../../common/contracts/workbenchtools.ts'
 
 const FAILURE_CODES = {
   browserUnavailable: 'browser_unavailable',

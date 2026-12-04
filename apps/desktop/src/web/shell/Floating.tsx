@@ -9,7 +9,7 @@ import {
   type PortalBounds,
   type PortalSurface,
   type FloatingPortalBridge,
-} from '../../portal'
+} from '../../common/contracts/portal'
 import { PortalProvider, usePortalDocument, useToast } from '../components/ui'
 import { preparePortalDocument } from './portal'
 import { portalFootprint } from './footprint'

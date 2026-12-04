@@ -116,6 +116,18 @@ test('preview host tools have an explicit mixed tools project while browser entr
     assert.ok(web.roots.has(filename), filename)
     assert.equal(node.roots.has(filename), false, filename)
   }
+  for (const filename of [
+    'src/common/contracts/pdfe.ts', 'src/common/contracts/notifications.ts',
+    'src/common/config/endpoints.ts', 'src/common/localization/types.d.ts',
+  ]) {
+    assert.ok(web.roots.has(filename), filename)
+    assert.ok(node.roots.has(filename), filename)
+  }
+  assert.ok(node.roots.has('scripts/cd/protected.ts'))
+  assert.ok(tools.roots.has('scripts/shared/renderer.ts'))
+  assert.ok(node.roots.has('scripts/shared/renderer.ts'))
+  assert.equal(web.files.has('scripts/cd/protected.ts'), false)
+  assert.equal(node.files.has('src/web/localization/resources.ts'), false)
 })
 
 test('project targets and strict checking contracts remain intact', () => {

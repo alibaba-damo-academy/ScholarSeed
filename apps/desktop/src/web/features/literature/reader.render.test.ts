@@ -12,10 +12,10 @@ import ts from 'typescript'
 
 const DESKTOP = fileURLToPath(new URL('../../../../', import.meta.url))
 const LABELS = JSON.parse(
-  readFileSync(join(DESKTOP, 'src/localization/locales/zh/literature.json'), 'utf8')
+  readFileSync(join(DESKTOP, 'src/common/localization/locales/zh/literature.json'), 'utf8')
 )
 const ENGLISH = JSON.parse(
-  readFileSync(join(DESKTOP, 'src/localization/locales/en/literature.json'), 'utf8')
+  readFileSync(join(DESKTOP, 'src/common/localization/locales/en/literature.json'), 'utf8')
 )
 
 test('reader notes offer creation from the menu and editor while keeping export scoped', async () => {

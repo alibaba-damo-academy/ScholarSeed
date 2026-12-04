@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
-import type { BrowserBridge, BrowserSnapshot } from '../../browser.ts'
+import type { BrowserBridge, BrowserSnapshot } from '../../common/contracts/browser.ts'
 import {
   BROWSER_APPROVAL_RESPONSE_CHANNEL,
   type BrowserApprovalResponseRequest,
-} from '../../approval.ts'
+} from '../../common/contracts/approval.ts'
 import {
   BROWSER_COMMAND_CHANNEL,
   BROWSER_DOWNLOAD_CHANNEL,
@@ -20,13 +20,13 @@ import {
   BROWSER_POLICY_CHANNEL,
   BROWSER_REVEAL_CHANNEL,
   BROWSER_SNAPSHOT_CHANNEL,
-} from '../../browser.ts'
+} from '../../common/contracts/browser.ts'
 import {
   MENU_CHANNEL,
   type MenuActionResult,
   type MenuBridge,
   type MenuViewBridge,
-} from '../../menu.ts'
+} from '../../common/contracts/menu.ts'
 
 test('preload exposes exact browser methods and removes only its snapshot subscription', async () => {
   const result = await build({

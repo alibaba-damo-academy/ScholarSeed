@@ -8,10 +8,10 @@ import {
   BROWSER_HISTORY_CHANNEL,
   BROWSER_POLICY_CHANNEL,
   BROWSER_SNAPSHOT_CHANNEL,
-} from '../../browser.ts'
-import type { BrowserDataRequest, BrowserHistoryQuery, BrowserPageCommand } from '../../browser.ts'
+} from '../../common/contracts/browser.ts'
+import type { BrowserDataRequest, BrowserHistoryQuery, BrowserPageCommand } from '../../common/contracts/browser.ts'
 import { registerBrowserIpc } from './browseripc.ts'
-import { BROWSER_PAGE_CHANNEL } from '../../browser.ts'
+import { BROWSER_PAGE_CHANNEL } from '../../common/contracts/browser.ts'
 
 test('browser command failures retain a safe operation diagnostic without changing the reply', async () => {
   const handlers = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>()

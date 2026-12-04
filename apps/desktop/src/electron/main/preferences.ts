@@ -1,6 +1,6 @@
 import { join } from 'node:path'
-import { PreferenceDiagnostics } from '../../preference-diagnostics.ts'
-import { systemRendererPreferences, type RendererPreferences } from '../../preferences.ts'
+import { PreferenceDiagnostics } from '../../common/diagnostics/preferences.ts'
+import { systemRendererPreferences, type RendererPreferences } from '../../common/contracts/preferences.ts'
 import { desktopStorage } from './storage'
 import { applyMainLanguage } from './localization'
 import { detectRendererLanguage } from './locale'

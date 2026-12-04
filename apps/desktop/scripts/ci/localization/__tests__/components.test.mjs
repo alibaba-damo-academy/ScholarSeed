@@ -14,8 +14,8 @@ test('provider language selects defaults while explicit labels and null overlays
       import React from 'react';
       import { renderToStaticMarkup } from 'react-dom/server';
       import { I18nextProvider } from 'react-i18next';
-      import { createLocalization } from './src/localization/engine';
-      import { resources } from './src/localization/resources';
+      import { createLocalization } from './src/common/localization/engine';
+      import { resources } from './src/web/localization/resources';
       import { CopyButton } from './src/web/components/ui/CopyButton';
       import { Spinner } from './src/web/components/ui/Spinner';
       import { LoadingOverlay } from './src/web/components/ui/LoadingOverlay';

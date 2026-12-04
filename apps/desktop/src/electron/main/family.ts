@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import type { UpdateInstallFallback } from '../../updates.ts'
+import type { UpdateInstallFallback } from '../../common/contracts/updates.ts'
 
 export interface ProcessFamily {
   active(): number

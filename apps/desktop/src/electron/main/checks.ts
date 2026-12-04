@@ -1,4 +1,4 @@
-import type { UpdateCheckResult } from '../../updates.ts'
+import type { UpdateCheckResult } from '../../common/contracts/updates.ts'
 
 export interface UpdateCheckTiming {
   now: number

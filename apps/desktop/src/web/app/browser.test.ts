@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createBrowserBridge, type BrowserEnvironment } from './browser.ts'
-import { defaultRendererPreferences } from '../../preferences.ts'
+import { defaultRendererPreferences } from '../../common/contracts/preferences.ts'
 
 function isolatedBrowserEnvironment() {
   const effects: unknown[][] = []

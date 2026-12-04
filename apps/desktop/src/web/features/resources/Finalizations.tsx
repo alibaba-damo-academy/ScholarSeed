@@ -1,7 +1,7 @@
 import React from 'react'
 
 import { useTranslation } from 'react-i18next'
-import { createFormatters } from '../../../localization/format'
+import { createFormatters } from '../../localization/format'
 
 import { Alert, AlertDescription, AlertTitle, Button } from '../../components/ui'
 import { useApp } from '../../store'

@@ -6,7 +6,7 @@ import {
   CONTENT_OPERATIONS_PATH,
   CONTENT_PROJECTS_PATH,
   isRequestDiagnosticId,
-} from '../../../requests.ts'
+} from '../../../common/contracts/requests.ts'
 
 const ACCEPTED = 202
 const MAINTENANCE = 503

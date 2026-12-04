@@ -5,7 +5,7 @@ import { basename, join } from 'path'
 import { performance } from 'node:perf_hooks'
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
-import { ONBOARDING_GROUPS } from '../src/onboarding'
+import { ONBOARDING_GROUPS } from '../src/common/contracts/onboarding'
 
 import { apiBase, DesktopSession, showProductWindow, waitForFinishedTurn } from './fixtures/electron'
 import { createRuntime, seedLiveConfig } from './fixtures/runtime'

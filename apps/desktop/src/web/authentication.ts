@@ -1,4 +1,4 @@
-import { AUTH_ERROR, authLogoutRequest, requestAuthLogout, type AuthFailure, type AuthRevisionResult } from '../authentication.ts'
+import { AUTH_ERROR, authLogoutRequest, requestAuthLogout, type AuthFailure, type AuthRevisionResult } from '../common/contracts/authentication.ts'
 
 export const WEB_AUTH_LOCK = 'scholarseed.auth-cookie'
 interface WebAuthenticationPorts {

@@ -4,8 +4,8 @@ import {
   OFFICE_IMAGE_BYTES_PER_MIB,
   OFFICE_IMAGE_MAX_BYTES,
   OFFICE_IMAGE_MAX_PIXELS,
-} from '../../../images'
-import { createFormatters } from '../../../localization/format'
+} from '../../../common/contracts/images'
+import { createFormatters } from '../../localization/format'
 import { ImageOperationError, type DocumentLoadFailure } from './api'
 
 const DOCUMENT_READ_FAILURE_KEYS = {

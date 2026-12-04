@@ -7,7 +7,7 @@ import {
   type JSX,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RESIZE_PORTAL } from '../../portal'
+import { RESIZE_PORTAL } from '../../common/contracts/portal'
 import { FloatingPortal, useFloatingPortal } from './Floating'
 
 export function Divider({

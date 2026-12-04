@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { IpcMainInvokeEvent, WebContents } from 'electron'
 import { BROWSER_APPROVAL_RESPONSE_CHANNEL, BROWSER_HISTORY_APPROVAL_RESPONSE_CHANNEL,
-  type BrowserApprovalResponseRequest, type BrowserHistoryApprovalResponseRequest } from '../../approval.ts'
+  type BrowserApprovalResponseRequest, type BrowserHistoryApprovalResponseRequest } from '../../common/contracts/approval.ts'
 import { registerBrowserApprovalIpc, registerBrowserHistoryApprovalIpc } from './approval.ts'
 
 const request: BrowserApprovalResponseRequest = {

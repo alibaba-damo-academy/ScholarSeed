@@ -1,12 +1,12 @@
 import type { DesktopProductConfig } from './product.ts'
 import { BUILD_NUMBER_PATTERN } from './version.ts'
-import { MACOS_UPDATE_ZIP } from '../../updates.ts'
+import { MACOS_UPDATE_ZIP } from '../../common/contracts/updates.ts'
 import type {
   DownloadInfo,
   LatestVersionMeta,
   UpdateCheckResult,
   UpdateIdentityField,
-} from '../../updates.ts'
+} from '../../common/contracts/updates.ts'
 
 export const UPDATE_PATH_PREFIX = '/api/v1/updates'
 const SHA512_PATTERN = /^[a-f0-9]{128}$/i

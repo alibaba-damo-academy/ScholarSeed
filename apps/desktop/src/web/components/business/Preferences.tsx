@@ -1,8 +1,8 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { LOCALES } from '../../../localization/catalog'
-import { SYSTEM_LANGUAGE_MODE, type PreferenceLanguageMode } from '../../../preferences'
+import { LOCALES } from '../../../common/localization/catalog'
+import { SYSTEM_LANGUAGE_MODE, type PreferenceLanguageMode } from '../../../common/contracts/preferences'
 import { Globe, Palette, Save } from 'lucide-react'
 
 import { type Theme } from '../../model'

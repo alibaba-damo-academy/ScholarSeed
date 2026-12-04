@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import { renderServers } from '../../../test-helpers/render.ts'
 import { markdownTypes } from './prose.ts'
-import english from '../../../localization/locales/en/examples.json' with { type: 'json' }
+import english from '../../../common/localization/locales/en/examples.json' with { type: 'json' }
 
 const servers = renderServers({ after })
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')

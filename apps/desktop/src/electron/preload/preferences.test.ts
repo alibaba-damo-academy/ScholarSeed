@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
-import { DEFAULT_RENDERER_PREFERENCES, PREFERENCES_SAVE_CHANNEL } from '../../preferences.ts'
-import { PREFERENCE_SHUTDOWN_CHANNEL, type PreferenceShutdownRequest } from '../../quiescence.ts'
+import { DEFAULT_RENDERER_PREFERENCES, PREFERENCES_SAVE_CHANNEL } from '../../common/contracts/preferences.ts'
+import { PREFERENCE_SHUTDOWN_CHANNEL, type PreferenceShutdownRequest } from '../../common/contracts/quiescence.ts'
 import {
   PREFERENCE_SUBMISSION_SOURCE,
   type PreferenceSubmission,
-} from '../../preference-diagnostics.ts'
+} from '../../common/contracts/preferencesubmission.ts'
 
 test('preload verifies receipt revision and exposes only shutdown payloads to the renderer', async () => {
   const result = await build({

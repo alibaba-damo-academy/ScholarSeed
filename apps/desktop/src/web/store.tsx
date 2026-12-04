@@ -11,7 +11,7 @@ import {
   selectionPromptsEqual,
   type SelectionPromptAction,
   type SelectionPrompts,
-} from '../prompts'
+} from '../common/contracts/prompts'
 import { assistantFailureDetail } from './features/assistant/failure'
 import { CONTENT_TREE_READ_TIMEOUT_MS } from './app/api/content'
 import { sessionTitleFallback } from './session'
@@ -34,35 +34,35 @@ import React, {
   useState,
 } from 'react'
 
-import { IMPORT_PICKER_TARGET } from '../picker'
+import { IMPORT_PICKER_TARGET } from '../common/contracts/picker'
 import {
   sanitizeOnboarding,
   type OnboardingGroup,
   type OnboardingPreferences,
-} from '../onboarding'
-import { PreferenceWriter } from '../persistence'
+} from '../common/contracts/onboarding'
+import { PreferenceWriter } from './app/persistence'
 import {
   changeProjectLayout,
   DEFAULT_PROJECT_LAYOUT,
   projectLayoutTransition,
   type ProjectLayout,
   type ProjectLayouts,
-} from '../layout'
-import { PREFERENCE_SUBMISSION_SOURCE } from '../preference-diagnostics'
-import type { PreferenceShutdownRequest } from '../quiescence'
+} from '../common/contracts/layout'
+import { PREFERENCE_SUBMISSION_SOURCE } from '../common/contracts/preferencesubmission'
+import type { PreferenceShutdownRequest } from '../common/contracts/quiescence'
 import { preserveFrozenPreferences } from './quiescence'
 import { flushSync } from 'react-dom'
-import type { AccountSettingsPage, BrowserSettingsSection, MainView } from '../navigation'
+import type { AccountSettingsPage, BrowserSettingsSection, MainView } from '../common/contracts/navigation'
 import { NavigationRecoveryContext, WebNavigationContext } from './contracts/navigation'
 import { openWebPage, webPageErrorKey } from './app/links'
-import { HOME_LOCATION, NAVIGATION_DIAGNOSTIC_PREFIX, PROJECT_PAGE_VIEWS } from '../navigation'
+import { HOME_LOCATION, NAVIGATION_DIAGNOSTIC_PREFIX, PROJECT_PAGE_VIEWS } from '../common/contracts/navigation'
 import { StartupTaskRecovery } from './startup'
 import {
   TASK_RECOVERY_OUTCOME,
   TASK_RECOVERY_STATUS,
   type TaskRecoveryOutcome,
   type TaskRecoverySnapshot,
-} from '../window'
+} from '../common/contracts/window'
 import { prepareStartupSession, projectResumedSession } from './resume'
 import {
   captureNavigationLocation,
@@ -110,7 +110,7 @@ import {
   type RecentFileEntry,
   type RecentLiteratureEntry,
   type RecentSessionEntry,
-} from '../preferences'
+} from '../common/contracts/preferences'
 import { setActiveShortcutOverrides, type ShortcutCommandId } from './shortcuts'
 import { catalogue, registerLiteratureOpenRecorder } from './features/literature/catalog'
 import {
@@ -385,7 +385,7 @@ import { SessionDeparture } from './departure'
 import { INITIAL_CREDITS_STATE, type CreditsState } from './account'
 
 export type CapKind = 'skill'
-export type { AccountSettingsPage, MainView } from '../navigation'
+export type { AccountSettingsPage, MainView } from '../common/contracts/navigation'
 /**
  * 主视图判别式。0.1 的 home/projects 保留不动；0.2 新增三个工作台视图，
  * 与活动栏三个图标一一对应（writing 为 P1 占位）。

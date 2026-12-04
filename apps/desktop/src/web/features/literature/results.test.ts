@@ -32,8 +32,8 @@ test('authorization preview renders localized diagnostics and preserves the fort
           import React from 'react';
           import { renderToStaticMarkup } from 'react-dom/server';
           import { I18nextProvider } from 'react-i18next';
-          import { createLocalization } from './src/localization/engine';
-          import { resources } from './src/localization/resources';
+          import { createLocalization } from './src/common/localization/engine';
+          import { resources } from './src/web/localization/resources';
           import { StoreContext } from './src/web/storeContext';
           import { LiteratureResults } from './src/web/features/literature/Summary';
           import { LiteratureCard } from './src/web/features/literature/Card';

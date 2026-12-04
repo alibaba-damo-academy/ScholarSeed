@@ -1,5 +1,5 @@
-import type { RendererPreferences } from '../../preferences.ts'
-import type { AccountSettingsPage } from '../../navigation.ts'
+import type { RendererPreferences } from '../../common/contracts/preferences.ts'
+import type { AccountSettingsPage } from '../../common/contracts/navigation.ts'
 import type { PreviewDeveloperPolicy } from '../../web/features/settings/scenarios/keys.ts'
 import type { PreviewConversationPolicy } from '../../web/features/assistant/scenarios/conversation.ts'
 import type { PreviewLiteraturePolicy } from '../../web/features/literature/scenarios/library.ts'

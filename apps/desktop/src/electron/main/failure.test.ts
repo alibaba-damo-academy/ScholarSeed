@@ -21,7 +21,7 @@ await localization.init({
       {
         foundation: JSON.parse(
           readFileSync(
-            new URL(`../../localization/locales/${language}/foundation.json`, import.meta.url),
+            new URL(`../../common/localization/locales/${language}/foundation.json`, import.meta.url),
             'utf8'
           )
         ),

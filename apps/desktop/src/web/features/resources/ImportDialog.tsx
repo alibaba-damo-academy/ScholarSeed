@@ -26,7 +26,7 @@ import {
   IMPORT_PICKER_TARGET,
   supportsImportPickerTarget,
   type ImportPickerTarget,
-} from '../../../picker'
+} from '../../../common/contracts/picker'
 import type { ResourceImportDecisionAction } from './api'
 import type { ImportMode } from './state'
 

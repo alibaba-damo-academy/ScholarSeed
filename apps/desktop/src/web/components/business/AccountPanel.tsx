@@ -7,7 +7,7 @@ import {
   defaultSelectionPrompts,
   MAX_SELECTION_PROMPT_CHARS,
   SELECTION_PROMPT_ACTIONS,
-} from '../../../prompts'
+} from '../../../common/contracts/prompts'
 import {
   PROBE_REASON_KEYS,
   PROBE_SUGGESTION_KEYS,
@@ -35,10 +35,10 @@ import type {
   PersonalApiProbeResult,
   PersonalApiWireApi,
 } from '../../api'
-import { DEFAULT_LANGUAGE, LOCALES } from '../../../localization/catalog'
-import { createFormatters } from '../../../localization/format'
-import type { PreferenceLanguage } from '../../../preferences'
-import type { StorageConfig } from '../../../storage'
+import { DEFAULT_LANGUAGE, LOCALES } from '../../../common/localization/catalog'
+import { createFormatters } from '../../localization/format'
+import type { PreferenceLanguage } from '../../../common/contracts/preferences'
+import type { StorageConfig } from '../../../common/contracts/storage'
 import { SubscriptionConnections } from './SubscriptionConnections'
 import React from 'react'
 import {
@@ -72,7 +72,7 @@ import type {
   SystemPermissionId,
   SystemPermissionRecord,
   SystemPermissionStatus,
-} from '../../../permissions'
+} from '../../../common/contracts/permissions'
 import type {
   AccountLogoutResult,
   AccountProfile,
@@ -118,7 +118,7 @@ import {
 import { CODE_LENGTH, RESET_PASSWORD_DIALOG, resetPasswordSubmitReady } from '../../dialogs'
 import type { IconName } from '../../icons'
 import { Icon } from '../../icons'
-import type { AccountSettingsPage } from '../../../navigation'
+import type { AccountSettingsPage } from '../../../common/contracts/navigation'
 import { useApp } from '../../store'
 import { PREPARATION_SUPERSEDED_ERROR } from '../../preparation'
 import { UpdateAction, UpdateRecoveryFeedback } from './UpdateAction'
@@ -127,7 +127,7 @@ import {
   isPreviewUpdateChannel,
   UNSUPPORTED_UPDATE_ARCH,
   updateCandidateKey,
-} from '../../../updates'
+} from '../../../common/contracts/updates'
 import {
   FILE_VERSION_MAX_COUNT,
   FILE_VERSION_MAX_SIZE_MB,

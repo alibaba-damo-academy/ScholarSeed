@@ -18,7 +18,7 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from 'path'
 import type { BrowserWindow } from 'electron'
 import { clipboard } from 'electron'
 
-import { IMPORT_PICKER_TARGET, supportsImportPickerTarget } from '../../picker'
+import { IMPORT_PICKER_TARGET, supportsImportPickerTarget } from '../../common/contracts/picker'
 import { typeInputValue } from './drive'
 
 type LogSink = (line: string) => void

@@ -40,7 +40,7 @@ test('handoff policy freezes the actual component envelope and product identity'
   assert.deepEqual(Object.keys(policy.recovery_messages), ['en', 'zh'])
   for (const language of ['en', 'zh']) {
     const source = JSON.parse(fs.readFileSync(path.join(sourceDirectory,
-      '../../src/localization/locales', language, 'native.json'), 'utf8'))
+      '../../src/common/localization/locales', language, 'native.json'), 'utf8'))
     assert.deepEqual(policy.recovery_messages[language], source.updateInterrupted)
     for (const message of Object.values(policy.recovery_messages[language]))
       assert.equal(typeof message === 'string' && message.length > 0, true)
@@ -58,7 +58,7 @@ test('handoff policy freezes the actual component envelope and product identity'
 
 test('update UI freezes bilingual stages and real extraction file and byte parameters', () => {
   for (const [language, text] of Object.entries(updateMessages())) {
-    const source = JSON.parse(fs.readFileSync(path.join(sourceDirectory, '../../src/localization/locales', language, 'native.json')))
+    const source = JSON.parse(fs.readFileSync(path.join(sourceDirectory, '../../src/common/localization/locales', language, 'native.json')))
     assert.equal(text.title, source.updateProgress.title)
     assert.equal(text.installing, source.updateProgress.installing)
     assert.equal(text.restarting, source.updateProgress.restarting)
@@ -70,7 +70,7 @@ test('update UI freezes bilingual stages and real extraction file and byte param
 
 for (const language of ['en', 'zh']) {
   test(`handoff recovery diagnostics identify invalid ${language} locale resources`, () => {
-    const filename = path.join(sourceDirectory, '../../src/localization/locales', language, 'native.json')
+    const filename = path.join(sourceDirectory, '../../src/common/localization/locales', language, 'native.json')
     const source = JSON.parse(fs.readFileSync(filename, 'utf8'))
     const context = { appId: 'scholarseed', version: '0.2.0', productName: 'ScholarSeed',
       product: { config: { product_id: 'scholarseed', bundle_id: 'scholarseed',
@@ -175,7 +175,7 @@ test('launcher UI freezes both existing localization resources and their progres
   const messages = launcherMessages()
   assert.deepEqual(Object.keys(messages), ['en', 'zh'])
   for (const [language, text] of Object.entries(messages)) {
-    const source = JSON.parse(fs.readFileSync(path.join(sourceDirectory, '../../src/localization/locales', language, 'native.json')))
+    const source = JSON.parse(fs.readFileSync(path.join(sourceDirectory, '../../src/common/localization/locales', language, 'native.json')))
     assert.equal(text.title, source.startup.title)
     assert.equal(text.brand, source.startup.brand)
     assert.equal(text.elapsed, source.startup.elapsed)

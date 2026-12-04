@@ -103,7 +103,7 @@ test('Markdown mode Select preserves mode values, option order and editing restr
   }).code
   const labels = JSON.parse(
     readFileSync(
-      new URL('../../../localization/locales/zh/workbench.json', import.meta.url),
+      new URL('../../../common/localization/locales/zh/workbench.json', import.meta.url),
       'utf8'
     )
   ).markdown

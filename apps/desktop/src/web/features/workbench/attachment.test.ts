@@ -24,8 +24,8 @@ import type {
   SessionFileSource,
   ViewerKind,
 } from '../../contracts/workbench.ts'
-import { sanitizeNavigationDocument } from '../../../navigation.ts'
-import type { NotificationFrame } from '../../../notifications.ts'
+import { sanitizeNavigationDocument } from '../../../common/contracts/navigation.ts'
+import type { NotificationFrame } from '../../../common/contracts/notifications.ts'
 
 test('a late document save receipt cannot confirm an expired write', async (context) => {
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')

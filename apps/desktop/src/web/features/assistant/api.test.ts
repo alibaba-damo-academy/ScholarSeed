@@ -3,8 +3,8 @@ import test from 'node:test'
 import { createInstance } from 'i18next'
 import { AssistantRequestError } from './failure.ts'
 import { flushApiDiagnostics } from '../../app/api/diagnostics.ts'
-import zh from '../../../localization/locales/zh/assistant.json' with { type: 'json' }
-import en from '../../../localization/locales/en/assistant.json' with { type: 'json' }
+import zh from '../../../common/localization/locales/zh/assistant.json' with { type: 'json' }
+import en from '../../../common/localization/locales/en/assistant.json' with { type: 'json' }
 
 import {
   BACKEND_ADMISSION_FAILURE,

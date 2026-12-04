@@ -9,16 +9,16 @@ import {
   PAGE_ZOOM_FACTORS,
   pageZoomSteps,
   samePageTarget,
-} from '../../../browser'
+} from '../../../common/contracts/browser'
 import type {
   BrowserCommand,
   BrowserErrorCode,
   BrowserPageTarget,
   BrowserSnapshot,
   BrowserVisit,
-} from '../../../browser'
-import type { BrowserOverlayModel } from '../../../overlay'
-import { reportBrowserFailure } from '../../../browserdiagnostics'
+} from '../../../common/contracts/browser'
+import type { BrowserOverlayModel } from '../../../common/contracts/overlay'
+import { reportBrowserFailure } from '../../../common/diagnostics/browser'
 import { BrowserToolbar } from '../../components/business/BrowserToolbar'
 import {
   Alert,
@@ -34,8 +34,8 @@ import { useBrowserViewport, useChromiumFrame } from './viewport'
 import { createSuggestions } from './presenter'
 import { SEARCH_ITEM_ID, SuggestionsPanel } from './Suggestions'
 import { BROWSER_DOWNLOAD_KEYS } from './messages'
-import { MENU_ACTION } from '../../../menu'
-import type { BrowserSettingsSection } from '../../../navigation'
+import { MENU_ACTION } from '../../../common/contracts/menu'
+import type { BrowserSettingsSection } from '../../../common/contracts/navigation'
 import {
   createMenuPresenter,
   type MenuPresentationModel,

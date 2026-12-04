@@ -14,7 +14,7 @@ import {
   RECONFIGURATION_POLL_MS,
   isReconfigurationState,
   readReconfigurationFailureState,
-} from '../reconfiguration.ts'
+} from './app/reconfiguration.ts'
 
 test('operation validation accepts progress states while turn rejection accepts only failure states', () => {
   for (const state of ['rejected', 'restart_required', 'unsupported']) {

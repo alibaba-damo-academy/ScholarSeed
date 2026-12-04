@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { BrowserOverlayBridge, BrowserOverlayModel } from '../../../overlay.ts'
+import type { BrowserOverlayBridge, BrowserOverlayModel } from '../../../common/contracts/overlay.ts'
 import { createSuggestions } from './presenter.ts'
-import { OVERLAY_LIMIT, parseBrowserOverlayModel } from '../../../overlay.ts'
+import { OVERLAY_LIMIT, parseBrowserOverlayModel } from '../../../common/contracts/overlay.ts'
 
 const model = {
   bounds: { x: 10, y: 20, width: 300, height: 120 },

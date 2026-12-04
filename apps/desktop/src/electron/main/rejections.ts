@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import type { readRecord } from './journal.ts'
 import { recordVersion } from './journal.ts'
-import type { LatestVersionMeta } from '../../updates.ts'
+import type { LatestVersionMeta } from '../../common/contracts/updates.ts'
 
 const MAX_RECORDS = 32
 export const MAX_BYTES = 16 * 1024

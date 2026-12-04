@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createInstance } from 'i18next'
-import componentsEn from '../../localization/locales/en/components.json' with { type: 'json' }
-import conversationEn from '../../localization/locales/en/conversation.json' with { type: 'json' }
-import componentsZh from '../../localization/locales/zh/components.json' with { type: 'json' }
-import conversationZh from '../../localization/locales/zh/conversation.json' with { type: 'json' }
-import { RECONFIGURATION_ERRORS } from '../../reconfiguration.ts'
+import componentsEn from '../../common/localization/locales/en/components.json' with { type: 'json' }
+import conversationEn from '../../common/localization/locales/en/conversation.json' with { type: 'json' }
+import componentsZh from '../../common/localization/locales/zh/components.json' with { type: 'json' }
+import conversationZh from '../../common/localization/locales/zh/conversation.json' with { type: 'json' }
+import { RECONFIGURATION_ERRORS } from '../app/reconfiguration.ts'
 import {
   feedback,
   renderFeedback,

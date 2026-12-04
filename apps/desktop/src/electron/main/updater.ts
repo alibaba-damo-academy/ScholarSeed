@@ -133,8 +133,8 @@ import {
   PREVIEW_STATE_SCHEMA,
 } from './preview.ts'
 import type { PreviewContext } from './preview.ts'
-import { isPreviewUpdateChannel, MACOS_UPDATE_ZIP } from '../../updates.ts'
-import type { PreviewUpdatePolicy, PreviewUpdateLine } from '../../updates.ts'
+import { isPreviewUpdateChannel, MACOS_UPDATE_ZIP } from '../../common/contracts/updates.ts'
+import type { PreviewUpdatePolicy, PreviewUpdateLine } from '../../common/contracts/updates.ts'
 import type { PreparationCheckpoint } from './preparation.ts'
 
 import { LOGS_DIRNAME, resolveProductConfig } from './backend'
@@ -183,7 +183,7 @@ import type {
   UpdateInstallFallback,
   UpdateProgress,
   UpdateSnapshot,
-} from '../../updates.ts'
+} from '../../common/contracts/updates.ts'
 import { isNewerRelease } from './version.ts'
 
 export type LogSink = (line: string) => void

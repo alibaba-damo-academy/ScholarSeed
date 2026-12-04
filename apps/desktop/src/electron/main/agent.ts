@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 
-import { BROWSER_ERROR } from '../../browser.ts'
-import type { BrowserAgentContinuity } from '../../browser.ts'
+import { BROWSER_ERROR } from '../../common/contracts/browser.ts'
+import type { BrowserAgentContinuity } from '../../common/contracts/browser.ts'
 import type { BrowserNavigateGrant, BrowserNavigateProof, BrowserReadScope } from './grant.ts'
 import { browserResourceAllowed, normalizeBrowserInput } from './navigation.ts'
 

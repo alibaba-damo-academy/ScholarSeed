@@ -21,7 +21,7 @@ import {
   type TerminalRestorationRuntime,
 } from './restoration.ts'
 import { systemCacheDir } from './cachedir.ts'
-import { TRAY_CHANNEL } from '../../tray'
+import { TRAY_CHANNEL } from '../../common/contracts/tray'
 import {
   DEVELOPMENT_CONTROL_ARGUMENT,
   DEVELOPMENT_CONTROL_TIMEOUT_MS,
@@ -70,7 +70,7 @@ import {
   PLUGIN_SCHEME_PRIVILEGES,
   PLUGIN_NAVIGATION_CHANNEL,
   type PluginSnapshot,
-} from '../../plugins'
+} from '../../common/contracts/plugins'
 import { CoordinationReclamation } from './reclamation'
 import { uncertainRelease, type ReclamationNative } from '../../../native/reclamation.cjs'
 import { serveAssets, type AssetServer } from './assets'
@@ -80,8 +80,8 @@ import {
   STARTUP_RETRY_CHANNEL,
   STARTUP_PHASE,
   SCHEMA_UPGRADE_REQUIRED,
-  StartupState,
-} from '../../startup'
+} from '../../common/contracts/startup'
+import { StartupState } from './startupstate'
 import { resolveStartupAccountBase } from './backend'
 import { desktopPersistence, closeDesktopPersistence } from './persistence'
 import { userInfo } from 'node:os'
@@ -95,7 +95,7 @@ import {
   updateLaunchContextPath,
 } from './relaunch.ts'
 import { SCHOLARSEED_HOME_ENV } from './storage'
-import { DEFAULT_LANGUAGE } from '../../localization/catalog'
+import { DEFAULT_LANGUAGE } from '../../common/localization/catalog'
 import { type as systemType } from 'node:os'
 import { formatSystemVersion } from './system'
 import type { CredentialProfile } from './product'
@@ -109,8 +109,8 @@ import {
   type ToastNative,
 } from './notification.ts'
 import { DesktopReminders } from './reminders.ts'
-import { ATTENTION_CLICK_CHANNEL, ATTENTION_READY_CHANNEL } from '../../attention.ts'
-import { NOTIFICATION_SYNC_CHANNEL } from '../../notifications.ts'
+import { ATTENTION_CLICK_CHANNEL, ATTENTION_READY_CHANNEL } from '../../common/contracts/attention.ts'
+import { NOTIFICATION_SYNC_CHANNEL } from '../../common/contracts/notifications.ts'
 import { cleanupNotificationShortcut } from './shortcut.ts'
 import { migrateLegacyHome } from './legacy.ts'
 import { WorkbenchHealth } from './health.ts'
@@ -120,9 +120,11 @@ import {
   watchResourceDirectory,
 } from './legacy-mac-update.ts'
 import type { DomainNative } from '../../../native/domains.cjs'
-import { PREFERENCES_SAVE_CHANNEL, PREFERENCES_RECONCILE_CHANNEL } from '../../preferences'
-import { PreferenceDiagnostics, parsePreferenceSubmission } from '../../preference-diagnostics.ts'
-import { PreferenceQuiescence, PREFERENCE_SHUTDOWN_CHANNEL } from '../../quiescence.ts'
+import { PREFERENCES_SAVE_CHANNEL, PREFERENCES_RECONCILE_CHANNEL } from '../../common/contracts/preferences'
+import { PreferenceDiagnostics } from '../../common/diagnostics/preferences.ts'
+import { parsePreferenceSubmission } from '../../common/contracts/preferencesubmission.ts'
+import { PreferenceQuiescence } from './quiescence.ts'
+import { PREFERENCE_SHUTDOWN_CHANNEL } from '../../common/contracts/quiescence.ts'
 import {
   LOGIN_WINDOW_CHANNEL,
   TASK_RECOVERY_CHANNEL,
@@ -131,7 +133,7 @@ import {
   WINDOW_CLOSE_REQUEST_CHANNEL,
   WINDOW_CLOSE_REPLY_CHANNEL,
   WINDOW_FULLSCREEN_CHANNEL,
-} from '../../window'
+} from '../../common/contracts/window'
 import {
   createLoginWindowSizing,
   createStartupWindowHandoff,
@@ -146,9 +148,9 @@ import {
   BROWSER_SNAPSHOT_CHANNEL,
   BROWSER_REVEAL_CHANNEL,
   PAGE_ZOOM_FACTORS,
-} from '../../browser'
+} from '../../common/contracts/browser'
 import { createBrowserRegistry } from './browser'
-import { TOOLTIP_OVERLAY_CHANNEL } from '../../overlay'
+import { TOOLTIP_OVERLAY_CHANNEL } from '../../common/contracts/overlay'
 import { createBrowserOverlay, type BrowserOverlayOwner } from './overlay'
 import {
   MENU_ACCOUNT_ACTIONS,
@@ -158,21 +160,21 @@ import {
   isAccountMenuLanguageValue,
   isAccountMenuAppearanceValue,
   sameMenuTarget,
-} from '../../menu'
+} from '../../common/contracts/menu'
 import { createMenuOwner, MenuActionRegistry, type MenuOwner } from './menuhost'
 import { registerBrowserIpc } from './browseripc'
 import { WorkbenchToolHost } from './workbenchtools'
-import { WORKBENCH_TOOL_CHANNEL } from '../../workbenchtools'
+import { WORKBENCH_TOOL_CHANNEL } from '../../common/contracts/workbenchtools'
 import { createPortalHost, createPortalGroup } from './portal'
 import { raiseNativeLayers } from './layers'
-import { SETTINGS_PORTAL } from '../../settings'
+import { SETTINGS_PORTAL } from '../../common/contracts/settings'
 import {
   CONVERSATION_PORTAL,
   FOREGROUND_PORTAL,
   RESIZE_PORTAL,
   RESIZE_PORTAL_CAPACITY,
   UPDATE_PORTAL,
-} from '../../portal'
+} from '../../common/contracts/portal'
 import { createBrowserPolicy } from './policy'
 import { createBrowserReadGrants, type BrowserReadScope } from './grant'
 import { inspectProductSearchOrigin, runBrowserSearch } from './search'
@@ -185,7 +187,7 @@ import { url as inspectorUrl } from 'node:inspector'
 import { VaultOwner } from './vault'
 import { createVaultDebugPolicy } from './vaultdebug'
 import { createVaultIpc, PROTECTED_ASSETS, type ProtectedCleanupReport } from './vaultipc'
-import { VAULT_CHANNEL, VAULT_ERROR, type VaultStatus } from '../../vault'
+import { VAULT_CHANNEL, VAULT_ERROR, type VaultStatus } from '../../common/contracts/vault'
 // index.ts — Electron main entry.
 //
 
@@ -211,13 +213,13 @@ import {
   skillRequest,
   type DeviceSkillRequest,
   type DeviceSkillResponse,
-} from '../../skills'
+} from '../../common/contracts/skills'
 import {
   MCP_SETTINGS_CHANNEL,
   mcpSettingsRequest,
   type McpSettingsRequest,
   type McpSettingsResponse,
-} from '../../mcp-settings'
+} from '../../common/contracts/mcp-settings'
 import {
   TRANSLATION_CHANNEL,
   TRANSLATION_PATH,
@@ -225,16 +227,16 @@ import {
   translationRequest,
   type TranslationRequest,
   type TranslationReply,
-} from '../../translation'
+} from '../../common/contracts/translation'
 import {
   SUBSCRIPTION_CHANNEL,
   subscriptionLoginPath,
   subscriptionAuthorizationUrl,
   type SubscriptionRequest,
   type SubscriptionReply,
-} from '../../subscriptions'
-import { PREVIEW_UPDATE_IPC } from '../../updates.ts'
-import type { PreviewUpdatePolicy } from '../../updates.ts'
+} from '../../common/contracts/subscriptions'
+import { PREVIEW_UPDATE_IPC } from '../../common/contracts/updates.ts'
+import type { PreviewUpdatePolicy } from '../../common/contracts/updates.ts'
 import { previewScope, samePreviewArtifact } from './preview.ts'
 import { randomUUID } from 'crypto'
 import { existsSync, realpathSync } from 'fs'
@@ -272,7 +274,7 @@ import {
   FEEDBACK_CLIPBOARD_IMAGE_CHANNEL,
   FEEDBACK_CLIPBOARD_IMAGE_ERROR,
   FEEDBACK_SCREENSHOT_MIME_TYPE,
-} from '../../feedback'
+} from '../../common/contracts/feedback'
 import {
   captureFeedbackScreenshot,
   matchesFeedbackShortcut,
@@ -352,7 +354,7 @@ import type {
   UpdateCheckResult,
   UpdateProgress,
   UpdateSnapshot,
-} from '../../updates'
+} from '../../common/contracts/updates'
 import {
   LOCAL_LANE_UPDATE_REASON,
   UNSUPPORTED_UPDATE_ARCH,
@@ -361,7 +363,7 @@ import {
   updateCandidateKey,
   updateHandoffBlocked,
   updateHandoffAction,
-} from '../../updates'
+} from '../../common/contracts/updates'
 import { AuthorizationScope, PathAuthorizer, isAuthorizationScope } from './authorization'
 import { saveFileCopy, savePathCopy, SAVE_COPY_SENDER_ERROR } from './save'
 import { blocksRendererReload, prepareRendererLoad } from './reload'
@@ -372,7 +374,7 @@ import {
   OfficeImageError,
   type OfficeImageResult,
   type RemoteImageResult,
-} from '../../images'
+} from '../../common/contracts/images'
 import {
   protocolClientArguments,
   requiresSingleInstanceLock,
@@ -381,9 +383,9 @@ import {
 import { writeClipboardContent } from './clipboard'
 import { canCopySelection, SELECTION_COPY_ROLE } from './contextmenu'
 import { openSystemPermission, readSystemPermissions } from './permissions'
-import type { SystemPermissionTarget } from '../../permissions'
+import type { SystemPermissionTarget } from '../../common/contracts/permissions'
 import { externalWebUrl } from './external'
-import { DEFAULT_SERVE_URL } from '../../../endpoints'
+import { DEFAULT_SERVE_URL } from '../../common/config/endpoints'
 import { installApplicationMenu } from './menu'
 import { createWindowController } from './tray'
 import { DiagnosticLog, isRendererDiagnostic } from './logfile'
@@ -399,13 +401,13 @@ import {
   isImportPickerTarget,
   supportsImportPickerTarget,
   type ImportPickerTarget,
-} from '../../picker'
+} from '../../common/contracts/picker'
 import { TRASH_NOT_COMPLETED_ERROR, waitForTrashCompletion } from './trash'
 import {
   CLIPBOARD_PASTE_CHANNEL,
   CLIPBOARD_WRITE_CONTENT_CHANNEL,
   type ClipboardContentPayload,
-} from '../../clipboard'
+} from '../../common/contracts/clipboard'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: PLUGIN_SCHEME, privileges: PLUGIN_SCHEME_PRIVILEGES },

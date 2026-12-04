@@ -1,5 +1,5 @@
 import type { BrowserWindow } from 'electron'
-import { PLUGIN_SCHEME } from '../../plugins.ts'
+import { PLUGIN_SCHEME } from '../../common/contracts/plugins.ts'
 
 const MAIN_FRAME_RESOURCE_TYPE = 'mainFrame'
 const CONTENT_SECURITY_POLICY_HEADER = 'Content-Security-Policy'

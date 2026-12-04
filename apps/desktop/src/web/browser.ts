@@ -10,15 +10,15 @@
  * 这两个是「有则用、无则降级」的存在性判断，缺席正好走到浏览器自身的降级路径。
  */
 
-import { detectPreferenceLanguage, readTimeZone } from '../locale'
-import type { LocaleSignals } from '../locale'
+import { detectPreferenceLanguage, readTimeZone } from '../common/contracts/locale'
+import type { LocaleSignals } from '../common/contracts/locale'
 import {
   systemRendererPreferences,
   persistedRendererPreferences,
   sanitizeRendererPreferences,
   SYSTEM_LANGUAGE_MODE,
-} from '../preferences'
-import type { RendererPreferences } from '../preferences'
+} from '../common/contracts/preferences'
+import type { RendererPreferences } from '../common/contracts/preferences'
 import { createBrowserBridge } from './app/browser'
 
 // 由 vite.web.config.ts 的 define 注入；electron-vite 的 renderer dev 地址被普通浏览器

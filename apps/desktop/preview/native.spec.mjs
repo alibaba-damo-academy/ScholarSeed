@@ -8,20 +8,20 @@ import { basename, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildPdfe, createPdfeServer, pdfeLaunchEnvironment } from '../scripts/dev/pdfe.mjs'
 import { PREVIEW_CATALOG } from '../src/pdfe/catalog.ts'
-import { PDFE_ITERATION_FILENAME, PDFE_ITERATION_WORKTREE_ENV } from '../src/iterations.ts'
+import { PDFE_ITERATION_FILENAME, PDFE_ITERATION_WORKTREE_ENV } from '../src/common/contracts/iterations.ts'
 import { PREVIEW_HOME } from '../src/web/features/home/scenarios/home.ts'
 import { PREVIEW_ARCHIVE } from '../src/web/features/project/scenarios/policies.ts'
 import { conversationEntries } from '../src/web/components/examples/navigation.ts'
 import { markdownTypes } from '../src/web/components/examples/prose.ts'
-import examplesZh from '../src/localization/locales/zh/examples.json' with { type: 'json' }
-import examplesEn from '../src/localization/locales/en/examples.json' with { type: 'json' }
+import examplesZh from '../src/common/localization/locales/zh/examples.json' with { type: 'json' }
+import examplesEn from '../src/common/localization/locales/en/examples.json' with { type: 'json' }
 import iconfontCatalog from '../src/web/components/primitive/Iconfont/download/iconfont.json' with { type: 'json' }
 import { exampleMenuItems, primitiveMenuItems } from '../src/web/components/examples/catalog.ts'
-import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/requests.ts'
-import { NOTIFICATION_PATH } from '../src/notifications.ts'
+import { API_DIAGNOSTIC_PREFIX, SESSION_CATALOG_PATH } from '../src/common/contracts/requests.ts'
+import { NOTIFICATION_PATH } from '../src/common/contracts/notifications.ts'
 import { previewConsumption } from '../src/pdfe/console/coverage.ts'
-import { parsePdfeManifest, PDFE_CONTROL_SIZE, PDFE_DIAGNOSTIC_PATH, PDFE_DOCK_STEP, PDFE_REAL_FEEDBACK_ENV, pdfeDockWidth, pdfeFloatingToolbar, pdfeWindowWidth, PREVIEW_INSTANCE_PARAMETER, PREVIEW_PAGE_PARAMETER, PREVIEW_SCENE_PARAMETER } from '../src/pdfe.ts'
-import { WORKSPACE_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM } from '../src/window.ts'
+import { parsePdfeManifest, PDFE_CONTROL_SIZE, PDFE_DIAGNOSTIC_PATH, PDFE_DOCK_STEP, PDFE_REAL_FEEDBACK_ENV, pdfeDockWidth, pdfeFloatingToolbar, pdfeWindowWidth, PREVIEW_INSTANCE_PARAMETER, PREVIEW_PAGE_PARAMETER, PREVIEW_SCENE_PARAMETER } from '../src/common/contracts/pdfe.ts'
+import { WORKSPACE_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM } from '../src/common/contracts/window.ts'
 import zh from '../src/pdfe/console/locales/zh.json' with { type: 'json' }
 import en from '../src/pdfe/console/locales/en.json' with { type: 'json' }
 import { projectCenterAppearance } from '../e2e/fixtures/appearance.ts'
@@ -30,9 +30,9 @@ import { DIALOG_APPLICATIONS } from '../src/pdfe/scenarios/dialogs.ts'
 import { PREVIEW_AUTHORIZATION } from '../src/web/features/literature/scenarios/authorization.ts'
 import { PREVIEW_CREDITS } from '../src/pdfe/bridge/accounts.ts'
 import { resolveExample } from '../../../scripts/shared/examples.cjs'
-import { WINDOW_CLOSE_ACTION } from '../src/window.ts'
+import { WINDOW_CLOSE_ACTION } from '../src/common/contracts/window.ts'
 import { PREVIEW_DIAGNOSTIC_EVENT } from '../src/pdfe/bridge/bridge.ts'
-import { defaultSelectionPrompts } from '../src/prompts.ts'
+import { defaultSelectionPrompts } from '../src/common/contracts/prompts.ts'
 import { PREVIEW_DOCUMENTS } from '../src/web/features/workbench/scenarios/documents.ts'
 import { PREVIEW_SEARCH } from '../src/pdfe/server/searches.ts'
 import { PROJECT_SEARCH_SCENARIO } from '../src/web/features/search/scenarios/index.ts'
@@ -40,37 +40,37 @@ import { PREVIEW_CONTENT } from '../src/web/features/workbench/scenarios/content
 import { PREVIEW_ARTIFACTS } from '../src/web/features/assistant/scenarios/publications.ts'
 import { PREVIEW_CONVERSATION } from '../src/web/features/assistant/scenarios/conversation.ts'
 import { PREVIEW_CREATED_SCHEDULE } from '../src/web/features/schedules/scenarios/examples.ts'
-import schedulesZh from '../src/localization/locales/zh/schedules.json' with { type: 'json' }
-import schedulesEn from '../src/localization/locales/en/schedules.json' with { type: 'json' }
+import schedulesZh from '../src/common/localization/locales/zh/schedules.json' with { type: 'json' }
+import schedulesEn from '../src/common/localization/locales/en/schedules.json' with { type: 'json' }
 import { previewContextReferences, previewDraftReferences } from '../src/web/features/assistant/scenarios/references.ts'
-import layoutZh from '../src/localization/locales/zh/layout.json' with { type: 'json' }
-import layoutEn from '../src/localization/locales/en/layout.json' with { type: 'json' }
-import assistantZh from '../src/localization/locales/zh/assistant.json' with { type: 'json' }
-import uiZh from '../src/localization/locales/zh/ui.json' with { type: 'json' }
-import uiEn from '../src/localization/locales/en/ui.json' with { type: 'json' }
-import shellZh from '../src/localization/locales/zh/shell.json' with { type: 'json' }
-import literatureZh from '../src/localization/locales/zh/literature.json' with { type: 'json' }
-import literatureEn from '../src/localization/locales/en/literature.json' with { type: 'json' }
-import skillsZh from '../src/localization/locales/zh/skills.json' with { type: 'json' }
+import layoutZh from '../src/common/localization/locales/zh/layout.json' with { type: 'json' }
+import layoutEn from '../src/common/localization/locales/en/layout.json' with { type: 'json' }
+import assistantZh from '../src/common/localization/locales/zh/assistant.json' with { type: 'json' }
+import uiZh from '../src/common/localization/locales/zh/ui.json' with { type: 'json' }
+import uiEn from '../src/common/localization/locales/en/ui.json' with { type: 'json' }
+import shellZh from '../src/common/localization/locales/zh/shell.json' with { type: 'json' }
+import literatureZh from '../src/common/localization/locales/zh/literature.json' with { type: 'json' }
+import literatureEn from '../src/common/localization/locales/en/literature.json' with { type: 'json' }
+import skillsZh from '../src/common/localization/locales/zh/skills.json' with { type: 'json' }
 import { PREVIEW_LITERATURE } from '../src/web/features/literature/scenarios/library.ts'
 import { PREVIEW_BROWSER } from '../src/web/features/browser/scenarios/browser.ts'
-import { BROWSER_ERROR } from '../src/browser.ts'
-import browserZh from '../src/localization/locales/zh/browser.json' with { type: 'json' }
-import browserEn from '../src/localization/locales/en/browser.json' with { type: 'json' }
+import { BROWSER_ERROR } from '../src/common/contracts/browser.ts'
+import browserZh from '../src/common/localization/locales/zh/browser.json' with { type: 'json' }
+import browserEn from '../src/common/localization/locales/en/browser.json' with { type: 'json' }
 import { PREVIEW_DEVELOPER } from '../src/web/features/settings/scenarios/keys.ts'
 import { PREVIEW_STORAGE } from '../src/pdfe/server/storage.ts'
 import { PREVIEW_STORAGE_READ } from '../src/pdfe/bridge/directory.ts'
 import { PREVIEW_BROWSING } from '../src/web/features/project/scenarios/listing.ts'
 import { PREVIEW_PROJECT_ID, PREVIEW_RUNTIME_RECONFIGURATION } from '../src/pdfe/constants.ts'
-import componentsZh from '../src/localization/locales/zh/components.json' with { type: 'json' }
-import componentsEn from '../src/localization/locales/en/components.json' with { type: 'json' }
-import accountZh from '../src/localization/locales/zh/account.json' with { type: 'json' }
-import accountEn from '../src/localization/locales/en/account.json' with { type: 'json' }
-import conversationZh from '../src/localization/locales/zh/conversation.json' with { type: 'json' }
-import conversationEn from '../src/localization/locales/en/conversation.json' with { type: 'json' }
-import workbenchZh from '../src/localization/locales/zh/workbench.json' with { type: 'json' }
-import { LOCALES } from '../src/localization/catalog.ts'
-import { SKILLS_PATH } from '../src/skills.ts'
+import componentsZh from '../src/common/localization/locales/zh/components.json' with { type: 'json' }
+import componentsEn from '../src/common/localization/locales/en/components.json' with { type: 'json' }
+import accountZh from '../src/common/localization/locales/zh/account.json' with { type: 'json' }
+import accountEn from '../src/common/localization/locales/en/account.json' with { type: 'json' }
+import conversationZh from '../src/common/localization/locales/zh/conversation.json' with { type: 'json' }
+import conversationEn from '../src/common/localization/locales/en/conversation.json' with { type: 'json' }
+import workbenchZh from '../src/common/localization/locales/zh/workbench.json' with { type: 'json' }
+import { LOCALES } from '../src/common/localization/catalog.ts'
+import { SKILLS_PATH } from '../src/common/contracts/skills.ts'
 
 const require = createRequire(import.meta.url)
 

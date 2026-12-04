@@ -10,8 +10,8 @@ import { nativeFixture } from '../../test-helpers/native.ts'
 import type { BrowserWindow, WebContentsView } from 'electron'
 import react from '@vitejs/plugin-react'
 import { build as buildRenderer } from 'vite'
-import { supportedFontSources } from '../../../renderer.ts'
-import { MENU_ERROR, type MenuReply } from '../../menu.ts'
+import { supportedFontSources } from '../../../scripts/shared/renderer.ts'
+import { MENU_ERROR, type MenuReply } from '../../common/contracts/menu.ts'
 
 interface CompiledMenuFixture {
   started: Promise<void>

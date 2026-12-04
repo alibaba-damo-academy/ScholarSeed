@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { ProjectLayout } from '../../../layout.ts'
+import type { ProjectLayout } from '../../../common/contracts/layout.ts'
 import { availabilityPolicy, type AvailabilityPolicy } from '../../app/policy.ts'
 
 import {

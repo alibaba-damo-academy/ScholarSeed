@@ -5,9 +5,9 @@ import type {
   BrowserOverlayEvent,
   BrowserOverlayModel,
   SuggestionsBridge,
-} from '../../../overlay'
-import { createLocalization } from '../../../localization/engine'
-import { resources } from '../../../localization/resources'
+} from '../../../common/contracts/overlay'
+import { createLocalization } from '../../../common/localization/engine'
+import { resources } from '../../localization/resources'
 import {
   Button,
   Command,

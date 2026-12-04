@@ -1,4 +1,4 @@
-import { selectionInstruction, type SelectionPromptAction } from '../../../../prompts'
+import { selectionInstruction, type SelectionPromptAction } from '../../../../common/contracts/prompts'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useTranslation } from 'react-i18next'
@@ -124,7 +124,7 @@ import { visualRegionRect } from './regions'
 import {
   LITERATURE_AI_MODEL_ACTIONS,
   type LiteratureAiModelAction,
-} from '../../../../preferences'
+} from '../../../../common/contracts/preferences'
 
 const SELECTION_PROMPTS: Partial<Record<PdfAction, SelectionPromptAction>> = {
   selection_translation: 'translate',

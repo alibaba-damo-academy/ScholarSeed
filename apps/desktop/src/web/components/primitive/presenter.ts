@@ -1,4 +1,4 @@
-import { MENU_ERROR, MENU_LIMIT, menuActions, sameMenuTarget } from '../../../menu.ts'
+import { MENU_ERROR, MENU_LIMIT, menuActions, sameMenuTarget } from '../../../common/contracts/menu.ts'
 import type {
   MenuAck,
   MenuActionResult,
@@ -9,7 +9,7 @@ import type {
   MenuSeed,
   MenuSeedRequest,
   MenuSurface,
-} from '../../../menu.ts'
+} from '../../../common/contracts/menu.ts'
 
 export type MenuPresentationModel = Omit<
   MenuModel,

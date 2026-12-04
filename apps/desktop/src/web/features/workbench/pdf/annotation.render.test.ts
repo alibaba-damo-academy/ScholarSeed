@@ -7,8 +7,8 @@ import { chromium, expect, type Locator } from '@playwright/test'
 import { build } from 'esbuild'
 import postcss from 'postcss'
 import tailwindcss from '@tailwindcss/postcss'
-import { createLocalization } from '../../../../localization/engine.ts'
-import pdfZh from '../../../../localization/locales/zh/pdf.json' with { type: 'json' }
+import { createLocalization } from '../../../../common/localization/engine.ts'
+import pdfZh from '../../../../common/localization/locales/zh/pdf.json' with { type: 'json' }
 
 const DESKTOP = fileURLToPath(new URL('../../../../../', import.meta.url))
 const NAVIGATION_WIDTHS = [190, 280]
@@ -27,8 +27,8 @@ test('annotation list edits and comments locally; point comments never offer sou
       import React, {useState} from 'react'
       import {createRoot} from 'react-dom/client'
       import {I18nextProvider} from 'react-i18next'
-      import {createLocalization} from './src/localization/engine'
-      import {resources} from './src/localization/resources'
+      import {createLocalization} from './src/common/localization/engine'
+      import {resources} from './src/web/localization/resources'
       import {PdfAnnotations} from './src/web/features/workbench/pdf/Annotations'
       import {PdfAnnotation} from './src/web/features/workbench/pdf/Annotation'
       import {PdfCommentDraft} from './src/web/features/workbench/pdf/Annotation'

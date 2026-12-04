@@ -6,8 +6,8 @@ import {
   persistedRendererPreferences,
   sanitizeRendererPreferences,
   SYSTEM_LANGUAGE_MODE,
-} from '../../preferences.ts'
-import { defaultSelectionPrompts, SELECTION_PROMPT_ACTIONS } from '../../prompts.ts'
+} from '../../common/contracts/preferences.ts'
+import { defaultSelectionPrompts, SELECTION_PROMPT_ACTIONS } from '../../common/contracts/prompts.ts'
 import { decodeRendererPreferences, RENDERER_PREFERENCES_MAX_BYTES } from './preferences-record.ts'
 
 test('read-only preference decoding bundles without filesystem, native or process capabilities', async () => {

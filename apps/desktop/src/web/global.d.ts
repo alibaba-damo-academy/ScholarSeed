@@ -1,37 +1,37 @@
-import type { SubscriptionRequest, SubscriptionReply } from '../subscriptions'
-import type { BrowserBridge } from '../browser'
-import type { WorkbenchToolBridge } from '../workbenchtools'
-import type { PortalBridge, FloatingPortalBridge, ResizePortalBridge } from '../portal'
-import type { VaultBridge, VaultViewBridge } from '../vault'
-import type { MenuBridge, MenuViewBridge } from '../menu'
-import type { BrowserOverlayBridge, SuggestionsBridge } from '../overlay'
+import type { SubscriptionRequest, SubscriptionReply } from '../common/contracts/subscriptions'
+import type { BrowserBridge } from '../common/contracts/browser'
+import type { WorkbenchToolBridge } from '../common/contracts/workbenchtools'
+import type { PortalBridge, FloatingPortalBridge, ResizePortalBridge } from '../common/contracts/portal'
+import type { VaultBridge, VaultViewBridge } from '../common/contracts/vault'
+import type { MenuBridge, MenuViewBridge } from '../common/contracts/menu'
+import type { BrowserOverlayBridge, SuggestionsBridge } from '../common/contracts/overlay'
 import type {
   BrowserApprovalResponseRequest,
   BrowserApprovalResponseReply,
   BrowserHistoryApprovalResponseRequest,
   BrowserHistoryApprovalResponseReply,
-} from '../approval'
-import type { TaskRecoveryBridge, WindowCloseRequest, WindowCloseReply } from '../window'
-import type { PdfeNativeBridge } from '../pdfe'
-import type { TrayNavigation, TrayReply } from '../tray'
-import type { PreferenceLanguage, RendererPreferences } from '../preferences'
-import type { PreferenceSubmission } from '../preference-diagnostics'
-import type { PreferenceShutdownRequest, PreferenceShutdownReply } from '../quiescence'
-import type { SystemPermissionTarget, SystemPermissionsSnapshot } from '../permissions'
-import type { CommitDataHomeResult, StorageConfig } from '../storage'
-import type { RemoteImageResult } from '../images'
-import type { ClipboardContentPayload, ClipboardContentResult } from '../clipboard'
-import type { ImportPickerTarget, ImportPreview } from '../picker'
-import type { DeviceSkillRequest, DeviceSkillResponse } from '../skills'
-import type { McpSettingsRequest, McpSettingsResponse } from '../mcp-settings'
-import type { TranslationRequest, TranslationReply } from '../translation'
+} from '../common/contracts/approval'
+import type { TaskRecoveryBridge, WindowCloseRequest, WindowCloseReply } from '../common/contracts/window'
+import type { PdfeNativeBridge } from '../common/contracts/pdfe'
+import type { TrayNavigation, TrayReply } from '../common/contracts/tray'
+import type { PreferenceLanguage, RendererPreferences } from '../common/contracts/preferences'
+import type { PreferenceSubmission } from '../common/contracts/preferencesubmission'
+import type { PreferenceShutdownRequest, PreferenceShutdownReply } from '../common/contracts/quiescence'
+import type { SystemPermissionTarget, SystemPermissionsSnapshot } from '../common/contracts/permissions'
+import type { CommitDataHomeResult, StorageConfig } from '../common/contracts/storage'
+import type { RemoteImageResult } from '../common/contracts/images'
+import type { ClipboardContentPayload, ClipboardContentResult } from '../common/contracts/clipboard'
+import type { ImportPickerTarget, ImportPreview } from '../common/contracts/picker'
+import type { DeviceSkillRequest, DeviceSkillResponse } from '../common/contracts/skills'
+import type { McpSettingsRequest, McpSettingsResponse } from '../common/contracts/mcp-settings'
+import type { TranslationRequest, TranslationReply } from '../common/contracts/translation'
 import type {
   FeedbackClipboardImageResult,
   FeedbackScreenshotResult,
   FeedbackSubmissionRequest,
   FeedbackSubmissionResult,
-} from '../feedback'
-// 更新服务的线上契约只在 src/updates.ts 定义一份，它同时被 web 与 node 两个
+} from '../common/contracts/feedback'
+// 更新服务的线上契约只在 src/common/contracts/updates.ts 定义一份，它同时被 web 与 node 两个
 // tsconfig 项目包含。这里手抄的副本已经漂移过一次（缺 version_built_at）。
 // 仅类型导入，不给 renderer 任何 Node/Electron 运行能力。
 import type {
@@ -42,7 +42,7 @@ import type {
   PreviewUpdatePolicy,
   PreviewUpdateScope,
   PreviewUpdateLine,
-} from '../updates'
+} from '../common/contracts/updates'
 
 export {}
 
@@ -64,8 +64,8 @@ interface DesktopAuthSnapshot {
   terminal?: boolean
 }
 
-import type { StartupSnapshot } from '../startup'
-import type { NotificationBridge } from '../notifications'
+import type { StartupSnapshot } from '../common/contracts/startup'
+import type { NotificationBridge } from '../common/contracts/notifications'
 
 declare global {
   interface ScholarSeedBridge extends Partial<TaskRecoveryBridge> {

@@ -4,8 +4,8 @@ import { useRef, useState } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import '../../browser'
 import '../../styles.css'
-import { createLocalization } from '../../../localization/engine'
-import { resources } from '../../../localization/resources'
+import { createLocalization } from '../../../common/localization/engine'
+import { resources } from '../../localization/resources'
 import {
   menuActions,
   type MenuBridge,
@@ -15,13 +15,13 @@ import {
   type MenuDismissReason,
   type MenuAck,
   type MenuActionResult,
-} from '../../../menu'
+} from '../../../common/contracts/menu'
 import { StoreContext } from '../../storeContext'
 import type { Store } from '../../store'
 import { AccountMenu } from './AccountMenu'
 import { Button, ToastProvider, Toaster } from '../ui'
 import { setAccountBase } from '../../account'
-import type { PreferenceTheme } from '../../../preferences'
+import type { PreferenceTheme } from '../../../common/contracts/preferences'
 
 const query = new URLSearchParams(window.location.search)
 const native = query.has('native')

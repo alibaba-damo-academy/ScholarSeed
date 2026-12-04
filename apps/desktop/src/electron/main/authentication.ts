@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { AUTH_ERROR, authLogoutRequest, requestAuthLogout, type AuthFailure, type AuthRevisionResult } from '../../authentication.ts'
+import { AUTH_ERROR, authLogoutRequest, requestAuthLogout, type AuthFailure, type AuthRevisionResult } from '../../common/contracts/authentication.ts'
 
 const REFRESH_MARKER_FAMILY = 'scholarseed.auth-refresh.'
 const REFRESH_MARKER = `${REFRESH_MARKER_FAMILY}v1:`

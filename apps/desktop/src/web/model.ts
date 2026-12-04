@@ -1,4 +1,4 @@
-import type { PluginReference, PluginReport } from '../plugins'
+import type { PluginReference, PluginReport } from '../common/contracts/plugins'
 import type { SessionTitleFallback } from './session'
 import type { ContextLabelFallback } from './contracts/assistant'
 import type { ForegroundMessage } from './contracts/feedback'
@@ -6,14 +6,14 @@ import type { ForegroundMessage } from './contracts/feedback'
 // The "cognitive category" colors and session statuses are load-bearing across
 // the conversation, project, task and status surfaces (single source here).
 
-import type { PreferenceLanguage, PreferenceTheme } from '../preferences'
+import type { PreferenceLanguage, PreferenceTheme } from '../common/contracts/preferences'
 import type { LiteratureDocumentSource, SessionFileSource } from './contracts/workbench'
 import type { ProjectDocumentSource } from './features/workbench/api'
 import type { MemoryDocumentSource } from './features/memory/memories'
 import type { ActiveDocument, GenerationPreviewData, SubmissionMode, TurnInputItem } from './api'
 
 /**
- * 外观与语言的取值以跨进程契约 `src/preferences.ts` 为单一来源（主进程要读同一份），
+ * 外观与语言的取值以跨进程契约 `src/common/contracts/preferences.ts` 为单一来源（主进程要读同一份），
  * 这里只保留 renderer 侧既有的公开名，不再重复声明字面量。
  */
 export type Theme = PreferenceTheme

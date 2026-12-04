@@ -1,5 +1,5 @@
-import { PREVIEW_UPDATE_SCOPES, sameUpdateArtifactIdentity } from '../../updates.ts'
-import type { LatestVersionMeta, PreviewUpdatePolicy, PreviewUpdateScope } from '../../updates.ts'
+import { PREVIEW_UPDATE_SCOPES, sameUpdateArtifactIdentity } from '../../common/contracts/updates.ts'
+import type { LatestVersionMeta, PreviewUpdatePolicy, PreviewUpdateScope } from '../../common/contracts/updates.ts'
 import { isNewerRelease } from './version.ts'
 
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/

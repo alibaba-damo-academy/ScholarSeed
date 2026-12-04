@@ -1,8 +1,8 @@
 import { parsePackageKeys } from './nupkg.ts'
-import { UPDATE_CHANNELS, type UpdateChannel } from '../../updates.ts'
+import { UPDATE_CHANNELS, type UpdateChannel } from '../../common/contracts/updates.ts'
 import { parseActivationKeys, type ActivationKeys } from './update-authorization.ts'
 import { BUILD_NUMBER_PATTERN } from './version.ts'
-import { FEEDBACK_DEFAULT_BASE_URL } from '../../feedback.ts'
+import { FEEDBACK_DEFAULT_BASE_URL } from '../../common/contracts/feedback.ts'
 
 export const AUTH_MODES = ['off', 'local', 'account', 'auto'] as const
 export type AuthMode = (typeof AUTH_MODES)[number]

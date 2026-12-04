@@ -8,7 +8,7 @@ import {
   type WorkbenchToolRequest,
   type WorkbenchToolResult,
   type WorkbenchTurn,
-} from '../../workbenchtools.ts'
+} from '../../common/contracts/workbenchtools.ts'
 
 const MAX_BINDINGS = 1024
 const MAX_REQUESTS_PER_TURN = 32

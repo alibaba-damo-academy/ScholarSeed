@@ -8,8 +8,8 @@ import test from 'node:test'
 import { chromium, expect } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 import { createServer } from 'vite'
-import { RENDERER_SHARED_DEPENDENCIES, RENDERER_OPTIMIZE_DEPS, supportedFontSources } from '../renderer.ts'
-import { WORKSPACE_WINDOW_SIZE } from '../src/window.ts'
+import { RENDERER_SHARED_DEPENDENCIES, RENDERER_OPTIMIZE_DEPS, supportedFontSources } from '../scripts/shared/renderer.ts'
+import { WORKSPACE_WINDOW_SIZE } from '../src/common/contracts/window.ts'
 import { createPreviewService } from '../src/pdfe/server/service.ts'
 
 const DESKTOP_ROOT = fileURLToPath(new URL('../', import.meta.url))

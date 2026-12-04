@@ -13,7 +13,7 @@ const SETUP_DEPENDENCIES = ['scholarseed.local/desktop/updater/cmd/setup', 'scho
 const digest = data => crypto.createHash('sha256').update(data).digest('hex')
 function messages() {
   return Object.fromEntries(['en', 'zh'].map(language => [language,
-    JSON.parse(fs.readFileSync(path.join(__dirname, '../../src/localization/locales', language, 'native.json'))).installer]))
+    JSON.parse(fs.readFileSync(path.join(__dirname, '../../src/common/localization/locales', language, 'native.json'))).installer]))
 }
 function rootBudget(files, components, packageName) {
   const paths = ['packages/' + packageName]

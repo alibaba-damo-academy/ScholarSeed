@@ -1,8 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { WORKSPACE_WINDOW_MINIMUM, WORKSPACE_WINDOW_SIZE } from '../src/window'
-import { DEFAULT_PROJECT_LAYOUT } from '../src/layout'
+import { WORKSPACE_WINDOW_MINIMUM, WORKSPACE_WINDOW_SIZE } from '../src/common/contracts/window'
+import { DEFAULT_PROJECT_LAYOUT } from '../src/common/contracts/layout'
 
 import { apiBase, DesktopSession } from './fixtures/electron'
 import { createRuntime, seedSkillHost } from './fixtures/runtime'

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { cardRequest } from './operations.ts'
 import { CARD_ALLOWED_OPERATIONS, CARD_CAPABILITIES, type LiteratureCardPorts } from './ports.ts'
-import { pluginErrorCode } from '../../../plugins.ts'
+import { pluginErrorCode } from '../../../common/contracts/plugins.ts'
 import { conversationSearchSource } from './result.ts'
 import type { ConversationSearchPaper } from '../../contracts/literature.ts'
 

@@ -2,7 +2,7 @@ import {
   PREFERENCE_LANGUAGES,
   SYSTEM_LANGUAGE_MODE,
   type PreferenceLanguageMode,
-} from '../../../preferences.ts'
+} from '../../../common/contracts/preferences.ts'
 import {
   toolFailure,
   type WorkbenchExecution,

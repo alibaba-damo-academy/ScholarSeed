@@ -1,7 +1,7 @@
 import { createServer } from 'node:net'
 import type { Server, Socket } from 'node:net'
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
-import { UPDATE_PREFLIGHT_FAILURE, type UpdatePreflightFailure } from '../../updates.ts'
+import { UPDATE_PREFLIGHT_FAILURE, type UpdatePreflightFailure } from '../../common/contracts/updates.ts'
 import type { CompilerResources } from './toolchain.ts'
 
 const MAX_BYTES = 33 // Status byte plus the exact maintenance generation.

@@ -1,4 +1,4 @@
-import type { BrowserBridge, BrowserSnapshot } from '../../../browser'
+import type { BrowserBridge, BrowserSnapshot } from '../../../common/contracts/browser'
 
 const BLANK_PAGE = 'about:blank'
 

@@ -4,10 +4,10 @@ import { I18nextProvider } from 'react-i18next'
 import {
   applyLocalizationLanguage,
   createLocalization
-} from '../../localization/engine'
-import { resources } from '../../localization/resources'
-import { DEFAULT_LANGUAGE, LOCALES } from '../../localization/catalog'
-import type { PreferenceLanguage } from '../../preferences'
+} from '../../common/localization/engine'
+import { resources } from '../localization/resources'
+import { DEFAULT_LANGUAGE, LOCALES } from '../../common/localization/catalog'
+import type { PreferenceLanguage } from '../../common/contracts/preferences'
 
 export const rendererLocalization = createLocalization(window.scholarseed?.preferences.language ?? DEFAULT_LANGUAGE, resources, { escapeValue: false })
 

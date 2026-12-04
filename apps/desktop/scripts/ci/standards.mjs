@@ -1,6 +1,7 @@
 /** Desktop 规范、派生库存与防漂移门禁的单一实现。 */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { isBuiltin } from 'node:module'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
@@ -31,6 +32,9 @@ const REQUIRED_SECTIONS = [
 const RAW_COLOR_PATTERN = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl)a?\s*\(/g
 const FIXED_TAILWIND_COLOR_PATTERN = /\b(?:bg|text|border|fill|stroke)-(?:black|white|red|orange|yellow|green|blue|purple|pink|gray|slate|zinc|neutral|stone)-\d{2,3}\b|\b(?:bg|text|border|fill|stroke)-\[(?:#|rgb|hsl)/g
 const POSIX = '/'
+const HOST_PACKAGE = /^(?:electron|react|react-dom|react-i18next)(?:\/|$)/
+const HOST_SOURCE = /^src\/(?:electron|web|pdfe)\//
+const TEST_SURFACE = /(?:\.test\.|\.fixture\.)/
 
 export function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'))
@@ -136,11 +140,12 @@ export function scanArchitecture(desktopDir = DESKTOP_DIR) {
   const deepImports = []
   const reverseDependencies = []
   const featureCompositionImports = []
+  const commonDependencies = []
   for (const path of walk(root, ['.ts', '.tsx']).sort()) {
     const pathKey = key(path, desktopDir)
     const source = readFileSync(path, 'utf8')
     for (const specifier of moduleSpecifiers(source, path)) {
-      const isTestSurface = /(?:\.test\.|\.fixture\.)/.test(pathKey) || pathKey.includes('/components/examples/')
+      const isTestSurface = TEST_SURFACE.test(pathKey) || pathKey.includes('/components/examples/')
       if (!isTestSurface && pathKey.startsWith('src/web/features/') &&
           resolve(dirname(path), specifier).replace(/\.[jt]sx?$/, '') === join(root, 'app/composition')) {
         featureCompositionImports.push({ path: pathKey, specifier })
@@ -158,7 +163,20 @@ export function scanArchitecture(desktopDir = DESKTOP_DIR) {
       }
     }
   }
-  return { deepImports, reverseDependencies, featureCompositionImports }
+  const common = join(desktopDir, 'src/common')
+  if (existsSync(common)) {
+    for (const path of walk(common, ['.ts', '.tsx']).sort()) {
+      const pathKey = key(path, desktopDir)
+      if (TEST_SURFACE.test(pathKey)) continue
+      for (const specifier of moduleSpecifiers(readFileSync(path, 'utf8'), path)) {
+        const target = key(resolve(dirname(path), specifier), desktopDir)
+        if (isBuiltin(specifier) || HOST_PACKAGE.test(specifier) || HOST_SOURCE.test(target)) {
+          commonDependencies.push({ path: pathKey, specifier })
+        }
+      }
+    }
+  }
+  return { deepImports, reverseDependencies, featureCompositionImports, commonDependencies }
 }
 
 /** Unlike page debt, shared UI must never retain a numeric z-index allowance. */
@@ -362,6 +380,7 @@ export function checkStandards() {
   for (const hit of architecture.deepImports) errors.push(`UI deep import: ${hit.path} -> ${hit.specifier}`)
   for (const hit of architecture.reverseDependencies) errors.push(`UI reverse dependency: ${hit.path} -> ${hit.specifier}`)
   for (const hit of architecture.featureCompositionImports) errors.push(`Feature reverse dependency: ${hit.path} -> ${hit.specifier}`)
+  for (const hit of architecture.commonDependencies) errors.push(`Common host dependency: ${hit.path} -> ${hit.specifier}`)
   compareRatchet(scanStyles().counts, readJson(STYLE_BASELINE_PATH), errors)
   return errors
 }

@@ -11,7 +11,7 @@ import { chromium, type Browser } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 import { createServer, loadConfigFromFile, normalizePath, type Plugin, type UserConfig } from 'vite'
 
-import { RENDERER_SHARED_DEPENDENCIES, RENDERER_OPTIMIZE_DEPS, supportedFontSources } from './renderer.ts'
+import { RENDERER_SHARED_DEPENDENCIES, RENDERER_OPTIMIZE_DEPS, supportedFontSources } from './scripts/shared/renderer.ts'
 
 const DESKTOP_ROOT = path.dirname(fileURLToPath(import.meta.url))
 const RENDERER_ROOT = path.join(DESKTOP_ROOT, 'src', 'web')
@@ -122,8 +122,8 @@ test('viewer boundary isolates lazy/render errors, survives language changes and
         import { createInstance } from 'i18next'
         import { withViewerBoundary } from '/app/viewer.tsx'
         import { Button } from '/components/ui/index.ts'
-        import zh from ${JSON.stringify('/@fs/' + normalizePath(path.join(DESKTOP_ROOT, 'src', 'localization', 'locales', 'zh', 'workbench.json')))}
-        import en from ${JSON.stringify('/@fs/' + normalizePath(path.join(DESKTOP_ROOT, 'src', 'localization', 'locales', 'en', 'workbench.json')))}
+        import zh from ${JSON.stringify('/@fs/' + normalizePath(path.join(DESKTOP_ROOT, 'src', 'common', 'localization', 'locales', 'zh', 'workbench.json')))}
+        import en from ${JSON.stringify('/@fs/' + normalizePath(path.join(DESKTOP_ROOT, 'src', 'common', 'localization', 'locales', 'en', 'workbench.json')))}
         const i18n = createInstance()
         await i18n.init({ lng: 'zh', fallbackLng: 'en', resources: { zh: {workbench: zh}, en: {workbench: en} } })
         const BrokenLazy = React.lazy(() => Promise.reject(new RangeError('Duplicate use of selection JSON ID cell')))

@@ -3,7 +3,7 @@ import type { PersonalApiFailure } from '../../api'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import type { SubscriptionErrorCode } from '../../../subscriptions'
+import type { SubscriptionErrorCode } from '../../../common/contracts/subscriptions'
 import {
   cancelSubscriptionLogin,
   createSubscriptionProfile,

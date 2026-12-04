@@ -1,7 +1,7 @@
 import { request } from 'node:https'
 import type { IncomingMessage } from 'node:http'
 
-import { OfficeImageError, OFFICE_IMAGE_MAX_BYTES } from '../../images.ts'
+import { OfficeImageError, OFFICE_IMAGE_MAX_BYTES } from '../../common/contracts/images.ts'
 import { resolveBrowserDestinations } from './network.ts'
 
 const IMAGE_TIMEOUT_MS = 30_000

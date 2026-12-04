@@ -8,7 +8,7 @@ import {
   turnMarkerProximity,
   turnNavigationVisible,
 } from './navigation'
-import { markdownSummary } from '../../../markdown/summary.ts'
+import { markdownSummary } from '../../../common/markdown/summary.ts'
 import { OPENUI_SLOT } from '../../../../../../packages/ui/document'
 import { CANVAS_SLOT } from '../../../../../../packages/ui/canvas'
 import { MessageRevisionContext, WebNavigationContext } from '../../contracts/navigation'
@@ -20,7 +20,7 @@ import {
   LITERATURE_AUTHORIZATION_ACTIONS,
   LITERATURE_AUTHORIZATION_SLOTS,
 } from '../../contracts/literature'
-import { PLUGIN_ANSWER_CAPABILITY, PUBLIC_COMPONENT_PLUGIN } from '../../../plugins'
+import { PLUGIN_ANSWER_CAPABILITY, PUBLIC_COMPONENT_PLUGIN } from '../../../common/contracts/plugins'
 import { Failure } from './Failure'
 import { Continuation } from './Continuation'
 import { Message } from '../primitive/Message'
@@ -28,7 +28,7 @@ import { EmptyAnswer } from '../primitive/Fallback'
 import { canRetryEmptyTurn, isEmptyAnswer, isEmptyTurn } from './submission'
 import { PluginInstallation } from './Skills'
 import { QuestionOption, QuestionOptionsReveal, QuestionPrompt } from './Options'
-import type { PluginMount } from '../../../plugins'
+import type { PluginMount } from '../../../common/contracts/plugins'
 import { availabilityPolicy } from '../../app/policy'
 import { attentionRequest, matchingAttentionAnchors } from '../../attention'
 import { referenceBaseLabel } from '../../features/assistant/text'
@@ -59,7 +59,7 @@ import React, {
 import { ReplyCopy, CardOnlyReplyCopy } from './Copy'
 import { AnswerCopyContext, CopyItemsContext, CopySessionContext } from './clipboard'
 import { hasCopyCard } from './copying'
-import type { BrowserApprovalResponseReply } from '../../../approval'
+import type { BrowserApprovalResponseReply } from '../../../common/contracts/approval'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { createPortal } from 'react-dom'

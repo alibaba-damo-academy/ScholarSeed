@@ -7,7 +7,7 @@ import {
   type MonacoFrameWindow,
   type MonacoFrameReadyMessage,
 } from './contract'
-import type { PreferenceLanguage } from '../../../../preferences'
+import type { PreferenceLanguage } from '../../../../common/contracts/preferences'
 
 const params = new URLSearchParams(window.location.search)
 const language: PreferenceLanguage = params.get(MONACO_FRAME_LANGUAGE_PARAM) === 'zh' ? 'zh' : 'en'

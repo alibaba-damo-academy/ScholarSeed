@@ -12,8 +12,8 @@ import { createRuntime, seedLiveConfig } from './fixtures/runtime'
 import { skipQuarantined } from './fixtures/quarantine'
 import { sseData } from '../src/web/sse'
 import type { AssistantSelectionActionResult } from '../src/web/contracts/assistant'
-import { ONBOARDING_GROUPS } from '../src/onboarding'
-import { WORKSPACE_WINDOW_MINIMUM } from '../src/window'
+import { ONBOARDING_GROUPS } from '../src/common/contracts/onboarding'
+import { WORKSPACE_WINDOW_MINIMUM } from '../src/common/contracts/window'
 
 test.beforeEach(async ({}, testInfo) => { skipQuarantined(testInfo) })
 

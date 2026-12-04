@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
-import english from '../../src/localization/locales/en/onboarding.json'
-import chinese from '../../src/localization/locales/zh/onboarding.json'
+import english from '../../src/common/localization/locales/en/onboarding.json'
+import chinese from '../../src/common/localization/locales/zh/onboarding.json'
 
 export async function handleFeatureGuide(page: Page): Promise<void> {
   const welcome = page.locator('[data-ob="guide-home"]')

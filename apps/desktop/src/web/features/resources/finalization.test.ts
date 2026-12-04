@@ -27,7 +27,7 @@ await i18n.init({
     zh: {
       resources: JSON.parse(
         readFileSync(
-          new URL('../../../localization/locales/zh/resources.json', import.meta.url),
+          new URL('../../../common/localization/locales/zh/resources.json', import.meta.url),
           'utf8'
         )
       ),
@@ -35,7 +35,7 @@ await i18n.init({
     en: {
       resources: JSON.parse(
         readFileSync(
-          new URL('../../../localization/locales/en/resources.json', import.meta.url),
+          new URL('../../../common/localization/locales/en/resources.json', import.meta.url),
           'utf8'
         )
       ),

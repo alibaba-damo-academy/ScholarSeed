@@ -1,5 +1,5 @@
 import { useStartup } from '../../app/connection'
-import { STARTUP_PHASE } from '../../../startup'
+import { STARTUP_PHASE } from '../../../common/contracts/startup'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BrushCleaning, ChevronDown } from 'lucide-react'

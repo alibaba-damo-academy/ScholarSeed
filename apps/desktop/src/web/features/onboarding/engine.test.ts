@@ -5,7 +5,7 @@ import {
   sanitizeOnboarding,
   onboardingEqual,
   type OnboardingGroup,
-} from '../../../onboarding.ts'
+} from '../../../common/contracts/onboarding.ts'
 import { cardPosition } from './dom.ts'
 import { loadBuiltinDocument } from '../workbench/builtin.ts'
 

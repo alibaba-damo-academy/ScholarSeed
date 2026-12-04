@@ -1,4 +1,4 @@
-import { AUTH_CHANNEL, AUTH_ERROR, authLogoutRequest } from '../../authentication.ts'
+import { AUTH_CHANNEL, AUTH_ERROR, authLogoutRequest } from '../../common/contracts/authentication.ts'
 import type { AuthenticationOwner } from './authentication.ts'
 
 interface Frame { readonly url: string }

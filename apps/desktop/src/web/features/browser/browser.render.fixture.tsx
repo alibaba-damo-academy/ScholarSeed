@@ -2,8 +2,8 @@ import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { useState } from 'react'
 import { I18nextProvider, useTranslation } from 'react-i18next'
-import { createLocalization } from '../../../localization/engine'
-import { resources } from '../../../localization/resources'
+import { createLocalization } from '../../../common/localization/engine'
+import { resources } from '../../localization/resources'
 import '../../browser'
 import type {
   BrowserBridge,
@@ -17,13 +17,13 @@ import type {
   BrowserReply,
   BrowserSnapshot,
   BrowserVisit,
-} from '../../../browser'
-import type { BrowserSettingsSection } from '../../../navigation'
+} from '../../../common/contracts/browser'
+import type { BrowserSettingsSection } from '../../../common/contracts/navigation'
 import type {
   BrowserOverlayBridge,
   BrowserOverlayEvent,
   BrowserOverlayModel,
-} from '../../../overlay'
+} from '../../../common/contracts/overlay'
 import type {
   MenuAck,
   MenuActionResult,
@@ -32,7 +32,7 @@ import type {
   MenuEvent,
   MenuModel,
   MenuReply,
-} from '../../../menu'
+} from '../../../common/contracts/menu'
 import {
   Button,
   Dialog,

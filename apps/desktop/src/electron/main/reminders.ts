@@ -1,7 +1,7 @@
 import { app, BrowserWindow, nativeImage, Notification } from 'electron'
 import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
-import { attentionSnapshot, type AttentionItem, type AttentionSnapshot } from '../../attention.ts'
+import { attentionSnapshot, type AttentionItem, type AttentionSnapshot } from '../../common/contracts/attention.ts'
 import { AttentionDelivery, type AttentionCursor } from './attention.ts'
 import { attentionPath, notificationText, reminderSummary, withoutMarkdown } from './summary.ts'
 import { badgeBitmap, BADGE_SIZE, watchBadgeRestore } from './badge.ts'
@@ -15,10 +15,12 @@ import {
   ATTENTION_STATE_CHANNEL,
   NOTIFICATION_CHANNEL,
   NOTIFICATION_PATH,
+  type NotificationFrame,
+} from '../../common/contracts/notifications.ts'
+import {
   DirtyRefresh,
   NotificationStream,
-  type NotificationFrame,
-} from '../../notifications.ts'
+} from '../../common/notifications.ts'
 
 const ATTENTION_CURSOR_FILE = 'attention-cursor.json'
 const ATTENTION_CURSOR_MAX_BYTES = 4096

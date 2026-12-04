@@ -13,7 +13,7 @@ code_refs:
   - apps/desktop/src/web/contracts/features.ts
   - apps/desktop/src/web/app/composition.tsx
   - apps/desktop/src/web/store.tsx
-  - apps/desktop/src/persistence.ts
+  - apps/desktop/src/web/app/persistence.ts
   - apps/desktop/src/electron/main/agenttransport.ts
   - apps/desktop/e2e/webmcp.spec.ts
   - apps/serve/service/chat/runtime/tools.py
@@ -82,7 +82,7 @@ Keep experimental API differences in the adapter. During implementation, check t
 | Tool | Input and scope | Completion condition |
 |---|---|---|
 | `open_literature` | Empty object. The host supplies the project for the current turn. Reject extra fields. | The renderer opens the Literature Center through the existing project-preserving navigation and confirms that the visible view belongs to the bound project. |
-| `set_file_autosave` | Object with a required boolean `enabled` field. Reject extra fields. Applies to the current desktop preference profile across projects. | The [file settings toggle](../../apps/desktop/src/web/components/business/AccountPanel.tsx) reflects the requested value and the [single preference writer](../../apps/desktop/src/persistence.ts) confirms the saved `autoSave` value. Reuse `setAutoSave` and the existing preference flow. Extend the settings owner to expose the confirmed write outcome to the tool. |
+| `set_file_autosave` | Object with a required boolean `enabled` field. Reject extra fields. Applies to the current desktop preference profile across projects. | The [file settings toggle](../../apps/desktop/src/web/components/business/AccountPanel.tsx) reflects the requested value and the [single preference writer](../../apps/desktop/src/web/app/persistence.ts) confirms the saved `autoSave` value. Reuse `setAutoSave` and the existing preference flow. Extend the settings owner to expose the confirmed write outcome to the tool. |
 
 ### Tool results returned to the conversation
 

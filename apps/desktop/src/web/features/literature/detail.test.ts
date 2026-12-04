@@ -146,7 +146,7 @@ test('three-tab labels are localized in Chinese and English', () => {
   for (const language of ['zh', 'en']) {
     const resources = JSON.parse(
       readFileSync(
-        new URL(`../../../localization/locales/${language}/literature.json`, import.meta.url),
+        new URL(`../../../common/localization/locales/${language}/literature.json`, import.meta.url),
         'utf8'
       )
     ) as {
@@ -227,7 +227,7 @@ test('metadata sync copy is localized and keeps the agreed wording', () => {
   for (const language of ['zh', 'en']) {
     const resources = JSON.parse(
       readFileSync(
-        new URL(`../../../localization/locales/${language}/literature.json`, import.meta.url),
+        new URL(`../../../common/localization/locales/${language}/literature.json`, import.meta.url),
         'utf8'
       )
     ) as { detail: { sync: Record<string, string> } }

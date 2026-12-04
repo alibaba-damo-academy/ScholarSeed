@@ -4,7 +4,7 @@ import type { BrowserSearchGrant, createBrowserReadGrants } from './grant.ts'
 import type { createAgentBrowserController } from './agent.ts'
 import type { BrowserSearchInput } from './agenttransport.ts'
 import { BrowserSearchError } from './agenttransport.ts'
-import { BROWSER_ERROR } from '../../browser.ts'
+import { BROWSER_ERROR } from '../../common/contracts/browser.ts'
 
 const SEARCH_INTENT = 'Collect public search result candidates'
 const SEARCH_SAMPLES = 8

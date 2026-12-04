@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { sanitizeNavigationLocation } from '../navigation.ts'
-import { HOME_LOCATION } from '../navigation.ts'
+import { sanitizeNavigationLocation } from '../common/contracts/navigation.ts'
+import { HOME_LOCATION } from '../common/contracts/navigation.ts'
 import {
   captureNavigationLocation,
   openResourceTarget,

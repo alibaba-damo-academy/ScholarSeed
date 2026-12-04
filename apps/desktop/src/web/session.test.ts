@@ -5,8 +5,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Trans } from 'react-i18next'
 import { createInstance } from 'i18next'
-import zh from '../localization/locales/zh/assistant.json' with { type: 'json' }
-import en from '../localization/locales/en/assistant.json' with { type: 'json' }
+import zh from '../common/localization/locales/zh/assistant.json' with { type: 'json' }
+import en from '../common/localization/locales/en/assistant.json' with { type: 'json' }
 import { expressions, jsxWithAttributes } from '../test-helpers/syntax.ts'
 import {
   draftSessionTitle,
@@ -183,7 +183,7 @@ test('delete confirmation redraws stored error keys and interpolates original co
         {
           shell: JSON.parse(
             readFileSync(
-              new URL(`../localization/locales/${language}/shell.json`, import.meta.url),
+              new URL(`../common/localization/locales/${language}/shell.json`, import.meta.url),
               'utf8'
             )
           ),

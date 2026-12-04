@@ -63,13 +63,13 @@ import {
   changeProjectLayout,
   projectConversationMode,
   projectWorkspacePresentation,
-} from '../../layout'
+} from '../../common/contracts/layout'
 import { TabBar } from './TabBar'
 import { Motion } from './Motion'
 import { HomeHeader } from './Header'
 import { FloatingOverlay, FloatingPortal, useFloatingPortal } from './Floating'
 import { Divider as NativeDivider } from './Divider'
-import { RESIZE_PORTAL_CAPACITY } from '../../portal'
+import { RESIZE_PORTAL_CAPACITY } from '../../common/contracts/portal'
 import {
   MODULE_PANEL_DEFAULT_WIDTH,
   MODULE_PANEL_MAX_WIDTH,

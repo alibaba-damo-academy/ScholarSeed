@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { createInitialPageStep, installRecorderProbe } from './probe.ts'
-import { API_DIAGNOSTIC_HEADER } from '../../../requests.ts'
+import { API_DIAGNOSTIC_HEADER } from '../../../common/contracts/requests.ts'
 import type { NetworkRecord, RecordedStep } from './model.ts'
 
 class FakeXhr extends EventTarget {

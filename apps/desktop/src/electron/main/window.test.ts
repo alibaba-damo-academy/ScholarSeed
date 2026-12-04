@@ -7,7 +7,7 @@ import {
   createWindowHiding,
   createWorkspaceWindowOptions,
 } from './window.ts'
-import { WORKSPACE_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM } from '../../window.ts'
+import { WORKSPACE_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM } from '../../common/contracts/window.ts'
 
 test('workspace configuration retains macOS and Windows geometry and mandatory renderer isolation', () => {
   for (const platform of ['darwin', 'win32'] as const) {

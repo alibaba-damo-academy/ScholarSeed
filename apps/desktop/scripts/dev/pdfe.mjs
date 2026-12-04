@@ -13,8 +13,8 @@ import zh from '../../src/pdfe/console/locales/zh.json' with { type: 'json' }
 import en from '../../src/pdfe/console/locales/en.json' with { type: 'json' }
 import { PREVIEW_ORIGIN } from '../../src/pdfe/constants.ts'
 import { createPreviewDiagnosticAccess, PREVIEW_DIAGNOSTIC_ACCESS_PLUGIN } from '../../src/pdfe/server/access.ts'
-import { PDFE_DIAGNOSTIC_ENV, PDFE_REAL_FEEDBACK_ENV, PDFE_RESTART_ENV, PDFE_RESTART_EXIT } from '../../src/pdfe.ts'
-import { PDFE_ITERATION_EDIT_ENV, PDFE_ITERATION_WORKTREE_ENV } from '../../src/iterations.ts'
+import { PDFE_DIAGNOSTIC_ENV, PDFE_REAL_FEEDBACK_ENV, PDFE_RESTART_ENV, PDFE_RESTART_EXIT } from '../../src/common/contracts/pdfe.ts'
+import { PDFE_ITERATION_EDIT_ENV, PDFE_ITERATION_WORKTREE_ENV } from '../../src/common/contracts/iterations.ts'
 
 const require = createRequire(import.meta.url)
 const { acquire } = require('../../../../scripts/shared/lease.cjs')

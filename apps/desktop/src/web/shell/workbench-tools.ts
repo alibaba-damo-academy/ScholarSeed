@@ -4,7 +4,7 @@ import {
   type WorkbenchCapability,
   type WorkbenchToolBridge,
   type WorkbenchToolResult,
-} from '../../workbenchtools.ts'
+} from '../../common/contracts/workbenchtools.ts'
 import type { WorkbenchTool, WorkbenchContext } from '../contracts/operationtools.ts'
 import { executeWorkbenchTool, toToolDefinition } from '../contracts/operationtools.ts'
 import { registerWorkbenchTurnCapture } from '../workbench-turn.ts'

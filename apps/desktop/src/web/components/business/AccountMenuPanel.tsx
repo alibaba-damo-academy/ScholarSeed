@@ -13,10 +13,10 @@ import {
   Moon,
   Monitor,
 } from 'lucide-react'
-import type { AccountMenuAction, AccountMenuView, MenuItem, MenuValue } from '../../../menu'
-import { MENU_ACTION } from '../../../menu'
-import { SYSTEM_LANGUAGE_MODE } from '../../../preferences'
-import { FEEDBACK_SHORTCUT } from '../../../feedback'
+import type { AccountMenuAction, AccountMenuView, MenuItem, MenuValue } from '../../../common/contracts/menu'
+import { MENU_ACTION } from '../../../common/contracts/menu'
+import { SYSTEM_LANGUAGE_MODE } from '../../../common/contracts/preferences'
+import { FEEDBACK_SHORTCUT } from '../../../common/contracts/feedback'
 import { currentShortcutPlatform } from '../../shortcuts'
 import { IconFont } from '../primitive'
 import {

@@ -1,8 +1,8 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { DEFAULT_LANGUAGE } from '../../../localization/catalog'
-import { createFormatters } from '../../../localization/format'
-import type { PreferenceLanguage } from '../../../preferences'
+import { DEFAULT_LANGUAGE } from '../../../common/localization/catalog'
+import { createFormatters } from '../../localization/format'
+import type { PreferenceLanguage } from '../../../common/contracts/preferences'
 
 import { ChevronDown, ChevronRight, ChevronUp, Globe } from 'lucide-react'
 import { IconFont } from '../primitive/Iconfont'

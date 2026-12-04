@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { markdownSummary } from '../../../markdown/summary.ts'
+import { markdownSummary } from '../../../common/markdown/summary.ts'
 
 test('summaries use the same CJK and literal HTML rules as the answer', () => {
   assert.equal(markdownSummary('中文**「重点」**继续'), '中文「重点」继续')

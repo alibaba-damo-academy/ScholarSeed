@@ -29,14 +29,14 @@ const resources = Object.fromEntries(
     {
       account: JSON.parse(
         readFileSync(
-          new URL(`../../../localization/locales/${language}/account.json`, import.meta.url),
+          new URL(`../../../common/localization/locales/${language}/account.json`, import.meta.url),
           'utf8'
         )
       ),
       subscription: JSON.parse(
         readFileSync(
           new URL(
-            `../../../localization/locales/${language}/subscription.json`,
+            `../../../common/localization/locales/${language}/subscription.json`,
             import.meta.url
           ),
           'utf8'
@@ -44,7 +44,7 @@ const resources = Object.fromEntries(
       ),
       components: JSON.parse(
         readFileSync(
-          new URL(`../../../localization/locales/${language}/components.json`, import.meta.url),
+          new URL(`../../../common/localization/locales/${language}/components.json`, import.meta.url),
           'utf8'
         )
       ),

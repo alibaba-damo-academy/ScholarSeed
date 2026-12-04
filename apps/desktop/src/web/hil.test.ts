@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createInstance } from 'i18next'
-import zh from '../localization/locales/zh/conversation.json' with { type: 'json' }
-import en from '../localization/locales/en/conversation.json' with { type: 'json' }
-import componentsZh from '../localization/locales/zh/components.json' with { type: 'json' }
-import componentsEn from '../localization/locales/en/components.json' with { type: 'json' }
-import browserZh from '../localization/locales/zh/browser.json' with { type: 'json' }
-import browserEn from '../localization/locales/en/browser.json' with { type: 'json' }
-import { FEEDBACK_INTERACTION } from '../feedback.ts'
+import zh from '../common/localization/locales/zh/conversation.json' with { type: 'json' }
+import en from '../common/localization/locales/en/conversation.json' with { type: 'json' }
+import componentsZh from '../common/localization/locales/zh/components.json' with { type: 'json' }
+import componentsEn from '../common/localization/locales/en/components.json' with { type: 'json' }
+import browserZh from '../common/localization/locales/zh/browser.json' with { type: 'json' }
+import browserEn from '../common/localization/locales/en/browser.json' with { type: 'json' }
+import { FEEDBACK_INTERACTION } from '../common/contracts/feedback.ts'
 import { projectActivityEvents, resolveHilItem } from './transcript.ts'
 import {
   componentOptionAnswers,

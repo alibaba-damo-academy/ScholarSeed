@@ -9,8 +9,8 @@ import {
   CopyButton,
 } from '../../web/components/ui'
 import type { PreviewPage, PreviewScenario } from '../catalog.ts'
-import type { PdfeIterationManifest } from '../../iterations.ts'
-import { formatPdfeSceneReference, type PdfeTarget } from '../../pdfe.ts'
+import type { PdfeIterationManifest } from '../../common/contracts/iterations.ts'
+import { formatPdfeSceneReference, type PdfeTarget } from '../../common/contracts/pdfe.ts'
 import { PDFE_PAGE_GROUPS, pdfeNavigationGroup } from './hierarchy.ts'
 import { pdfeTitle, pdfeNavigationScenarios, type PdfeTranslate } from './collaboration.ts'
 

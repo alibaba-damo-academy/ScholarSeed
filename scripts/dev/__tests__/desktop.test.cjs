@@ -22,10 +22,13 @@ test('automatic reload reports its triggering paths before notifying the supervi
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'reload-source-'))
   const main = path.join(directory, 'apps/desktop/src/electron/main')
   const preload = path.join(directory, 'apps/desktop/src/electron/preload')
+  const endpoints = path.join(directory, 'apps/desktop/src/common/config/endpoints.ts')
   fs.mkdirSync(main, { recursive: true })
   fs.mkdirSync(preload, { recursive: true })
+  fs.mkdirSync(path.dirname(endpoints), { recursive: true })
   fs.writeFileSync(path.join(main, 'index.ts'), 'before')
   fs.writeFileSync(path.join(preload, 'index.ts'), 'before')
+  fs.writeFileSync(endpoints, 'before')
   context.after(() => fs.rmSync(directory, { recursive: true, force: true }))
   context.mock.method(fs, 'watch', (filename, options, listener) => {
     const watcher = new EventEmitter()
@@ -43,8 +46,12 @@ test('automatic reload reports its triggering paths before notifying the supervi
   context.after(close)
   assert.equal(watchers.some(watcher => watcher.filename.includes(path.join('src', 'web'))), false)
   assert.ok(watchers.some(watcher => watcher.filename === preload))
+  const configWatcher = watchers.find(watcher => watcher.filename === path.dirname(endpoints))
+  assert.ok(configWatcher)
   fs.writeFileSync(path.join(main, 'index.ts'), 'after')
+  fs.writeFileSync(endpoints, 'after')
   watchers.find(watcher => watcher.filename === main).listener('change', 'index.ts')
+  configWatcher.listener('change', 'endpoints.ts')
   await Promise.race([changed, new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('watch notification timed out')), 2000)
     context.after(() => clearTimeout(timer))
@@ -52,7 +59,10 @@ test('automatic reload reports its triggering paths before notifying the supervi
   assert.equal(events.length, 2)
   assert.match(events[0], /automatic reload requested/)
   assert.match(events[0], /apps\/desktop\/src\/electron\/main\/index\.ts/)
-  assert.deepEqual(events[1], ['apps/desktop/src/electron/main/index.ts'])
+  assert.deepEqual(events[1], [
+    'apps/desktop/src/common/config/endpoints.ts',
+    'apps/desktop/src/electron/main/index.ts',
+  ])
 })
 
 test('restart monitoring verifies content and handles nameless events, directories and atomic saves', async context => {

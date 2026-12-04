@@ -7,7 +7,7 @@ import { _electron, expect } from '@playwright/test'
 import { build } from 'esbuild'
 import react from '@vitejs/plugin-react'
 import type { BrowserWindow, WebContentsView } from 'electron'
-import type { UpdateSnapshot } from '../../updates.ts'
+import type { UpdateSnapshot } from '../../common/contracts/updates.ts'
 import { nativeFixture } from '../../test-helpers/native.ts'
 import { renderServers } from '../../test-helpers/render.ts'
 
@@ -56,7 +56,7 @@ test(
         resolveDir: DESKTOP,
         contents: `
         import { contextBridge, ipcRenderer } from 'electron'
-        import { UPDATE_PORTAL } from './src/portal.ts'
+        import { UPDATE_PORTAL } from './src/common/contracts/portal.ts'
         contextBridge.exposeInMainWorld('scholarseed', {
           getUpdateState: () => ipcRenderer.invoke('mock:snapshot'),
           onUpdateState: (callback) => {
@@ -89,7 +89,7 @@ test(
         contents: `
         import { app, BrowserWindow, WebContentsView, ipcMain } from 'electron'
         import { createPortalHost } from './src/electron/main/portal.ts'
-        import { UPDATE_PORTAL } from './src/portal.ts'
+        import { UPDATE_PORTAL } from './src/common/contracts/portal.ts'
         app.setName('ScholarSeed MOCK Update')
         app.setPath('userData', ${JSON.stringify(join(temporary, 'profile'))})
         app.setPath('sessionData', ${JSON.stringify(join(temporary, 'session'))})

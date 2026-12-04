@@ -41,7 +41,7 @@ const accountResources = Object.fromEntries(
     {
       account: JSON.parse(
         readFileSync(
-          new URL(`../localization/locales/${language}/account.json`, import.meta.url),
+          new URL(`../common/localization/locales/${language}/account.json`, import.meta.url),
           'utf8'
         )
       ),
@@ -457,7 +457,7 @@ test('account fallback display follows language without rewriting canonical or s
       {
         account: JSON.parse(
           readFileSync(
-            new URL(`../localization/locales/${language}/account.json`, import.meta.url),
+            new URL(`../common/localization/locales/${language}/account.json`, import.meta.url),
             'utf8'
           )
         ),

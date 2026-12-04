@@ -9,7 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from '../ui'
 import { DisplayCardsContext } from './displayCardsContext'
 import { PublicComponentsContext } from './publicComponents'
 import type { PublicComponentContribution } from '../../contracts/components'
-import { PLUGIN_DISPLAY_TYPE } from '../../../plugins'
+import { PLUGIN_DISPLAY_TYPE } from '../../../common/contracts/plugins'
 import { PluginInteraction } from './Frame'
 import { OPENUI_SLOT } from '../../../../../../packages/ui/document'
 

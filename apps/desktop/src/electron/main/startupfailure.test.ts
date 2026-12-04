@@ -3,7 +3,8 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { StartupState, STARTUP_PHASE } from '../../startup.ts'
+import { StartupState } from './startupstate.ts'
+import { STARTUP_PHASE } from '../../common/contracts/startup.ts'
 
 const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.Latest, true)

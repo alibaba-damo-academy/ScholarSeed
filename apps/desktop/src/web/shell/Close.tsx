@@ -5,7 +5,7 @@ import {
   WINDOW_CLOSE_PLATFORM,
   type WindowCloseAction,
   type WindowCloseRequest,
-} from '../../window'
+} from '../../common/contracts/window'
 import {
   Button,
   Checkbox,

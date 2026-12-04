@@ -59,7 +59,7 @@ test('visible path failure consumers store message identity and redraw in their 
           namespace,
           JSON.parse(
             readFileSync(
-              new URL(`../localization/locales/${language}/${namespace}.json`, import.meta.url),
+              new URL(`../common/localization/locales/${language}/${namespace}.json`, import.meta.url),
               'utf8'
             )
           ),

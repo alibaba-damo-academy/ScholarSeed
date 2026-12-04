@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import React, { useEffect, useMemo, useRef } from 'react'
 
-import type { PreferenceLanguage } from '../../../../preferences'
+import type { PreferenceLanguage } from '../../../../common/contracts/preferences'
 import {
   MONACO_FRAME_HOST_ID,
   MONACO_FRAME_LANGUAGE_PARAM,

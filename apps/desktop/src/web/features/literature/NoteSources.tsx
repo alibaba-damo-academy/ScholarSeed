@@ -20,7 +20,7 @@ import type { NoteProvenance } from '../../contracts/literature'
 import { subscribeChanges } from '../../app/notifications'
 import { getNoteSources, resolveNoteSources, LiteratureApiError } from './api'
 import { SourcePager } from './SourcePager'
-import { DirtyRefresh } from '../../../notifications'
+import { DirtyRefresh } from '../../../common/notifications'
 import {
   NOTE_SOURCE_LIMIT,
   NOTE_SOURCE_PREFIX,

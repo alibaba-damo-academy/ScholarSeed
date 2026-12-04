@@ -5,8 +5,8 @@ import type {
   SystemPermissionTarget,
   SystemPermissionRecord,
   SystemPermissionsSnapshot,
-} from '../../permissions'
-import { unavailablePermissionRecords, systemPermissionSettingsUrl } from '../../permissions'
+} from '../../common/contracts/permissions'
+import { unavailablePermissionRecords, systemPermissionSettingsUrl } from '../../common/contracts/permissions'
 
 const MACOS_PLATFORM = 'darwin'
 const WINDOWS_PLATFORM = 'win32'

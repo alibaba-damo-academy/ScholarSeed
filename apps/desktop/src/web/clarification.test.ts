@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import zh from '../localization/locales/zh/conversation.json' with { type: 'json' }
-import en from '../localization/locales/en/conversation.json' with { type: 'json' }
+import zh from '../common/localization/locales/zh/conversation.json' with { type: 'json' }
+import en from '../common/localization/locales/en/conversation.json' with { type: 'json' }
 import {
   clarificationOption,
   questionScrollTarget,

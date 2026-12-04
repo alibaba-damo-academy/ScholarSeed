@@ -1,8 +1,8 @@
 import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { I18nextProvider } from 'react-i18next'
-import { createLocalization } from '../../../localization/engine'
-import { resources } from '../../../localization/resources'
+import { createLocalization } from '../../../common/localization/engine'
+import { resources } from '../../localization/resources'
 import {
   OPENUI_FORMAT,
   OPENUI_SLOT,
@@ -12,7 +12,7 @@ import { RegisteredContent } from './Declarative'
 import { PluginInteraction } from './Frame'
 import { PublicComponentsContext } from './publicComponents'
 import { literaturePublicComponents } from '../../features/literature/Component'
-import type { PluginMount } from '../../../plugins'
+import type { PluginMount } from '../../../common/contracts/plugins'
 import { Button } from '../ui'
 import outline from '../../../../../../skills/community/literature-review/components/outline.json'
 import '../../styles.css'

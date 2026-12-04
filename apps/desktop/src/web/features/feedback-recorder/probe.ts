@@ -8,7 +8,7 @@ import {
   API_DIAGNOSTIC_HEADER,
   HTTP_LATENCY_DIAGNOSTIC_PREFIX,
   isRequestDiagnosticId,
-} from '../../../requests.ts'
+} from '../../../common/contracts/requests.ts'
 import { summarizeTarget } from './target.ts'
 import {
   fileMetadata,

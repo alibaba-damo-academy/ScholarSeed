@@ -6,7 +6,7 @@ import {
   API_DIAGNOSTIC_HEADER,
   API_REQUEST_ID_HEADER,
   HTTP_LATENCY_DIAGNOSTIC_PREFIX,
-} from '../../../requests.ts'
+} from '../../../common/contracts/requests.ts'
 import { flushApiDiagnostics } from './diagnostics.ts'
 import { readApiJson, reportCatalogFailure } from './timing.ts'
 import { resourceTimingDetails, RESOURCE_OBSERVATION_BUDGET_MS } from './resources.ts'

@@ -1,4 +1,4 @@
-import type { PortalBounds } from '../../portal'
+import type { PortalBounds } from '../../common/contracts/portal'
 
 const SHADOW_BLUR_PAINT_RATIO = 1.5
 

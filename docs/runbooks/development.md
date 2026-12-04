@@ -674,7 +674,7 @@ Choose normal UI/CDP when visible UI or login steps are required. Use the harnes
 and the prerequisites are met. Command descriptions do not authorize initialization, login, model requests, or product startup.
 
 For a Vite blank window, first check the actual renderer URL, listening process, and failed requests; do not diagnose it solely from DevTools
-Autofill logs. `apps/desktop/endpoints.ts` owns the explicit loopback host, port, and cache directory;
+Autofill logs. `apps/desktop/src/common/config/endpoints.ts` owns the explicit loopback host, port, and cache directory;
 `electron.vite.config.ts` uses these values and permits the listening port to increment. Before loading the development URL, the main process's `prepareRendererLoad`
 clears the corresponding Chromium HTTP cache to prevent stale same-origin module graphs from persisting across instances.
 These mechanisms address stale chunks/double listeners; they do not mean every blank window is caused by cache. Do not weaken update identity checks,

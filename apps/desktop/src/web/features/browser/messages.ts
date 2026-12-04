@@ -1,6 +1,6 @@
 import type { ParseKeys } from 'i18next'
-import type { BrowserErrorCode, BrowserDataType, BrowserDownloadNotice } from '../../../browser'
-import type { VaultError, VaultState, VaultIntent } from '../../../vault'
+import type { BrowserErrorCode, BrowserDataType, BrowserDownloadNotice } from '../../../common/contracts/browser'
+import type { VaultError, VaultState, VaultIntent } from '../../../common/contracts/vault'
 
 export const BROWSER_DOWNLOAD_KEYS = {
   started: 'downloadNotice.started',

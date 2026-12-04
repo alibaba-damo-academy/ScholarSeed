@@ -1,8 +1,8 @@
 import { Worker } from 'node:worker_threads'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
-import type { RendererPreferences, PreferenceLanguage } from '../../preferences.ts'
-import type { PreferenceDiagnostics } from '../../preference-diagnostics.ts'
+import type { RendererPreferences, PreferenceLanguage } from '../../common/contracts/preferences.ts'
+import type { PreferenceDiagnostics } from '../../common/diagnostics/preferences.ts'
 import { retainUncertainDirectoryOwnership } from './writer.ts'
 
 export const PERSISTENCE_DIAGNOSTIC_PREFIX = '[persistence]'

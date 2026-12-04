@@ -2,8 +2,8 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 
-import { WORKSPACE_WINDOW_MINIMUM } from '../src/window'
-import { LOCALES } from '../src/localization/catalog'
+import { WORKSPACE_WINDOW_MINIMUM } from '../src/common/contracts/window'
+import { LOCALES } from '../src/common/localization/catalog'
 import { apiBase, DesktopSession } from './fixtures/electron'
 import type { ServeSession, ServeSessionCatalog } from '../src/web/api'
 import {

@@ -1,5 +1,5 @@
-import { SCHEMA_UPGRADE_REQUIRED } from '../../startup.ts'
-import type { UpdateInstallFallback, UpdateSnapshot } from '../../updates'
+import { SCHEMA_UPGRADE_REQUIRED } from '../../common/contracts/startup.ts'
+import type { UpdateInstallFallback, UpdateSnapshot } from '../../common/contracts/updates'
 import type { TFunction } from 'i18next'
 import { BROWSER_FEATURE_POLICY_ERROR } from './product.ts'
 

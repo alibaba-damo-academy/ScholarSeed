@@ -3,7 +3,7 @@ import {
   FEEDBACK_SCREENSHOT_MAX_BYTES,
   FEEDBACK_SCREENSHOT_MIME_TYPE,
   type FeedbackScreenshotResult,
-} from '../../../feedback.ts'
+} from '../../../common/contracts/feedback.ts'
 import type { NetworkTiming } from './model.ts'
 
 export const RECORDER_BODY_MAX_BYTES = 200
