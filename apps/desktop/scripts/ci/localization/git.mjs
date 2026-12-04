@@ -13,6 +13,7 @@ const PREFIX = 'apps/desktop/'
 const SOURCE = /^apps\/desktop\/src\/(?:main|preload|renderer\/src)\/.*\.[jt]sx?$/
 // Tests are executable fixtures; UI source itself is never excluded wholesale.
 const FIXTURE = /(?:\.test\.|\.fixture\.|\.d\.ts$)/
+const PDFE_SCENARIO = /^apps\/desktop\/src\/renderer\/src\/features\/[^/]+\/scenarios\//
 export const AUDITED_BASE = '405f3f60ee6413b5a8cfc1fffb8f623a42282b54'
 const SNAPSHOT_PATH = resolve(DESKTOP, 'scripts/ci/localization/baseline.json')
 const SNAPSHOT_SHA256 = '1b06c123025feb4e46b8cfb6b4e5b9882b311613511ceb10b264e3019834a8e3'
@@ -23,6 +24,10 @@ export function resolveBase(ref, root = ROOT) {
 }
 function tracked(base, root = ROOT) { return git(['ls-tree', '-r', '--name-only', '-z', base, '--', PREFIX + 'src'], root).split('\0').filter(Boolean) }
 export function localizationCandidates(paths) { return paths.filter((path) => SOURCE.test(path) && !FIXTURE.test(path)) }
+// Apply the current product ownership boundary without reinterpreting the audited snapshot.
+export function productLocalizationCandidates(paths) {
+  return localizationCandidates(paths).filter(path => !PDFE_SCENARIO.test(path))
+}
 function at(base, path, root = ROOT) { return git(['show', `${base}:${path}`], root) }
 
 // A few archived localization findings are CSS utility strings. Preserve their
@@ -109,8 +114,8 @@ export function checkSnapshot({ root, debtPath, debt }) {
     if (!match || match[3] !== '0') throw new Error('localization gate requires a resolved Git index')
     index.set(match[4], match[2])
   }
-  const current = localizationCandidates(git(['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', PREFIX + 'src'], root).split('\0').filter(Boolean))
-  const staged = localizationCandidates([...index.keys()])
+  const current = productLocalizationCandidates(git(['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', PREFIX + 'src'], root).split('\0').filter(Boolean))
+  const staged = productLocalizationCandidates([...index.keys()])
   const blobs = readGitBlobs(staged.map(path => `:${path}`), { root })
   for (const path of new Set([...current, ...staged])) {
     const previous = (snapshot.files[path]?.identities ?? []).map(identity => ({ identity }))
@@ -151,8 +156,8 @@ export function checkSources(ref, { root = ROOT, debtPath = DEBT_PATH } = {}) {
   if (indexedDebt) errors.push(...checkDebt(JSON.parse(at('', debtRelative, root)), originalDebt).map((error) => `${error} [index]`))
   const baseFiles = new Set(tracked(base, root))
   // Inspect the index separately: an unstaged correction must not hide staged debt.
-  const stagedFiles = new Set(localizationCandidates(git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z', base, '--', PREFIX + 'src'], root).split('\0').filter(Boolean)))
-  const currentFiles = localizationCandidates(git(['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', PREFIX + 'src'], root).split('\0').filter(Boolean))
+  const stagedFiles = new Set(productLocalizationCandidates(git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z', base, '--', PREFIX + 'src'], root).split('\0').filter(Boolean)))
+  const currentFiles = productLocalizationCandidates(git(['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', PREFIX + 'src'], root).split('\0').filter(Boolean))
   const paths = [...new Set([...currentFiles, ...stagedFiles])]
   const blobs = readGitBlobs(paths.flatMap((path) => [
     ...(baseFiles.has(path) ? [`${base}:${path}`] : []),

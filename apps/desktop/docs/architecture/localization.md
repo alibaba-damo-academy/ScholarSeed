@@ -138,6 +138,8 @@ Scan the staged snapshot and working-tree content separately, including untracke
 
 Visible sinks include JSX text, common display attributes, Tooltip `content`, feedback calls, and explicit display fields. Same-file references are resolved by scope, preserving variable-shadowing semantics. Text containing only a URL/email is not translated; templates made only of dynamic values and punctuation are not treated as complete copy, but hard-coded fallbacks/conditional branches within them are still checked. Generic objects' error/message fields may carry protocol values, so indirect variable sources for these fields are not traced; actual display locations remain checked. Owners supplement cross-file data flow and other business semantics through review.
 
+Feature-owned PDFE `scenarios/` are development inputs. The product copy check excludes those paths in both the worktree and the index. PDFE's locale tests verify its Chinese and English console resources.
+
 The debt inventory is initially derived from the real baseline AST and is not updated by default checks. After reviewing a migration commit, run `node scripts/ci/localization.mjs --tighten --base <已迁移commit>` to remove disappeared nodes only, without increasing counts. Review the diff; do not add records manually or expand exclusions. Legacy `I18N` consumers may only decrease.
 
 When reviewed debt files already exist in the comparison baseline, neither the current nor staged debt files may increase node identities or counts; changing their baseCommit cannot relax this constraint. The source of an inventory must still be manually verified when first created; tooling does not replace review of changes to the gate itself.

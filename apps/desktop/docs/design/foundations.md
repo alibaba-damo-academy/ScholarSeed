@@ -218,7 +218,7 @@ The update/restart destructive confirmation reuses `AlertDialog` through `compon
 ## Foundational CSS Selector Gate
 
 **current**: `scripts/shared/styles.cjs` owns Tailwind PostCSS scanning configuration.
-The normal `postcss.config.cjs` scans only `src/renderer`; PDFE's `vite.preview.config.ts` explicitly selects a scan range that includes the development directory. Both use the same product `styles.css` and design tokens; runtime environment variables and test markers do not switch product behavior. Scan ranges use absolute `node:path` paths and do not depend on the command's working directory. Actual compilation has run on macOS; the corresponding host verification remains for Windows.
+The normal `postcss.config.cjs` scans the product renderer with feature-owned `scenarios/` excluded. PDFE's `vite.preview.config.ts` includes those scenarios and the PDFE console. Both use the same product `styles.css` and design tokens. Scan ranges use absolute `node:path` paths and are independent of the working directory. Actual compilation has run on macOS. Windows host verification remains pending.
 `scripts/shared/__tests__/styles.test.cjs` alternates compilation of normal/PDFE/normal styles to check that scan dependencies do not leak between configurations. Isolating build inputs does not equal acceptance of the complete release artifact or native product.
 
 **current**: `docs:check` requires `design/*.css` to contain only root theme properties and shared keyframes; it prohibits `@apply` and selectors for owned components. `components/ui/` may not contain private CSS files. System dark mode continues to use `:root:not([data-theme]):not(.light)` and does not change manual-theme priority. Unused legacy reset/typography utility selectors have been removed.

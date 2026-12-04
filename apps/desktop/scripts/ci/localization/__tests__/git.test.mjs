@@ -4,7 +4,17 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { checkSources, generateDebt } from '../git.mjs'
+import { checkSources, generateDebt, productLocalizationCandidates } from '../git.mjs'
+
+test('product localization audits feature UI while PDFE data uses its own locale checks', () => {
+  const root = 'apps/desktop/src/renderer/src/features'
+  const product = [root + '/search/GlobalSearch.tsx', root + '/project/scenarios.ts']
+  assert.deepEqual(productLocalizationCandidates([
+    ...product,
+    root + '/search/scenarios/index.ts',
+    root + '/literature/scenarios/examples/paper.ts',
+  ]), product)
+})
 
 test('audited localization budget works without historical Git objects and still blocks staged debt', () => {
   const root = mkdtempSync(join(tmpdir(), 'scholarseed-i18n-portable-'))
