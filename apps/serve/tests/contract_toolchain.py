@@ -26,7 +26,7 @@ from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfgen.canvas import Canvas
 
 from scholarseed_runtime.contract.sandbox import SandboxProbe
-from service.platform import access, windows
+from service.platform import access, toolchain, windows
 from service.platform.storage import (
     DIRECTORY_ACL_READ_ACCESS,
     DirectoryHandle,
@@ -596,6 +596,88 @@ class ToolResourceContracts(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing"):
                 load_tool_resources({"SCHOLARSEED_TOOL_RESOURCES_REQUIRED": "1"})
             self.assertEqual(load_tool_resources({}), ToolResources(()))
+
+    def test_source_python_admission_is_bounded_and_probes_the_actual_launcher(self) -> None:
+        checkout = PureWindowsPath("C:/Source")
+        prefix = checkout / "tmp" / "desktop-venv"
+        scripts = prefix / "Scripts"
+        service = checkout / "apps" / "serve" / "service"
+        launcher = checkout / "output" / "desktop-backend" / "bin" / "scholarseed-skill-python.cmd"
+        with (
+            patch.object(toolchain.Path, "cwd", return_value=checkout),
+            patch.object(toolchain, "__file__", str(service / "platform" / "toolchain.py")),
+            patch.object(toolchain.sys, "platform", "win32"),
+            patch.object(toolchain.sys, "prefix", str(prefix)),
+            patch.object(toolchain.sys, "base_prefix", "C:\\Python"),
+            patch.object(toolchain.sys, "executable", str(scripts / "python.exe")),
+            patch.object(toolchain.sysconfig, "get_path", return_value=str(scripts)),
+        ):
+            selected = load_tool_resources({toolchain.SKILL_PYTHON_ENV: str(launcher)})
+            foreign = load_tool_resources({toolchain.SKILL_PYTHON_ENV: "C:\\Other\\run.cmd"})
+            self.assertEqual(foreign, ToolResources(()))
+            with patch.object(toolchain.sys, "prefix", "C:\\External"):
+                self.assertEqual(
+                    load_tool_resources({toolchain.SKILL_PYTHON_ENV: str(launcher)}),
+                    ToolResources(()),
+                )
+
+            async def verify() -> None:
+                async with selected.verification(Path("C:/Project"), writable=True) as probes:
+                    self.assertEqual(probes[0].command[0], str(scripts / "python.exe"))
+                    self.assertEqual(probes[1].command, (str(launcher), "--diagnostic-v1"))
+                    self.assertIn(("service", str(service).lower()), probes[1].expected)
+
+            asyncio.run(verify())
+            self.assertIsNotNone(selected.development)
+            self.assertEqual(
+                selected.development.ancestors,
+                (
+                    (
+                        Path(str(checkout / "tmp")),
+                        access.DirectoryKind.DEVELOPMENT_ENVIRONMENT_ANCESTOR,
+                    ),
+                ),
+            )
+
+    def test_source_admission_prepares_before_use_and_checks_dependency_revision(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(toolchain, "local_group_sid", return_value=object()),
+            patch.object(windows, "sid_text", return_value=PRINCIPAL),
+            patch.object(toolchain, "prepare_tool_access", return_value=PRINCIPAL) as grant,
+        ):
+            checkout = Path(directory).resolve()
+            prefix = checkout / "venv"
+            prefix.mkdir()
+            lock = checkout / "uv.lock"
+            lock.write_bytes(b"initial dependencies")
+            development = toolchain.DevelopmentPython(
+                checkout,
+                prefix,
+                checkout / "base",
+                prefix / "python.exe",
+                checkout / "launcher.cmd",
+                checkout / "service",
+                (),
+            )
+            resources = ToolResources((), development=development)
+            with self.assertRaisesRegex(PermissionError, "pre install python"):
+                asyncio.run(resources.verify_development("sandbox"))
+            grant.assert_not_called()
+            self.assertEqual(development.admission("sandbox", prepare=True), PRINCIPAL)
+            self.assertEqual(development.admission("sandbox", prepare=True), PRINCIPAL)
+            asyncio.run(resources.verify_development("sandbox"))
+            self.assertEqual(development.principal, PRINCIPAL)
+            grant.assert_called_once_with(
+                (ToolResource(toolchain.DEVELOPMENT_PYTHON, prefix),),
+                "sandbox",
+                expected_principal=PRINCIPAL,
+                metadata_directories=(),
+            )
+            lock.write_bytes(b"new dependencies")
+            with self.assertRaisesRegex(PermissionError, "pre install python"):
+                asyncio.run(resources.verify_development("sandbox"))
+            self.assertEqual(grant.call_count, 1)
 
     def test_any_fixed_resource_declaration_requires_installation_principal(self) -> None:
         with patch("service.platform.toolchain.sys.platform", "win32"):
