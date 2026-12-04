@@ -21,6 +21,10 @@ const PREVIOUS_ENVIRONMENT_DIRECTORY = 'previous'
 const DEPENDENCY_HELPER = path.resolve(__dirname, 'dependencies.py')
 const UV_ENV = 'UV'
 const UV_DEFAULT_INDEX_ENV = 'UV_DEFAULT_INDEX'
+const UV_LINK_MODE_ENV = 'UV_LINK_MODE'
+const COPY_LINK_MODE = 'copy'
+const VENV_LINK_MODE_RECEIPT = '.scholarseed-link-mode'
+const DEVELOPMENT_TOOL_MODULE = 'service.platform.toolchain'
 const PIP_INDEX_ENV = 'PIP_INDEX_URL'
 const PYTHON_ENV = 'PYTHON'
 const VENV_ENV = 'VENV'
@@ -307,21 +311,31 @@ function configuredPipIndex(environment = process.env) {
   }
 }
 
-function stagePreviousEnvironment(repo, directory) {
+function hasCopyLinkMode(directory) {
+  const receipt = path.join(directory, VENV_LINK_MODE_RECEIPT)
+  const stat = fs.lstatSync(receipt, {throwIfNoEntry: false})
+  return stat?.isFile() && stat.nlink === 1 && stat.size === COPY_LINK_MODE.length &&
+    fs.readFileSync(receipt, 'utf8') === COPY_LINK_MODE
+}
+
+function stagePreviousEnvironment(repo, directory, requireCopy = false) {
   if (!fs.existsSync(directory)) return null
   if (fs.lstatSync(directory).isSymbolicLink() || !fs.existsSync(path.join(directory, VENV_CONFIGURATION)))
     throw new Error('existing environment has no verified previous runtime')
   const executable = developmentPython(repo, directory)
   const actual = inspectPython(executable), release = pythonRelease(repo)
+  const previousRoot = path.dirname(actual.base_prefix), previousHash = path.basename(previousRoot)
   if (sameRealPath(actual.base_prefix, path.join(cacheRoot(repo, release), 'python'))) {
     verifyDevelopmentPython(repo, executable)
-    return null
+    // uv sync does not relink up-to-date packages. Rebuild older Windows
+    // environments once and retain the previous environment for recovery.
+    if (!requireCopy || hasCopyLinkMode(directory)) return null
+  } else {
+    if (!sameRealPath(actual.prefix, directory) || !SHA256_PATTERN.test(previousHash) ||
+        !sameRealPath(previousRoot, cacheRoot(repo, {sha256: previousHash})) || previousHash === release.sha256)
+      throw new Error('existing environment has no verified previous runtime')
+    verifyCache(previousRoot, {...release, sha256: previousHash, python: actual.python, sqlite: actual.sqlite})
   }
-  const previousRoot = path.dirname(actual.base_prefix), previousHash = path.basename(previousRoot)
-  if (!sameRealPath(actual.prefix, directory) || !SHA256_PATTERN.test(previousHash) ||
-      !sameRealPath(previousRoot, cacheRoot(repo, {sha256: previousHash})) || previousHash === release.sha256)
-    throw new Error('existing environment has no verified previous runtime')
-  verifyCache(previousRoot, {...release, sha256: previousHash, python: actual.python, sqlite: actual.sqlite})
   const backup = fs.mkdtempSync(path.join(path.dirname(previousRoot), UPGRADE_DIRECTORY_PREFIX))
   const previous = path.join(backup, PREVIOUS_ENVIRONMENT_DIRECTORY)
   retryFilesystem(() => fs.renameSync(directory, previous))
@@ -339,18 +353,24 @@ function restorePreviousEnvironment(staged) {
 
 async function prepareDevelopmentEnvironment(repo, environment = process.env) {
   const env = pythonEnvironment(environment)
+  const requireCopy = process.platform === WINDOWS_PLATFORM && !env[PYTHON_ENV]
+  if (requireCopy) {
+    // The local sandbox admits the managed venv. Never change the ACL of a
+    // dependency that shares its file identity with uv's content cache.
+    env[UV_LINK_MODE_ENV] = COPY_LINK_MODE
+  }
   const pipIndex = configuredPipIndex(env)
   if (pipIndex) env[UV_DEFAULT_INDEX_ENV] = pipIndex
   const venv = env[VENV_ENV] || DEFAULT_VENV
+  const directory = path.resolve(repo, venv)
   let runtime = env[PYTHON_ENV] || ''
   if (!runtime) runtime = await preparePython(repo, env)
-  const reservation = leases.acquire({ mode: 'write', resources: [path.resolve(repo, venv)] })
+  const reservation = leases.acquire({ mode: 'write', resources: [directory] })
   let preparation
   let previous
   try {
     if (!env[PYTHON_ENV]) {
-      const directory = path.resolve(repo, venv)
-      previous = stagePreviousEnvironment(repo, directory)
+      previous = stagePreviousEnvironment(repo, directory, requireCopy)
       if (!fs.existsSync(path.join(directory, VENV_CONFIGURATION)))
         execFileSync(uvExecutable(env), ['venv', '--python', runtime, '--no-python-downloads', directory], {cwd: repo, env, stdio: 'inherit', windowsHide: true})
       const python = developmentPython(repo, venv)
@@ -384,7 +404,14 @@ async function prepareDevelopmentEnvironment(repo, environment = process.env) {
     })
     const result = !env[PYTHON_ENV]
       ? verifyDevelopmentPython(repo, developmentPython(repo, venv))
-      : { python: runtime, external: true, venv: path.resolve(repo, venv) }
+      : { python: runtime, external: true, venv: directory }
+    if (requireCopy) {
+      if (!hasCopyLinkMode(directory))
+        fs.writeFileSync(path.join(directory, VENV_LINK_MODE_RECEIPT), COPY_LINK_MODE, {flag: 'wx', mode: 0o600})
+      execFileSync(result.executable, ['-I', '-B', '-m', DEVELOPMENT_TOOL_MODULE], {
+        cwd: repo, env, stdio: 'inherit', windowsHide: true
+      })
+    }
     reservation.release()
     if (previous) console.log(`[python] previous environment retained at ${previous.previous}`)
     return result

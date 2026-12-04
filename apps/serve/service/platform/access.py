@@ -58,6 +58,7 @@ TRUSTEE_IS_SID = 0
 TRUSTEE_IS_GROUP = 2
 SID_TYPE_ALIAS = 4
 ERROR_INSUFFICIENT_BUFFER = 122
+ERROR_NONE_MAPPED = 1332
 MAX_COMPUTER_NAME = 256
 MAX_GROUP_SID_BYTES = 1024
 MAX_TOOL_ENTRIES = 100000
@@ -102,6 +103,7 @@ class ToolAsset(Protocol):
 
 class DirectoryKind(StrEnum):
     INSTALLATION_LOOKUP = "installation_lookup"
+    DEVELOPMENT_ENVIRONMENT_ANCESTOR = "development_environment_ancestor"
     PRODUCT_HOME = "product_home"
     SERVICE_STATE = "service_state"
     SESSION_RUNTIME = "session_runtime"
@@ -185,7 +187,7 @@ def _configure() -> None:
 _configure()
 
 
-def local_group_sid(name: str):
+def local_group_sid(name: str, *, missing_ok: bool = False):
     if windows.KERNEL is None or windows.SECURITY is None:
         raise OSError("Windows ACL backend unavailable")
     if not name or any(character in name for character in "\\/:\x00"):
@@ -206,11 +208,10 @@ def local_group_sid(name: str):
         ctypes.byref(domain_size),
         ctypes.byref(kind),
     )
-    if (
-        windows.GET_LAST_ERROR is None
-        or windows.GET_LAST_ERROR() != ERROR_INSUFFICIENT_BUFFER
-        or not 0 < sid_size.value <= MAX_GROUP_SID_BYTES
-    ):
+    lookup_error = windows.GET_LAST_ERROR() if windows.GET_LAST_ERROR is not None else None
+    if missing_ok and lookup_error == ERROR_NONE_MAPPED:
+        return None
+    if lookup_error != ERROR_INSUFFICIENT_BUFFER or not 0 < sid_size.value <= MAX_GROUP_SID_BYTES:
         raise PermissionError("sandbox local group SID unavailable")
     sid = ctypes.create_string_buffer(sid_size.value)
     domain = ctypes.create_unicode_buffer(domain_size.value)
