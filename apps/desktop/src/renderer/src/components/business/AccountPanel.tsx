@@ -1,7 +1,6 @@
 import { MemorySettings } from '../../features/memory/Settings'
 import { useMemory } from '../../features/memory/context'
 import { GeneralSettings } from './General'
-import { markAllAttentionRead } from '../../features/assistant/attention'
 
 import { VersionScope } from './VersionScope'
 import {
@@ -44,7 +43,6 @@ import { SubscriptionConnections } from './SubscriptionConnections'
 import React from 'react'
 import {
   Archive,
-  Bell,
   Brain,
   BrainCircuit,
   Copy,
@@ -61,7 +59,7 @@ import {
   X,
 } from 'lucide-react'
 // 暂时隐藏「账号」「偏好设置」入口，恢复时一并恢复 UserRound / Palette
-// import { Bell, BrainCircuit, Mail, Palette, UserRound, Zap, type LucideIcon } from 'lucide-react'
+// import { BrainCircuit, Mail, Palette, UserRound, Zap, type LucideIcon } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -211,7 +209,17 @@ import { writeClipboard } from '../primitive/clipboard'
 import { PreferenceControls } from './Preferences'
 import { Skills } from './Skills'
 import { Shortcuts } from './Shortcuts'
-import { SettingsGroup, SettingsPage } from './Settings'
+import {
+  SETTINGS_CARD_CLASS_NAME,
+  SETTINGS_ROW_CARD_CLASS_NAME as SECURITY_CARD_CLASS_NAME,
+  SETTINGS_ROW_CLASS_NAME,
+  SETTINGS_ROW_COPY_CLASS_NAME,
+  SETTINGS_ROW_DESCRIPTION_CLASS_NAME,
+  SETTINGS_ROW_TITLE_CLASS_NAME,
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+} from './Settings'
 import { createArchiveReader, type ArchiveReader } from './archives'
 import type { ProjectRef } from '../../contracts/content'
 import {
@@ -541,10 +549,10 @@ export function DataStoragePage(): React.JSX.Element {
       <div className={SECURITY_CARD_CLASS_NAME} data-testid="storage-card">
         <div className={SETTINGS_ROW_CLASS_NAME} data-testid="storage-data-home">
           <div className={SETTINGS_ROW_COPY_CLASS_NAME}>
-            <div className={NOTIFICATION_ROW_TITLE_CLASS_NAME}>
+            <div className={SETTINGS_ROW_TITLE_CLASS_NAME}>
               {t('accountPanel.storage.dataHomeTitle')}
             </div>
-            <div className={NOTIFICATION_ROW_DESCRIPTION_CLASS_NAME}>
+            <div className={SETTINGS_ROW_DESCRIPTION_CLASS_NAME}>
               {isWindows
                 ? t('accountPanel.storage.dataHomeDescriptionWindows')
                 : t('accountPanel.storage.dataHomeDescription')}
@@ -587,10 +595,10 @@ export function DataStoragePage(): React.JSX.Element {
           data-testid="storage-container-root"
         >
           <div className={SETTINGS_ROW_COPY_CLASS_NAME}>
-            <div className={NOTIFICATION_ROW_TITLE_CLASS_NAME}>
+            <div className={SETTINGS_ROW_TITLE_CLASS_NAME}>
               {t('accountPanel.storage.containerRootTitle')}
             </div>
-            <div className={NOTIFICATION_ROW_DESCRIPTION_CLASS_NAME}>
+            <div className={SETTINGS_ROW_DESCRIPTION_CLASS_NAME}>
               {t('accountPanel.storage.containerRootDescription')}
             </div>
             {workspace && (
@@ -1503,8 +1511,6 @@ const SETTINGS_H2_CLASS_NAME =
 const SETTINGS_HEADING_ROW_CLASS_NAME = 'flex items-center justify-between gap-[var(--space-4)]'
 const SETTINGS_LEAD_CLASS_NAME =
   'm-[var(--space-0)] min-w-0 truncate text-[11.5px] leading-[18px] text-[var(--text-tertiary)]'
-const SETTINGS_CARD_CLASS_NAME =
-  'overflow-hidden rounded-[var(--settings-card-radius)] border border-[color-mix(in_srgb,var(--border)_86%,transparent)] bg-[var(--bg-white-default)] shadow-none'
 const ACCOUNT_SECTION_STACK_CLASS_NAME = 'grid gap-[var(--space-2)]'
 const PROFILE_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} flex min-h-[108px] items-center gap-[var(--space-4)] px-[18px] py-[var(--space-4)]`
 const PROFILE_AVATAR_CLASS_NAME =
@@ -1517,21 +1523,11 @@ const NAME_EDITOR_CLASS_NAME = 'flex items-center gap-[var(--space-2)]'
 const INLINE_INPUT_CLASS_NAME = 'w-[min(100%,240px)]'
 const PANEL_BUTTON_CLASS_NAME =
   '!min-h-[30px] flex-none !rounded-[7px] !border ![border-color:var(--border)] !bg-transparent !px-[var(--space-3)] !py-[var(--space-0)] !text-[11px] !text-[var(--legacy-text-2)] hover:enabled:![border-color:var(--c-experience)] hover:enabled:!bg-transparent disabled:!cursor-not-allowed disabled:!opacity-45'
-const SECURITY_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} px-[18px]`
-const SETTINGS_ROW_CLASS_NAME =
-  'flex min-h-[var(--space-9)] items-center gap-[var(--space-4)] border-b border-[var(--divider-menu)] py-[var(--space-4)] last:border-b-0 [&>button]:shrink-0 max-[760px]:gap-[var(--space-2)]'
-const SETTINGS_ROW_COPY_CLASS_NAME = 'min-w-0 flex-1'
-const SETTINGS_ROW_TITLE_CLASS_NAME =
-  'text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]'
-const SETTINGS_ROW_DESCRIPTION_CLASS_NAME =
-  'mt-[var(--space-1)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)] [overflow-wrap:anywhere]'
 const DEVELOPER_SECTION_HEADING_CLASS_NAME =
   'mb-[var(--space-2)] mt-[var(--space-2)] text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-tertiary)]'
 const DEVELOPER_SECTION_HEADING_SPACED_CLASS_NAME = `${DEVELOPER_SECTION_HEADING_CLASS_NAME} !mt-[30px]`
 const DEVELOPER_ROW_TITLE_CLASS_NAME = SETTINGS_ROW_TITLE_CLASS_NAME
 const DEVELOPER_ROW_DESCRIPTION_CLASS_NAME = SETTINGS_ROW_DESCRIPTION_CLASS_NAME
-const NOTIFICATION_ROW_TITLE_CLASS_NAME = SETTINGS_ROW_TITLE_CLASS_NAME
-const NOTIFICATION_ROW_DESCRIPTION_CLASS_NAME = SETTINGS_ROW_DESCRIPTION_CLASS_NAME
 const SECTION_HEADING_CLASS_NAME = `${SETTINGS_H2_CLASS_NAME} !mt-[30px]`
 const INLINE_FORM_CLASS_NAME =
   'mb-[var(--space-2)] rounded-[9px] bg-[color-mix(in_srgb,var(--active-bg)_42%,transparent)] p-[14px]'
@@ -1568,7 +1564,6 @@ const RESET_BUTTON_CLASS_NAME =
   '!h-11 !rounded-[9px] !border !border-[var(--border)] !bg-[var(--bg)] !px-[var(--space-0)] !text-[length:var(--font-body-lv1)] !text-[var(--legacy-text-2)]'
 const RESET_ACTIONS_CLASS_NAME =
   'flex justify-end gap-[var(--space-2)] px-[var(--space-5)] pb-[var(--space-5)] pt-[var(--space-2)]'
-const NOTIFICATION_CARD_CLASS_NAME = SECURITY_CARD_CLASS_NAME
 const STORAGE_FOOTNOTE_CLASS_NAME =
   'space-y-[var(--space-1)] py-[var(--space-3)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)] [overflow-wrap:anywhere]'
 const PERMISSION_CARD_CLASS_NAME = SECURITY_CARD_CLASS_NAME
@@ -1641,32 +1636,6 @@ function Toggle({
       label={label}
       onCheckedChange={onChange}
     />
-  )
-}
-
-function SettingsRow({
-  title,
-  description,
-  children,
-  titleClassName = SETTINGS_ROW_TITLE_CLASS_NAME,
-  descriptionClassName = SETTINGS_ROW_DESCRIPTION_CLASS_NAME,
-  testid,
-}: {
-  title: string
-  description: string
-  children: React.ReactNode
-  titleClassName?: string
-  descriptionClassName?: string
-  testid?: string
-}): React.JSX.Element {
-  return (
-    <div className={SETTINGS_ROW_CLASS_NAME} data-testid={testid}>
-      <div className={SETTINGS_ROW_COPY_CLASS_NAME}>
-        <div className={titleClassName}>{title}</div>
-        <div className={descriptionClassName}>{description}</div>
-      </div>
-      {children}
-    </div>
   )
 }
 
@@ -4380,89 +4349,6 @@ function ModelConfigurationPage(): React.JSX.Element {
   )
 }
 
-function NotificationsPage(): React.JSX.Element {
-  const { t: accountText } = useTranslation('account')
-  const { state, act } = useApp()
-  const { t } = useTranslation('components')
-  const [clearing, setClearing] = React.useState(false)
-  const [failureCode, setFailureCode] = React.useState<'read' | 'settings' | null>(null)
-  const markAllRead = (): void => {
-    setClearing(true)
-    setFailureCode(null)
-    void markAllAttentionRead()
-      .catch(() => setFailureCode('read'))
-      .finally(() => setClearing(false))
-  }
-  return (
-    <SettingsPage
-      data-testid="account-settings-notifications"
-      title={t('accountPanel.notificationsPage.title')}
-      description={t('accountPanel.notificationsPage.description')}
-    >
-      <div className={NOTIFICATION_CARD_CLASS_NAME}>
-        <SettingsRow
-          title={t('accountPanel.notificationsPage.desktop')}
-          description={t('accountPanel.notificationsPage.desktopDescription')}
-          titleClassName={NOTIFICATION_ROW_TITLE_CLASS_NAME}
-          descriptionClassName={NOTIFICATION_ROW_DESCRIPTION_CLASS_NAME}
-        >
-          <Button
-            variant="outline"
-            data-testid="notification-desktop"
-            onClick={() => {
-              setFailureCode(null)
-              void window.scholarseed
-                .openSystemPermission('notifications')
-                .then((opened) => {
-                  if (!opened) setFailureCode('settings')
-                })
-                .catch(() => setFailureCode('settings'))
-            }}
-          >
-            {t('accountPanel.notificationsPage.systemSettings')}
-          </Button>
-        </SettingsRow>
-        <SettingsRow
-          title={t('accountPanel.notificationsPage.unread')}
-          description={t('accountPanel.notificationsPage.unreadDescription')}
-          titleClassName={NOTIFICATION_ROW_TITLE_CLASS_NAME}
-          descriptionClassName={NOTIFICATION_ROW_DESCRIPTION_CLASS_NAME}
-        >
-          <Button
-            type="button"
-            variant="outline"
-            data-testid="notification-mark-read"
-            onClick={markAllRead}
-            loading={clearing}
-          >
-            {accountText('actions.markAllRead')}
-          </Button>
-        </SettingsRow>
-        <SettingsRow
-          title={t('accountPanel.notificationsPage.sound')}
-          description={t('accountPanel.notificationsPage.soundDescription')}
-          titleClassName={NOTIFICATION_ROW_TITLE_CLASS_NAME}
-          descriptionClassName={NOTIFICATION_ROW_DESCRIPTION_CLASS_NAME}
-        >
-          <Toggle
-            checked={state.soundAlerts}
-            testid="notification-sound"
-            label={t('accountPanel.notificationsPage.sound')}
-            onChange={act.setSoundAlerts}
-          />
-        </SettingsRow>
-      </div>
-      {failureCode ? (
-        <p role="alert">
-          {failureCode === 'read'
-            ? t('accountPanel.notificationsPage.readFailed')
-            : t('accountPanel.notificationsPage.settingsFailed')}
-        </p>
-      ) : null}
-    </SettingsPage>
-  )
-}
-
 function ArchivedProjectsPage(): React.JSX.Element {
   const { t } = useTranslation('components')
   const { t: projectText } = useTranslation('project')
@@ -5039,13 +4925,6 @@ export const legacySettingsPages: SettingsPageContribution[] = [
     title: (i) => i.t('followUp.general', { ns: 'components' }),
     icon: (size) => <Icon name="settings" size={size} />,
     render: () => <GeneralSettings />,
-  },
-  {
-    id: 'notifications',
-    order: 20,
-    title: (i) => i.t('accountPanel.nav.notifications', { ns: 'components' }),
-    icon: (size) => <Bell size={size} strokeWidth={1.75} />,
-    render: () => <NotificationsPage />,
   },
   {
     id: 'prompts',

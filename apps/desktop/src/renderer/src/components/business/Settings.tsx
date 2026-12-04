@@ -3,6 +3,43 @@ import type { HTMLAttributes, ReactNode } from 'react'
 import { Alert, Card, Page, PageBody, PageHeader, ScrollArea } from '../ui'
 import { cx } from '../ui/utils'
 
+export const SETTINGS_CARD_CLASS_NAME =
+  'overflow-hidden rounded-[var(--settings-card-radius)] border border-[color-mix(in_srgb,var(--border)_86%,transparent)] bg-[var(--bg-white-default)] shadow-none'
+export const SETTINGS_ROW_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} px-[calc(var(--space-4)+var(--space-half))]`
+export const SETTINGS_ROW_CLASS_NAME =
+  'flex min-h-[var(--space-9)] items-center gap-[var(--space-4)] border-b border-[var(--divider-menu)] py-[var(--space-4)] last:border-b-0 [&>button]:shrink-0 max-[760px]:gap-[var(--space-2)]'
+export const SETTINGS_ROW_COPY_CLASS_NAME = 'min-w-0 flex-1'
+export const SETTINGS_ROW_TITLE_CLASS_NAME =
+  'text-[length:var(--font-body-lv2)] font-[var(--fw-regular)] leading-[var(--lh-body-lv2)] text-[var(--text-primary)]'
+export const SETTINGS_ROW_DESCRIPTION_CLASS_NAME =
+  'mt-[var(--space-1)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)] [overflow-wrap:anywhere]'
+
+export function SettingsRow({
+  title,
+  description,
+  children,
+  titleClassName = SETTINGS_ROW_TITLE_CLASS_NAME,
+  descriptionClassName = SETTINGS_ROW_DESCRIPTION_CLASS_NAME,
+  testid,
+}: {
+  title: string
+  description: string
+  children: ReactNode
+  titleClassName?: string
+  descriptionClassName?: string
+  testid?: string
+}): React.JSX.Element {
+  return (
+    <div className={SETTINGS_ROW_CLASS_NAME} data-testid={testid}>
+      <div className={SETTINGS_ROW_COPY_CLASS_NAME}>
+        <div className={titleClassName}>{title}</div>
+        <div className={descriptionClassName}>{description}</div>
+      </div>
+      {children}
+    </div>
+  )
+}
+
 interface SettingsPageProps {
   title: ReactNode
   description: ReactNode
