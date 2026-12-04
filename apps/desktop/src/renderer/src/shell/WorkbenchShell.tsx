@@ -24,7 +24,6 @@ import {
 } from '../features/resources/Dialogs'
 import { ImportDialog } from '../features/resources/ImportDialog'
 import { NodeMenu } from '../features/resources/NodeMenu'
-import { searchIsBlocked, searchShortcut } from '../features/search/keyboard'
 import { HomeOverview } from '../features/home/HomeOverview'
 import { useMemory } from '../features/memory/context'
 import { Workbench } from '../features/workbench/Workbench'
@@ -244,16 +243,6 @@ export function WorkbenchShell(): React.JSX.Element {
     state.workbenchLayout.open,
     currentPdfIsReady,
   ])
-  useEffect(() => {
-    const handleSearch = (event: KeyboardEvent) => {
-      if (searchShortcut(event) !== 'project' || !hasProjectScope(state) || searchIsBlocked())
-        return
-      event.preventDefault()
-      set({ globalSearchOpen: true, globalSearchMode: 'all' })
-    }
-    window.addEventListener('keydown', handleSearch)
-    return () => window.removeEventListener('keydown', handleSearch)
-  }, [state, set])
   const page = featureRegistry.panels.find(
     (panel) => panel.slot === 'page' && panel.key === state.mainView
   )

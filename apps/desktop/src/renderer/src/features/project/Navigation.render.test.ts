@@ -15,6 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PREFIX = '\0navigation-probe:'
 const ENTRY = 'navigation-entry'
 const HOST = '/features/project/Navigation.tsx'
+const SEARCH = '/features/search/Contribution.tsx'
 const TIMEOUT = 10000
 const NAVIGATION_DEPS = {
   include: ['react', 'react-dom/client', '@tanstack/react-virtual', 'lucide-react'],
@@ -109,8 +110,14 @@ const modules: Record<string, string> = {
     const subscribe = callback => { subscribers.add(callback); return () => subscribers.delete(callback) }
     const refresh = () => { revision++; subscribers.forEach(callback => callback()) }
     const getSnapshot = () => state
-    const set = patch => { state = {...state, ...(typeof patch === 'function' ? patch(state) : patch)}; refresh() }
+    const set = patch => {
+      const update = typeof patch === 'function' ? patch(state) : patch
+      if (update.globalSearchOpen) window.probe.searchOpens++
+      state = {...state, ...update}
+      refresh()
+    }
     export const selectedProject = () => project
+    export const hasProjectScope = current => Boolean(current.homeSelectedProjectId)
     export function useApp() {
       const sessionCatalogRevision = useSyncExternalStore(subscribe, () => revision)
       window.probe.refreshCatalog = () => { state.sessionCatalogRevision++; refresh() }
@@ -120,6 +127,11 @@ const modules: Record<string, string> = {
     }
   `,
   '../../session': `export const sessionDisplayTitle = row => row.title`,
+  './GlobalSearch': `
+    import React from 'react'
+    export const GlobalSearch = () => <div data-testid="search-surface" />
+  `,
+  '../../components/primitive': `export { IconFont } from '/components/primitive/Iconfont/index.tsx'`,
   '../../tree': `export const findSessionNode = () => null; export const serveSessionNode = row => ({...row,id:row.session_id,displayParentSessionId:row.display_parent_session_id}); export { projectSessionNodes } from '/tree.ts'`,
   '../assistant/attention': `export const useAttention = () => ({ by_session: {} })`,
   '../../components/business/SessionTitle': `export const SessionTitleEditor = () => null`,
@@ -270,9 +282,12 @@ function probePlugin(): Plugin {
       if (source.startsWith(PREFIX)) return source
       if (
         source === ENTRY ||
+        (importer?.startsWith(PREFIX) && source === '../../store') ||
         (importer?.includes('/components/business/SessionContextMenu.tsx') &&
           (source === '../../store' || source === 'react-i18next')) ||
-        ((importer?.includes(HOST) || importer?.includes('/features/project/Tasks.tsx')) &&
+        ((importer?.includes(HOST) ||
+          importer?.includes(SEARCH) ||
+          importer?.includes('/features/project/Tasks.tsx')) &&
           source in modules)
       )
         return PREFIX + MODULE_NAMES.indexOf(source) + '.tsx'
@@ -287,13 +302,41 @@ function probePlugin(): Plugin {
         import React from 'react'
         import '/styles.css'
         import { createRoot } from 'react-dom/client'
+        import { composeFeatures } from '/contracts/features.ts'
         import { ProjectNavigation } from '/features/project/Navigation.tsx'
+        import { searchFeature } from '/features/search/feature.tsx'
+        import { useApp } from '../../store'
         import { ToastProvider, Toaster } from '/components/ui/Toast.tsx'
-        window.probe = { calls: [], loads: 0, restoreCalls: [], opened: [], detachCalls: [], orderCalls: [] }
+        window.probe = { calls: [], loads: 0, restoreCalls: [], opened: [], detachCalls: [], orderCalls: [], searchOpens: 0 }
         const root = createRoot(document.getElementById('root'))
+        const otherFeature = {
+          id: 'other',
+          panels: [{ key: 'other-action', slot: 'project-action', title: () => 'Other action',
+            render: () => <span data-testid="other-action">Other action</span> }],
+        }
         let mount = 0
-        const render = () => root.render(<ToastProvider><ProjectNavigation key={mount} /><Toaster /></ToastProvider>)
+        const compositionProbe = new URLSearchParams(location.search).has('composition')
+        let withSearch = !compositionProbe
+        function Probe({ registry }) {
+          const { set } = useApp()
+          window.probe.patch = set
+          const actions = slot => registry.panels.filter(panel => panel.slot === slot)
+            .map(panel => <React.Fragment key={panel.key}>{panel.render()}</React.Fragment>)
+          return <>
+            <ProjectNavigation key={mount} actions={actions('project-action')} />
+            {compositionProbe && actions('topbar-action')}
+            {registry.globalSurfaces.filter(surface => surface.scope === 'workbench')
+              .map(surface => <React.Fragment key={surface.id}>{surface.render()}</React.Fragment>)}
+          </>
+        }
+        const render = () => {
+          const modules = withSearch ? [searchFeature()] : []
+          if (compositionProbe) modules.push(otherFeature)
+          const registry = composeFeatures(modules)
+          root.render(<ToastProvider><Probe registry={registry} /><Toaster /></ToastProvider>)
+        }
         window.probe.remountNavigation = () => { mount++; render() }
+        window.probe.registerSearch = enabled => { withSearch = enabled; render() }
         render()
       `
           : modules[name]
@@ -321,6 +364,114 @@ function probePlugin(): Plugin {
     },
   }
 }
+
+test('project search contributions mount, clean up, and compose again', async () => {
+  const server = await servers.create({
+    configFile: false,
+    root: ROOT,
+    plugins: [probePlugin(), react()],
+    cacheKey: 'navigation',
+    optimizeDeps: NAVIGATION_DEPS,
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  let browser: Browser | undefined
+  try {
+    await server.listen()
+    const address = server.httpServer!.address()
+    assert.ok(address && typeof address === 'object')
+    browser = await chromium.launch({ headless: true })
+    const page = await browser.newPage()
+    page.setDefaultTimeout(TIMEOUT)
+    await page.goto(`http://127.0.0.1:${address.port}/__navigation?composition`)
+    const projectSearch = page.getByTestId('project-search')
+    const topbarSearch = page.getByTestId('topbar-search')
+    const surface = page.getByTestId('search-surface')
+    const otherAction = page.getByTestId('other-action')
+    const mount = (enabled: boolean) =>
+      page.evaluate((value) => Reflect.get(window, 'probe').registerSearch(value), enabled)
+    const patch = (state: { globalSearchOpen?: boolean; homeSelectedProjectId?: string | null }) =>
+      page.evaluate((value) => Reflect.get(window, 'probe').patch(value), state)
+    const shortcut = (platform: 'darwin' | 'win32', key = 'k') =>
+      page.evaluate(
+        ({ platform, key }) => {
+          Object.defineProperty(navigator, 'userAgent', {
+            configurable: true,
+            value: platform === 'darwin' ? 'Macintosh' : 'Windows NT',
+          })
+          const event = new KeyboardEvent('keydown', {
+            key,
+            metaKey: platform === 'darwin',
+            ctrlKey: platform === 'win32',
+            cancelable: true,
+          })
+          window.dispatchEvent(event)
+          return {
+            consumed: event.defaultPrevented,
+            opens: Reflect.get(window, 'probe').searchOpens,
+          }
+        },
+        { platform, key }
+      )
+
+    await expect(otherAction).toBeVisible()
+    await expect(projectSearch).toHaveCount(0)
+    await expect(topbarSearch).toHaveCount(0)
+    assert.deepEqual(await shortcut('darwin'), { consumed: false, opens: 0 })
+
+    await mount(true)
+    await expect(projectSearch).toHaveAttribute('aria-expanded', 'false')
+    const actions = page.locator(
+      '[data-testid="project-new-task"], [data-testid="project-search"], [data-testid="other-action"], [data-testid="project-library"]'
+    )
+    assert.deepEqual(
+      await actions.evaluateAll((elements) =>
+        elements.map((element) => element.getAttribute('data-testid'))
+      ),
+      ['project-new-task', 'project-search', 'other-action', 'project-library']
+    )
+    await projectSearch.click()
+    await expect(projectSearch).toHaveAttribute('aria-expanded', 'true')
+    await expect(surface).toHaveCount(1)
+    assert.equal(
+      await page.evaluate(() => Reflect.get(window, 'probe').state().globalSearchMode),
+      'all'
+    )
+    await patch({ globalSearchOpen: false })
+    await topbarSearch.click()
+    await expect(surface).toHaveCount(1)
+    await patch({ globalSearchOpen: false, homeSelectedProjectId: null })
+    await expect(surface).toHaveCount(0)
+    assert.deepEqual(await shortcut('darwin'), { consumed: false, opens: 2 })
+    await patch({ homeSelectedProjectId: 'project-alpha' })
+    await page.evaluate(() => {
+      const modal = document.createElement('div')
+      modal.setAttribute('aria-modal', 'true')
+      document.body.append(modal)
+    })
+    assert.deepEqual(await shortcut('darwin'), { consumed: false, opens: 2 })
+    await page.locator('[aria-modal="true"]').evaluate((modal) => modal.remove())
+    assert.deepEqual(await shortcut('darwin', 'f'), { consumed: false, opens: 2 })
+    assert.deepEqual(await shortcut('darwin'), { consumed: true, opens: 3 })
+    await expect(surface).toHaveCount(1)
+
+    await mount(false)
+    await expect(projectSearch).toHaveCount(0)
+    await expect(topbarSearch).toHaveCount(0)
+    await expect(surface).toHaveCount(0)
+    await expect(otherAction).toBeVisible()
+    await expect(page.getByTestId('project-library')).toBeEnabled()
+    assert.deepEqual(await shortcut('win32'), { consumed: false, opens: 3 })
+
+    await patch({ globalSearchOpen: false })
+    await mount(true)
+    await expect(topbarSearch).toBeVisible()
+    assert.deepEqual(await shortcut('win32'), { consumed: true, opens: 4 })
+    await expect(surface).toHaveCount(1)
+  } finally {
+    await browser?.close()
+    await server.close()
+  }
+})
 
 test('project tasks preserve pinning and support isolated archived previews, restore and deletion', async () => {
   const server = await servers.create({
@@ -362,21 +513,6 @@ test('project tasks preserve pinning and support isolated archived previews, res
     await retry.click()
     await expect(retry).toHaveCount(0)
     await expect(task).toBeVisible()
-    const search = page.getByTestId('project-search')
-    await expect(search).toHaveCount(1)
-    await expect(search).toHaveAttribute('aria-expanded', 'false')
-    await search.click()
-    await expect(search).toHaveAttribute('aria-expanded', 'true')
-    assert.deepEqual(
-      await page.evaluate(() => {
-        const { homeSelectedProjectId, globalSearchOpen, globalSearchMode } = Reflect.get(
-          window,
-          'probe'
-        ).state()
-        return { homeSelectedProjectId, globalSearchOpen, globalSearchMode }
-      }),
-      { homeSelectedProjectId: 'project-alpha', globalSearchOpen: true, globalSearchMode: 'all' }
-    )
     await expect(page.locator('[data-resize-disabled="true"]')).toHaveCount(1)
     await expect(page.locator('[role="separator"][aria-orientation="vertical"]')).toHaveAttribute(
       'aria-disabled',

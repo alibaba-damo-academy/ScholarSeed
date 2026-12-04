@@ -46,6 +46,12 @@ See [Preview architecture](preview.md) for the shared goals, startup isolation, 
 
 ## Ownership / Dependency
 
+Project Search contributes its project-navigation action, top-bar action, and workbench global
+surface from one feature registration. The navigation renders project actions in registry order
+between New Task and Project Files. The ordinary top bar renders the `topbar-action` slot before
+the panel toggle and omits it in overview headers. The workbench-scoped search surface owns the
+project shortcut listener and removes it on unmount.
+
 <a id="translation-configuration--翻译配置"></a>
 ### Translation configuration
 
