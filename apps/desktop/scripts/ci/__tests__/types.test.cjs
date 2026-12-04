@@ -88,7 +88,7 @@ test('previously uncovered integration tests belong to the explicit test project
     assert.ok(testing.roots.has(filename), filename)
   }
   assert.equal(
-    testing.files.has('src/main/index.ts'),
+    testing.files.has('src/electron/main/index.ts'),
     false,
     'unrelated main entry must retain its Node-only environment'
   )
@@ -99,6 +99,11 @@ test('preview host tools have an explicit mixed tools project while browser entr
   const tools = configured.find((project) => project.name === 'tsconfig.tools.json')
   const node = configured.find((project) => project.name === 'tsconfig.node.json')
   const web = configured.find((project) => project.name === 'tsconfig.web.json')
+  for (const filename of ['src/electron/main/index.ts', 'src/electron/preload/index.ts',
+    'src/electron/main/pdfe.ts', 'src/electron/preload/pdfe.ts']) {
+    assert.ok(node.roots.has(filename), filename)
+    assert.equal(web.roots.has(filename), false, filename)
+  }
   for (const filename of NODE_PREVIEW_ENTRIES) {
     assert.ok(tools.roots.has(filename), filename)
     assert.equal(web.roots.has(filename), false, filename)

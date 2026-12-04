@@ -23,7 +23,7 @@ const RUNTIME_ADOPTION_CONTENT = 'isolated Playwright runtime\n'
 const RUNTIME_OWNERSHIP_ERROR = 'isolated runtime source ownership cannot be verified'
 
 /**
- * 界面语言偏好的落盘文件名，与 `src/main/preferences.ts` 里的同名常量保持一致。
+ * 界面语言偏好的落盘文件名，与 `src/electron/main/preferences.ts` 里的同名常量保持一致。
  * 刻意不 import 那个模块：它 import electron，会把主进程依赖拉进 Playwright fixture。
  */
 export const RENDERER_PREFERENCES_FILE = 'renderer-preferences.json'

@@ -4,9 +4,9 @@ import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { createInterface } from 'node:readline'
 import { writeFile } from 'node:fs/promises'
-import { createBrowserRegistry } from '../../src/main/browser.ts'
-import { selectStorage, publishStorage } from '../../src/main/storage.ts'
-import { createCdpBroker } from '../../src/main/cdp.ts'
+import { createBrowserRegistry } from '../../src/electron/main/browser.ts'
+import { selectStorage, publishStorage } from '../../src/electron/main/storage.ts'
+import { createCdpBroker } from '../../src/electron/main/cdp.ts'
 
 app.setPath('userData', process.env.BROWSER_PROBE_PROFILE!)
 if (!process.env.SCHOLARSEED_HOME) throw new Error('Probe requires isolated home')

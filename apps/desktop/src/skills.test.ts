@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
-import { validatePluginBinding } from './main/skills.ts'
+import { validatePluginBinding } from './electron/main/skills.ts'
 
 import {
   SKILLS_PATH,
@@ -192,7 +192,7 @@ test('marketplace operations stay inside the device skill route with encoded ide
 function nativeSkillHandler(overrides: Record<string, unknown> = {}) {
   const source = ts.createSourceFile(
     'index.ts',
-    readFileSync(new URL('./main/index.ts', import.meta.url), 'utf8'),
+    readFileSync(new URL('./electron/main/index.ts', import.meta.url), 'utf8'),
     ts.ScriptTarget.Latest,
     true
   )

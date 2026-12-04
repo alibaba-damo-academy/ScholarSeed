@@ -563,7 +563,7 @@ function frozenProductConfiguration(args, binaries) {
       throw new Error('activation public-key file exceeds size limit')
     product.update_activation_keys = JSON.parse(fs.readFileSync(filename, 'utf8'))
   }
-  const { parseActivationKeys } = require('../../src/main/update-authorization.ts')
+  const { parseActivationKeys } = require('../../src/electron/main/update-authorization.ts')
   product.update_activation_keys = parseActivationKeys(product.update_activation_keys)
   if (args.signed && !Object.keys(product.update_activation_keys).length) {
     throw new Error('signed distribution requires --activation-public-keys')

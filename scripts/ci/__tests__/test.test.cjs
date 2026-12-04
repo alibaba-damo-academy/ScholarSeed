@@ -433,13 +433,13 @@ test('native probes and unit coverage partition the complete Desktop-owned test 
       `direct and aggregated test registration: ${dependency}`)
   }
   assert.deepEqual(NATIVE_TEST_FILES, [
-    'src/main/maccomponents.test.ts',
-    'src/main/sandbox.test.ts', 'src/preload/menu.test.ts', 'src/preload/menureact.test.ts',
-    'src/main/plugins.test.ts', 'src/main/preferences.test.ts',
-    'src/main/persistence.test.ts', 'src/main/policy.test.ts',
-    'src/main/inspector.test.ts', 'src/main/binding.test.ts',
-    'src/main/chromiumrelay.test.ts', 'src/main/agentbrowser.test.ts',
-    'src/main/searchdom.test.ts', 'src/main/browser.test.ts',
+    'src/electron/main/maccomponents.test.ts',
+    'src/electron/main/sandbox.test.ts', 'src/electron/preload/menu.test.ts', 'src/electron/preload/menureact.test.ts',
+    'src/electron/main/plugins.test.ts', 'src/electron/main/preferences.test.ts',
+    'src/electron/main/persistence.test.ts', 'src/electron/main/policy.test.ts',
+    'src/electron/main/inspector.test.ts', 'src/electron/main/binding.test.ts',
+    'src/electron/main/chromiumrelay.test.ts', 'src/electron/main/agentbrowser.test.ts',
+    'src/electron/main/searchdom.test.ts', 'src/electron/main/browser.test.ts',
     'native/storage.test.cjs',
     'scripts/cd/__tests__/updater.test.cjs',
     'native/shipit/fingerprint.test.cjs',
@@ -479,8 +479,8 @@ test('native probes and unit coverage partition the complete Desktop-owned test 
 })
 
 test('component update CI runs portable cache coverage, native macOS regressions and explicit sample acceptance', () => {
-  const unitCache = 'src/main/previewcache.test.ts'
-  const nativeCache = 'src/main/maccomponents.test.ts'
+  const unitCache = 'src/electron/main/previewcache.test.ts'
+  const nativeCache = 'src/electron/main/maccomponents.test.ts'
   const policy = 'scripts/cd/__tests__/signed-policy.test.cjs'
   const sample = 'scripts/cd/__tests__/signed-sample.acceptance.cjs'
   assert.equal(testFiles().includes(sample), false)

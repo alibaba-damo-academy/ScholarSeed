@@ -2,7 +2,7 @@
   "documents": [
     {
       "path": "architecture/PDFE.md",
-      "sources": ["src/pdfe/catalog.ts", "src/pdfe/console/hierarchy.ts", "src/pdfe/console/Navigation.tsx", "src/pdfe/console/collaboration.ts", "src/pdfe/console/Console.tsx", "src/web/features/home/scenarios/home.ts", "src/pdfe/server/service.ts", "src/pdfe/server/files.ts", "src/main/pdfe.ts", "src/preload/pdfe.ts", "docs/architecture/preview.md", "docs/work/pdfe.md"],
+      "sources": ["src/pdfe/catalog.ts", "src/pdfe/console/hierarchy.ts", "src/pdfe/console/Navigation.tsx", "src/pdfe/console/collaboration.ts", "src/pdfe/console/Console.tsx", "src/web/features/home/scenarios/home.ts", "src/pdfe/server/service.ts", "src/pdfe/server/files.ts", "src/electron/main/pdfe.ts", "src/electron/preload/pdfe.ts", "docs/architecture/preview.md", "docs/work/pdfe.md"],
       "enforcedBy": ["pnpm ops ci check docs workspace", "pnpm ops ci check docs desktop", "artifact-specific runtime acceptance remains required"]
     },
     {
@@ -27,8 +27,8 @@
         "src/pdfe/console/collaboration.ts",
         "src/pdfe/server/service.ts",
         "src/pdfe.ts",
-        "src/main/pdfe.ts",
-        "src/preload/pdfe.ts",
+        "src/electron/main/pdfe.ts",
+        "src/electron/preload/pdfe.ts",
         "scripts/dev/pdfe.mjs",
         "preview/native.spec.mjs",
         "preview/native.config.ts",
@@ -76,8 +76,8 @@
     {
       "path": "architecture/ownership.md",
       "sources": [
-        "src/main",
-        "src/preload",
+        "src/electron/main",
+        "src/electron/preload",
         "src/web"
       ],
       "enforcedBy": [
@@ -130,8 +130,8 @@
         "scripts/shared/native.cjs",
         "scripts/ci/native-contract.cjs",
         "e2e",
-        "src/main/shoot.ts",
-        "src/main/drive.ts"
+        "src/electron/main/shoot.ts",
+        "src/electron/main/drive.ts"
       ],
       "enforcedBy": [
         "pnpm ops ci test --scope desktop",

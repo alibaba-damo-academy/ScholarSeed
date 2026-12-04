@@ -8,11 +8,15 @@ import { checkSources, generateDebt, productLocalizationCandidates } from '../gi
 
 test('product localization audits feature UI while PDFE data uses its own locale checks', () => {
   const root = 'apps/desktop/src/web/features'
-  const product = [root + '/search/GlobalSearch.tsx', root + '/project/scenarios.ts']
+  const electron = 'apps/desktop/src/electron'
+  const product = [root + '/search/GlobalSearch.tsx', root + '/project/scenarios.ts',
+    electron + '/main/localization.ts', electron + '/preload/index.ts']
   assert.deepEqual(productLocalizationCandidates([
     ...product,
     root + '/search/scenarios/index.ts',
     root + '/literature/scenarios/examples/paper.ts',
+    electron + '/main/localization.test.ts',
+    electron + '/preload/menu.fixture.ts',
   ]), product)
 })
 
@@ -37,15 +41,15 @@ test('audited localization budget works without historical Git objects and still
     writeFileSync(file, 'export const Page=()=> <div />')
     assert.match(checkSources(undefined, options).errors.join(), /New text \[index\]/)
     git('add', file)
-    const legacy = join(root, 'apps/desktop/src/main/appsForFile.ts')
-    mkdirSync(join(root, 'apps/desktop/src/main'), { recursive: true })
+    const current = join(root, 'apps/desktop/src/electron/main/appsForFile.ts')
+    mkdirSync(join(root, 'apps/desktop/src/electron/main'), { recursive: true })
     const legacyPath = 'apps/desktop/src/main/appsForFile.ts'
     writeFileSync(options.debtPath, JSON.stringify({ version: 1, baseCommit: '405f3f60ee6413b5a8cfc1fffb8f623a42282b54', files: {
       [legacyPath]: [{ identity: '0c6a84cdd20119edd452859e7f4346c401d433c2cc5b0f27331dc354286bd7fe' }],
     } }))
-    writeFileSync(legacy, 'function openPathWith(){ return {error: `open exited ${code}`} }')
+    writeFileSync(current, 'function openPathWith(){ return {error: `open exited ${code}`} }')
     assert.deepEqual(checkSources(undefined, options).errors, [])
-    writeFileSync(legacy, 'function openPathWith(){ return [{error: `open exited ${code}`},{error: `open exited ${code}`}] }')
+    writeFileSync(current, 'function openPathWith(){ return [{error: `open exited ${code}`},{error: `open exited ${code}`}] }')
     assert.equal(checkSources(undefined, options).errors.length, 1)
     assert.throws(() => checkSources('missing-base', options))
   } finally {

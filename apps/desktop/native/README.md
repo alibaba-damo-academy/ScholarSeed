@@ -585,7 +585,7 @@ Notification presenter creates a shortcut from the runtime executable's PE produ
 name, so Windows presentation must not call that presenter. macOS retains Electron
 Notification; its bundled notification module has no Windows exports.
 
-`src/main/shortcut.ts` performs a narrowly scoped upgrade cleanup of the current
+`src/electron/main/shortcut.ts` performs a narrowly scoped upgrade cleanup of the current
 user's `Electron.lnk`: both it and the installer shortcut must match the product
 AUMID, empty arguments and this installation's exact launcher/engine layout.
 Redirected paths and foreign targets are preserved. An absent old engine version

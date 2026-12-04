@@ -180,7 +180,7 @@ function fixture(context) {
 }
 
 function execute(current, mode) {
-  const restoration = pathToFileURL(path.join(__dirname, '../src/main/restoration.ts')).href
+  const restoration = pathToFileURL(path.join(__dirname, '../src/electron/main/restoration.ts')).href
   const domains = pathToFileURL(path.join(__dirname, 'domains.cjs')).href
   const program = `
     import { applyTerminalRecovery } from ${JSON.stringify(restoration)};

@@ -11,7 +11,7 @@ const MAIN_GUARD_FUNCTIONS = ['aliveMainWindow', 'isMainWindowSender']
 function senderGuard(mainWindow: unknown) {
   const source = ts.createSourceFile(
     'index.ts',
-    readFileSync(new URL('./main/index.ts', import.meta.url), 'utf8'),
+    readFileSync(new URL('./electron/main/index.ts', import.meta.url), 'utf8'),
     ts.ScriptTarget.Latest,
     true,
     ts.ScriptKind.TS
@@ -77,7 +77,7 @@ test('subscription browser capability rejects arbitrary external URLs and path i
 })
 
 test('subscription error codes retain localized presentation', () => {
-  const main = readFileSync(new URL('./main/index.ts', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('./electron/main/index.ts', import.meta.url), 'utf8')
   const consumer = readFileSync(
     new URL('./web/components/business/SubscriptionConnections.tsx', import.meta.url),
     'utf8'
@@ -167,7 +167,7 @@ function loginFixture(
   const event = { sender, senderFrame: frame as object | null | undefined }
   const main = ts.createSourceFile(
     'index.ts',
-    readFileSync(new URL('./main/index.ts', import.meta.url), 'utf8'),
+    readFileSync(new URL('./electron/main/index.ts', import.meta.url), 'utf8'),
     ts.ScriptTarget.Latest,
     true
   )

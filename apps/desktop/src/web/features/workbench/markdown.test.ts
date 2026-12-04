@@ -180,7 +180,7 @@ test('Monaco source editor uses one global wrapping icon preference', () => {
 })
 const dockSource = readFileSync(new URL('./Dock.tsx', import.meta.url), 'utf8')
 const workbenchHarnessSource = readFileSync(
-  new URL('../../../main/workbench.ts', import.meta.url),
+  new URL('../../../electron/main/workbench.ts', import.meta.url),
   'utf8'
 )
 const workbenchE2ESource = readFileSync(

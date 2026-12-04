@@ -5,7 +5,7 @@ import type { RuntimePaths } from '../runtime'
 
 // auth.ts — 账号双态（未登录 / 已登录）的确定性测试基建。
 //
-// 产品链路里有两条独立的取数腿（src/main/handoff.ts、src/main/auth-refresh.ts、
+// 产品链路里有两条独立的取数腿（src/electron/main/handoff.ts、src/electron/main/auth-refresh.ts、
 // src/web/account.ts）：
 //
 // 1. 渲染层腿：serve 的 /api/auth/status、/api/auth/me（身份投影）+ 账号服务的
@@ -18,7 +18,7 @@ import type { RuntimePaths } from '../runtime'
 // seed 描述（safeStorage 只能在 Electron 主进程里用，launch 前无法加密）；launch 后
 // adoptSeededAuth 经 `window.scholarseed.setAuthToken`（IPC `veda:auth-token-set`）
 // 交给主进程 —— access 写 httpOnly session cookie、refresh 由 safeStorage 加密落
-// 产品家目录，与真实登录采纳完全同一条实现（src/main/index.ts:adoptAuthTokens）。
+// 产品家目录，与真实登录采纳完全同一条实现（src/electron/main/index.ts:adoptAuthTokens）。
 
 /** 与 `/api/auth/status` 的 wire 形状对齐（src/web/api.ts:AuthStatus）。 */
 export interface MockAuthStatus {

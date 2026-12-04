@@ -5,12 +5,12 @@ const os = require('node:os')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const { execFileSync, spawnSync } = require('node:child_process')
-const { readMachArchitectures } = require('../../src/main/macho.ts')
-const { notarizationHash } = require('../../src/main/notarization.ts')
+const { readMachArchitectures } = require('../../src/electron/main/macho.ts')
+const { notarizationHash } = require('../../src/electron/main/notarization.ts')
 const {
   archiveApplicationArguments, assertSquirrelArchiveSize, MACOS_ARCHIVE_TIMEOUT_MS,
   MACOS_DITTO, preflightApplicationArchive, verifyApplicationArchive,
-} = require('../../src/main/archive.ts')
+} = require('../../src/electron/main/archive.ts')
 
 const { removeTemporary, TIMEOUT_MS: TEMP_CLEANUP_TIMEOUT_MS } = require('../shared/temporary-cleanup.cjs')
 const { target } = require('../shared/target.cjs')

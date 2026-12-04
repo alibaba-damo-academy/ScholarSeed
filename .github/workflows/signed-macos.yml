@@ -95,7 +95,7 @@ jobs:
             fi
           done
           node - <<'NODE'
-          const { parseActivationKeys } = require('./apps/desktop/src/main/update-authorization.ts');
+          const { parseActivationKeys } = require('./apps/desktop/src/electron/main/update-authorization.ts');
           const keys = parseActivationKeys(require('./.github/signing/activation-public-keys.json'));
           if (!Object.keys(keys).length) throw new Error('Update activation public keys are required');
           if (process.platform !== 'darwin' || process.arch !== process.env.PACKAGE_ARCH) throw new Error('Runner architecture differs from the package matrix');

@@ -268,26 +268,26 @@ test('backend bundling uses current runtime and product configuration owners', (
 const VERIFY_SOURCE = fs.readFileSync(path.join(sourceDirectory, 'verify.cjs'), 'utf8')
 const BUILD_SOURCE = fs.readFileSync(path.join(sourceDirectory, 'build.cjs'), 'utf8')
 const DESKTOP_BACKEND_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/main/backend.ts'),
+  path.join(sourceDirectory, '../../src/electron/main/backend.ts'),
   'utf8'
 )
 const STORAGE_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/main/storage.ts'),
+  path.join(sourceDirectory, '../../src/electron/main/storage.ts'),
   'utf8'
 )
 const UPDATER_SOURCE = fs
-  .readFileSync(path.join(sourceDirectory, '../../src/main/updater.ts'), 'utf8')
+  .readFileSync(path.join(sourceDirectory, '../../src/electron/main/updater.ts'), 'utf8')
   .replace(/\r\n/g, '\n')
 const SUBPROCESS_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/main/subprocess.ts'),
+  path.join(sourceDirectory, '../../src/electron/main/subprocess.ts'),
   'utf8'
 )
 const CODESIGN_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/main/codesign.ts'),
+  path.join(sourceDirectory, '../../src/electron/main/codesign.ts'),
   'utf8'
 )
 const NOTARIZATION_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/main/notarization.ts'),
+  path.join(sourceDirectory, '../../src/electron/main/notarization.ts'),
   'utf8'
 )
 const NATIVE_NOTARIZATION_SOURCE = fs.readFileSync(
@@ -299,14 +299,14 @@ const COMPONENTS_CJS_SOURCE = fs.readFileSync(
   'utf8'
 )
 const SHELL_SOURCE = fs
-  .readFileSync(path.join(sourceDirectory, '../../src/main/index.ts'), 'utf8')
+  .readFileSync(path.join(sourceDirectory, '../../src/electron/main/index.ts'), 'utf8')
   .replace(/\r\n/g, '\n')
 const UPDATE_FEATURE_SOURCE = fs.readFileSync(
   path.join(sourceDirectory, '../../src/web/features/updates/state.ts'),
   'utf8'
 )
 const PRELOAD_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/preload/index.ts'),
+  path.join(sourceDirectory, '../../src/electron/preload/index.ts'),
   'utf8'
 )
 const BRIDGE_TYPES_SOURCE = fs.readFileSync(

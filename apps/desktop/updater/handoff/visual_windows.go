@@ -16,7 +16,7 @@ import (
 //go:embed logo.png
 var startupLogo []byte
 
-// Windows startup presentation mirrors src/main/startup.ts in logical pixels.
+// Windows startup presentation mirrors src/electron/main/startup.ts in logical pixels.
 const (
 	wmPaint              = 0x000f
 	wmDestroy            = 0x0002

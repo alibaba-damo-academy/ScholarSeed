@@ -1,7 +1,7 @@
 // storage.ts — 数据位置（SCHOLARSEED_HOME）桥接契约（proposal 112）。
 //
 // 与 src/updates.ts 同模式：跨 main → preload → renderer 的形状定义在顶层契约模块，
-// 实现（解析/校验/写指针）在 src/main/storage.ts。renderer 不得 import electron 侧实现。
+// 实现（解析/校验/写指针）在 src/electron/main/storage.ts。renderer 不得 import electron 侧实现。
 
 /** 数据位置只读概览，供设置页「数据存储」展示。home 运行期不可改。 */
 export interface StorageConfig {

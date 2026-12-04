@@ -52,11 +52,11 @@ const SKIP_BUTTON_LABEL = '暂不登录，使用API Key'
 const ANONYMOUS_LOGIN_LABEL = '立即登录'
 const DEFAULT_DISPLAY_NAME = '书深用户'
 
-/** 登录发起腿的 IPC 通道（src/main/index.ts 注册、preload 转发）。 */
+/** 登录发起腿的 IPC 通道（src/electron/main/index.ts 注册、preload 转发）。 */
 const DESKTOP_LOGIN_START_CHANNEL = 'scholarseed:desktop-login-start'
 const ACCOUNT_BASE_UNAVAILABLE = 'account_base_unavailable'
 
-/** 主进程腿账号地址的环境变量名（src/main/backend.ts 与 serve 同源）。 */
+/** 主进程腿账号地址的环境变量名（src/electron/main/backend.ts 与 serve 同源）。 */
 const ACCOUNT_BASE_ENV = 'SCHOLARSEED_ACCOUNT_BASE_URL'
 /**
  * 不可达 loopback（discard 端口）：把主进程腿（续期 / 整族吊销 / 交接）的 best-effort
@@ -65,7 +65,7 @@ const ACCOUNT_BASE_ENV = 'SCHOLARSEED_ACCOUNT_BASE_URL'
  */
 const UNREACHABLE_ACCOUNT_BASE = MOCK_ACCOUNT_BASE
 
-/** 与 src/main/auth-refresh.ts 的 REFRESH_FILE_PREFIX/SUFFIX 对齐（不 import 主进程模块）。 */
+/** 与 src/electron/main/auth-refresh.ts 的 REFRESH_FILE_PREFIX/SUFFIX 对齐（不 import 主进程模块）。 */
 const REFRESH_FILE_PREFIX = 'auth-refresh'
 const REFRESH_FILE_SUFFIX = 'enc'
 

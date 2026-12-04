@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import ts from 'typescript'
 import { buildProtected, protectedWatchPolicy } from './protected.ts'
-import { protectedDigest, verifyProtectedAssets } from './src/main/vaultipc.ts'
+import { protectedDigest, verifyProtectedAssets } from './src/electron/main/vaultipc.ts'
 import { build as compile, type Plugin } from 'vite'
 import { resolveConfig } from 'electron-vite'
 import { build as compilePreload } from 'esbuild'
@@ -99,6 +99,14 @@ test('actual standalone serve/build generation includes local fonts and minimal 
     assert.throws(() => verifyProtectedAssets(production.directory, production.generation, production.manifestDigest), /protected_assets_unavailable/)
   } finally { if (environment === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = environment; fixture.dispose() }
 })
+test('protected preload rejects a dependency on the primary preload', { timeout: 60000 }, async () => {
+  const fixture = isolatedSource()
+  try {
+    const preload = join(fixture.root, 'src/electron/preload/vault.ts')
+    writeFileSync(preload, "import './index.ts'\n" + readFileSync(preload, 'utf8'))
+    await assert.rejects(buildProtected({ desktopRoot: fixture.root, command: 'build', mode: 'production' }), /protected_assets_unavailable/)
+  } finally { fixture.dispose() }
+})
 test('source mutation during actual local build rejects publication rather than falling back to an old generation', { timeout: 60000 }, async () => {
   const fixture = isolatedSource()
   let modified = false
@@ -127,8 +135,8 @@ async function compileOwner(root: string, bundle: Awaited<ReturnType<typeof buil
 test('production SSR compiles the frozen updater handoff timeouts', { timeout: 60000 }, async () => {
   const fixture = isolatedSource()
   try {
-    const entry = 'src/main/handoff-probe.ts'
-    writeFileSync(join(fixture.root, entry), `export { default } from '../../${HANDOFF_TIMEOUTS}' with { type: 'json' }\n`)
+    const entry = 'src/electron/main/handoff-probe.ts'
+    writeFileSync(join(fixture.root, entry), `export { default } from '../../../${HANDOFF_TIMEOUTS}' with { type: 'json' }\n`)
     const bundle = await buildProtected({ desktopRoot: fixture.root, command: 'build', mode: 'production' })
     await compileOwner(fixture.root, bundle, entry)
     const filename = join(fixture.root, HANDOFF_TIMEOUTS)
@@ -145,17 +153,17 @@ test('same snapshot freezes package metadata and rejects mutations', { timeout: 
     const manifest = JSON.parse(readFileSync(join(bundle.directory, 'manifest.json'), 'utf8'))
     assert.ok(manifest.sources.some((source: { path: string; sha256: string }) =>
       source.path === 'package.json' && source.sha256 === protectedDigest(original)))
-    await compileOwner(fixture.root, bundle, 'src/main/release.ts')
+    await compileOwner(fixture.root, bundle, 'src/electron/main/release.ts')
     writeFileSync(filename, JSON.stringify({ ...JSON.parse(original.toString('utf8')), version: '99.0.0' }))
-    await assert.rejects(compileOwner(fixture.root, bundle, 'src/main/release.ts'), /protected_assets_unavailable/)
+    await assert.rejects(compileOwner(fixture.root, bundle, 'src/electron/main/release.ts'), /protected_assets_unavailable/)
     writeFileSync(filename, original)
-    await compileOwner(fixture.root, bundle, 'src/main/release.ts')
+    await compileOwner(fixture.root, bundle, 'src/electron/main/release.ts')
     const toolchain = join(fixture.root, '../../scripts/vendor/texlive/manifest.json')
     const toolchainBytes = readFileSync(toolchain)
     assert.ok(manifest.sources.some((source: { path: string; sha256: string }) =>
       source.path === '../../scripts/vendor/texlive/manifest.json' && source.sha256 === protectedDigest(toolchainBytes)))
     writeFileSync(toolchain, '{}')
-    await assert.rejects(compileOwner(fixture.root, bundle, 'src/main/release.ts'), /protected_assets_unavailable/)
+    await assert.rejects(compileOwner(fixture.root, bundle, 'src/electron/main/release.ts'), /protected_assets_unavailable/)
     writeFileSync(toolchain, toolchainBytes)
   } finally { fixture.dispose() }
 })
@@ -224,7 +232,7 @@ test('same snapshot rejects protocol and native bridge edits after protected ret
       const filename = join(fixture.root, name)
       const original = readFileSync(filename, 'utf8')
       writeFileSync(filename, original + '\n// changed after source capture\n')
-      await assert.rejects(compileOwner(fixture.root, bundle, 'src/main/vault.ts'), /protected_assets_unavailable/)
+      await assert.rejects(compileOwner(fixture.root, bundle, 'src/electron/main/vault.ts'), /protected_assets_unavailable/)
       writeFileSync(filename, original)
     }
   } finally { fixture.dispose() }
@@ -247,7 +255,7 @@ test('same snapshot rejects Main-loaded ABA before restored inventory', { timeou
       }
       return null
     } }
-    await assert.rejects(compileOwner(fixture.root, bundle, 'src/main/vault.ts', [aba]), /protected_assets_unavailable/)
+    await assert.rejects(compileOwner(fixture.root, bundle, 'src/electron/main/vault.ts', [aba]), /protected_assets_unavailable/)
     assert.equal(loaded, true)
     assert.equal(readFileSync(protocol, 'utf8'), original)
   } finally { fixture.dispose() }
@@ -352,24 +360,24 @@ test('closed snapshot rejects preload, Main and menu source mutations during com
     const original = readFileSync(protocol, 'utf8')
     const changed = original.replace("status: 'vault:status'", "status: 'vault:modified-status'")
     const mutation: Plugin = { name: 'controlled-preload-source-mutation', enforce: 'pre', load(id) {
-      if (id.endsWith('/src/preload/index.ts')) writeFileSync(protocol, changed)
+      if (id.endsWith('/src/electron/preload/index.ts')) writeFileSync(protocol, changed)
       return null
     } }
-    await assert.rejects(compileOwner(fixture.root, bundle, 'src/preload/index.ts', [mutation]), /protected_assets_unavailable/)
+    await assert.rejects(compileOwner(fixture.root, bundle, 'src/electron/preload/index.ts', [mutation]), /protected_assets_unavailable/)
     writeFileSync(protocol, original)
-    const vault = join(fixture.root, 'src/main/vault.ts')
+    const vault = join(fixture.root, 'src/electron/main/vault.ts')
     const vaultSource = readFileSync(vault, 'utf8')
     const mainMutation: Plugin = { name: 'controlled-Main-source-mutation', enforce: 'pre', load(id) {
-      if (id.endsWith('/src/main/vault.ts')) writeFileSync(vault, vaultSource + '\n')
+      if (id.endsWith('/src/electron/main/vault.ts')) writeFileSync(vault, vaultSource + '\n')
       return null
     } }
-    await assert.rejects(compileOwner(fixture.root, bundle, 'src/main/vault.ts', [mainMutation]), /protected_assets_unavailable/)
+    await assert.rejects(compileOwner(fixture.root, bundle, 'src/electron/main/vault.ts', [mainMutation]), /protected_assets_unavailable/)
     writeFileSync(vault, vaultSource)
-    await compilePreload({ absWorkingDir: fixture.root, entryPoints: ['src/preload/menu.ts'], bundle: true, platform: 'node', format: 'cjs',
+    await compilePreload({ absWorkingDir: fixture.root, entryPoints: ['src/electron/preload/menu.ts'], bundle: true, platform: 'node', format: 'cjs',
       write: false, external: ['electron'], plugins: [bundle.compilation.esbuildPlugin(() => false)] })
     const menu = join(fixture.root, 'src/menu.ts')
     writeFileSync(menu, readFileSync(menu, 'utf8') + '\n')
-    await assert.rejects(compilePreload({ absWorkingDir: fixture.root, entryPoints: ['src/preload/menu.ts'], bundle: true, platform: 'node', format: 'cjs',
+    await assert.rejects(compilePreload({ absWorkingDir: fixture.root, entryPoints: ['src/electron/preload/menu.ts'], bundle: true, platform: 'node', format: 'cjs',
       write: false, external: ['electron'], plugins: [bundle.compilation.esbuildPlugin(() => false)] }), /protected_assets_unavailable/)
   } finally { fixture.dispose() }
 })
@@ -395,7 +403,7 @@ test('compilation snapshot gates are disabled for ordinary merged watch only', {
 test('actual Main config compiles installed ws without native loads and preserves binary and UTF-8 paths', { timeout: 60000 }, async () => {
   const fixture = isolatedSource()
   const nativeModules = new Set(['bufferutil', 'utf-8-validate'])
-  const probe = join(fixture.root, 'src/main/wsprobe.ts')
+  const probe = join(fixture.root, 'src/electron/main/wsprobe.ts')
   const compiled = join(fixture.root, '../../compiled.cjs')
   const runner = join(fixture.root, '../../runner.cjs')
   try {

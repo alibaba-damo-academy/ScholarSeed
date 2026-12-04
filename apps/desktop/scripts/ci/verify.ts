@@ -29,8 +29,8 @@ const PREVIEW_MARKERS = [
   PROJECT_SEARCH_SCENARIO.sample.conversation.answer,
 ] as const
 const PRODUCTION_ENTRIES = [
-  'src/main/index.ts', 'src/main/persistor.ts', 'src/main/data-inspection.ts',
-  'src/preload/index.ts', 'src/preload/overlay.ts', 'src/preload/menu.ts', 'src/preload/portal.ts', 'src/preload/vault.ts',
+  'src/electron/main/index.ts', 'src/electron/main/persistor.ts', 'src/electron/main/data-inspection.ts',
+  'src/electron/preload/index.ts', 'src/electron/preload/overlay.ts', 'src/electron/preload/menu.ts', 'src/electron/preload/portal.ts', 'src/electron/preload/vault.ts',
   'src/web/index.html', 'src/web/overlay.html', 'src/web/menu.html', 'src/web/monaco.html', 'src/web/vault.html',
 ] as const
 

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { applyPdfeIterationEdit, readPdfeIterations } from './iterations.ts'
-import { bindPdfeIterationReader } from './main/iterations.ts'
+import { bindPdfeIterationReader } from './electron/main/iterations.ts'
 
 const checkedIn = new URL('../../../PDFE-iterations.json', import.meta.url)
 

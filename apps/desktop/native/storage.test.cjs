@@ -15,8 +15,8 @@ const { join } = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { test, after, before } = require('node:test')
 const { compileNative } = require('../scripts/shared/native.cjs')
-const { migrateLegacyHome, transferLegacyHome } = require('../src/main/legacy.ts')
-const { observeStorageBindings } = require('../src/main/storagebinding.ts')
+const { migrateLegacyHome, transferLegacyHome } = require('../src/electron/main/legacy.ts')
+const { observeStorageBindings } = require('../src/electron/main/storagebinding.ts')
 const policy = require('./toolchain.json')
 
 const LIBRARY = 'lease.node'
