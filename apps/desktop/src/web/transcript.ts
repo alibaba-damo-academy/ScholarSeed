@@ -1577,7 +1577,7 @@ function activityIdentity(item: ConvItem): string | undefined {
 export function settleInterruptedActivities(
   items: ConvItem[],
   turnId: string | undefined,
-  completedAt: number,
+  completedAt: number | undefined,
   previewStatus: 'cancelled' | 'failed' = 'cancelled'
 ): ConvItem[] {
   if (!turnId) return items
@@ -1593,12 +1593,13 @@ export function settleInterruptedActivities(
     if (item.kind === 'status') return settleCompactionNotice(item)
     if (item.kind !== 'tool' && item.kind !== 'native_activity') return item
     if (item.status !== 'running') return item
-    if (item.kind === 'tool') return { ...item, status: 'cancelled', completedAt }
+    const end = completedAt ?? item.completedAt ?? item.startedAt
+    if (item.kind === 'tool') return { ...item, status: 'cancelled', completedAt: end }
     if (item.kind === 'native_activity') {
       return {
         ...item,
         status: 'error',
-        completedAt,
+        completedAt: end,
         nativeStatus:
           item.activityType === 'subagent_activity' ? SUBAGENT_UNCONFIRMED : item.nativeStatus,
       }
@@ -2155,7 +2156,8 @@ export function projectHistoryWithRuntime(turns: HistoryTurn[], current: ConvIte
 }
 
 export function snapshotTurnActivity(
-  snapshots: TurnActivitySnapshot[]
+  snapshots: TurnActivitySnapshot[],
+  activeTurnId: string | null = null
 ): Pick<Thread, 'turnOutcomes' | 'turnTimings'> {
   const turnOutcomes: NonNullable<Thread['turnOutcomes']> = {}
   const turnTimings: NonNullable<Thread['turnTimings']> = {}
@@ -2166,6 +2168,12 @@ export function snapshotTurnActivity(
       completedAt: Number.isFinite(snapshot.completed_at)
         ? (snapshot.completed_at as number) * EVENT_SECONDS_TO_MILLISECONDS
         : undefined,
+      ...(snapshot.turn_id !== activeTurnId && !Number.isFinite(snapshot.completed_at)
+        ? {
+            observedThrough:
+              (snapshot.last_activity_at ?? snapshot.started_at) * EVENT_SECONDS_TO_MILLISECONDS,
+          }
+        : {}),
     }
     if (snapshot.outcome) {
       turnOutcomes[snapshot.turn_id] =
