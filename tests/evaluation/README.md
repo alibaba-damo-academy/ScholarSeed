@@ -1,5 +1,7 @@
 # Functional evaluations
 
+For the paired macOS source builds, see [frozen Desktop checks and coverage](project-search/baseline.md). Run `python3 tests/evaluation/run.py frozen-desktop --help` for the manifest-bound entry point.
+
 Start at the [feature index](../../docs/features/README.md). Select a scenario, the candidate, device and purpose. Development and QA share one report when candidate, environment, baseline, data and scope match.
 
 | Scenario | Baseline | Automated coverage |
