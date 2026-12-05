@@ -144,6 +144,17 @@ diff --git a/apps/desktop/src/common/localization/locales/zh/shell.json b/apps/d
      "search": "搜索",
 +    "assemblySample": "装配示例",
      "projectSearchShortcut": "项目内搜索（{{shortcut}}）",
+diff --git a/apps/desktop/src/common/localization/types.d.ts b/apps/desktop/src/common/localization/types.d.ts
+--- a/apps/desktop/src/common/localization/types.d.ts
++++ b/apps/desktop/src/common/localization/types.d.ts
+@@ -11144,6 +11144,7 @@
+             "selectProject": "选择项目",
+             "globalSearch": "搜索项目文件、任务、文献、素材（⌘K）",
+             "search": "搜索",
++            "assemblySample": "装配示例",
+             "projectSearchShortcut": "项目内搜索（{{shortcut}}）",
+             "collapseSidebar": "收起侧栏",
+             "expandSidebar": "展开侧栏",
 diff --git a/apps/desktop/tests/pdfe/native.spec.mjs b/apps/desktop/tests/pdfe/native.spec.mjs
 --- a/apps/desktop/tests/pdfe/native.spec.mjs
 +++ b/apps/desktop/tests/pdfe/native.spec.mjs
