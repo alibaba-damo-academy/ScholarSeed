@@ -157,6 +157,33 @@ test('architecture scan enforces the common boundary for value and type imports'
       .map(specifier => ({ path: 'src/common/contracts/pdfe.ts', specifier })))
 })
 
+for (const { syntax, source, specifier } of [
+  {
+    syntax: 'static require calls',
+    source: "const fs = require('node:fs')\nconst shared = require('./shared')",
+    specifier: 'node:fs'
+  },
+  {
+    syntax: 'TypeScript import-equals declarations',
+    source: "import host = require('../electron/main')\nimport shared = require('./shared')",
+    specifier: '../electron/main'
+  }
+]) {
+  test(`architecture scan enforces the common boundary for ${syntax}`, (t) => {
+    const desktopDir = mkdtempSync(join(tmpdir(), 'desktop-common-'))
+    t.after(() => rmSync(desktopDir, { recursive: true, force: true }))
+    const common = join(desktopDir, 'src/common')
+    mkdirSync(join(desktopDir, 'src/web'), { recursive: true })
+    mkdirSync(common, { recursive: true })
+    writeFileSync(join(common, 'shared.ts'), 'export const shared = true')
+    writeFileSync(join(common, 'consumer.ts'), source)
+
+    assert.deepEqual(scanArchitecture(desktopDir).commonDependencies, [
+      { path: 'src/common/consumer.ts', specifier }
+    ])
+  })
+}
+
 test('style scan exposes categorized per-file debt for the ratchet', () => {
   const result = scanStyles()
   for (const counts of Object.values(result.counts)) {

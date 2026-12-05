@@ -181,6 +181,8 @@ Bad example: Call only openDialog() and assert state=true, then claim the dialog
 
 CI/local entry points are `pnpm ops ci check docs desktop`, `pnpm ops ci test --scope desktop`, `pnpm ops ci check types desktop`, relevant Playwright tests, or the `scholarseed-desktop` harness.
 
+The Desktop standards check scans `src/common` for host dependencies in imports, re-exports, TypeScript import types, literal `import()` and `require()` calls, and external `import = require()` declarations. Relative dependencies within `src/common` are allowed.
+
 ## Update triggers
 
 Update this document when the test aggregate entry point, e2e project, harness flag, real acceptance definition, or standards gate changes.
