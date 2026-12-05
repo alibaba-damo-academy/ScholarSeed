@@ -3,7 +3,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { chromium, expect } from '@playwright/test'
 import { createServer, type Plugin } from 'vite'
-import { renderFixture } from '../../../test-helpers/render.ts'
+import { renderFixture } from '../../../../tests/helpers/render.ts'
 import componentsZh from '../../../common/localization/locales/zh/components.json' with { type: 'json' }
 
 const ROOT = path.resolve(import.meta.dirname, '../..')

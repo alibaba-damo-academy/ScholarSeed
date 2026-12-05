@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
 import { chromium, expect } from '@playwright/test'
-import { renderFixture } from '../../test-helpers/render.ts'
+import { renderFixture } from '../../../tests/helpers/render.ts'
 
 test(
   'native divider yields to overlapping renderer feedback and returns after dismissal',

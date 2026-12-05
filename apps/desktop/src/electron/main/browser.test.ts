@@ -19,7 +19,7 @@ import type { BrowserRegistry } from './browser.ts'
 import { BROWSER_ERROR } from '../../common/contracts/browser.ts'
 import { createBrowserHistory } from './history.ts'
 import type { createBrowserReadGrants } from './grant.ts'
-import { nativeFixture } from '../../test-helpers/native.ts'
+import { nativeFixture } from '../../../tests/helpers/native.ts'
 import type { createDownloadBrowserTransport, DownloadBrowserTransport } from './paperdownload.ts'
 
 const DESKTOP_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
@@ -1059,7 +1059,7 @@ test(
   { timeout: 30_000 },
   async (context) => {
     const temporary = await mkdtemp(join(tmpdir(), 'browser-pdf-'))
-    const pdf = await readFile(join(DESKTOP_ROOT, 'e2e/fixtures/data/minimal-project/sample.pdf'))
+    const pdf = await readFile(join(DESKTOP_ROOT, 'tests/e2e/fixtures/data/minimal-project/sample.pdf'))
     let revalidated = false
     const server = createServer((request, response) => {
       if (request.url === '/redirect') {

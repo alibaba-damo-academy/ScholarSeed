@@ -12,6 +12,8 @@ const RENDERER = resolve(ROOT, 'src/web')
 const FEATURES = resolve(RENDERER, 'features')
 const SCENARIO_SAMPLE = resolve(FEATURES, 'search/scenarios/index.ts')
 const PDFE_FRAME_WIDTH = /width:\s*var\(--pdfe-frame-width\)/
+const FEATURE_FIXTURE = resolve(FEATURES, 'assistant/tests/Images.render.fixture.tsx')
+const DESKTOP_FIXTURE = resolve(ROOT, 'tests/e2e/fixtures/join-preview.tsx')
 
 function within(directory, file) {
   const path = relative(directory, file)
@@ -39,12 +41,14 @@ test('normal shared stylesheet does not scan private PDFE development sources', 
 })
 
 test('alternating PDFE and product compilation keeps their source scans independent', async () => {
-  for (const mode of ['product', 'pdfe', 'product']) {
+  for (const mode of ['product', 'pdfe', 'fixture', 'product']) {
     const result = await compile(styles(mode))
     const dependencies = result.messages.filter(message => message.type === 'dependency').map(message => message.file)
     for (const file of ['Navigation.tsx', 'Console.tsx']) {
       assert.equal(dependencies.includes(resolve(ROOT, 'src/pdfe/console', file)), mode === 'pdfe', mode + ': ' + file)
     }
+    assert.equal(dependencies.includes(FEATURE_FIXTURE), mode === 'fixture', mode)
+    assert.equal(dependencies.includes(DESKTOP_FIXTURE), false, mode)
     const scenarios = scenarioSources(dependencies)
     if (mode === 'pdfe') {
       assert.ok(scenarios.includes(SCENARIO_SAMPLE))

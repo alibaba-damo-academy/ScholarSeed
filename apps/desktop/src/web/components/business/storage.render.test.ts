@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium, expect, type Page } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 
-import { renderServers } from '../../../test-helpers/render.ts'
+import { renderServers } from '../../../../tests/helpers/render.ts'
 
 const servers = renderServers({ after })
 

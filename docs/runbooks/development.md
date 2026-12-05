@@ -87,7 +87,7 @@ The four-layer verification governance is organized by **when verification occur
   Real Trace source comparisons run only with explicit `--integration`; missing data fails, and user sources are not read automatically in the deterministic set.
 - **Explicit collection and cleanup for desktop-unit**: `desktopCoverageArgs` expands globs from the same bounded list into actual files,
   avoiding a different collection scope from passing them directly to spawn; do not use `--test-force-exit`.
-  The [render fixture](../../apps/desktop/src/test-helpers/render.ts) actually closes the browser, page context,
+  The [render fixture](../../apps/desktop/tests/helpers/render.ts) actually closes the browser, page context,
   and Vite server; cleanup failures remain failures. Handles left open after a test ends are investigated as leaks, not force-closed as a fallback to get green.
 
 ### Known Gaps (quality.json and defect tracking are authoritative; specific counts are not mirrored here)
@@ -568,11 +568,11 @@ Desktop E2E project and spec selection is determined by
 smoke/live groups: the current configuration also has workbench and update; package is registered only when
 `SCHOLARSEED_CI_INSTALLER` is set. Selecting a project does not prove that a spec is included in its testMatch;
 check both before running. Zero tests or skipped tests do not count as that feature passing.
-The live seed for the [runtime fixture](../../apps/desktop/e2e/fixtures/runtime.ts) reads
+The live seed for the [runtime fixture](../../apps/desktop/tests/e2e/fixtures/runtime.ts) reads
 `SCHOLARSEED_REAL_HOME`; if configuration or a model connection is missing, it returns a specific reason. What is copied is configuration and model profiles,
 which does not prove runtime authentication succeeded. Continue to verify authorization, authentication, and initialization prerequisites for real turns according to the debugging Skill;
 do not report a skip for missing prerequisites as a success. Do not commit configuration or credentials or include them in evidence attachments.
-The [Electron fixture](../../apps/desktop/e2e/fixtures/electron.ts) uses `--drive` by default;
+The [Electron fixture](../../apps/desktop/tests/e2e/fixtures/electron.ts) uses `--drive` by default;
 only `nativeWindowLifecycle` omits that argument. For window-close/tray paths, choose a real native lifecycle;
 a harness that keeps the window alive cannot prove user close behavior.
 
@@ -603,7 +603,7 @@ Running a4 additionally requires explicitly configuring `SCHOLARSEED_ACTION_MODE
 that path both before running and in `finally`, and creating/using a test directory there. A temporary `SCHOLARSEED_HOME` does not isolate this real user
 path. Before running, verify the actual target, pre-existing data, and exact deletion authorization; model/product authorization does not automatically grant deletion
 permission. Do not run if target or authorization safety prerequisites are unmet, and do not bypass protection by cleaning the directory first.
-`apps/desktop/e2e/`, root acceptance, and package e2e may use a real LLM, Electron, Docker, or
+`apps/desktop/tests/e2e/`, root acceptance, and package e2e may use a real LLM, Electron, Docker, or
 OpenSandbox. Read their entry points and side effects first; test names do not automatically authorize running them. The actual module list for root Trace commands
 `pnpm ops ci test --scope trace` / `pnpm ops ci test --scope trace --with-format-check` is in `scripts/shared/workspace.cjs`;
 the former runs installation first, and the latter also runs formatting checks. Do not invoke them automatically just to check documentation.

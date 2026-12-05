@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
-import { block } from '../../../../test-helpers/source-contract.ts'
+import { block } from '../../../../../tests/helpers/source-contract.ts'
 import { highlightRanges } from '../highlight.ts'
 
 /**

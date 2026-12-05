@@ -31,7 +31,7 @@
       "id": "desktop-shared-image-preview",
       "match": "^apps/desktop/src/web/components/primitive/(?:Gallery|Images)\\.tsx$",
       "tests": [
-        "apps/desktop/src/web/features/assistant/Images.render.test.ts",
+        "apps/desktop/src/web/features/assistant/tests/Images.render.test.ts",
         "apps/desktop/src/web/components/primitive/images.render.test.cjs"
       ]
     }

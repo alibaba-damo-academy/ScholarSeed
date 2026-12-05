@@ -8,7 +8,7 @@ import { _electron } from '@playwright/test'
 import { build } from 'esbuild'
 import type { BrowserRegistry } from './browser.ts'
 import type { createAgentBrowserController as createController } from './agent.ts'
-import { nativeFixture } from '../../test-helpers/native.ts'
+import { nativeFixture } from '../../../tests/helpers/native.ts'
 
 const DESKTOP = fileURLToPath(new URL('../../../', import.meta.url))
 const DOCUMENTS = [

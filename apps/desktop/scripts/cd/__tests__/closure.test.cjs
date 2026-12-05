@@ -11,7 +11,7 @@ const asar = require('@electron/asar')
 const { verifyClosure, verifyAsarClosure, verifyBuiltClosure, verifyDirectoryClosure } = require('../closure.cjs')
 const closureOwner = require('../closure.cjs')
 const { BUNDLED_LIBRARIES } = require('../../../native/libraries.cjs')
-const { createProductAppRoot } = require('../../../e2e/fixtures/application.cjs')
+const { createProductAppRoot } = require('../../../tests/e2e/fixtures/application.cjs')
 const { noLinks } = require('../../shared/build-state.cjs')
 
 const DESKTOP_MANIFEST_PATH = path.resolve(sourceDirectory, '../../package.json')

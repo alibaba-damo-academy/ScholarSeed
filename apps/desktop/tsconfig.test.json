@@ -20,6 +20,8 @@
     "../../packages/ui/validation.worker.ts",
     "*.ts",
     "scripts/cd/protected.ts",
+    "scripts/ci/__tests__/report.test.ts",
+    "scripts/ci/__tests__/verify.test.ts",
     "src/electron/main/browser.ts",
     "src/electron/main/favicon.ts",
     "src/electron/main/cdp.ts",
@@ -55,9 +57,7 @@
     "src/electron/main/writer.ts",
     "src/web/**/*",
     "src/pdfe/**/*",
-    "src/test-helpers/**/*",
-    "preview/**/*",
-    "e2e/**/*"
+    "tests/**/*"
   ],
   "exclude": []
 }

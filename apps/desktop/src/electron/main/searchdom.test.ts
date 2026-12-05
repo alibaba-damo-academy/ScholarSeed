@@ -6,7 +6,7 @@ import test from 'node:test'
 import { _electron } from '@playwright/test'
 import { runBrowserSearch } from './search.ts'
 import { fixture, RESULT_URL, DEADLINE_MS, type SearchResult } from './search.fixture.ts'
-import { nativeFixture } from '../../test-helpers/native.ts'
+import { nativeFixture } from '../../../tests/helpers/native.ts'
 
 test(
   'real Electron DOM prioritizes result headings and excludes hidden, inert, sensitive and cross-frame text',

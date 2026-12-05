@@ -8,8 +8,8 @@ import { build } from 'esbuild'
 import react from '@vitejs/plugin-react'
 import type { BrowserWindow, WebContentsView } from 'electron'
 import type { UpdateSnapshot } from '../../common/contracts/updates.ts'
-import { nativeFixture } from '../../test-helpers/native.ts'
-import { renderServers } from '../../test-helpers/render.ts'
+import { nativeFixture } from '../../../tests/helpers/native.ts'
+import { renderServers } from '../../../tests/helpers/render.ts'
 
 const DESKTOP = resolve(import.meta.dirname, '../../..')
 const SCREENSHOTS = process.env.MOCK_UPDATE_SCREENSHOTS

@@ -2,7 +2,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { expect } from '@playwright/test'
 import { createServer, type Plugin } from 'vite'
-import { renderFixture } from '../../../test-helpers/render.ts'
+import { renderFixture } from '../../../../tests/helpers/render.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const ENTRY = '\0attachment-hover'

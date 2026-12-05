@@ -3,7 +3,7 @@ import { after, test } from 'node:test'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
-import { renderServers } from '../../../test-helpers/render.ts'
+import { renderServers } from '../../../../tests/helpers/render.ts'
 import { LONG_RESEARCH_URL, PAPER_URL, PROJECT_URL, SHORT_RESEARCH_URL } from './Sources.ts'
 
 const servers = renderServers({ after })

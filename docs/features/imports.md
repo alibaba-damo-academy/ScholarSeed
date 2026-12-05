@@ -72,7 +72,7 @@ Source and structural checks do not prove that directory selection on the actual
 ## Verification After Changes
 
 - For backend changes, check the [import job contract](../../apps/serve/tests/contract_resource_import_jobs.py) and affected Content/version recovery contracts; first confirm the current test class and entry point.
-- For frontend changes, check [import mapping and subscription tests](../../apps/desktop/src/web/features/resources/imports.test.ts), the [task contract](../../apps/desktop/src/web/contracts/tasks.test.ts), and actual TaskFeed tests.
+- For frontend changes, check [import mapping and subscription tests](../../apps/desktop/src/web/features/resources/tests/imports.test.ts), the [task contract](../../apps/desktop/src/web/contracts/tasks.test.ts), and actual TaskFeed tests.
 - In an isolated runtime, use a real Desktop to copy/link real directories and observe phases, page/project switching, cancellation, retries, errors, and restart recovery. Check actual files, the resource tree, and network events; inspect every final composite screenshot.
 - When an embedded webpage is present, also test task-center opening/closing, webpage bounds, scrolling/forms/runtime state, and input ownership. Structure/type checks or renderer-only screenshots do not replace this acceptance.
 

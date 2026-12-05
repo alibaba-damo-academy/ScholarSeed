@@ -4,7 +4,7 @@ import path from 'node:path'
 import { chromium, expect } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 import { transformWithEsbuild, type Plugin } from 'vite'
-import { renderServers } from '../../../test-helpers/render.ts'
+import { renderServers } from '../../../../tests/helpers/render.ts'
 
 const servers = renderServers({ after })
 const ROOT = path.resolve(import.meta.dirname, '../..')

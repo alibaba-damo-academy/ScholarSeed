@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium, expect, type Page } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 import { createServer as createViteServer, type InlineConfig, type ViteDevServer } from 'vite'
-import { renderConfig } from '../../../test-helpers/render.ts'
+import { renderConfig } from '../../../../tests/helpers/render.ts'
 import { RENDERER_OPTIMIZE_DEPS } from '../../../../scripts/shared/renderer.ts'
 import { build } from 'esbuild'
 import {
@@ -20,7 +20,7 @@ import {
 } from '../../../common/contracts/plugins.ts'
 import { createPreviewSession } from './preview.ts'
 import type { PluginScenario } from '../../../common/contracts/plugins.ts'
-import { renderFixture, renderServers } from '../../../test-helpers/render.ts'
+import { renderFixture, renderServers } from '../../../../tests/helpers/render.ts'
 
 const servers = renderServers({ after })
 

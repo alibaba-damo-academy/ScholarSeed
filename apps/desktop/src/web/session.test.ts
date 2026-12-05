@@ -7,7 +7,7 @@ import { Trans } from 'react-i18next'
 import { createInstance } from 'i18next'
 import zh from '../common/localization/locales/zh/assistant.json' with { type: 'json' }
 import en from '../common/localization/locales/en/assistant.json' with { type: 'json' }
-import { expressions, jsxWithAttributes } from '../test-helpers/syntax.ts'
+import { expressions, jsxWithAttributes } from '../../tests/helpers/syntax.ts'
 import {
   draftSessionTitle,
   mergedSessionTitle,

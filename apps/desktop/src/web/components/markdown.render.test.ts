@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 import { chromium, expect, type Browser, type Locator } from '@playwright/test'
 import react from '@vitejs/plugin-react'
-import { renderServers } from '../../test-helpers/render.ts'
+import { renderServers } from '../../../tests/helpers/render.ts'
 
 const FIXTURE_URL = '/components/markdown.render.fixture.html'
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')

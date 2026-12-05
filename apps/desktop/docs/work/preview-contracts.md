@@ -265,15 +265,15 @@ complete context simulation.
 
 ## Source of truth
 
-- Simulated implementation and consumer assertions: [scenario service](../../src/pdfe/server/service.ts), [service tests](../../preview/service.test.ts),
-  [file tree](../../src/pdfe/server/files.ts), and [file tests](../../preview/files.test.ts).
-- Literature inventory and note ledger: [literature mock](../../src/pdfe/server/literature.ts), [literature regression](../../preview/literature.test.ts), and [native shared-page consumption](../../preview/native.spec.mjs).
+- Simulated implementation and consumer assertions: [scenario service](../../src/pdfe/server/service.ts), [service tests](../../tests/pdfe/service.test.ts),
+  [file tree](../../src/pdfe/server/files.ts), and [file tests](../../tests/pdfe/files.test.ts).
+- Literature inventory and note ledger: [literature mock](../../src/pdfe/server/literature.ts), [literature regression](../../tests/pdfe/literature.test.ts), and [native shared-page consumption](../../tests/pdfe/native.spec.mjs).
 - Single in-memory Owner for project operations: [project mock](../../src/pdfe/server/project.ts).
-- Browser-settings simulation: [rules and history ledger](../../src/pdfe/server/browser.ts), [domain regression](../../preview/browser.test.ts), and [native page consumption](../../preview/native.spec.mjs).
-- Shared browser guidance: [component regression](../../src/web/features/browser/browser.render.test.ts), [native Mock wiring](../../preview/native.spec.mjs), and [standalone preview host](../../src/pdfe/host.tsx). Ledger-write protocols belong to the domain regression above; they are not UI operations.
-- Session artifacts: [pure scenario contract](../../src/web/features/assistant/scenarios/publications.ts), [immutable snapshots](../../src/pdfe/server/artifacts.ts), [domain regression](../../preview/artifacts.test.ts), and [original artifacts page and post-completion publication consumption](../../preview/native.spec.mjs). See the [Serve session API](../../../serve/service/chat/api/sessions.py) for the real read contract.
+- Browser-settings simulation: [rules and history ledger](../../src/pdfe/server/browser.ts), [domain regression](../../tests/pdfe/browser.test.ts), and [native page consumption](../../tests/pdfe/native.spec.mjs).
+- Shared browser guidance: [component regression](../../src/web/features/browser/tests/browser.render.test.ts), [native Mock wiring](../../tests/pdfe/native.spec.mjs), and [standalone preview host](../../src/pdfe/host.tsx). Ledger-write protocols belong to the domain regression above; they are not UI operations.
+- Session artifacts: [pure scenario contract](../../src/web/features/assistant/scenarios/publications.ts), [immutable snapshots](../../src/pdfe/server/artifacts.ts), [domain regression](../../tests/pdfe/artifacts.test.ts), and [original artifacts page and post-completion publication consumption](../../tests/pdfe/native.spec.mjs). See the [Serve session API](../../../serve/service/chat/api/sessions.py) for the real read contract.
   Diagnostic-record boundary: [diagnostics module](../../src/pdfe/server/diagnostics.ts).
-- Document-read timing: [content policy](../../src/web/features/workbench/scenarios/content.ts). PDF unavailable-region manifest: [region response](../../src/pdfe/server/regions.ts). Real-operation consumer: [document scenario tests](../../preview/native.spec.mjs).
+- Document-read timing: [content policy](../../src/web/features/workbench/scenarios/content.ts). PDF unavailable-region manifest: [region response](../../src/pdfe/server/regions.ts). Real-operation consumer: [document scenario tests](../../tests/pdfe/native.spec.mjs).
 - Page and scenario state: [machine catalog](../../src/pdfe/catalog.ts). Catalog registration, `pending`, and `unverified` do not mean a scenario is operable or has passed acceptance; this page does not duplicate the page-coverage list.
 - Renderer consumers: [session and event DTOs](../../src/web/api.ts), [content client](../../src/web/app/api/content.ts), [workbench document client](../../src/web/features/workbench/api.ts), and [resource client](../../src/web/features/resources/api.ts).
 - Real backend: [session routes](../../../serve/service/chat/api/sessions.py), [session interaction service](../../../serve/service/chat/service/sessions.py), [project and file events](../../../serve/service/content/api/routes.py), [workbench reads and writes](../../../serve/service/workbench/api/routes.py), and [resource routes](../../../serve/service/resources/api/routes.py).
@@ -927,8 +927,8 @@ current VFS capability.
 ## Enforced by
 
 Use [Desktop scripts](../../package.json) as the source of truth for actual checks. Focused assertions
-are in `preview/service.test.ts`, `preview/files.test.ts`, `preview/catalog.test.ts`, and
-`preview/verify.test.ts`. They check simulated HTTP/event consumption, file invariants, catalog
+are in `tests/pdfe/service.test.ts`, `tests/pdfe/files.test.ts`, `tests/pdfe/catalog.test.ts`, and
+`scripts/ci/__tests__/verify.test.ts`. They check simulated HTTP/event consumption, file invariants, catalog
 contracts, and production exclusion, respectively; they do not replace real service/Electron
 acceptance. Check document structure, links, and registration with
 `pnpm ops ci check docs workspace`; the main task maintains navigation registration.

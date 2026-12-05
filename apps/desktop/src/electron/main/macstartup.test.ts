@@ -1,5 +1,5 @@
 import * as rejections from './rejections.ts'
-import { preparedFixturePath } from '../../test-helpers/squirrel.ts'
+import { preparedFixturePath } from '../../../tests/helpers/squirrel.ts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'

@@ -8,7 +8,7 @@ import react from '@vitejs/plugin-react'
 import type { ViteDevServer } from 'vite'
 import type { PluginMount } from '../../../common/contracts/plugins.ts'
 import { createPreviewSession } from './preview.ts'
-import { renderServers } from '../../../test-helpers/render.ts'
+import { renderServers } from '../../../../tests/helpers/render.ts'
 
 const servers = renderServers({ after })
 

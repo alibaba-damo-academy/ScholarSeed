@@ -7,7 +7,7 @@ import path from 'node:path'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 import type { ViteDevServer } from 'vite'
-import { renderServers } from '../../test-helpers/render.ts'
+import { renderServers } from '../../../tests/helpers/render.ts'
 
 const servers = renderServers({ after })
 

@@ -35,6 +35,7 @@ const POSIX = '/'
 const HOST_PACKAGE = /^(?:electron|react|react-dom|react-i18next)(?:\/|$)/
 const HOST_SOURCE = /^src\/(?:electron|web|pdfe)\//
 const TEST_SURFACE = /(?:\.test\.|\.fixture\.)/
+const TEST_DIRECTORY = /^(?:tests\/|src\/web\/features\/[^/]+\/tests\/)/
 
 export function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'))
@@ -146,6 +147,7 @@ export function scanArchitecture(desktopDir = DESKTOP_DIR) {
   const reverseDependencies = []
   const featureCompositionImports = []
   const commonDependencies = []
+  const testDependencies = []
   for (const path of walk(root, ['.ts', '.tsx']).sort()) {
     const pathKey = key(path, desktopDir)
     const source = readFileSync(path, 'utf8')
@@ -181,7 +183,28 @@ export function scanArchitecture(desktopDir = DESKTOP_DIR) {
       }
     }
   }
-  return { deepImports, reverseDependencies, featureCompositionImports, commonDependencies }
+  for (const directory of ['src/web', 'src/pdfe', 'src/electron', 'src/common']) {
+    const sourceRoot = join(desktopDir, directory)
+    if (!existsSync(sourceRoot)) continue
+    for (const path of walk(sourceRoot, ['.ts', '.tsx', '.html']).sort()) {
+      const pathKey = key(path, desktopDir)
+      if (TEST_DIRECTORY.test(pathKey) || TEST_SURFACE.test(pathKey)) continue
+      const source = readFileSync(path, 'utf8')
+      const specifiers = path.endsWith('.html')
+        ? [...source.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/g)].map(match => match[1])
+        : moduleSpecifiers(source, path)
+      for (const specifier of specifiers) {
+        if (!specifier.startsWith('.') && !specifier.startsWith('/')) continue
+        const target = key(specifier.startsWith('/')
+          ? resolve(root, '.' + specifier)
+          : resolve(dirname(path), specifier), desktopDir)
+        if (TEST_DIRECTORY.test(target) || TEST_SURFACE.test(target)) {
+          testDependencies.push({ path: pathKey, specifier })
+        }
+      }
+    }
+  }
+  return { deepImports, reverseDependencies, featureCompositionImports, commonDependencies, testDependencies }
 }
 
 /** Unlike page debt, shared UI must never retain a numeric z-index allowance. */
@@ -386,6 +409,7 @@ export function checkStandards() {
   for (const hit of architecture.reverseDependencies) errors.push(`UI reverse dependency: ${hit.path} -> ${hit.specifier}`)
   for (const hit of architecture.featureCompositionImports) errors.push(`Feature reverse dependency: ${hit.path} -> ${hit.specifier}`)
   for (const hit of architecture.commonDependencies) errors.push(`Common host dependency: ${hit.path} -> ${hit.specifier}`)
+  for (const hit of architecture.testDependencies) errors.push(`Test dependency in product or PDFE source: ${hit.path} -> ${hit.specifier}`)
   compareRatchet(scanStyles().counts, readJson(STYLE_BASELINE_PATH), errors)
   return errors
 }

@@ -4,7 +4,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { transformSync } from 'esbuild'
-import { block } from '../test-helpers/source-contract.ts'
+import { block } from '../../tests/helpers/source-contract.ts'
 import { openedSessionTitle } from './session.ts'
 import {
   projectCatalogFailure,

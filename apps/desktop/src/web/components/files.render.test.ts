@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { expect } from '@playwright/test'
-import { renderFixture } from '../../test-helpers/render.ts'
+import { renderFixture } from '../../../tests/helpers/render.ts'
 
 test('restored clipboard metadata is unavailable without damaging current File objects or reference identity', async () => {
   const fixture = await renderFixture(path.resolve(import.meta.dirname, '..'))

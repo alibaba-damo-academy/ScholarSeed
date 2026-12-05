@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import { normalizePath } from 'vite'
 import { contracts, GROUPS } from '../../../../../../packages/ui/preview/catalog.mjs'
-import { renderServers } from '../../../test-helpers/render.ts'
+import { renderServers } from '../../../../tests/helpers/render.ts'
 import { conversationEntries } from './navigation.ts'
 
 const servers = renderServers({ after })

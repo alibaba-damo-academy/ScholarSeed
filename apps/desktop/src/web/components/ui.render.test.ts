@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { chromium, expect, type BrowserContext, type Page } from '@playwright/test'
-import { RenderFailure, renderFixture } from '../../test-helpers/render.ts'
+import { RenderFailure, renderFixture } from '../../../tests/helpers/render.ts'
 import { WORKSPACE_WINDOW_SIZE, WORKSPACE_WINDOW_MINIMUM } from '../../common/contracts/window.ts'
 
 const FIXTURE_URL = '/components/ui.render.fixture.html'

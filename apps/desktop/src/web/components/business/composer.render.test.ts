@@ -1,9 +1,9 @@
 import path from 'node:path'
 import { readFileSync } from 'node:fs'
-import { expressions, jsxWithAttributes } from '../../../test-helpers/syntax.ts'
+import { expressions, jsxWithAttributes } from '../../../../tests/helpers/syntax.ts'
 import test, { after, type TestContext } from 'node:test'
 import { chromium, expect } from '@playwright/test'
-import { renderFixture } from '../../../test-helpers/render.ts'
+import { renderFixture } from '../../../../tests/helpers/render.ts'
 import { isResourceFinalizing } from '../../runtime.ts'
 
 const UPDATE_COUNT = 50

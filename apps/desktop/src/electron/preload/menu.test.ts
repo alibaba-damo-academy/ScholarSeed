@@ -8,7 +8,7 @@ import { build as bundle } from 'esbuild'
 import { build } from 'vite'
 import { resolveConfig } from 'electron-vite'
 import { _electron } from '@playwright/test'
-import { nativeFixture } from '../../test-helpers/native.ts'
+import { nativeFixture } from '../../../tests/helpers/native.ts'
 
 test(
   'actual sandboxed menu has only model events paint and seed and acknowledges painted native view',

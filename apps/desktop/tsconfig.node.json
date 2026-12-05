@@ -16,7 +16,7 @@
     "vite.web.config.ts",
     "scripts/cd/protected.ts",
     "scripts/shared/renderer.ts",
-    "src/test-helpers/**/*"
+    "tests/helpers/**/*"
   ],
-  "exclude": ["src/common/contracts/settings.test.ts"]
+  "exclude": ["src/common/contracts/settings.test.ts", "tests/helpers/appearance.ts", "tests/helpers/search.ts"]
 }

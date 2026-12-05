@@ -106,7 +106,7 @@ test('English component descriptions reject missing, incomplete, untranslated, a
 })
 
 test('UI uses its barrel and Renderer features have no reverse dependency on composition', () => {
-  assert.deepEqual(scanArchitecture(), { deepImports: [], reverseDependencies: [], featureCompositionImports: [], commonDependencies: [] })
+  assert.deepEqual(scanArchitecture(), { deepImports: [], reverseDependencies: [], featureCompositionImports: [], commonDependencies: [], testDependencies: [] })
 })
 
 test('architecture scan rejects feature imports of composition and keeps test exceptions', (t) => {
@@ -133,6 +133,31 @@ test('architecture scan rejects feature imports of composition and keeps test ex
   assert.deepEqual(scanArchitecture(desktopDir).featureCompositionImports, [
     { path: 'src/web/features/project/Async.ts', specifier: '../../app/composition.tsx' },
     { path: 'src/web/features/project/Library.tsx', specifier: '../../app/composition' }
+  ])
+})
+
+test('product entries and PDFE scenarios cannot import Desktop or Feature fixtures', (t) => {
+  const desktopDir = mkdtempSync(join(tmpdir(), 'desktop-test-dependencies-'))
+  t.after(() => rmSync(desktopDir, { recursive: true, force: true }))
+  const files = {
+    'src/web/index.html': '<script type="module" src="/features/project/tests/bootstrap.ts"></script>',
+    'src/web/features/project/feature.ts': "export { project } from './tests/bootstrap'",
+    'src/web/features/project/scenarios/start.ts': "const load = () => import('../tests/bootstrap.ts')",
+    'src/pdfe/entry.ts': "import helper = require('../../tests/helpers/render')",
+    'src/electron/main/start.ts': "const helper = require('../../../tests/helpers/render')",
+    'src/web/features/project/tests/bootstrap.ts': "import '../../memory/tests/fixture.ts'",
+  }
+  for (const [filename, source] of Object.entries(files)) {
+    const file = join(desktopDir, filename)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, source)
+  }
+  assert.deepEqual(scanArchitecture(desktopDir).testDependencies, [
+    { path: 'src/web/features/project/feature.ts', specifier: './tests/bootstrap' },
+    { path: 'src/web/features/project/scenarios/start.ts', specifier: '../tests/bootstrap.ts' },
+    { path: 'src/web/index.html', specifier: '/features/project/tests/bootstrap.ts' },
+    { path: 'src/pdfe/entry.ts', specifier: '../../tests/helpers/render' },
+    { path: 'src/electron/main/start.ts', specifier: '../../../tests/helpers/render' }
   ])
 })
 
