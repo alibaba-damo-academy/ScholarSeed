@@ -106,7 +106,11 @@ test('English component descriptions reject missing, incomplete, untranslated, a
 })
 
 test('UI uses its barrel and Renderer features have no reverse dependency on composition', () => {
-  assert.deepEqual(scanArchitecture(), { deepImports: [], reverseDependencies: [], featureCompositionImports: [], commonDependencies: [], testDependencies: [] })
+  assert.deepEqual(scanArchitecture(), {
+    deepImports: [], reverseDependencies: [], featureCompositionImports: [],
+    commonDependencies: [], testDependencies: [], featureTestLocations: [],
+    productPreviewDependencies: [], browserServerDependencies: []
+  })
 })
 
 test('architecture scan rejects feature imports of composition and keeps test exceptions', (t) => {
@@ -162,6 +166,52 @@ test('product entries and PDFE scenarios cannot import Desktop or Feature fixtur
     { path: 'src/pdfe/entry.ts', specifier: '../../tests/helpers/render' },
     { path: 'src/electron/main/start.ts', specifier: '../../../tests/helpers/render' }
   ])
+})
+
+test('the Feature and PDFE rules preserve separate product, scenario and test entry points', (t) => {
+  const desktopDir = mkdtempSync(join(tmpdir(), 'desktop-feature-boundaries-'))
+  t.after(() => rmSync(desktopDir, { recursive: true, force: true }))
+  const files = {
+    'src/web/app/composition.tsx': "import '../features/sample/feature'",
+    'src/web/features/sample/feature.tsx': "import type { FeatureModule } from '../../contracts/features'",
+    'src/web/features/sample/tests/feature.test.ts': "import '../scenarios/index.ts'",
+    'src/web/features/sample/tests/fixtures/render.fixture.html': '<script src="./render.tsx"></script>',
+    'src/web/features/sample/scenarios/index.ts': "import '../../../../pdfe/scenarios/definition.ts'",
+    'src/pdfe/catalog.ts': "export * from '../web/features/sample/scenarios/index.ts'",
+    'src/pdfe/host.tsx': "import '../web/App'",
+    'src/pdfe/server/plugin.ts': "import '../catalog.ts'",
+    'src/electron/main/pdfe.ts': "import '../../pdfe/console/locales/en.json'",
+    'src/web/features/sample/view.test.ts': '',
+    'src/web/features/sample/fixtures/view.fixture.html': '',
+    'src/web/features/sample/preview.ts': "export * from './scenarios'",
+    'src/web/index.html': '<script type="module" src="/features/sample/scenarios/index.ts?raw"></script>',
+    'src/electron/main/demo.cjs': "require('../../pdfe/server/service')",
+    'src/electron/main/start.ts': "import './pdfe'",
+    'src/pdfe/bridge/runtime.ts': "const service = () => import('/src/pdfe/server/service.ts')",
+    'src/web/features/sample/scenarios/leak.ts': "import '../../../../pdfe/server/service.ts'",
+  }
+  for (const [filename, source] of Object.entries(files)) {
+    const file = join(desktopDir, filename)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, source)
+  }
+  const scan = scanArchitecture(desktopDir)
+  assert.deepEqual(scan.featureTestLocations, [
+    'src/web/features/sample/fixtures/view.fixture.html',
+    'src/web/features/sample/view.test.ts',
+  ])
+  assert.deepEqual(scan.productPreviewDependencies, [
+    { path: 'src/web/features/sample/preview.ts', specifier: './scenarios' },
+    { path: 'src/web/index.html', specifier: '/features/sample/scenarios/index.ts?raw' },
+    { path: 'src/electron/main/demo.cjs', specifier: '../../pdfe/server/service' },
+    { path: 'src/electron/main/start.ts', specifier: './pdfe' },
+  ])
+  assert.deepEqual(scan.browserServerDependencies, [
+    { path: 'src/web/features/sample/scenarios/leak.ts', specifier: '../../../../pdfe/server/service.ts' },
+    { path: 'src/pdfe/bridge/runtime.ts', specifier: '/src/pdfe/server/service.ts' },
+  ])
+  assert.deepEqual(scan.featureCompositionImports, [])
+  assert.deepEqual(scan.testDependencies, [])
 })
 
 test('architecture scan enforces the common boundary for value and type imports', (t) => {

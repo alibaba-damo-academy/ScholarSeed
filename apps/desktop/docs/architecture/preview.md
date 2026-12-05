@@ -204,6 +204,10 @@ The discovery scenarios `paper-fulltext-success` and `paper-fulltext-retry` cons
 
 ## Ownership / Dependency
 
+Use the [Feature development guide](feature.md) to locate single-domain scenarios and their
+product contribution. The catalog is the explicit registration point for both single-domain
+scenes and cross-domain flows.
+
 **required (storage host)**: The data-storage page continues to consume shared `StorageConfig` and the workspace-root protocol. Web directory selection must explicitly show reviewed virtual candidates and a cancel action; it must not call the local file picker or access disk. Saving updates only `configured` for the current instance; the effective root, projects, and VFS in the running process remain unchanged. A simulated restart notice is not evidence of an actual restart, migration, or native directory-permission acceptance.
 Read policies belong separately to Home and the container root; bootstrap is unaffected by their delays or failures. The page itself shows separate waiting, error, and retry states. The preview host reads the Home DTO through isolated HTTP each time and must not fall back to bootstrap on failure. Explicit recovery only clears the instance's read policy and does not write real configuration; the original page's retry is what updates its displayed state.
 The real host continues to use the original bridge/HTTP contracts; do not add a production Mock branch. Changes are forbidden until the container root is ready. The selector and save operation are mutually exclusive throughout, and cleanup/generation guards reject stale read/write receipts; acceptance of real failures remains a separate gap.

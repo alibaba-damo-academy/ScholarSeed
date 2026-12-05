@@ -36,6 +36,13 @@ const HOST_PACKAGE = /^(?:electron|react|react-dom|react-i18next)(?:\/|$)/
 const HOST_SOURCE = /^src\/(?:electron|web|pdfe)\//
 const TEST_SURFACE = /(?:\.test\.|\.fixture\.)/
 const TEST_DIRECTORY = /^(?:tests|src\/web\/features\/[^/]+\/tests)(?:\/|$)/
+const FEATURE_SOURCE = /^src\/web\/features\/[^/]+\//
+const FEATURE_SCENARIO = /^src\/web\/features\/[^/]+\/scenarios(?:\/|$)/
+const PDFE_SOURCE = /^src\/pdfe(?:\/|$)/
+const PDFE_NATIVE_ENTRY = /^src\/electron\/(?:main|preload)\/pdfe(?:\.ts)?$/
+const PDFE_SERVER = /^src\/pdfe\/server(?:\/|$)/
+const PDFE_BROWSER = /^src\/pdfe\/(?:(?:entry|host|catalog|constants)\.|bridge\/|console\/|scenarios\/)/
+const ARCHITECTURE_SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.html']
 
 export function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'))
@@ -119,8 +126,7 @@ export function classifyStyleSource(source, filename, policy = readJson(POLICY_P
 }
 
 export function moduleSpecifiers(source, filename = 'source.tsx') {
-  const scriptKind = filename.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  const sourceFile = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true, scriptKind)
+  const sourceFile = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true)
   const specifiers = []
   function visit(node) {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) {
@@ -141,6 +147,14 @@ export function moduleSpecifiers(source, filename = 'source.tsx') {
   return specifiers
 }
 
+function localTarget(specifier, importer, desktopDir, webRoot) {
+  const [path] = specifier.split(/[?#]/, 1)
+  if (path.startsWith('/src/')) return key(resolve(desktopDir, '.' + path), desktopDir)
+  if (path.startsWith('/')) return key(resolve(webRoot, '.' + path), desktopDir)
+  if (path.startsWith('.')) return key(resolve(dirname(importer), path), desktopDir)
+  return null
+}
+
 export function scanArchitecture(desktopDir = DESKTOP_DIR) {
   const root = join(desktopDir, 'src/web')
   const deepImports = []
@@ -148,11 +162,14 @@ export function scanArchitecture(desktopDir = DESKTOP_DIR) {
   const featureCompositionImports = []
   const commonDependencies = []
   const testDependencies = []
+  const featureTestLocations = []
+  const productPreviewDependencies = []
+  const browserServerDependencies = []
   for (const path of walk(root, ['.ts', '.tsx']).sort()) {
     const pathKey = key(path, desktopDir)
     const source = readFileSync(path, 'utf8')
     for (const specifier of moduleSpecifiers(source, path)) {
-      const isTestSurface = TEST_SURFACE.test(pathKey) || pathKey.includes('/components/examples/')
+      const isTestSurface = TEST_DIRECTORY.test(pathKey) || TEST_SURFACE.test(pathKey) || pathKey.includes('/components/examples/')
       if (!isTestSurface && pathKey.startsWith('src/web/features/') &&
           resolve(dirname(path), specifier).replace(/\.[jt]sx?$/, '') === join(root, 'app/composition')) {
         featureCompositionImports.push({ path: pathKey, specifier })
@@ -186,25 +203,34 @@ export function scanArchitecture(desktopDir = DESKTOP_DIR) {
   for (const directory of ['src/web', 'src/pdfe', 'src/electron', 'src/common']) {
     const sourceRoot = join(desktopDir, directory)
     if (!existsSync(sourceRoot)) continue
-    for (const path of walk(sourceRoot, ['.ts', '.tsx', '.html']).sort()) {
+    for (const path of walk(sourceRoot, ARCHITECTURE_SOURCE_EXTENSIONS).sort()) {
       const pathKey = key(path, desktopDir)
+      if (FEATURE_SOURCE.test(pathKey) && !TEST_DIRECTORY.test(pathKey) && TEST_SURFACE.test(pathKey)) {
+        featureTestLocations.push(pathKey)
+      }
       if (TEST_DIRECTORY.test(pathKey) || TEST_SURFACE.test(pathKey)) continue
       const source = readFileSync(path, 'utf8')
       const specifiers = path.endsWith('.html')
         ? [...source.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/g)].map(match => match[1])
         : moduleSpecifiers(source, path)
       for (const specifier of specifiers) {
-        if (!specifier.startsWith('.') && !specifier.startsWith('/')) continue
-        const target = key(specifier.startsWith('/')
-          ? resolve(root, '.' + specifier)
-          : resolve(dirname(path), specifier), desktopDir)
+        const target = localTarget(specifier, path, desktopDir, root)
+        if (!target) continue
         if (TEST_DIRECTORY.test(target) || TEST_SURFACE.test(target)) {
           testDependencies.push({ path: pathKey, specifier })
+        }
+        if (!PDFE_SOURCE.test(pathKey) && !PDFE_NATIVE_ENTRY.test(pathKey) && !FEATURE_SCENARIO.test(pathKey) &&
+            (PDFE_SOURCE.test(target) || PDFE_NATIVE_ENTRY.test(target) || FEATURE_SCENARIO.test(target))) {
+          productPreviewDependencies.push({ path: pathKey, specifier })
+        }
+        if ((PDFE_BROWSER.test(pathKey) || FEATURE_SCENARIO.test(pathKey)) && PDFE_SERVER.test(target)) {
+          browserServerDependencies.push({ path: pathKey, specifier })
         }
       }
     }
   }
-  return { deepImports, reverseDependencies, featureCompositionImports, commonDependencies, testDependencies }
+  return { deepImports, reverseDependencies, featureCompositionImports, commonDependencies, testDependencies,
+    featureTestLocations, productPreviewDependencies, browserServerDependencies }
 }
 
 /** Unlike page debt, shared UI must never retain a numeric z-index allowance. */
@@ -410,6 +436,9 @@ export function checkStandards() {
   for (const hit of architecture.featureCompositionImports) errors.push(`Feature reverse dependency: ${hit.path} -> ${hit.specifier}`)
   for (const hit of architecture.commonDependencies) errors.push(`Common host dependency: ${hit.path} -> ${hit.specifier}`)
   for (const hit of architecture.testDependencies) errors.push(`Test dependency in product or PDFE source: ${hit.path} -> ${hit.specifier}`)
+  for (const path of architecture.featureTestLocations) errors.push(`Feature test or fixture belongs in its Feature tests/ directory: ${path}`)
+  for (const hit of architecture.productPreviewDependencies) errors.push(`PDFE dependency in product source: ${hit.path} -> ${hit.specifier}`)
+  for (const hit of architecture.browserServerDependencies) errors.push(`PDFE server dependency in browser source: ${hit.path} -> ${hit.specifier}`)
   compareRatchet(scanStyles().counts, readJson(STYLE_BASELINE_PATH), errors)
   return errors
 }

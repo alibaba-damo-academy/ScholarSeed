@@ -1,0 +1,178 @@
+diff --git a/apps/desktop/src/web/features/assembly-sample/feature.tsx b/apps/desktop/src/web/features/assembly-sample/feature.tsx
+new file mode 100644
+--- /dev/null
++++ b/apps/desktop/src/web/features/assembly-sample/feature.tsx
+@@ -0,0 +1,22 @@
++import { useTranslation } from 'react-i18next'
++import { Toggle } from '../../components/ui'
++import type { FeatureModule } from '../../contracts/features'
++
++const FEATURE_ID = 'assembly-sample'
++
++function SampleAction() {
++  const { t } = useTranslation('shell')
++  return <Toggle data-testid={FEATURE_ID}>{t('chrome.assemblySample')}</Toggle>
++}
++
++export function assemblySampleFeature(): FeatureModule {
++  return {
++    id: FEATURE_ID,
++    panels: [{
++      key: FEATURE_ID,
++      slot: 'project-action',
++      title: (i18n) => i18n.getFixedT(null, 'shell')('chrome.assemblySample'),
++      render: () => <SampleAction />,
++    }],
++  }
++}
+diff --git a/apps/desktop/src/web/features/assembly-sample/scenarios/index.ts b/apps/desktop/src/web/features/assembly-sample/scenarios/index.ts
+new file mode 100644
+--- /dev/null
++++ b/apps/desktop/src/web/features/assembly-sample/scenarios/index.ts
+@@ -0,0 +1,10 @@
++import { PREVIEW_PROJECT_ID } from '../../../../pdfe/constants.ts'
++import { location, scenario } from '../../../../pdfe/scenarios/definition.ts'
++
++export const ASSEMBLY_SAMPLE_PAGE = 'page-resource'
++export const ASSEMBLY_SAMPLE_SCENE = {
++  ...scenario('feature-assembly-toggle', 'Feature assembly toggle', ['opened', 'toggled'], [
++    'Open the project navigation and activate the sample toggle.',
++  ]),
++  target: { ...location('resource'), projectId: PREVIEW_PROJECT_ID },
++}
+diff --git a/apps/desktop/src/web/features/assembly-sample/tests/scenario.test.ts b/apps/desktop/src/web/features/assembly-sample/tests/scenario.test.ts
+new file mode 100644
+--- /dev/null
++++ b/apps/desktop/src/web/features/assembly-sample/tests/scenario.test.ts
+@@ -0,0 +1,13 @@
++import assert from 'node:assert/strict'
++import test from 'node:test'
++import { PREVIEW_CATALOG } from '../../../../pdfe/catalog.ts'
++import { ASSEMBLY_SAMPLE_PAGE, ASSEMBLY_SAMPLE_SCENE } from '../scenarios/index.ts'
++
++test('the assembly scenario is registered once with a project target', () => {
++  const page = PREVIEW_CATALOG.find((entry) => entry.id === ASSEMBLY_SAMPLE_PAGE)
++  assert.deepEqual(page?.scenarios.filter((scene) => scene.id === ASSEMBLY_SAMPLE_SCENE.id), [
++    ASSEMBLY_SAMPLE_SCENE,
++  ])
++  assert.equal(ASSEMBLY_SAMPLE_SCENE.target.view, 'resource')
++  assert.ok(ASSEMBLY_SAMPLE_SCENE.target.projectId)
++})
+diff --git a/apps/desktop/tests/e2e/feature-assembly-workbench.spec.ts b/apps/desktop/tests/e2e/feature-assembly-workbench.spec.ts
+new file mode 100644
+--- /dev/null
++++ b/apps/desktop/tests/e2e/feature-assembly-workbench.spec.ts
+@@ -0,0 +1,37 @@
++import { expect, test } from '@playwright/test'
++import { DesktopSession, enterWorkbenchShell, productWindow } from './fixtures/electron'
++import { createReadyProject } from './fixtures/projects'
++import { withIsolatedRuntime } from './fixtures/runtime'
++
++test('Feature assembly exercise in Desktop', async ({}, testInfo) => {
++  await withIsolatedRuntime(testInfo, async (runtime) => {
++    const desktop = new DesktopSession(runtime, testInfo, { nativeWindowLifecycle: true })
++    try {
++      const page = await desktop.launch()
++      const project = await createReadyProject(page, 'Feature assembly exercise')
++      await page.reload()
++      await enterWorkbenchShell(page)
++      const openProject = async () => {
++        await page.getByTestId('activity-home').click()
++        await page.getByTestId(`home-project-${project.name}`).click()
++      }
++      await openProject()
++      const action = page.getByTestId('project-navigation').getByTestId('assembly-sample')
++      await expect(action).toHaveCount(1)
++      await expect(action).toHaveAttribute('aria-pressed', 'false')
++      await action.press('Space')
++      await expect(action).toHaveAttribute('aria-pressed', 'true')
++      const window = await productWindow(page)
++      expect(await window.evaluate((host) => host.isVisible() && !host.isMinimized())).toBe(true)
++      await page.screenshot({ path: testInfo.outputPath('feature-assembly-desktop.png') })
++
++      await page.getByTestId('activity-home').click()
++      await expect(action).toHaveCount(0)
++      await page.getByTestId(`home-project-${project.name}`).click()
++      await expect(action).toHaveCount(1)
++      await expect(action).toHaveAttribute('aria-pressed', 'false')
++    } finally {
++      await desktop.attachArtifacts()
++    }
++  })
++})
+diff --git a/apps/desktop/src/web/app/composition.tsx b/apps/desktop/src/web/app/composition.tsx
+--- a/apps/desktop/src/web/app/composition.tsx
++++ b/apps/desktop/src/web/app/composition.tsx
+@@ -37,4 +37,5 @@
+ import { workbenchFeature } from '../features/workbench/feature'
+ import { searchFeature } from '../features/search/feature'
++import { assemblySampleFeature } from '../features/assembly-sample/feature'
+
+ /**
+@@ -52,3 +53,4 @@
+   { id: 'translation', settingsPages: [translationSettingsPage] },
+   searchFeature(),
++  assemblySampleFeature(),
+   schedulesFeature(),
+diff --git a/apps/desktop/src/pdfe/catalog.ts b/apps/desktop/src/pdfe/catalog.ts
+--- a/apps/desktop/src/pdfe/catalog.ts
++++ b/apps/desktop/src/pdfe/catalog.ts
+@@ -68,5 +68,6 @@
+ import zh from './console/locales/zh.json' with { type: 'json' }
+ import { dialogPages } from './scenarios/dialogs.ts'
+ import { PROJECT_SEARCH_SCENARIO } from '../web/features/search/scenarios/index.ts'
++import { ASSEMBLY_SAMPLE_PAGE, ASSEMBLY_SAMPLE_SCENE } from '../web/features/assembly-sample/scenarios/index.ts'
+
+ export type { PreviewPage, PreviewScenario } from './scenarios/contracts.ts'
+@@ -415,3 +416,4 @@
+                     ...PROJECT_LAYOUT_SCENARIOS,
+                     ...(`page-${view}` === PROJECT_SEARCH_SCENARIO.pageId ? [PROJECT_SEARCH] : []),
++                    ...(`page-${view}` === ASSEMBLY_SAMPLE_PAGE ? [ASSEMBLY_SAMPLE_SCENE] : []),
+                     SCHEDULE_ARCHIVED_RUNS,
+diff --git a/apps/desktop/src/common/localization/locales/en/shell.json b/apps/desktop/src/common/localization/locales/en/shell.json
+--- a/apps/desktop/src/common/localization/locales/en/shell.json
++++ b/apps/desktop/src/common/localization/locales/en/shell.json
+@@ -40,3 +40,4 @@
+     "globalSearch": "Search project files, tasks, literature, and resources (⌘K)",
+     "search": "Search",
++    "assemblySample": "Assembly sample",
+     "projectSearchShortcut": "Search in project ({{shortcut}})",
+diff --git a/apps/desktop/src/common/localization/locales/zh/shell.json b/apps/desktop/src/common/localization/locales/zh/shell.json
+--- a/apps/desktop/src/common/localization/locales/zh/shell.json
++++ b/apps/desktop/src/common/localization/locales/zh/shell.json
+@@ -41,2 +41,3 @@
+     "search": "搜索",
++    "assemblySample": "装配示例",
+     "projectSearchShortcut": "项目内搜索（{{shortcut}}）",
+diff --git a/apps/desktop/tests/pdfe/native.spec.mjs b/apps/desktop/tests/pdfe/native.spec.mjs
+--- a/apps/desktop/tests/pdfe/native.spec.mjs
++++ b/apps/desktop/tests/pdfe/native.spec.mjs
+@@ -260,3 +260,28 @@
+ test.afterAll(async () => { await server?.close() })
+
++test('Feature assembly exercise in native PDFE', async ({}, testInfo) => {
++  await scenario('page-resource', 'feature-assembly-toggle')
++  const action = product.getByTestId('project-navigation').getByTestId('assembly-sample')
++  await expect(action).toHaveCount(1)
++  await expect(action).toHaveAttribute('aria-pressed', 'false')
++  await action.click()
++  await expect(action).toHaveAttribute('aria-pressed', 'true')
++  const surfaces = await nativeEvidenceSurfaces()
++  for (const role of NATIVE_EVIDENCE_ROLES) {
++    expect(surfaces.find((surface) => surface.role === role)).toMatchObject({
++      windowVisible: true,
++      minimized: false,
++      viewVisible: true,
++    })
++  }
++  await product.screenshot({ path: testInfo.outputPath('feature-assembly-pdfe.png') })
++  await controls.screenshot({ path: testInfo.outputPath('feature-assembly-catalog.png') })
++
++  await scenario('page-home', 'home-empty')
++  await expect(action).toHaveCount(0)
++  await scenario('page-resource', 'feature-assembly-toggle')
++  await expect(action).toHaveCount(1)
++  await expect(action).toHaveAttribute('aria-pressed', 'false')
++})
++
+ test('native workbench right navigation, component modes and reference clipboard', { annotation: MATERIALS_INITIAL_TARGET }, async ({}, testInfo) => {
