@@ -23,7 +23,12 @@ For the paired frozen macOS builds, run the following once per version. Supply
 the matching product checkout, build manifest, archive, and previously observed
 project-question evidence directory (including the independent judgment).
 The functional replay launches four scenarios and reclassifies the recorded
-question. Its identity links the original evidence. The stale PDF binding
+question from the copied start, terminal and screenshot observations in each
+case directory. Each reused case retains the original product identity,
+Judge decision and historical Judge input, launch receipt and log (the last
+three under `original-judge/`). The runner checks that the prompt matches the
+observations and current criteria. Historical logs are excluded from current
+run usage. The stale PDF binding
 control belongs to the separate tool-acceptance report.
 
 ```sh

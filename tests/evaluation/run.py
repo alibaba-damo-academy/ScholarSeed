@@ -110,7 +110,7 @@ def verify_startup(snapshot, workspace):
     return matched
 
 
-def judge_evidence(evidence, output, criteria, *, include_screenshots=True):
+def judge_prompt(evidence, criteria):
     packet = {
         key: read(evidence, key)
         for key in (
@@ -123,7 +123,11 @@ def judge_evidence(evidence, output, criteria, *, include_screenshots=True):
         )
         if (evidence / key).is_file()
     }
-    prompt = criteria + json.dumps(packet)
+    return criteria + json.dumps(packet)
+
+
+def judge_evidence(evidence, output, criteria, *, include_screenshots=True):
+    prompt = judge_prompt(evidence, criteria)
     (output / "judge-input.txt").write_text(prompt)
     with tempfile.TemporaryDirectory() as cwd, (output / "judge.log").open("w") as log:
         attachments = []
@@ -332,17 +336,28 @@ def execute(args, out, scenario):
         instance = read(question, "instance.json")
         if manifest.get("out/renderer/" + instance["relativeScript"]) != instance["scriptSha256"]:
             raise ValueError("Question renderer differs from the selected product")
-        save(out, "instance.json", instance)
-        save(out, "terminal.json", read(question, "terminal.json"))
-        save(out, "original-identity.json", prior)
         results = {}
         for case in ["candidate", *(scenario.CONTROLS if args.controls else ())]:
             evidence = question if case == "candidate" else question / case
             target = out if case == "candidate" else out / case
-            results[case] = scenario.classify(evidence, read)
             target.mkdir(exist_ok=True)
-            if (evidence / "judge.json").is_file():
-                shutil.copyfile(evidence / "judge.json", target / "judge.json")
+            if (
+                read(evidence, "identity.json") != prior
+                or read(evidence, "instance.json") != instance
+            ):
+                raise ValueError(f"Question evidence identity mismatch: {case}")
+            history = target / "original-judge"
+            history.mkdir()
+            for name in ("judge-input.txt", "judge-launch.json", "judge.log"):
+                shutil.copyfile(evidence / name, history / name)
+            if (history / "judge-input.txt").read_text() != judge_prompt(
+                evidence, scenario.JUDGE_CRITERIA
+            ):
+                raise ValueError(f"Historical Judge input differs from question evidence: {case}")
+            shutil.copyfile(evidence / "identity.json", target / "original-identity.json")
+            for name in ("instance.json", "start.json", "terminal.json", "after.png", "judge.json"):
+                shutil.copyfile(evidence / name, target / name)
+            results[case] = scenario.classify(target, read)
         save(out, "checks.json", results)
         if summarize(out)["status"] != "passed":
             raise ValueError(
@@ -505,6 +520,10 @@ def summarize(directory):
             "deterministic": checks.get(case),
             "judge": read(packet, "judge.json").get("verdict"),
         }
+        if identity.get("reusedEvidence"):
+            cases[case]["judgeSource"] = "reused"
+            if (packet / "original-judge").is_dir():
+                cases[case]["originalJudgeDirectory"] = "original-judge"
     complete = all(
         row["deterministic"]
         == ("PASS" if getattr(contract, "SEMANTIC_JUDGE", False) else row["expected"])
