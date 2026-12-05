@@ -51,7 +51,8 @@ at outcome granularity when computing coverage.
 | RE-001, RE-056 | global-library and pdf-switch cover the all-papers view and bound reader page. Other categories, text search and annotation are separate outcomes. |
 | Project resource, import and conversation requirements | resource-copy, project-reopen and project-question keep their own data, persistence and semantic checks. |
 | Library filter selection and paper quick read | Drafts pending adoption. Keep outside the required denominator. |
-| Removed feature registration | Conditional engineering control. Apply the disposable assembly exercise in the [testing guide](../../../apps/desktop/docs/quality/testing.md) only to the corresponding candidate. Keep its result separate from user navigation. |
+| assembly-search-removed | Conditional engineering control on a separately built candidate with `searchFeature()` removed from the composition root. Both search triggers disappear and Command-K leaves the panel closed. |
+| assembly-notifications-removed | Conditional renderer control. Removing the active Notifications contribution returns to General. Re-registering it restores its original navigation position. |
 | Windows, installers and release | Excluded from this frozen local macOS comparison. |
 
 The historical gallery's 03-home, 13-project, 14-search, 20-settings-notifications
@@ -91,4 +92,16 @@ reports separately from the nine adopted rows.
 ```sh
 node node_modules/@playwright/test/cli.js test --project=workbench workbench.spec.ts \
   --grep 'literature PDF (zoom keeps the scrolled page|keeps reading position)'
+```
+
+Run the search control from the disposable build's Desktop directory and the
+notification control from the candidate Desktop directory. The environment
+flag selects assertions for an already unregistered build. Preserve both
+control reports separately from the frozen binaries and their business rows.
+
+```sh
+SCHOLARSEED_E2E_SEARCH_UNREGISTERED=1 node node_modules/@playwright/test/cli.js test \
+  --project=workbench project-search-workbench.spec.ts
+node --experimental-transform-types --test --test-name-pattern='removing the notifications contribution' \
+  src/web/features/browser/tests/history.render.test.ts
 ```
