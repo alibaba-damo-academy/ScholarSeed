@@ -127,7 +127,22 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
       const expectRejected = async (step: string, handle: JSHandle<Tool>) => {
         let raw: string
         try {
-          raw = await model.evaluate((ctx, tool) => ctx.executeTool(tool, JSON.stringify({ page: 1 })), handle)
+          const outcome = await model.evaluate(async (ctx, tool) => {
+            try {
+              return { raw: await ctx.executeTool(tool, JSON.stringify({ page: 1 })) }
+            } catch (error) {
+              if (error instanceof DOMException && error.name === 'InvalidStateError' &&
+                  error.message === 'Target frame is detached.') {
+                return { exception: { name: error.name, message: error.message } }
+              }
+              throw error
+            }
+          }, handle)
+          if (outcome.exception) {
+            save(step, outcome)
+            return
+          }
+          raw = outcome.raw
         } catch (error) {
           save(step, { exception: String(error) })
           throw error
@@ -152,14 +167,17 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
       save('fresh.json', { raw })
       expect(JSON.parse(JSON.parse(raw).content[0].text).status).toBe('completed')
       await observeBody('b-after-fresh', 'b', 1)
-      await tabA.click()
-      await observeBody('a-after-fresh', 'a', 8)
       for (const tab of [tabB, tabA]) {
+        if (tab === tabA) {
+          await tabA.click()
+          await observeBody('a-after-fresh', 'a', 8)
+        }
         await tab.click({ button: 'right' })
         await page.getByTestId('tab-close').click()
         await expect(tab).toHaveCount(0)
       }
       await expect(reader).toHaveCount(0)
+      await page.screenshot({ path: join(out, 'closed.png') })
       await expect.poll(async () => {
         const inventory = await tools()
         save('closed-tools.json', { inventory })

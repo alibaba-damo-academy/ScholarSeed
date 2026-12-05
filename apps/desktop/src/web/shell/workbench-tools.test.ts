@@ -371,9 +371,15 @@ test('page tool registration changes preserve a running tool which remains avail
 
 test('retained page callbacks are revoked across document generations and withdrawal', async () => {
   const callbacks: PageTool[] = []
-  const registry = pageToolRegistry({ modelContext: {
-    registerTool: async (tool: PageTool) => { callbacks.push(tool) },
-  } } as unknown as Document)
+  const frames = new Set<object>()
+  const registry = pageToolRegistry({
+    modelContext: { registerTool: () => assert.fail('Expected a document-owned registration') },
+    body: { append: (frame: object) => frames.add(frame) },
+    createElement: () => ({
+      contentDocument: { modelContext: { registerTool: async (tool: PageTool) => { callbacks.push(tool) } } },
+      remove() { assert.ok(frames.delete(this)) },
+    }),
+  } as unknown as Document)
   const update = (binding: string, value: string) => registry.update([{
     binding, name: 'go_to_pdf_page', description: '', inputSchema: { type: 'object', properties: {} },
     execute: () => value,
@@ -383,11 +389,14 @@ test('retained page callbacks are revoked across document generations and withdr
     content: [{ type: 'text', text: JSON.stringify({ status: 'failed', error: 'tool_unavailable' }) }],
   }
   update('A/1', 'A')
+  const [originalFrame] = frames
   update('A/1', 'refreshed A')
   assert.equal(callbacks.length, 1)
   assert.equal(callbacks[0].execute({}), 'refreshed A')
   assert.equal('binding' in callbacks[0], false)
   update('B/2', 'B')
+  assert.equal(frames.has(originalFrame), false)
+  assert.equal(frames.size, 1)
   assert.deepEqual(callbacks[0].execute({}), unavailable)
   assert.equal(callbacks[1].execute({}), 'B')
   update('A/3', 'new A')
@@ -398,4 +407,5 @@ test('retained page callbacks are revoked across document generations and withdr
   update('B/4', 'new B')
   registry.dispose()
   assert.deepEqual(callbacks[3].execute({}), unavailable)
+  assert.equal(frames.size, 0)
 })

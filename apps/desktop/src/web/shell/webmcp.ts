@@ -15,8 +15,17 @@ interface ModelContext {
 }
 
 export function pageToolRegistry(page: Document) {
-  const context = (page as Document & { modelContext?: ModelContext }).modelContext
-  const registered = new Map<string, { tool: PageTool; registration: AbortController }>()
+  type ToolDocument = Document & { modelContext?: ModelContext }
+  const context = (page as ToolDocument).modelContext
+  const registered = new Map<string, { tool: PageTool; registration: AbortController; frame?: HTMLIFrameElement }>()
+
+  function withdraw(name: string) {
+    const entry = registered.get(name)
+    if (!entry) return
+    registered.delete(name)
+    entry.registration.abort()
+    entry.frame?.remove()
+  }
 
   return {
     update(tools: readonly PageTool[]): void {
@@ -29,13 +38,23 @@ export function pageToolRegistry(page: Document) {
             existing.tool = tool
             continue
           }
-          if (existing) {
-            existing.registration.abort()
-            registered.delete(tool.name)
+          if (existing) withdraw(tool.name)
+          // Native handles address a frame and tool name. Give a document-bound
+          // registration its own frame so a retained handle cannot reach its successor.
+          const frame = tool.binding === undefined ? undefined : page.createElement('iframe')
+          const entry = { tool, registration: new AbortController(), frame }
+          registered.set(tool.name, entry)
+          additions.push(tool.name)
+          let owner = context
+          if (frame) {
+            frame.hidden = true
+            page.body.append(frame)
+            const frameContext = (frame.contentDocument as ToolDocument | null)?.modelContext
+            if (!frameContext) throw new Error('Missing document tool context')
+            owner = frameContext
           }
-          const entry = { tool, registration: new AbortController() }
           const { signal } = entry.registration
-          context
+          owner
             .registerTool({
               name: tool.name,
               description: tool.description,
@@ -50,30 +69,23 @@ export function pageToolRegistry(page: Document) {
             .catch((error: unknown) => {
               // Electron rejects the registration lifetime promise when its owner unregisters it.
               if (signal.aborted && error === signal.reason) return
-              if (registered.get(tool.name) === entry) registered.delete(tool.name)
+              if (registered.get(tool.name) === entry) withdraw(tool.name)
               reportError(error)
             })
-          registered.set(tool.name, entry)
-          additions.push(tool.name)
         }
       } catch (error) {
-        for (const name of additions) {
-          registered.get(name)?.registration.abort()
-          registered.delete(name)
-        }
+        for (const name of additions) withdraw(name)
         throw error
       }
 
       const available = new Set(tools.map((tool) => tool.name))
-      for (const [name, entry] of registered) {
+      for (const name of registered.keys()) {
         if (available.has(name)) continue
-        entry.registration.abort()
-        registered.delete(name)
+        withdraw(name)
       }
     },
     dispose(): void {
-      for (const { registration } of registered.values()) registration.abort()
-      registered.clear()
+      for (const name of registered.keys()) withdraw(name)
     },
   }
 }
