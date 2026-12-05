@@ -11,7 +11,7 @@ const {
   stagedRoot
 } = require('./powershell.cjs')
 
-const DESKTOP = path.resolve(__dirname, '..')
+const DESKTOP = path.resolve(__dirname, '..', '..')
 
 test('PowerShell manifest freezes the official Windows x64 portable runtime', () => {
   const selected = artifact(DESKTOP, 'win32', 'x64')

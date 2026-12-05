@@ -8,7 +8,7 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const { execFileSync, spawnSync } = require('node:child_process')
 const { developmentPython, verifyDevelopmentPython } = require('../shared/python.cjs')
-const { resolveVendoredCodex } = require('../../apps/desktop/runtime/codex.cjs')
+const { resolveVendoredCodex } = require('../../apps/desktop/distribution/runtime/codex.cjs')
 
 const REPO = path.resolve(__dirname, '../..')
 const DESKTOP_PARTS = ['apps', 'desktop']

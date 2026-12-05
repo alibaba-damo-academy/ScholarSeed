@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const { prepareTexliveEnvironment, texliveTreeDigest } = require('../../runtime/texlive.cjs')
+const { prepareTexliveEnvironment, texliveTreeDigest } = require('../../distribution/runtime/texlive.cjs')
 const { timed, timedAsync, startStage } = require('../../../../scripts/shared/timing.cjs')
 const { sourceSnapshot, sourceUnchanged } = require('../../../../scripts/shared/source.cjs')
 const { budget: smokeBudget } = require('../../../../scripts/ci/smoke.json')
@@ -44,7 +44,7 @@ const REPO = path.resolve(DESKTOP, '../..')
 const SMOKE = path.join(REPO, 'scripts', 'ci', 'smoke.cjs')
 const UI_BUILD_SCRIPT = path.join(REPO, 'packages/ui/build.cjs')
 const PACKAGE = JSON.parse(fs.readFileSync(path.join(DESKTOP, 'package.json')))
-const { PYLIBS_DIRNAME, WINDOWS_BUNDLED_RUNTIME_DIRS } = require('../../runtime/components.cjs')
+const { PYLIBS_DIRNAME, WINDOWS_BUNDLED_RUNTIME_DIRS } = require('../../distribution/runtime/components.cjs')
 const PRODUCT_SOURCE = path.join(DESKTOP, 'distribution', 'resources', 'product.json')
 const STAGED_RESOURCE_DESTINATIONS = new Set(['backend', 'defaults', 'product.json', 'notices'])
 const CONTEXT_ENV = 'SCHOLARSEED_BUILD_CONTEXT'
@@ -140,7 +140,7 @@ function loadDependencies() {
     targets: require('../shared/target.cjs'),
     prepareBrowser: require('./browser.cjs').prepareBrowser,
     verifyBuiltClosure: require('./closure.cjs').verifyBuiltClosure,
-    resolveVendoredCodex: require('../../runtime/codex.cjs').resolveVendoredCodex,
+    resolveVendoredCodex: require('../../distribution/runtime/codex.cjs').resolveVendoredCodex,
   }
   return dependencies
 }

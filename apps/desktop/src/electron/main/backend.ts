@@ -50,8 +50,8 @@ import {
   TOOL_PRINCIPAL_ENV,
   bundledToolResources,
 } from './toolchain.ts'
-import { browserEnvironment } from '../../../runtime/browser.cjs'
-import { cliExecutablePath, developmentBin } from '../../../runtime/cli.cjs'
+import { browserEnvironment } from '../../../distribution/runtime/browser.cjs'
+import { cliExecutablePath, developmentBin } from '../../../distribution/runtime/cli.cjs'
 import {
   inspectPythonAsync,
   verifyDevelopmentPythonAsync,
@@ -78,13 +78,13 @@ import { AsyncFileLog } from './logging'
 import { classifyBackendFailure, type BackendFailure } from './failure'
 import { redactDiagnosticError } from './redaction.ts'
 import { projectCodexRuntimeEnvironment } from './runtime'
-import { bundledCodex, CACHE_VALIDATION, resolveVendoredCodex } from '../../../runtime/codex.cjs'
+import { bundledCodex, CACHE_VALIDATION, resolveVendoredCodex } from '../../../distribution/runtime/codex.cjs'
 import {
   PYLIBS_DIRNAME,
   bundledWindowsRuntime,
   readRuntimeManifest,
   runtimeStoreRoot as computeRuntimeStoreRoot,
-} from '../../../runtime/components.cjs'
+} from '../../../distribution/runtime/components.cjs'
 import {
   SCHOLARSEED_HOME_ENV,
   SCHOLARSEED_DEFAULT_WORKSPACE_ENV,
@@ -98,7 +98,7 @@ import {
   skillPythonLauncherPath,
   writeBridgeLauncher,
   writeSkillPythonLauncher,
-} from '../../../runtime/python.cjs'
+} from '../../../distribution/runtime/python.cjs'
 import {
   bundledTexlive,
   resolveVendoredTexlive,
@@ -112,7 +112,7 @@ import {
   texliveLegacyCacheAliases,
   type TexliveEnvironmentOptions,
   texliveExecutionResources,
-} from '../../../runtime/texlive.cjs'
+} from '../../../distribution/runtime/texlive.cjs'
 import { isFirstRun, resolveStartupBudgetMs, writeStartupMarker } from './startupmarker'
 import { clientVersion, STARTUP_BUILD_NUMBER } from './version'
 import { clientReleaseEnvironment } from './release-report'

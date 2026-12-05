@@ -590,6 +590,12 @@ upstream archive is no longer sufficient.
 
 ## Bundled Artifacts
 
+Desktop runtime assembly sources live in `apps/desktop/distribution/runtime/`.
+The build consumes those sources alongside the pinned archives described below.
+Archive downloads and development Codex use their existing external caches. The
+packaged paths are relative to the app resources on macOS and the installation
+root on Windows.
+
 | Artifact | Purpose |
 |---|---|
 | python-build-standalone | Run the local Serve backend |
@@ -600,7 +606,7 @@ upstream archive is no longer sufficient.
 
 The Codex version and platform source are defined by `scripts/vendor/codex/manifest.json`;
 do not resolve npm `latest` at startup or build time, or install a developer-global CLI.
-`apps/desktop/runtime/codex.cjs` preserves the complete platform package's vendor
+`apps/desktop/distribution/runtime/codex.cjs` preserves the complete platform package's vendor
 subtree, including file layout, package metadata, and per-file digests; it does not
 extract only the main `codex` executable. Being able to run `--version` does not prove
 that the code-mode host, resources, or tool-execution chain is complete. Artifact
@@ -698,12 +704,12 @@ locates the product resources and stable launcher. Other components continue to 
 download-preparation UI in the app, and updates still prepare all target components
 before exiting the backend.
 
-`runtime/electron.json` pins the upstream version, size, and SHA256. For Windows builds,
+`distribution/runtime/electron.json` pins the upstream version, size, and SHA256. For Windows builds,
 the official Electron ZIP is taken from the local cache when available, otherwise from
 the `vendor/electron/` OSS mirror, and falls back to GitHub if that fails. All sources
 use the same size and digest checks; the mirror does not change component content or
 version. Bootstrap changes must also update the audited component revision and measured
-tree/ZIP digests in `runtime/versions.json`. The launcher embeds the official C ABI DLL
+tree/ZIP digests in `distribution/runtime/versions.json`. The launcher embeds the official C ABI DLL
 using its final-byte digest. The native launcher writes its icon/version before signing
 and freezing; electron-builder no longer rewrites the PE afterward. Retain all existing
 gates for packaged signatures, full file inventory, path budget, native modules,
@@ -1155,7 +1161,7 @@ but it is not equivalent to download-quarantine/first-install acceptance on a ne
 machine and does not replace post-merge CI verification of a new artifact.
 
 ```bash
-npm --prefix apps/desktop exec -- node --test scripts/cd/__tests__/build.test.cjs runtime/codex.test.cjs
+npm --prefix apps/desktop exec -- node --test scripts/cd/__tests__/build.test.cjs distribution/runtime/codex.test.cjs
 pnpm ops ci check types desktop
 
 .venv/bin/python -m apps.serve.tests.contract_desktop_config

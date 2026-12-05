@@ -847,7 +847,7 @@ feedback-package upload. Use the final composite image from the real product, no
 ### Built-in Codex Artifact Resolution and Cache Troubleshooting
 
 Artifact versions, platforms, and integrity are maintained by the [vendor manifest](../../scripts/vendor/codex/README.md);
-actual resolution belongs to [Desktop runtime/codex.cjs](../../apps/desktop/runtime/codex.cjs), not
+actual resolution belongs to [Desktop runtime/codex.cjs](../../apps/desktop/distribution/runtime/codex.cjs), not
 Adapter session execution or generic app components. Cold resolution verifies the archive's SHA256/SHA512, extracts the
 complete platform runtime, publishes it to the final cache and compares file hashes, then performs an exact version probe, rechecks inventory, and writes a receipt.
 Do not continue moving directories in an already executed staging area or assume resolution succeeded because “the final directory exists.”
@@ -863,7 +863,7 @@ and repairs mode; it rebuilds only on failure. This source fact about the fast p
 detection for every possible cache tampering. Do not describe it using the old claim of “hash verification on every run.” Do not delete user or other-instance caches to reverify it.
 
 `publishRuntime` performs bounded retries only for Windows EPERM/EACCES/EBUSY; macOS and permanent
-errors fail immediately. The [contract tests](../../apps/desktop/runtime/codex.test.cjs) for final-cache probe ordering and retry behavior
+errors fail immediately. The [contract tests](../../apps/desktop/distribution/runtime/codex.test.cjs) for final-cache probe ordering and retry behavior
 include simulated rename and source-order assertions; they are not real measurements of Defender/file-handle contention. Real distribution, cold startup, and cross-platform product acceptance remain owned by the build Owner;
 Adapter readiness probes, this development artifact cache, and upgrade checks do not substitute for one another.
 

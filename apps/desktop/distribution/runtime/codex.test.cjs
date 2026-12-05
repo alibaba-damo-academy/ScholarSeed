@@ -14,9 +14,9 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const { execFileSync } = require('node:child_process')
 const { runInNewContext } = require('node:vm')
-const { nativeTar } = require('../../../scripts/shared/python.cjs')
-const { verifyMacOSTree } = require('../scripts/shared/macos.cjs')
-const { ensurePrivateDirectory } = require('../scripts/shared/build-state.cjs')
+const { nativeTar } = require('../../../../scripts/shared/python.cjs')
+const { verifyMacOSTree } = require('../../scripts/shared/macos.cjs')
+const { ensurePrivateDirectory } = require('../../scripts/shared/build-state.cjs')
 
 const { artifact, bundledCodex, CACHE_VALIDATION, completeRuntime, publishRuntime, resolveVendoredCodex, stageVendoredCodex, verifyArchive } = require('./codex.cjs')
 
@@ -35,7 +35,7 @@ before(() => {
 after(() => Object.assign(process.env, inheritedRegistry))
 
 test('Windows and macOS packaging preserve official prebuilt Codex without compiling', async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../scripts/cd/build.cjs'), 'utf8')
+  const source = fs.readFileSync(path.join(__dirname, '../../scripts/cd/build.cjs'), 'utf8')
   const start = source.indexOf('async function runtimeBinaries(')
   const end = source.indexOf('\nfunction frozenProductConfiguration(', start)
   assert.ok(start >= 0 && end > start)
@@ -165,7 +165,7 @@ test('excluding voice never bypasses the floor for an unrelated real Mach-O', { 
 
 test('Windows Codex component version follows the official vendored release', () => {
   const bindings = JSON.parse(fs.readFileSync(path.join(__dirname, 'versions.json'), 'utf8'))
-  const vendored = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../scripts/vendor/codex/manifest.json'), 'utf8'))
+  const vendored = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../scripts/vendor/codex/manifest.json'), 'utf8'))
   const version = bindings.components.codex.version
   const revision = /^(.*)-r([1-9][0-9]*)$/.exec(version)
   assert.ok(revision, 'Codex component must have a reviewed positive revision')
@@ -179,7 +179,7 @@ function cacheFixture({ platform = process.platform, arch = process.arch, review
   const vendor = path.join(root, 'scripts', 'vendor', 'codex')
   fs.mkdirSync(desktop, { recursive: true })
   fs.mkdirSync(vendor, { recursive: true })
-  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../scripts/vendor/codex/manifest.json')))
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../scripts/vendor/codex/manifest.json')))
   const key = `${platform}-${arch}`
   const selected = manifest.artifacts[key]
   const version = selected.version ?? manifest.version
@@ -548,7 +548,7 @@ test('failed final-path probes and changed inventories never receive a readiness
 })
 
 test('vendored manifest selects only reviewed platforms', () => {
-  const desktop = path.resolve(__dirname, '..')
+  const desktop = path.resolve(__dirname, '..', '..')
   const mac = artifact(desktop, 'darwin', 'arm64')
   const intelMac = artifact(desktop, 'darwin', 'x64')
   const windows = artifact(desktop, 'win32', 'x64')
@@ -599,7 +599,7 @@ test('installed selection has no external fallback', () => {
 test('Intel macOS runtime probe tolerates Rosetta bootstrap latency', {
   skip: process.env.SCHOLARSEED_NATIVE_MATRIX !== '1' || process.platform !== 'darwin'
 }, async () => {
-  const desktop = path.resolve(__dirname, '..')
+  const desktop = path.resolve(__dirname, '..', '..')
   const runtime = await resolveVendoredCodex(desktop, 'darwin', 'x64')
   assert.equal(runtime.reported_version, REVIEWED_CODEX_VERSION)
 })
@@ -613,7 +613,7 @@ test('persistent runtime survives checkout replacement and rejects changed bytes
   process.env.SCHOLARSEED_CODEX_RUNTIME_CACHE = path.join(root, 'cache')
   try {
     const messages = []
-    const source = path.resolve(__dirname, '..')
+    const source = path.resolve(__dirname, '..', '..')
     const coldStarted = Date.now()
     const first = await resolveVendoredCodex(source, process.platform, process.arch, line => { messages.push(line); console.log(line) })
     console.log(`cold runtime: ${Date.now() - coldStarted}ms`)
@@ -647,7 +647,7 @@ test('persistent runtime survives checkout replacement and rejects changed bytes
 const REVIEWED_WINDOWS_CODEX_VERSION = '0.171.0'
 
 test('platform pins use the same reviewed Codex version', () => {
-  const desktop = path.resolve(__dirname, '..')
+  const desktop = path.resolve(__dirname, '..', '..')
   assert.equal(artifact(desktop, 'darwin', 'arm64').version, REVIEWED_CODEX_VERSION)
   assert.equal(artifact(desktop, 'darwin', 'x64').version, REVIEWED_CODEX_VERSION)
   assert.equal(artifact(desktop, 'win32', 'x64').version, REVIEWED_WINDOWS_CODEX_VERSION)

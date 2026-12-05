@@ -7,7 +7,7 @@ const path = require('node:path')
 const vm = require('node:vm')
 const {createRequire} = require('node:module')
 const {installApplication, prepare, ENGINE} = require('../engine.cjs')
-const bootstrap = path.join(sourceDirectory, '../../runtime/electron/bootstrap.cjs')
+const bootstrap = path.join(sourceDirectory, '../../distribution/runtime/electron/bootstrap.cjs')
 
 function fixture(t) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ss-engine-')))

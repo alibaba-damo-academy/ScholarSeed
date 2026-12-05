@@ -8,7 +8,7 @@ const os = require('node:os')
 const path = require('node:path')
 
 const components = require('./components.cjs')
-const REPO_ROOT = path.resolve(__dirname, '..', '..', '..')
+const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..')
 const PATHS_PY = fs.readFileSync(path.join(REPO_ROOT, 'apps', 'serve', 'service', 'paths.py'), 'utf8')
 
 function pythonConstant(name) {

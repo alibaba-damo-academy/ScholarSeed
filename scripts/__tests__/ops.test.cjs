@@ -38,7 +38,7 @@ function sourceCheckout(context) {
       fs.copyFileSync(source, path.join(directory, relative))
     }
   }
-  for (const relative of ['scripts', 'apps/desktop/scripts', 'apps/desktop/runtime', 'apps/desktop/distribution/native/toolchain.json', 'package.json', 'apps/desktop/package.json']) copy(relative)
+  for (const relative of ['scripts', 'apps/desktop/scripts', 'apps/desktop/distribution/runtime', 'apps/desktop/distribution/native/toolchain.json', 'package.json', 'apps/desktop/package.json']) copy(relative)
   return directory
 }
 

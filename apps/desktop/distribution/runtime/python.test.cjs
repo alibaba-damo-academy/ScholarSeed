@@ -10,7 +10,7 @@ const { WINDOWS_PYTHON_BOOTSTRAP, SKILL_PYTHON_COMMAND, pythonExecutablePath, wr
 
 const { consoleScriptLauncherCommand, skillPythonLauncherCommand } = require('./components.cjs')
 
-const REPO_ROOT = path.resolve(__dirname, '..', '..', '..')
+const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..')
 const execFileAsync = promisify(execFile)
 
 async function runTask(command, args, input, cwd, environment = {}) {

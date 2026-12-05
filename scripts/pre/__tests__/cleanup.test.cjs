@@ -21,7 +21,7 @@ function fixture(context) {
 
 function npmFixture(repo) {
   fs.cpSync(path.dirname(sourceDirectory), path.join(repo, 'scripts'), { recursive: true })
-  fs.cpSync(path.join(sourceDirectory, '../../apps/desktop/runtime'), path.join(repo, 'apps/desktop/runtime'), { recursive: true })
+  fs.cpSync(path.join(sourceDirectory, '../../apps/desktop/distribution/runtime'), path.join(repo, 'apps/desktop/distribution/runtime'), { recursive: true })
   fs.cpSync(path.join(sourceDirectory, '../../apps/desktop/scripts'), path.join(repo, 'apps/desktop/scripts'), { recursive: true })
   fs.mkdirSync(path.join(repo, 'apps/desktop/distribution/native'), { recursive: true })
   fs.copyFileSync(path.join(sourceDirectory, '../../apps/desktop/distribution/native/toolchain.json'), path.join(repo, 'apps/desktop/distribution/native/toolchain.json'))

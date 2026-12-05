@@ -23,7 +23,7 @@ test('E2E application cache has physical ancestors without copying build depende
   try {
     const desktop = path.join(root, 'source', 'apps', 'desktop')
     fs.mkdirSync(path.join(root, 'source', 'scripts'), { recursive: true })
-    for (const entry of ['out', path.join('distribution', 'resources'), 'runtime', 'node_modules']) {
+    for (const entry of ['out', path.join('distribution', 'resources'), path.join('distribution', 'runtime'), 'node_modules']) {
       fs.mkdirSync(path.join(desktop, entry), { recursive: true })
     }
     fs.writeFileSync(path.join(desktop, 'node_modules', 'build-only'), 'must not be copied')

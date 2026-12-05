@@ -37,12 +37,12 @@ const {
   readRuntimeManifest,
   bundledWindowsRuntime,
   WINDOWS_BUNDLED_RUNTIME_DIRS,
-} = require('../../runtime/components.cjs')
+} = require('../../distribution/runtime/components.cjs')
 const { verifyPython } = require('../../../../scripts/shared/python.cjs')
-const { skillPythonLauncherPath } = require('../../runtime/python.cjs')
-const { cliExecutablePath } = require('../../runtime/cli.cjs')
-const { probe: probeTexlive, stagedEngines } = require('../../runtime/texlive.cjs')
-const { probe: probePowerShell } = require('../../runtime/powershell.cjs')
+const { skillPythonLauncherPath } = require('../../distribution/runtime/python.cjs')
+const { cliExecutablePath } = require('../../distribution/runtime/cli.cjs')
+const { probe: probeTexlive, stagedEngines } = require('../../distribution/runtime/texlive.cjs')
+const { probe: probePowerShell } = require('../../distribution/runtime/powershell.cjs')
 const buildState = require('../shared/build-state.cjs')
 const { readHandoff, readLauncher } = require('./handoff.cjs')
 const COMPONENT_RECEIPT = '.scholarseed-component.json'

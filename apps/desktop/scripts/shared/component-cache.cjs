@@ -6,7 +6,7 @@ const { execFileSync } = require('node:child_process')
 const { nativeTar } = require('../../../../scripts/shared/python.cjs')
 const state = require('./build-state.cjs')
 const {ciCacheVersion} = require('./ci-cache-version.cjs')
-const reviewed = require('../../runtime/versions.json')
+const reviewed = require('../../distribution/runtime/versions.json')
 const { timed } = require('../../../../scripts/shared/timing.cjs')
 const SCHEMA = 2
 const ARCHIVE = 'component.zip'
@@ -23,8 +23,8 @@ const RECIPE_FILES = {
   texlive: ['apps/desktop/scripts/cd/texlive.cjs', 'apps/desktop/scripts/cd/payload.py'],
   powershell: ['apps/desktop/scripts/cd/payload.py'],
   codex: ['apps/desktop/scripts/cd/compression.cjs', 'apps/desktop/scripts/cd/payload.py'],
-  electron: ['apps/desktop/scripts/cd/engine.cjs', 'apps/desktop/runtime/electron/bootstrap.cjs',
-    'apps/desktop/runtime/electron/package.json', 'apps/desktop/runtime/electron.json',
+  electron: ['apps/desktop/scripts/cd/engine.cjs', 'apps/desktop/distribution/runtime/electron/bootstrap.cjs',
+    'apps/desktop/distribution/runtime/electron/package.json', 'apps/desktop/distribution/runtime/electron.json',
     'apps/desktop/scripts/cd/compression.cjs', 'apps/desktop/scripts/cd/payload.py']
 }
 function recipe(repo, tools, kind = 'python') {

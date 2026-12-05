@@ -13,7 +13,7 @@ const {
   vendoredTexliveLocation
 } = require('./texlive.cjs')
 
-const DESKTOP = path.resolve(__dirname, '..')
+const DESKTOP = path.resolve(__dirname, '..', '..')
 test('execution resources preserve font discovery without granting writable paths', () => {
   const tex = require('./texlive.cjs')
   const options = {
