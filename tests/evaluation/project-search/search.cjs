@@ -42,13 +42,22 @@ const rows = Object.fromEntries(['search-button', 'search-shortcut', 'workbench-
 let active
 const summary = () => writeFileSync(join(evidence, 'summary.json'), JSON.stringify(rows, null, 2))
 function observe(expected, facts) {
-  const status = classify(expected, facts)
-  rows[active] = { status, expected, facts }
-  if (status === 'PASS' && scope === 'tool-acceptance') {
-    rows[active].controls = controls(expected, facts)
+  const observationStatus = classify(expected, facts)
+  const row = { status: observationStatus, observationStatus, expected, facts }
+  if (observationStatus === 'PASS' && scope === 'tool-acceptance') {
+    try {
+      row.controls = controls(expected, facts)
+    } catch (error) {
+      row.status = 'FAIL'
+      row.controls = { status: 'FAIL', reason: String(error.message ?? error) }
+      rows[active] = row
+      summary()
+      throw error
+    }
   }
+  rows[active] = row
   summary()
-  assert.equal(status, 'PASS')
+  assert.equal(observationStatus, 'PASS')
 }
 summary()
 const files = [
