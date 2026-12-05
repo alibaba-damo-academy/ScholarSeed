@@ -5,6 +5,8 @@ description: Build a source-backed evaluation baseline for ScholarSeed Desktop a
 
 # Build an Evaluation Baseline
 
+For frozen macOS version comparisons, start with the [coverage ledger](../../../tests/evaluation/project-search/baseline.md). Map each reference entry and candidate change to its business outcome. Record partial coverage at the outcome level. The search button and shortcut have separate IDs even though they select files through the same panel. Retain historical observations, draft criteria and assembly controls with their original scope. Give QA the exact asset commit, both product commits and the verified manifests.
+
 Read the [evaluation architecture](../../../apps/desktop/docs/architecture/evaluation.md). Identify the target pages or flows, requirements, source revision, artifact identity, and any supplied scenarios. Keep source inspection, real product observations, and acceptance criteria separate.
 
 For each candidate check, record the real product entry, inputs, observable end state, source requirement, adoption evidence, and applicability. Keep stable IDs and record intentional exclusions and unknown coverage. For a development diff, classify direct changes and dependent regression paths. A source location alone does not establish that a flow is reachable.

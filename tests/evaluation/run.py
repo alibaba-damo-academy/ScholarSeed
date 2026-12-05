@@ -467,6 +467,23 @@ def summarize(directory):
 
 
 def main():
+    if sys.argv[1:2] == ["frozen-desktop"]:
+        frozen = argparse.ArgumentParser(description="Replay frozen macOS Desktop business checks.")
+        frozen.add_argument("--source-checkout", required=True, type=Path)
+        frozen.add_argument("--source", required=True)
+        frozen.add_argument("--build-manifest", required=True, type=Path)
+        frozen.add_argument("--scope", choices=("functional", "tool-acceptance"), required=True)
+        args = frozen.parse_args(sys.argv[2:])
+        return subprocess.call(
+            [
+                "node",
+                ROOT / "tests/evaluation/project-search/search.cjs",
+                args.source_checkout,
+                args.source,
+                args.build_manifest,
+                args.scope,
+            ]
+        )
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--scenario", choices=SCENARIOS)
