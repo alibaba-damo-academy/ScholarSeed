@@ -19,6 +19,20 @@ python3 tests/evaluation/run.py --suite pilot-five --scope tool-acceptance --dev
   --archive "$CANDIDATE_ARCHIVE" --sha256 "$CANDIDATE_SHA256" --source "$SOURCE_COMMIT"
 ```
 
+For the paired frozen macOS builds, run the following once per version. Supply
+the matching product checkout, build manifest, archive, and previously observed
+project-question evidence directory (including the independent judgment).
+The functional replay launches four scenarios and reclassifies the recorded
+question. Its identity links the original evidence. The stale PDF binding
+control belongs to the separate tool-acceptance report.
+
+```sh
+python3 tests/evaluation/run.py --suite pilot-five --scope functional --device local \
+  --product "$PRODUCT_CHECKOUT" --build-manifest "$BUILD_MANIFEST" \
+  --archive "$CANDIDATE_ARCHIVE" --sha256 "$CANDIDATE_SHA256" --source "$SOURCE_COMMIT" \
+  --question-evidence "$QUESTION_EVIDENCE"
+```
+
 The suite records one row per attempted scenario in `tmp/evaluation/pilot-five/<run>/summary.json`, including elapsed seconds and the per-scenario evidence directory. A later individual rerun has its own report. Keep its candidate and initial state with it when comparing results. Use `functional` for the positive case. Only semantic checks need an independent Judge in this scope. Use `tool-acceptance` for initial adoption or changes to the evidence or verdict rules; it includes the adopted controls and any required independent judgments. The controller prints the ignored run directory under `tmp/evaluation/<scenario>/`. Inspect the candidate identity, checks, independent judgments and original observations together. The final summary.json includes each independent Judge result. During a run, python3 tests/evaluation/report.py RUN_DIRECTORY reports incomplete while required judgments are missing. Review gaps and link affected-check reruns to the original report.
 
 When verifying a previously launched source candidate, pass `--source-checkout` to identify its existing local product sources. The controller still loads the scenario and baseline from its own checkout and verifies the launch receipt, snapshot digest, Desktop sources and startup files before operating the renderer.
