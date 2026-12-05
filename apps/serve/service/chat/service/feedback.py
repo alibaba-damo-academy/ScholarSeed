@@ -65,7 +65,7 @@ logger = logging.getLogger(__name__)
 
 # ── 对接配置 ──
 
-# 默认地址与 apps/desktop/resources/product.json 的 update_base_url 对齐。
+# 默认地址与 apps/desktop/distribution/resources/product.json 的 update_base_url 对齐。
 # 反馈仍允许通过环境变量和本地配置显式覆盖上游地址。
 CONFIG_BASE_URL_KEY = "damoclaw_server_url"
 BASE_URL_ENV = "SCHOLARSEED_DAMOCLAW_SERVER_URL"

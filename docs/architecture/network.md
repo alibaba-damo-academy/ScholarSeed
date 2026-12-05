@@ -33,7 +33,7 @@ The budget constrains network operations; it does not guarantee hard termination
 
 ## Desktop Local and Distribution Credential Configuration
 
-[Product resources](../../apps/desktop/resources/product.json) declare credential_profiles separately for
+[Product resources](../../apps/desktop/distribution/resources/product.json) declare credential_profiles separately for
 local/mock_keychain and distribution/system_keychain, along with their respective storage namespaces.
 [Main configuration](../../apps/desktop/src/electron/main/index.ts) sets sessionData and the refresh namespace,
 adds the development-key switch for local configuration, and explicitly rejects that switch in system configuration;

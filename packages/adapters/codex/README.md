@@ -228,7 +228,7 @@ The Runtime Gateway discovers an installed distribution through its entry point:
 codex = "scholarseed_codex.provider:provider"
 ```
 
-ScholarSeed selects the enabled Provider through the product manifest: standalone Serve uses the root `product.json` by default, while development Desktop injects `apps/desktop/resources/product.json`. Discovery and ABI validation belong to the generic Gateway; product enablement policy belongs to Serve, and the Adapter does not read the product manifest.
+ScholarSeed selects the enabled Provider through the product manifest: standalone Serve uses the root `product.json` by default, while development Desktop injects `apps/desktop/distribution/resources/product.json`. Discovery and ABI validation belong to the generic Gateway; product enablement policy belongs to Serve, and the Adapter does not read the product manifest.
 
 <a id="版本兼容"></a>
 ## Version Compatibility

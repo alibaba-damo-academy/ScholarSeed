@@ -3,7 +3,8 @@ const { join, resolve } = require('node:path')
 
 const PRODUCT_APP_ROOT_DIRECTORY = 'app-root'
 const PRODUCT_CONFIG_FILE = 'product.json'
-const PRODUCT_DIRECTORIES = ['out', 'resources', 'runtime']
+const PRODUCT_RESOURCES_DIRECTORY = join('distribution', 'resources')
+const PRODUCT_DIRECTORIES = ['out', PRODUCT_RESOURCES_DIRECTORY, 'runtime']
 
 function createProductAppRoot(artifacts, desktopRoot, browserEnabled, browserAdvancedSettings) {
   const repository = join(artifacts, PRODUCT_APP_ROOT_DIRECTORY)
@@ -17,7 +18,7 @@ function createProductAppRoot(artifacts, desktopRoot, browserEnabled, browserAdv
   }
   cpSync(join(desktopRoot, 'package.json'), join(directory, 'package.json'))
   mkdirSync(join(directory, 'node_modules'), { recursive: true })
-  const manifestPath = join(directory, 'resources', PRODUCT_CONFIG_FILE)
+  const manifestPath = join(directory, PRODUCT_RESOURCES_DIRECTORY, PRODUCT_CONFIG_FILE)
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
   const features = { ...manifest.features, browser: browserEnabled }
   if (browserAdvancedSettings !== undefined) features.browser_advanced_settings = browserAdvancedSettings

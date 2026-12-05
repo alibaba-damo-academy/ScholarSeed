@@ -45,7 +45,8 @@ const SMOKE = path.join(REPO, 'scripts', 'ci', 'smoke.cjs')
 const UI_BUILD_SCRIPT = path.join(REPO, 'packages/ui/build.cjs')
 const PACKAGE = JSON.parse(fs.readFileSync(path.join(DESKTOP, 'package.json')))
 const { PYLIBS_DIRNAME, WINDOWS_BUNDLED_RUNTIME_DIRS } = require('../../runtime/components.cjs')
-const PRODUCT_SOURCE = path.join(DESKTOP, 'resources', 'product.json')
+const PRODUCT_SOURCE = path.join(DESKTOP, 'distribution', 'resources', 'product.json')
+const STAGED_RESOURCE_DESTINATIONS = new Set(['backend', 'defaults', 'product.json', 'notices'])
 const CONTEXT_ENV = 'SCHOLARSEED_BUILD_CONTEXT'
 const APPLE_TEAM_ID = /^[A-Z0-9]{10}$/
 const STAGES = new Set(['backend', 'dir', 'installer'])
@@ -653,13 +654,8 @@ function writeBuilderConfiguration(context, args) {
     }
   }
   const extraResources = PACKAGE.build.extraResources.map((entry) =>
-    [
-      'resources/backend',
-      'resources/defaults',
-      'resources/product.json',
-      'resources/notices',
-    ].includes(entry.from)
-      ? { ...entry, from: path.join(context.resourceRoot, path.basename(entry.from)) }
+    STAGED_RESOURCE_DESTINATIONS.has(entry.to)
+      ? { ...entry, from: path.join(context.resourceRoot, entry.to) }
       : entry
   )
   extraResources.find(entry => entry.to === 'renderer').filter = ['**/*', '!office{,/**/*}']

@@ -107,14 +107,15 @@ test('local lane skips update checks and still offers the read-only diagnosis', 
   if (!existsSync(vendorAnchor)) {
     symlinkSync(join(REPO_ROOT, 'scripts'), vendorAnchor, 'dir')
   }
-  mkdirSync(join(appRoot, 'resources'), { recursive: true })
+  const resources = join(appRoot, 'distribution', 'resources')
+  mkdirSync(resources, { recursive: true })
   // product.ts 的策略校验是 fail-closed 的：缺 runtimes / credential_profiles 会让整份
   // 配置解析抛错、后端起不来、渲染进程卡在启动屏。所以以仓库配置为底，只覆盖本用例
   // 需要的字段 —— 以后 product.ts 再加必填项也不会悄悄弄坏这条用例。
   const productBase = JSON.parse(
-    readFileSync(join(DESKTOP_ROOT, 'resources', 'product.json'), 'utf8')
+    readFileSync(join(DESKTOP_ROOT, 'distribution', 'resources', 'product.json'), 'utf8')
   ) as Record<string, unknown>
-  writeFileSync(join(appRoot, 'resources', 'product.json'), `${JSON.stringify({
+  writeFileSync(join(resources, 'product.json'), `${JSON.stringify({
     ...productBase,
     release_lane: 'local',
     update_channel: 'release',

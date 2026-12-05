@@ -553,7 +553,7 @@ has passed.
 
 ## Third-Party Notices and Corresponding Source
 
-The [notices](../../apps/desktop/resources/notices/README.md) published with the source
+The [notices](../../apps/desktop/distribution/resources/notices/README.md) published with the source
 contain the original licenses and instructions for obtaining the pinned source versions
 of certifi, tqdm, pypdf, pycparser, and lightningcss, as well as the complete bundled
 licenses for Pillow wheels on all three release platforms. Retain the lightningcss notice
@@ -561,7 +561,7 @@ even though it is used only during the build; do not exclude it because it is in
 `devDependencies`. These are license materials for specified components, not a
 whole-product SBOM or legal clearance.
 
-`resources/notices/manifest.json` records artifact URLs and digests, source archive URLs
+`apps/desktop/distribution/resources/notices/manifest.json` records artifact URLs and digests, source archive URLs
 and digests, and the member paths of the original licenses. During build assembly,
 `scripts/cd/notices.cjs` checks pinned versions, artifact digests, and license files
 offline, then freezes the entire directory. Electron Builder uses the frozen copy, and

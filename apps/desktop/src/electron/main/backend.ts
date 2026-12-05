@@ -1,5 +1,5 @@
 import { captureSourceBaseline, SOURCE_BASELINE_ENV } from './source.ts'
-import { applicationResources } from './resources.ts'
+import { applicationResources, developmentResources } from './resources.ts'
 import {
   drainProcessFamily,
   WINDOWS_BACKEND_BOOTSTRAP,
@@ -631,8 +631,8 @@ function loadProductConfig(log: LogSink): ResolvedProductConfig {
   const candidates = app.isPackaged
     ? [join(applicationResources(app), PRODUCT_CONFIG_FILE)]
     : [
-        join(app.getAppPath(), 'resources', PRODUCT_CONFIG_FILE),
-        join(REPO_FALLBACK, 'apps', 'desktop', 'resources', PRODUCT_CONFIG_FILE),
+        join(developmentResources(app.getAppPath()), PRODUCT_CONFIG_FILE),
+        join(developmentResources(join(REPO_FALLBACK, 'apps', 'desktop')), PRODUCT_CONFIG_FILE),
       ]
   const source = candidates.find((candidate) => existsSync(candidate))
   if (!source) {

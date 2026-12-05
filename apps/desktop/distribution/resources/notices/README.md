@@ -109,7 +109,7 @@ do not replace the original texts.
 
 - macOS: `ScholarSeed.app/Contents/Resources/notices/`
 - Windows: `<installation directory>/resources/notices/`
-- Source tree: `apps/desktop/resources/notices/`
+- Source tree: `apps/desktop/distribution/resources/notices/`
 
 Keep the original `.dist-info/licenses/` directories in the Python wheels.
 This directory supplies convenient additional copies, not a reason to remove

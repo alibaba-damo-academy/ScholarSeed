@@ -8,6 +8,7 @@ import type { BrowserWindow } from 'electron'
 import * as windowContract from '../../common/contracts/window.ts'
 import * as trayContract from '../../common/contracts/tray.ts'
 import * as journal from './journal.ts'
+import { developmentResources } from './resources.ts'
 import * as windowRecord from './window-record.ts'
 import type { WindowController } from './tray'
 
@@ -176,7 +177,7 @@ function fixture(
       },
     },
     './storage': { desktopStorage: () => ({ userData: '/tmp/scholarseed' }) },
-    './resources.ts': { applicationResources: () => '/resources' },
+    './resources.ts': { applicationResources: () => '/resources', developmentResources },
     './journal.ts': journal,
     './window-record.ts': windowRecord,
     './writer': { desktopDirectoryWriter: () => ({ close() {} }) },
@@ -296,7 +297,7 @@ test('tray artwork is independent from application icons in development and pack
       const { exports, state } = fixture({ packaged, platform })
       const createIcon = exports.createTrayIcon as (platform: NodeJS.Platform) => unknown
       createIcon(platform)
-      const root = packaged ? '/resources' : '/repo/apps/desktop/resources'
+      const root = packaged ? '/resources' : '/repo/apps/desktop/distribution/resources'
       const filename = platform === 'darwin' ? 'tray.png' : 'tray.ico'
       assert.equal(state.iconPaths.at(-1), join(root, filename))
       assert.deepEqual(state.templateImages, platform === 'darwin' ? [true] : [])
@@ -307,16 +308,25 @@ test('tray artwork is independent from application icons in development and pack
 test('Windows tray follows the system taskbar theme independently of the app theme', () => {
   const { controller, window, state } = fixture({ systemDark: true, nativeSystemDark: false })
   controller.ensureTray(window)
-  assert.equal(state.iconPaths.at(-1), join('/repo/apps/desktop/resources', 'tray-white.ico'))
+  assert.equal(
+    state.iconPaths.at(-1),
+    join('/repo/apps/desktop/distribution/resources', 'tray-white.ico')
+  )
   assert.equal(state.themeHandlers.size, 1)
   const update = [...state.themeHandlers][0]
   state.systemDark = false
   update()
-  assert.equal(state.iconPaths.at(-1), join('/repo/apps/desktop/resources', 'tray.ico'))
+  assert.equal(
+    state.iconPaths.at(-1),
+    join('/repo/apps/desktop/distribution/resources', 'tray.ico')
+  )
   assert.equal(state.updatedImages, 1)
   state.systemDark = true
   update()
-  assert.equal(state.iconPaths.at(-1), join('/repo/apps/desktop/resources', 'tray-white.ico'))
+  assert.equal(
+    state.iconPaths.at(-1),
+    join('/repo/apps/desktop/distribution/resources', 'tray-white.ico')
+  )
   assert.equal(state.updatedImages, 2)
   assert.equal(state.registryQueries, 3)
   state.destroyed = true
@@ -330,7 +340,10 @@ test('Windows tray follows the system taskbar theme independently of the app the
 test('Windows light taskbar does not inherit a dark application theme at startup', () => {
   const { controller, window, state } = fixture({ systemDark: false, nativeSystemDark: true })
   controller.ensureTray(window)
-  assert.equal(state.iconPaths.at(-1), join('/repo/apps/desktop/resources', 'tray.ico'))
+  assert.equal(
+    state.iconPaths.at(-1),
+    join('/repo/apps/desktop/distribution/resources', 'tray.ico')
+  )
 })
 
 test('Windows theme query failures retain the native fallback and emit a diagnostic', () => {
@@ -342,7 +355,10 @@ test('Windows theme query failures retain the native fallback and emit a diagnos
   ]) {
     const { controller, window, state } = fixture({ ...options, nativeSystemDark: true })
     controller.ensureTray(window)
-    assert.equal(state.iconPaths.at(-1), join('/repo/apps/desktop/resources', 'tray-white.ico'))
+    assert.equal(
+      state.iconPaths.at(-1),
+      join('/repo/apps/desktop/distribution/resources', 'tray-white.ico')
+    )
     assert.ok(state.logs.some((line) => line.includes('Windows system theme query failed')))
   }
 })

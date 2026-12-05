@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join } from 'node:path'
 const WINDOWS_PLATFORM = 'win32'
 const APPLICATION_ARCHIVE = 'app.asar'
 const APPLICATION_RESOURCES = 'resources'
+const DISTRIBUTION_DIRECTORY = 'distribution'
 const CURRENT_DIRECTORY = 'current'
 const APPLICATION_EXECUTABLE = 'ScholarSeed.exe'
 const APPLICATION_ICON = 'windows-tray.ico'
@@ -19,6 +20,10 @@ interface ApplicationHost {
   readonly platform: string
   readonly resourcesPath: string
   readonly execPath: string
+}
+
+export function developmentResources(appPath: string): string {
+  return join(appPath, DISTRIBUTION_DIRECTORY, APPLICATION_RESOURCES)
 }
 
 export function applicationResources(

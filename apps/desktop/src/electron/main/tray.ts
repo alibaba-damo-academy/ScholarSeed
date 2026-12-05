@@ -1,4 +1,4 @@
-import { applicationResources } from './resources.ts'
+import { applicationResources, developmentResources } from './resources.ts'
 import {
   app,
   type BrowserWindow,
@@ -170,9 +170,8 @@ function trayIconPath(platform: NodeJS.Platform, log: (line: string) => void): s
     platform === WINDOW_CLOSE_PLATFORM && windowsSystemDark(log)
       ? WINDOWS_DARK_TRAY_ICON
       : PACKAGED_TRAY_ICON
-  return app.isPackaged
-    ? join(applicationResources(app), filename)
-    : join(app.getAppPath(), 'resources', filename)
+  const root = app.isPackaged ? applicationResources(app) : developmentResources(app.getAppPath())
+  return join(root, filename)
 }
 
 export function createTrayIcon(
@@ -180,7 +179,7 @@ export function createTrayIcon(
   log: (line: string) => void = console.warn
 ): NativeImage {
   if (platform === MACOS_PLATFORM) {
-    const root = app.isPackaged ? applicationResources(app) : join(app.getAppPath(), 'resources')
+    const root = app.isPackaged ? applicationResources(app) : developmentResources(app.getAppPath())
     const image = nativeImage
       .createFromPath(join(root, MACOS_TRAY_ICON))
       .resize({ width: MACOS_TRAY_ICON_SIZE, height: MACOS_TRAY_ICON_SIZE })

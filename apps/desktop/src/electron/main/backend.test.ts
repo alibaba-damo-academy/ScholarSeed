@@ -23,11 +23,12 @@ import { isFirstRun, resolveStartupBudgetMs, writeStartupMarker } from './startu
 import { STARTUP_BUILD_NUMBER } from './version.ts'
 
 const directory = mkdtempSync(join(tmpdir(), 'browser-startup-'))
-mkdirSync(join(directory, 'resources'))
+const developmentResourceRoot = join(directory, 'distribution', 'resources')
+mkdirSync(developmentResourceRoot, { recursive: true })
 const manifest = JSON.parse(
-  readFileSync(new URL('../../../resources/product.json', import.meta.url), 'utf8')
+  readFileSync(new URL('../../../distribution/resources/product.json', import.meta.url), 'utf8')
 )
-const manifestPath = join(directory, 'resources', 'product.json')
+const manifestPath = join(developmentResourceRoot, 'product.json')
 writeFileSync(
   manifestPath,
   JSON.stringify({ ...manifest, features: { ...manifest.features, browser: false } })
@@ -792,7 +793,10 @@ test('released ownership lets a successor and clear-all proceed while scratch cl
 test('backend preserves the default project seed and independently decodes UTF-8 fragments', async (context) => {
   const entry = new URL('./backend.ts?stream-contract', import.meta.url).href
   const replacements = new Map([
-    ['./resources.ts', `export const applicationResources = () => ${JSON.stringify(directory)};`],
+    [
+      './resources.ts',
+      `export { developmentResources } from ${JSON.stringify(new URL('./resources.ts', import.meta.url).href)}; export const applicationResources = () => ${JSON.stringify(directory)};`,
+    ],
     ['./source.ts', 'export const captureSourceBaseline = async () => undefined;'],
     [
       '../../../runtime/cli.cjs',
