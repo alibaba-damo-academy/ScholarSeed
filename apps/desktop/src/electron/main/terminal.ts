@@ -1,5 +1,5 @@
-import fingerprints from '../../../native/shipit/fingerprint.cjs'
-import overlays from '../../../native/shipit/overlays.cjs'
+import fingerprints from '../../../distribution/native/shipit/fingerprint.cjs'
+import overlays from '../../../distribution/native/shipit/overlays.cjs'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {

@@ -7,7 +7,7 @@ import (
 )
 
 func TestSharedACLOracle(t *testing.T) {
-	data, err := os.ReadFile("../../../native/security.test.json")
+	data, err := os.ReadFile("../../../distribution/native/security.test.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestSharedACLOracle(t *testing.T) {
 // Authority expectations are shared with the C and Python consumers, separately
 // from generated policy inputs so accidental trust expansion is observable.
 func TestSharedPrincipalOracle(t *testing.T) {
-	data, err := os.ReadFile("../../../native/principals.test.json")
+	data, err := os.ReadFile("../../../distribution/native/principals.test.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestSharedPrincipalOracle(t *testing.T) {
 }
 
 func TestNamedProfileMatrix(t *testing.T) {
-	data, err := os.ReadFile("../../../native/profiles.test.json")
+	data, err := os.ReadFile("../../../distribution/native/profiles.test.json")
 	if err != nil {
 		t.Fatal(err)
 	}

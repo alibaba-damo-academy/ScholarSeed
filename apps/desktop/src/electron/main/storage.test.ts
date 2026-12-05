@@ -24,7 +24,7 @@ import * as nodePath from 'node:path'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import * as registry from '../../../native/registry.cjs'
+import * as registry from '../../../distribution/native/registry.cjs'
 import * as journal from './journal.ts'
 import * as storageRecord from './storage-record.ts'
 import type { StorageSelection, StorageNative } from './storage.ts'
@@ -119,7 +119,7 @@ function fixture(
             },
           }
         if (name === './storage-record.ts') return storageRecord
-        if (name === '../../../native/registry.cjs') return registry
+        if (name === '../../../distribution/native/registry.cjs') return registry
         if (name === './writer') return { desktopDirectoryWriter: () => ({ close() {} }) }
         if (name === './journal.ts')
           return {

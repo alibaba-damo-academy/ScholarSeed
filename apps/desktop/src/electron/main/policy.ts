@@ -1,6 +1,6 @@
 import { isAbsolute, join } from 'node:path'
 
-import type { DomainNative } from '../../../native/domains.cjs'
+import type { DomainNative } from '../../../distribution/native/domains.cjs'
 import { uncertainRecordWriteCode } from './journal.ts'
 import {
   POLICY_SCHEMA_VERSION,
@@ -16,7 +16,7 @@ import type {
   SiteRule,
 } from './policy-record.ts'
 import { assertDirectoryOwnership, retainUncertainDirectoryOwnership } from './writer.ts'
-import { beginDomains, ensureDirectories } from '../../../native/domains.cjs'
+import { beginDomains, ensureDirectories } from '../../../distribution/native/domains.cjs'
 export { normalizePolicyOrigin } from './policy-record.ts'
 export type {
   BrowserAgentAction,

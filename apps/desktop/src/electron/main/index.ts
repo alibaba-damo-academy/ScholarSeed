@@ -12,8 +12,8 @@ import {
 } from './repair.ts'
 import { verifyApplication } from './terminal.ts'
 import { installationFromImage } from './repairimage.ts'
-import { beginDomains } from '../../../native/domains.cjs'
-import { removeLegacyCoordination } from '../../../native/registry.cjs'
+import { beginDomains } from '../../../distribution/native/domains.cjs'
+import { removeLegacyCoordination } from '../../../distribution/native/registry.cjs'
 import {
   ensureRepairLaunchDirectory,
   pendingOrphanRecovery,
@@ -72,7 +72,7 @@ import {
   type PluginSnapshot,
 } from '../../common/contracts/plugins'
 import { CoordinationReclamation } from './reclamation'
-import { uncertainRelease, type ReclamationNative } from '../../../native/reclamation.cjs'
+import { uncertainRelease, type ReclamationNative } from '../../../distribution/native/reclamation.cjs'
 import { serveAssets, type AssetServer } from './assets'
 import { bundledWindowsRuntime } from '../../../runtime/components.cjs'
 import {
@@ -119,7 +119,7 @@ import {
   pendingLegacyMacUpdateToken,
   watchResourceDirectory,
 } from './legacy-mac-update.ts'
-import type { DomainNative } from '../../../native/domains.cjs'
+import type { DomainNative } from '../../../distribution/native/domains.cjs'
 import { PREFERENCES_SAVE_CHANNEL, PREFERENCES_RECONCILE_CHANNEL } from '../../common/contracts/preferences'
 import { PreferenceDiagnostics } from '../../common/diagnostics/preferences.ts'
 import { parsePreferenceSubmission } from '../../common/contracts/preferencesubmission.ts'

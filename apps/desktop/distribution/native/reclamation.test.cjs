@@ -224,7 +224,7 @@ finally:
     owner.close()
 `
     const python = process.env.SCHOLARSEED_RECLAIM_PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
-    const peer = launch(t, python, ['-c', script, path.resolve(__dirname, '../../serve'), fx.root, data])
+    const peer = launch(t, python, ['-c', script, path.resolve(__dirname, '../../../serve'), fx.root, data])
     assert.equal(Number(await peer.line()), peer.child.pid)
     const inventory = () => Object.fromEntries(fs.readdirSync(fx.root)
       .filter(name => /-(?:admission|occupancy)-[ab]$/.test(name)).sort()

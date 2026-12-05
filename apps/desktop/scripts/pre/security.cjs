@@ -7,7 +7,7 @@ const { lowerPolicy } = require('../shared/policy.cjs')
 const { compilePrincipals } = require('../shared/principals.cjs')
 const { developmentPython } = require('../../../../scripts/shared/python.cjs')
 const root = path.resolve(__dirname, '../../../..')
-const input = fs.readFileSync(path.join(root, 'apps/desktop/native/security.json'))
+const input = fs.readFileSync(path.join(root, 'apps/desktop/distribution/native/security.json'))
 const source = JSON.parse(input)
 if (source.schema !== 2) throw new Error('unsupported ACL policy schema')
 
@@ -120,8 +120,8 @@ function generate(lang) {
   }
   return result
 }
-const outputs=[['c','apps/desktop/native/security.h'],['go','apps/desktop/updater/internal/security/evaluate.go'],['py','apps/serve/service/platform/security.py'],['adapter','packages/adapters/codex/scholarseed_codex/permissions.py'],['js','scripts/shared/security.cjs']]
-const receiptPath=path.join(root,'apps/desktop/native/security.outputs.json')
+const outputs=[['c','apps/desktop/distribution/native/security.h'],['go','apps/desktop/updater/internal/security/evaluate.go'],['py','apps/serve/service/platform/security.py'],['adapter','packages/adapters/codex/scholarseed_codex/permissions.py'],['js','scripts/shared/security.cjs']]
+const receiptPath=path.join(root,'apps/desktop/distribution/native/security.outputs.json')
 const digest=value=>crypto.createHash('sha256').update(value).digest('hex')
 if(process.argv.includes('--check')) {
  const receipt=JSON.parse(fs.readFileSync(receiptPath,'utf8'))
@@ -130,7 +130,7 @@ if(process.argv.includes('--check')) {
 } else {
  const receipts={schema:policy.schema,policyHash:hash,outputs:{}}
  for(const [lang,file] of outputs) {
-  let value=lang==='adapter'?`# Generated from native/security.json; DO NOT EDIT.\n${principalCode.imports}POLICY_HASH = "${hash}"\nSTARTUP_MUTEX_DESCRIPTOR = ${JSON.stringify(principalCode.descriptor)}\n${principalCode.pythonDiagnostics}`:lang==='js'?principalCode.js.replace('__POLICY_HASH__',hash):generate(lang)
+  let value=lang==='adapter'?`# Generated from distribution/native/security.json; DO NOT EDIT.\n${principalCode.imports}POLICY_HASH = "${hash}"\nSTARTUP_MUTEX_DESCRIPTOR = ${JSON.stringify(principalCode.descriptor)}\n${principalCode.pythonDiagnostics}`:lang==='js'?principalCode.js.replace('__POLICY_HASH__',hash):generate(lang)
   if(lang==='py'||lang==='adapter') {
    const python=developmentPython(root)
    for(const args of [['-m','isort','-'],['-m','black','--quiet','-']]) {

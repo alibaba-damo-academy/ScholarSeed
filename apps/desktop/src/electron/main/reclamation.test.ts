@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CoordinationReclamation } from './reclamation.ts'
-import type { ReclamationNative } from '../../../native/reclamation.cjs'
+import type { ReclamationNative } from '../../../distribution/native/reclamation.cjs'
 
 const IDENTITY = 'posix-0000000000000001-0000000000000002'
 

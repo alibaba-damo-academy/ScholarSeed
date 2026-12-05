@@ -6,12 +6,12 @@ const os = require('node:os')
 const { spawnSync } = require('node:child_process')
 const vectors = require('./security.test.json')
 const principals = require('./principals.test.json')
-const { lowerPolicy } = require('../scripts/shared/policy.cjs')
+const { lowerPolicy } = require('../../scripts/shared/policy.cjs')
 const policy = require('./security.json')
 test('ACL generated artifacts match the single decision IR', () => {
   const result = spawnSync(
     process.execPath,
-    [path.join(__dirname, '../scripts/pre/security.cjs'), '--check'],
+    [path.join(__dirname, '../../scripts/pre/security.cjs'), '--check'],
     { encoding: 'utf8' }
   )
   assert.equal(result.status, 0, result.stderr)
@@ -130,7 +130,7 @@ test('readable policy rejects ambiguous or unsupported source instead of guessin
 })
 
 test('lease tooling uses the shared named profiles without widening grants', () => {
-  const { LEASE_STATE, LEASE_GRANT } = require('../../../scripts/shared/security.cjs')
+  const { LEASE_STATE, LEASE_GRANT } = require('../../../../scripts/shared/security.cjs')
   const rows = require('./profiles.test.json')
   for (const row of rows.filter((row) => ['lease_state', 'lease_grant'].includes(row.profile))) {
     const members = row.profile === 'lease_state' ? LEASE_STATE : LEASE_GRANT
@@ -141,7 +141,7 @@ test('lease tooling uses the shared named profiles without widening grants', () 
   }
 })
 test('coordination descriptor keeps the exact prior minimal rights', () => {
-  const { compilePrincipals } = require('../scripts/shared/principals.cjs')
+  const { compilePrincipals } = require('../../scripts/shared/principals.cjs')
   const lowered = lowerPolicy(policy)
   const compiled = compilePrincipals(lowered, (s) =>
     s
@@ -155,7 +155,7 @@ test('coordination descriptor keeps the exact prior minimal rights', () => {
   )
 })
 test('tooling rejection logs one safe event while retaining the exception', (t) => {
-  const { recordDenial } = require('../../../scripts/shared/security.cjs')
+  const { recordDenial } = require('../../../../scripts/shared/security.cjs')
   const events = []
   let unavailable = true
   t.mock.method(console, 'error', (raw) => {
@@ -179,7 +179,7 @@ test('tooling rejection logs one safe event while retaining the exception', (t) 
 })
 
 test('tooling preserves native privilege and cancellation categories', t => {
-  const { recordDenial } = require('../../../scripts/shared/security.cjs')
+  const { recordDenial } = require('../../../../scripts/shared/security.cjs')
   const events=[]
   t.mock.method(console,'error',raw=>events.push(JSON.parse(raw)))
   for(const systemCode of [1223,1314]) {

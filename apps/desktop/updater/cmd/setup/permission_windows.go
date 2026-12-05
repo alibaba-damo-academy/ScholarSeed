@@ -36,7 +36,7 @@ func permissionSID(pointer unsafe.Pointer) (string, error) {
 	return (*syscall.SID)(pointer).String()
 }
 
-// Matches native/directory.c permissions: no ACL repair or privilege expansion.
+// Matches distribution/native/directory.c permissions: no ACL repair or privilege expansion.
 func validatePermissions(path string, ancestor bool) error {
 	return validatePermissionMode(path, ancestor, false)
 }

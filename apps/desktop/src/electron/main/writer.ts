@@ -5,8 +5,8 @@ import {
   ensureDirectories,
   type DomainAccessMode,
   type DomainNative,
-} from '../../../native/domains.cjs'
-import { REGISTRY_DIRECTORY } from '../../../native/registry.cjs'
+} from '../../../distribution/native/domains.cjs'
+import { REGISTRY_DIRECTORY } from '../../../distribution/native/registry.cjs'
 import { uncertainRecordWriteCode, writeRecord, type QualifiedRecordWriter } from './journal.ts'
 
 export interface DirectoryWriter {

@@ -3,8 +3,8 @@ import {
   reclaimCoordination,
   uncertainRelease,
   type ReclamationNative,
-} from '../../../native/reclamation.cjs'
-import { REGISTRY_DIRECTORY } from '../../../native/registry.cjs'
+} from '../../../distribution/native/reclamation.cjs'
+import { REGISTRY_DIRECTORY } from '../../../distribution/native/registry.cjs'
 
 /** Startup precedes our writers; ready also covers the first run after an update.
  * Active domains are skipped in both passes, including this process's own domains.

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { isAbsolute } from 'node:path'
 import { TextDecoder } from 'node:util'
-import type { DomainNative } from '../../../native/domains.cjs'
+import type { DomainNative } from '../../../distribution/native/domains.cjs'
 import {
   PDFE_ITERATION_FILENAME,
   PDFE_ITERATION_LIMIT,

@@ -1,4 +1,4 @@
-import { SERIALIZED_WRITE } from '../../../native/domains.cjs'
+import { SERIALIZED_WRITE } from '../../../distribution/native/domains.cjs'
 import { retryUpdate, transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import { assertDownloadSpace, assertUpdateSpace, downloadWithProgress } from './download.ts'
 import { rebuildMacUpdateZip } from './maccomponents.ts'

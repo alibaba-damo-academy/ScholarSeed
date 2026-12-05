@@ -92,7 +92,7 @@ At startup, Desktop and Serve on Windows and macOS remove the account-level
 `.scholarseed-coordination` (the legacy directory), then use `.scholarseed-locks-v2`.
 If the legacy directory is absent, startup continues. If deletion encounters a filesystem error, startup logs the failure and continues; the next startup retries cleanup. An older version may recreate the old directory while the new version runs, and the two lock protocols cannot coordinate concurrent access. Standalone Serve on Linux continues to use the original coordination protocol.
 
-Implementation entry points: [Desktop registry](../../apps/desktop/native/registry.cjs), [Serve registry](../../apps/serve/service/platform/registry.py), and [offline cleanup](../../apps/serve/service/platform/retirement.py).
+Implementation entry points: [Desktop registry](../../apps/desktop/distribution/native/registry.cjs), [Serve registry](../../apps/serve/service/platform/registry.py), and [offline cleanup](../../apps/serve/service/platform/retirement.py).
 
 Use [`service/paths.py`](../../apps/serve/service/paths.py) as the complete path inventory; the table below routes by purpose and is not a second enumerable constants list. The `SYSTEM_LOG` log is at `logs/scholarseed.log` under the product root; `TracePaths` determines Trace's `app`, `trace`, and `metrics` subdirectories. The existence of historical agents, packs, daemon, or REPL directories does not prove that the product still provides the old Harness capabilities.
 

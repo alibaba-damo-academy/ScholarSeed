@@ -33,7 +33,7 @@ require('./shipit.test.cjs')
 require('./recovery.test.cjs')
 require('./source.test.cjs')
 require('./squirrel.test.cjs')
-require('../../../native/shipit/artifact.test.cjs')
+require('../../../distribution/native/shipit/artifact.test.cjs')
 const assert = require('node:assert/strict')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
@@ -291,7 +291,7 @@ const NOTARIZATION_SOURCE = fs.readFileSync(
   'utf8'
 )
 const NATIVE_NOTARIZATION_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../native/notarization.c'),
+  path.join(sourceDirectory, '../../distribution/native/notarization.c'),
   'utf8'
 )
 const COMPONENTS_CJS_SOURCE = fs.readFileSync(

@@ -1,4 +1,4 @@
-import { SERIALIZED_WRITE } from '../../../native/domains.cjs'
+import { SERIALIZED_WRITE } from '../../../distribution/native/domains.cjs'
 import { randomUUID } from 'node:crypto'
 import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'

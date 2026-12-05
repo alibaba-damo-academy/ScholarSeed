@@ -27,7 +27,7 @@ const { ensureRipgrep } = require('../../../../scripts/shared/ripgrep.cjs')
 const { checkToolchain, ensureNodeDependencies } = require('../../../../scripts/pre/toolchain.cjs')
 const { stageNotices } = require('./notices.cjs')
 const { prepareNative, readNative, productSigning } = require('./seal.cjs')
-const { LIBRARIES, libraries } = require('../../native/libraries.cjs')
+const { LIBRARIES, libraries } = require('../../distribution/native/libraries.cjs')
 const velopack = require('./velopack.cjs')
 const { finalResult } = require('./acceptance.cjs')
 const { freezeRuntimeProduct, runtimeArtifacts, publishRuntime } = require('./windows-runtime.cjs')
@@ -1109,7 +1109,7 @@ async function main(argv = process.argv.slice(2)) {
         const startupResources = path.join(resourceRoot, 'desktop')
         fs.mkdirSync(startupResources)
         fs.copyFileSync(
-          path.join(DESKTOP, 'native', 'startup.py'),
+          path.join(DESKTOP, 'distribution', 'native', 'startup.py'),
           path.join(startupResources, 'startup.py'),
           fs.constants.COPYFILE_EXCL
         )

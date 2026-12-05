@@ -7,7 +7,7 @@ const { isMachO, isSignable } = require('./macho.cjs')
 const verify = require('./verify.cjs')
 const { installApplication } = require('./engine.cjs')
 const { nativeSignatureGuard } = require('./seal.cjs')
-const shipit = require('../../native/shipit/artifact.cjs')
+const shipit = require('../../distribution/native/shipit/artifact.cjs')
 
 const CONTEXT_ENV = 'SCHOLARSEED_BUILD_CONTEXT'
 const LOCAL_LANE = 'local'

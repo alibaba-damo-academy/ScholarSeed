@@ -445,9 +445,9 @@ test('native probes and unit coverage partition the complete Desktop-owned test 
     'src/electron/main/inspector.test.ts', 'src/electron/main/binding.test.ts',
     'src/electron/main/chromiumrelay.test.ts', 'src/electron/main/agentbrowser.test.ts',
     'src/electron/main/searchdom.test.ts', 'src/electron/main/browser.test.ts',
-    'native/storage.test.cjs',
+    'distribution/native/storage.test.cjs',
     'scripts/cd/__tests__/updater.test.cjs',
-    'native/shipit/fingerprint.test.cjs',
+    'distribution/native/shipit/fingerprint.test.cjs',
   ])
   const expected = unitTestFiles()
   const all = platformTestFiles(testFiles())

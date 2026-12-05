@@ -8,7 +8,7 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { fingerprint } = require('./fingerprint.cjs')
 const { install, verify, FRAMEWORK } = require('./artifact.cjs')
-const { sha256 } = require('../../scripts/shared/digest.cjs')
+const { sha256 } = require('../../../scripts/shared/digest.cjs')
 
 test('real Mach-O re-sign preserves fingerprint; signed loader mutation is rejected', { skip: process.platform !== 'darwin' }, async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'shipit-fingerprint-'))

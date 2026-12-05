@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url'
 import { execFile } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { promisify } from 'node:util'
-import { beginDomains } from '../native/domains.cjs'
+import { beginDomains } from '../distribution/native/domains.cjs'
 import recoveryBuild from './cd/recovery.cjs'
 import {
   inspectTerminalRecovery,

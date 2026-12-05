@@ -44,9 +44,9 @@ test('normal and coverage runs share one serial manifest with explicit native pa
     'scripts/shared/__tests__/component-cache.test.cjs',
     'scripts/cd/__tests__/archive_inventory.test.cjs',
     'scripts/cd/__tests__/windows-runtime.test.cjs',
-    'native/storage.test.cjs',
+    'distribution/native/storage.test.cjs',
     'scripts/cd/__tests__/updater.test.cjs',
-    'native/shipit/fingerprint.test.cjs',
+    'distribution/native/shipit/fingerprint.test.cjs',
   ]) {
     assert.equal(collected.filter(selected => selected === filename).length, 1)
   }

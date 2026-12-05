@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import electron from 'electron'
 import { createServer } from 'vite'
 import { compileCandidate, publishCandidate, candidateNative, DevelopmentPublicationRejected } from './development.mjs'
-import nativePolicy from '../../native/toolchain.json' with { type: 'json' }
+import nativePolicy from '../../distribution/native/toolchain.json' with { type: 'json' }
 import { DevelopmentSupervisor } from '../../src/electron/main/supervision.ts'
 import { BackendMaintenanceRejected } from '../../src/electron/main/backend-control.ts'
 import { DEVELOPMENT_CONTROL_TIMEOUT_MS } from '../../src/electron/main/development.ts'

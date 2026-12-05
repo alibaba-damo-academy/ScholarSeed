@@ -5,7 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const { execFileSync } = require('node:child_process')
-const { prepareNative, readNative, nativeSignatureGuard } = require('../scripts/cd/seal.cjs')
+const { prepareNative, readNative, nativeSignatureGuard } = require('../../scripts/cd/seal.cjs')
 const policy = require('./toolchain.json')
 const { LIBRARIES } = require('./libraries.cjs')
 

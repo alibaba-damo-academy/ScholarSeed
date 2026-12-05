@@ -68,7 +68,7 @@ test('every Desktop TypeScript source, test and Playwright configuration has a p
       .filter((filename) => TYPESCRIPT_FILE.test(filename))
       .map((filename) => resolve(DESKTOP, filename)),
     ...TEST_TOOLS.map((filename) => resolve(DESKTOP, filename)),
-    ...['src', 'tests', 'native'].flatMap((directory) =>
+    ...['src', 'tests', 'distribution/native'].flatMap((directory) =>
       sources(resolve(DESKTOP, directory))
     ),
   ]

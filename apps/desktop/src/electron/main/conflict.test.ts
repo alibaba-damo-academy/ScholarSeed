@@ -1,5 +1,5 @@
-import { SERIALIZED_WRITE } from '../../../native/domains.cjs'
-import { REGISTRY_DIRECTORY } from '../../../native/registry.cjs'
+import { SERIALIZED_WRITE } from '../../../distribution/native/domains.cjs'
+import { REGISTRY_DIRECTORY } from '../../../distribution/native/registry.cjs'
 import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

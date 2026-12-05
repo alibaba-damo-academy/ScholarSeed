@@ -16,7 +16,7 @@ const RECIPE_FILES = {
   python: ['apps/desktop/scripts/cd/assembly.cjs', 'apps/desktop/scripts/cd/bytecode.py',
     'apps/desktop/scripts/cd/normalize.py', 'apps/desktop/scripts/cd/payload.py', 'scripts/shared/dependencies.py',
     'apps/serve/service/capabilities/service/dependencies.py', 'scripts/shared/platform.cjs',
-    'apps/desktop/native/toolchain.json', 'apps/desktop/scripts/cd/wheels.cjs', 'apps/desktop/scripts/cd/cache.cjs',
+    'apps/desktop/distribution/native/toolchain.json', 'apps/desktop/scripts/cd/wheels.cjs', 'apps/desktop/scripts/cd/cache.cjs',
     'apps/desktop/scripts/shared/macos.cjs'],
   // The vendor archive digest is bound separately. Hash only the scripts that
   // transform the staged files or write the normalized component archive.

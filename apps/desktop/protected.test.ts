@@ -33,7 +33,7 @@ function isolatedSource() {
     recursive: true, filter: source => basename(source) !== DEPENDENCY_DIRECTORY
   })
   for (const file of ['electron.vite.config.ts', 'package-lock.json', 'package.json', 'tsconfig.base.json', 'tsconfig.web.json']) cpSync(join(desktop, file), join(root, file))
-  for (const owner of ['runtime', 'scripts', 'native']) cpSync(join(desktop, owner), join(root, owner), { recursive: true })
+  for (const owner of ['runtime', 'scripts', 'distribution/native']) cpSync(join(desktop, owner), join(root, owner), { recursive: true })
   mkdirSync(dirname(join(root, HANDOFF_TIMEOUTS)), { recursive: true })
   cpSync(join(desktop, HANDOFF_TIMEOUTS), join(root, HANDOFF_TIMEOUTS))
   cpSync(join(desktop, '../../packages/ui'), join(container, 'packages/ui'), {
@@ -49,7 +49,7 @@ function isolatedSource() {
     cpSync(join(desktop, '../..', file), target)
   }
   // Native compilation verifies every generated security-policy output.
-  const security = JSON.parse(readFileSync(join(desktop, 'native/security.outputs.json'), 'utf8'))
+  const security = JSON.parse(readFileSync(join(desktop, 'distribution/native/security.outputs.json'), 'utf8'))
   for (const file of Object.keys(security.outputs)) {
     mkdirSync(dirname(join(container, file)), { recursive: true })
     cpSync(join(desktop, '../..', file), join(container, file))
@@ -174,30 +174,30 @@ test('same snapshot freezes the terminal fingerprint and rejects mutations', { t
   const fixture = isolatedSource()
   try {
     const bundle = await buildProtected({ desktopRoot: fixture.root, command: 'serve', mode: 'development' })
-    const filename = join(fixture.root, 'native/shipit/fingerprint.cjs')
+    const filename = join(fixture.root, 'distribution/native/shipit/fingerprint.cjs')
     const original = readFileSync(filename)
     const manifest = JSON.parse(readFileSync(join(bundle.directory, 'manifest.json'), 'utf8'))
     const fingerprints = manifest.sources.filter((source: { path: string; sha256: string }) =>
-      source.path === 'native/shipit/fingerprint.cjs')
+      source.path === 'distribution/native/shipit/fingerprint.cjs')
     assert.equal(fingerprints.length, 1)
     assert.equal(fingerprints[0].sha256, protectedDigest(original))
-    await compileOwner(fixture.root, bundle, 'native/shipit/fingerprint.cjs')
+    await compileOwner(fixture.root, bundle, 'distribution/native/shipit/fingerprint.cjs')
     writeFileSync(filename, Buffer.concat([original, Buffer.from('\n')]))
-    await assert.rejects(compileOwner(fixture.root, bundle, 'native/shipit/fingerprint.cjs'), /protected_assets_unavailable/)
+    await assert.rejects(compileOwner(fixture.root, bundle, 'distribution/native/shipit/fingerprint.cjs'), /protected_assets_unavailable/)
     writeFileSync(filename, original)
-    await compileOwner(fixture.root, bundle, 'native/shipit/fingerprint.cjs')
+    await compileOwner(fixture.root, bundle, 'distribution/native/shipit/fingerprint.cjs')
   } finally { fixture.dispose() }
 })
 
 test('native source inventory freezes nested modules and rejects edits, additions and removals', { timeout: 60000 }, async () => {
   const fixture = isolatedSource()
-  const nested = 'native/shipit/nested/probe.ts'
+  const nested = 'distribution/native/shipit/nested/probe.ts'
   try {
     mkdirSync(dirname(join(fixture.root, nested)), { recursive: true })
     writeFileSync(join(fixture.root, nested), 'export const value = 42\n')
     const bundle = await buildProtected({ desktopRoot: fixture.root, command: 'build', mode: 'production' })
     const manifest = JSON.parse(readFileSync(join(bundle.directory, 'manifest.json'), 'utf8'))
-    for (const name of ['native/domains.cjs', 'native/shipit/fingerprint.cjs', nested]) {
+    for (const name of ['distribution/native/domains.cjs', 'distribution/native/shipit/fingerprint.cjs', nested]) {
       const filename = join(fixture.root, name)
       const original = readFileSync(filename)
       assert.ok(manifest.sources.some((source: { path: string; sha256: string }) =>
@@ -209,9 +209,9 @@ test('native source inventory freezes nested modules and rejects edits, addition
       await assert.rejects(compileOwner(fixture.root, bundle, nested), /protected_assets_unavailable/)
       writeFileSync(filename, original)
     }
-    assert.equal(manifest.sources.some((source: { path: string }) => source.path === 'native/shipit/README.md'), false)
+    assert.equal(manifest.sources.some((source: { path: string }) => source.path === 'distribution/native/shipit/README.md'), false)
     await compileOwner(fixture.root, bundle, nested)
-    const added = join(fixture.root, 'native/shipit/nested/added.cjs')
+    const added = join(fixture.root, 'distribution/native/shipit/nested/added.cjs')
     writeFileSync(added, 'module.exports = 1\n')
     await assert.rejects(compileOwner(fixture.root, bundle, nested), /protected_assets_unavailable/)
     rmSync(added)
@@ -222,7 +222,7 @@ test('native source inventory freezes nested modules and rejects edits, addition
 test('native source inventory rejects nested symbolic links', { timeout: 60000 }, async () => {
   const fixture = isolatedSource()
   try {
-    symlinkSync(join(fixture.root, 'src'), join(fixture.root, 'native/shipit/linked'), process.platform === 'win32' ? 'junction' : 'dir')
+    symlinkSync(join(fixture.root, 'src'), join(fixture.root, 'distribution/native/shipit/linked'), process.platform === 'win32' ? 'junction' : 'dir')
     await assert.rejects(buildProtected({ desktopRoot: fixture.root, command: 'build', mode: 'production' }), /protected_assets_unavailable/)
   } finally { fixture.dispose() }
 })
@@ -231,7 +231,7 @@ test('same snapshot rejects protocol and native bridge edits after protected ret
   const fixture = isolatedSource()
   try {
     const bundle = await buildProtected({ desktopRoot: fixture.root, command: 'serve', mode: 'development' })
-    for (const name of ['src/common/contracts/vault.ts', 'native/domains.cjs', 'scripts/shared/lease.mjs']) {
+    for (const name of ['src/common/contracts/vault.ts', 'distribution/native/domains.cjs', 'scripts/shared/lease.mjs']) {
       const filename = join(fixture.root, name)
       const original = readFileSync(filename, 'utf8')
       writeFileSync(filename, original + '\n// changed after source capture\n')

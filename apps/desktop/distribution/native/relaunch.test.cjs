@@ -11,13 +11,13 @@ const {
   SquirrelInstallation,
   discardOnTerminalSquirrelFailure,
   readSquirrelHandoff,
-} = require('../src/electron/main/squirrel.ts')
+} = require('../../src/electron/main/squirrel.ts')
 const {
   persistUpdateLaunch,
   pruneUpdateLaunchDirectories,
   restoreUpdateLaunch,
   updateLaunchDirectory,
-} = require('../src/electron/main/relaunch.ts')
+} = require('../../src/electron/main/relaunch.ts')
 const { beginDomains } = require('./domains.cjs')
 
 const SOURCE = '202610120719'
