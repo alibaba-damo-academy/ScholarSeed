@@ -35,7 +35,7 @@ pnpm ops ci check i18n --base "$revision"
 pnpm ops cd build local --stage app
 pnpm ops ci check preview-bundle
 node apps/desktop/scripts/ci/bundle.mjs "$exercise/product-modules.json"
-pnpm --dir apps/desktop exec playwright test feature-assembly-workbench.spec.ts --project=workbench
+node apps/desktop/node_modules/@playwright/test/cli.js test --config=apps/desktop/playwright.config.ts feature-assembly-workbench.spec.ts --project=workbench
 pnpm --dir apps/desktop run test:preview:ui --grep 'Feature assembly exercise in native PDFE'
 ```
 
