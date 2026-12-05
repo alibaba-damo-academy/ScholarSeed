@@ -18,14 +18,14 @@ apps/serve/service/capabilities/defaults/** -text
 apps/desktop/scripts/cd/bytecode.py text eol=lf
 uv.lock text eol=lf
 apps/desktop/scripts/cd/legacy-files.json text eol=lf
-apps/desktop/updater/cmd/setup/legacy-files.json text eol=lf
+apps/desktop/distribution/updater/cmd/setup/legacy-files.json text eol=lf
 apps/cli/internal/catalog/operations.json text eol=lf
 
 # ACL compiler receipts bind the exact source and generated output bytes.
 apps/desktop/distribution/native/security.json text eol=lf
 apps/desktop/distribution/native/security.outputs.json text eol=lf
 apps/desktop/distribution/native/security.h text eol=lf
-apps/desktop/updater/internal/security/evaluate.go text eol=lf
+apps/desktop/distribution/updater/internal/security/evaluate.go text eol=lf
 apps/serve/service/platform/security.py text eol=lf
 packages/adapters/codex/scholarseed_codex/permissions.py text eol=lf
 scripts/shared/security.cjs text eol=lf

@@ -11,7 +11,7 @@ const { policyFor, validatePolicy, assertDependencies, readLauncher, launcherMes
 const sourceRequire = createRequire(path.join(sourceDirectory, 'handoff.cjs'))
 
 test('embedded retirement code changes the native build source identity', () => {
-  const embedded = path.resolve(sourceDirectory, '../../updater/handoff/retirement.ps1')
+  const embedded = path.resolve(sourceDirectory, '../../distribution/updater/handoff/retirement.ps1')
   let changed = false
   const module = { exports: {} }
   const requireMock = name => name === 'node:fs' ? {

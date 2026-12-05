@@ -11,7 +11,7 @@ import { PackageValidationError, verifyPackageAsset } from './nupkg.ts'
 import { applicationResources } from './resources.ts'
 import { transientUpdateFailure, UpdateTransportError } from './retry.ts'
 import type { downloadVelopackAsset, prepareWindowsVelopack } from './velopack.ts'
-import updateTimeouts from '../../../updater/handoff/timeouts.json' with { type: 'json' }
+import updateTimeouts from '../../../distribution/updater/handoff/timeouts.json' with { type: 'json' }
 
 const source = readFileSync(new URL('./velopack.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, {
@@ -75,7 +75,7 @@ function startup(
     './nupkg.ts': {},
     './redaction.ts': { redactDiagnosticError: (error: unknown) => error },
     './retry.ts': { UpdateTransportError },
-    '../../../updater/handoff/timeouts.json': updateTimeouts,
+    '../../../distribution/updater/handoff/timeouts.json': updateTimeouts,
     ...overrides,
   }
   const exports: Record<string, unknown> = {}

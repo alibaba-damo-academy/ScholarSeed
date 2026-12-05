@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { redactDiagnosticError } from './redaction.ts'
 import { UpdateTransportError } from './retry.ts'
-import updateTimeouts from '../../../updater/handoff/timeouts.json' with { type: 'json' }
+import updateTimeouts from '../../../distribution/updater/handoff/timeouts.json' with { type: 'json' }
 import {
   prepareWindowsToolGroup,
   prepareWindowsTransfer,

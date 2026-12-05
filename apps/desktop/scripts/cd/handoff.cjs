@@ -8,9 +8,9 @@ const { withCompiler } = require('./compiler.cjs')
 const windows = require('./windows-sign.cjs')
 const { timed } = require('../../../../scripts/shared/timing.cjs')
 const { createPackageCheckDirectory } = require('./verification-directory.cjs')
-const toolchain = require('../../updater/toolchain.json')
+const toolchain = require('../../distribution/updater/toolchain.json')
 
-const MODULE = path.resolve(__dirname, '../../updater')
+const MODULE = path.resolve(__dirname, '../../distribution/updater')
 const EXECUTABLE = 'handoff.exe'
 const LICENSE = 'HANDOFF-GO-LICENSE.txt'
 const LAUNCHER = 'ScholarSeed.exe'

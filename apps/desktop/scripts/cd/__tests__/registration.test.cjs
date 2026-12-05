@@ -51,7 +51,7 @@ test('invalid identity is rejected before starting PowerShell', t => {
 })
 test('historical NSIS identity remains aligned with the native migration owner', () => {
   const script = fs.readFileSync(path.join(sourceDirectory, 'registration.ps1'), 'utf8')
-  const native = fs.readFileSync(path.join(sourceDirectory, '../../updater/cmd/setup/legacy.go'), 'utf8')
+  const native = fs.readFileSync(path.join(sourceDirectory, '../../distribution/updater/cmd/setup/legacy.go'), 'utf8')
   const guid = native.match(/const legacyGUID = "([a-f0-9-]+)"/)[1]
   assert(script.includes(`$legacyId = '${guid}'`))
 })

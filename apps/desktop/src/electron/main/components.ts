@@ -14,7 +14,7 @@ import {
 import type { DomainNative } from '../../../distribution/native/domains.cjs'
 import { VELOPACK_POLICY, type PackageKeys } from './nupkg.ts'
 import { validatedToolPrincipal } from './transfer.ts'
-import updateTimeouts from '../../../updater/handoff/timeouts.json' with { type: 'json' }
+import updateTimeouts from '../../../distribution/updater/handoff/timeouts.json' with { type: 'json' }
 
 export const COMPONENT_DELIVERY = Object.freeze({
   archives: '.archives',

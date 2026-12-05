@@ -63,7 +63,7 @@ func TestRestartArgumentsRejectUnsafeOrAmbiguousInputs(t *testing.T) {
 // Exercise the producer and consumer together so a new Desktop switch cannot
 // silently drift from the native coordinator's allowlist again.
 func TestRestartArgumentsFromDesktopProducer(t *testing.T) {
-	producer, err := filepath.Abs("../../src/electron/main/debuglaunch.ts")
+	producer, err := filepath.Abs("../../../src/electron/main/debuglaunch.ts")
 	if err != nil {
 		t.Fatal(err)
 	}

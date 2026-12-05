@@ -6,9 +6,9 @@ const crypto = require('node:crypto')
 const { spawnSync } = require('node:child_process')
 
 const REPO = path.resolve(__dirname, '../..')
-const MODULE = path.join(REPO, 'apps', 'desktop', 'updater')
+const MODULE = path.join(REPO, 'apps', 'desktop', 'distribution', 'updater')
 const { timed, timedAsync } = require('../shared/timing.cjs')
-const manifest = require('../../apps/desktop/updater/toolchain.json')
+const manifest = require('../../apps/desktop/distribution/updater/toolchain.json')
 
 function run(executable, args, environment, capture = false) {
   const result = spawnSync(executable, args, {

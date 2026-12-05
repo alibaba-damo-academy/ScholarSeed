@@ -120,7 +120,7 @@ function generate(lang) {
   }
   return result
 }
-const outputs=[['c','apps/desktop/distribution/native/security.h'],['go','apps/desktop/updater/internal/security/evaluate.go'],['py','apps/serve/service/platform/security.py'],['adapter','packages/adapters/codex/scholarseed_codex/permissions.py'],['js','scripts/shared/security.cjs']]
+const outputs=[['c','apps/desktop/distribution/native/security.h'],['go','apps/desktop/distribution/updater/internal/security/evaluate.go'],['py','apps/serve/service/platform/security.py'],['adapter','packages/adapters/codex/scholarseed_codex/permissions.py'],['js','scripts/shared/security.cjs']]
 const receiptPath=path.join(root,'apps/desktop/distribution/native/security.outputs.json')
 const digest=value=>crypto.createHash('sha256').update(value).digest('hex')
 if(process.argv.includes('--check')) {

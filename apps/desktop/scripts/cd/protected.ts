@@ -17,7 +17,7 @@ const BUILD_FILES = [
   '../../scripts/vendor/codex/manifest.json',
   '../../scripts/vendor/python-build-standalone/manifest.json',
   '../../scripts/vendor/texlive/manifest.json',
-  'updater/handoff/timeouts.json',
+  'distribution/updater/handoff/timeouts.json',
 ]
 const SCRIPT_DOMAINS = ['pre', 'dev', 'ci', 'cd', 'shared']
 const COMPILATION_DIRECTORIES = ['distribution/runtime', 'scripts', ...SCRIPT_DOMAINS.map(domain => `scripts/${domain}`)]

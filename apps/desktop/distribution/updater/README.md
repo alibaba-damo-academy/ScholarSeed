@@ -1,5 +1,12 @@
 # Windows updates
 
+This Go module lives in `apps/desktop/distribution/updater` and declares
+`scholarseed.local/desktop/updater`. Desktop's build scripts use this source
+directory for the pinned Go toolchain manifest, Windows installer and helper
+inputs, and the shared handoff timeouts. The Windows installation layout is
+defined by the Velopack contract below. macOS uses the separate
+[ShipIt/Squirrel sources](../native/shipit/README.md).
+
 ## Sandbox private ownership
 
 The installed helper has a separate `--sandbox-home` entry, not an extension of
@@ -134,7 +141,7 @@ consent/cancellation, full native setup and conversation recovery require real
 Windows acceptance; cross-compilation and deterministic tests do not prove them.
 
 The 0.171.0 admission follows the bounded upstream source comparison recorded in
-the [Codex Adapter compatibility notes](../../../packages/adapters/codex/README.md#windows-01710-沙箱适配).
+the [Codex Adapter compatibility notes](../../../../packages/adapters/codex/README.md#windows-01710-沙箱适配).
 Windows acceptance for this version remains pending; the additional exact version does not relax UAC or directory qualification.
 Credential maintenance is the bounded change described above.
 
@@ -266,8 +273,8 @@ it does not establish signed-update acceptance. Do not weaken inventory verifica
 or treat generated installers alone as proof.
 
 Windows now builds and runs through Velopack 1.2.161. The active owners are
-[`velopack.ts`](../src/electron/main/velopack.ts), [`nupkg.ts`](../src/electron/main/nupkg.ts),
-[`family.ts`](../src/electron/main/family.ts) and [`velopack.cjs`](../scripts/cd/velopack.cjs).
+[`velopack.ts`](../../src/electron/main/velopack.ts), [`nupkg.ts`](../../src/electron/main/nupkg.ts),
+[`family.ts`](../../src/electron/main/family.ts) and [`velopack.cjs`](../../scripts/cd/velopack.cjs).
 The active Go targets are `cmd/handoff` and the thin `cmd/launcher`, sharing the
 independent `handoff` package and Go standard library. Both compile in one reviewed
 SDK session. The historical Go updater packages remain removed. The old
@@ -563,7 +570,7 @@ preparation evidence separate from application replacement and delta/full eviden
 maintenance generation means admission remains closed and business shutdown
 preparation succeeded; it is not an attachment-drain or process-exit receipt.
 Serve's business marker, bounded failure handling and typed diagnostic failure
-handling belong to the [Serve lifecycle contract](../../../docs/architecture/serve.md#confirmed-update-shutdown-preparation).
+handling belong to the [Serve lifecycle contract](../../../../docs/architecture/serve.md#confirmed-update-shutdown-preparation).
 Ordinary quiesce, idle maintenance and normal suspension retain their existing
 Trace checkpoint requirements.
 

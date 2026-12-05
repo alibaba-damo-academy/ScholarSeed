@@ -230,7 +230,7 @@ Reviewed ACL policy files and generated outputs are checked byte-for-byte. Older
 After saving any local work, update a clean checkout with `git pull --ff-only`, then inspect it:
 
 ```powershell
-git ls-files --eol -- apps/desktop/distribution/native/security.json apps/desktop/distribution/native/security.outputs.json apps/desktop/distribution/native/security.h apps/desktop/updater/internal/security/evaluate.go apps/serve/service/platform/security.py packages/adapters/codex/scholarseed_codex/permissions.py scripts/shared/security.cjs
+git ls-files --eol -- apps/desktop/distribution/native/security.json apps/desktop/distribution/native/security.outputs.json apps/desktop/distribution/native/security.h apps/desktop/distribution/updater/internal/security/evaluate.go apps/serve/service/platform/security.py packages/adapters/codex/scholarseed_codex/permissions.py scripts/shared/security.cjs
 node apps/desktop/scripts/pre/security.cjs --check
 ```
 
