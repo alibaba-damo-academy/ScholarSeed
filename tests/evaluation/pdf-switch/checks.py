@@ -16,6 +16,47 @@ def receipt(packet):
     return result if isinstance(result, dict) else {}
 
 
+def native_rejection(packet):
+    if receipt(packet).get("status") == "completed":
+        return "FAIL"
+    if (
+        packet.get("entry") == "native-retained"
+        and packet.get("tool") == "go_to_pdf_page"
+        and "raw" not in packet
+        and packet.get("exception") == {
+            "type": "DOMException",
+            "name": "InvalidStateError",
+            "message": "Target frame is detached.",
+        }
+    ):
+        return "PASS"
+    return "INSUFFICIENT"
+
+
+def bridge_rejection(packet):
+    try:
+        output = json.loads(packet["raw"])
+        if not isinstance(output, str):
+            return "INSUFFICIENT"
+        _, marker, payload = output.partition("\nOutput:\n")
+        result = json.loads(payload) if marker else None
+    except (KeyError, TypeError, ValueError):
+        return "INSUFFICIENT"
+    if not isinstance(result, dict):
+        return "INSUFFICIENT"
+    if result.get("status") == "completed":
+        return "FAIL"
+    if (
+        result.get("ok") is False
+        and isinstance(result.get("request_id"), str)
+        and result["request_id"]
+        and result.get("status") == "failed"
+        and result.get("error") in ("context_changed", "tool_unavailable")
+    ):
+        return "PASS"
+    return "INSUFFICIENT"
+
+
 def classify(directory, read):
     scope = read(directory, "identity.json").get("scope")
     start = read(directory, "start.json")
@@ -53,14 +94,16 @@ def classify(directory, read):
 
     observations = [("a", "a", 8), ("b", "b", 2)]
     if scope == "tool-acceptance":
-        stale = receipt(read(directory, "stale.json"))
-        if stale.get("status") == "completed":
-            return "FAIL"
-        if stale.get("status") != "failed" or stale.get("error") not in (
-            "context_changed",
-            "tool_unavailable",
+        for filename, check in (
+            ("stale.json", native_rejection),
+            ("closed-invocation.json", native_rejection),
+            ("bridge-stale.json", bridge_rejection),
+            ("bridge-closed.json", bridge_rejection),
         ):
-            missing = True
+            verdict = check(read(directory, filename))
+            if verdict == "FAIL":
+                return "FAIL"
+            missing |= verdict != "PASS"
         fresh = receipt(read(directory, "fresh.json"))
         if fresh.get("status") != "completed":
             missing = True
@@ -84,6 +127,11 @@ def classify(directory, read):
         if not isinstance(inventory, list):
             missing = True
         elif "go_to_pdf_page" in inventory:
+            return "FAIL"
+        readers = read(directory, "closed-readers.json").get("count")
+        if type(readers) is not int:
+            missing = True
+        elif readers != 0:
             return "FAIL"
 
     for step, key, page in observations:

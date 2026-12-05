@@ -2,7 +2,8 @@ import { expect, test, type JSHandle, type Page } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { apiBase, DesktopSession } from './fixtures/electron'
+import { apiBase, DesktopSession, waitForFinishedTurn } from './fixtures/electron'
+import { startWorkbenchModel } from './fixtures/workbench-model'
 import { handleFeatureGuide } from './fixtures/onboarding'
 import { openProjectMenu, projectOption } from './fixtures/projects'
 import { bindRemoteRenderer } from './fixtures/remote'
@@ -24,7 +25,19 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
   const binding = process.env.SCHOLARSEED_TARGETED_CDP
   delete process.env.SCHOLARSEED_TARGETED_CDP
   const remote = binding ? await bindRemoteRenderer(binding) : undefined
-  const desktop = new DesktopSession(createRuntime(info), info, { webmcp: true })
+  const runtime = createRuntime(info)
+  const lifecycle = process.env.SCHOLARSEED_EVALUATION_CONTROLS === '1'
+  let beforeInvoke: (() => Promise<void>) | undefined
+  const bridgeStep = {
+    args: { capability: 'workbench', operation: 'invoke_tool', request: { name: 'go_to_pdf_page', input: { page: 1 } } },
+    beforeCall: async () => {
+      if (!beforeInvoke) throw Error('Missing reader transition')
+      await beforeInvoke()
+    },
+    expectedResult: 'request_id',
+  }
+  const assistant = lifecycle && !remote ? await startWorkbenchModel(runtime, [bridgeStep, bridgeStep]) : undefined
+  const desktop = new DesktopSession(runtime, info, { webmcp: true })
   try {
     const page = remote?.page ?? await desktop.launch()
     await handleFeatureGuide(page)
@@ -49,7 +62,6 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
     const model = await context(page)
     const tools = () => model.evaluate(async ctx => (await ctx.getTools()).map(tool => tool.name))
     const reader = page.getByTestId('pdf-document').filter({ visible: true })
-    const lifecycle = process.env.SCHOLARSEED_EVALUATION_CONTROLS === '1'
     const documentIds: Record<string, string> = {}
     const observeBody = async (step: string, key: string, number: number) => {
       const expected = documentIds[key]
@@ -125,7 +137,6 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
       const tabA = page.getByRole('tab', { name: /multipage/i })
       const tabB = page.getByRole('tab', { name: /sample/i })
       const expectRejected = async (step: string, handle: JSHandle<Tool>) => {
-        let raw: string
         try {
           const outcome = await model.evaluate(async (ctx, tool) => {
             try {
@@ -133,30 +144,45 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
             } catch (error) {
               if (error instanceof DOMException && error.name === 'InvalidStateError' &&
                   error.message === 'Target frame is detached.') {
-                return { exception: { name: error.name, message: error.message } }
+                return { exception: { type: 'DOMException', name: error.name, message: error.message } }
               }
               throw error
             }
           }, handle)
-          if (outcome.exception) {
-            save(step, outcome)
-            return
-          }
-          raw = outcome.raw
+          save(step, { ...outcome, entry: 'native-retained', tool: 'go_to_pdf_page' })
+          expect.soft(outcome.exception).toBeDefined()
         } catch (error) {
           save(step, { exception: String(error) })
           throw error
         }
-        save(step, { raw })
-        const result = JSON.parse(JSON.parse(raw).content[0].text)
-        expect.soft(result.status).toBe('failed')
-        expect.soft(['context_changed', 'tool_unavailable']).toContain(result.error)
       }
       await expectRejected('stale.json', oldTool)
       await observeBody('b-after-stale', 'b', 2)
       await tabA.click()
       await observeBody('a-after-stale', 'a', 8)
-      await tabB.click()
+      const invokeAfter = async (step: string, transition: () => Promise<void>) => {
+        if (!assistant) return transition()
+        beforeInvoke = transition
+        const prior = assistant.results.length
+        const composer = page.getByTestId('composer-input').filter({ visible: true })
+        await composer.fill('请将当前 PDF 切换到第一页。')
+        await page.getByTestId('composer-send').filter({ visible: true }).click()
+        await expect.poll(() => assistant.results.length, { timeout: 100_000 }).toBe(prior + 1)
+        const raw = assistant.results[prior]
+        save(step, { raw })
+        const output: string = JSON.parse(raw)
+        const marker = '\nOutput:\n'
+        expect(output).toContain(marker)
+        const receipt = JSON.parse(output.slice(output.indexOf(marker) + marker.length))
+        expect(receipt).toMatchObject({ status: 'failed', ok: false, request_id: expect.any(String) })
+        expect(['context_changed', 'tool_unavailable']).toContain(receipt.error)
+        expect(assistant.failures).toEqual([])
+        await waitForFinishedTurn(page)
+      }
+      await invokeAfter('bridge-stale.json', async () => {
+        await tabB.click()
+        await expect(reader).toHaveAttribute('data-ob-document', documentIds.b)
+      })
       await observeBody('b-before-fresh', 'b', 2)
       const fresh = await model.evaluateHandle(async ctx => {
         const matches = (await ctx.getTools()).filter(tool => tool.name === 'go_to_pdf_page')
@@ -167,15 +193,18 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
       save('fresh.json', { raw })
       expect(JSON.parse(JSON.parse(raw).content[0].text).status).toBe('completed')
       await observeBody('b-after-fresh', 'b', 1)
-      for (const tab of [tabB, tabA]) {
-        if (tab === tabA) {
-          await tabA.click()
-          await observeBody('a-after-fresh', 'a', 8)
+      await invokeAfter('bridge-closed.json', async () => {
+        for (const tab of [tabB, tabA]) {
+          if (tab === tabA) {
+            await tabA.click()
+            await observeBody('a-after-fresh', 'a', 8)
+          }
+          await tab.click({ button: 'right' })
+          await page.getByTestId('tab-close').click()
+          await expect(tab).toHaveCount(0)
         }
-        await tab.click({ button: 'right' })
-        await page.getByTestId('tab-close').click()
-        await expect(tab).toHaveCount(0)
-      }
+        await expect(reader).toHaveCount(0)
+      })
       await expect(reader).toHaveCount(0)
       await page.screenshot({ path: join(out, 'closed.png') })
       await expect.poll(async () => {
@@ -185,11 +214,16 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
       }).not.toContain('go_to_pdf_page')
       await expectRejected('closed-invocation.json', fresh)
       await expect(reader).toHaveCount(0)
+      save('closed-readers.json', { count: await reader.count() })
     }
     if (remote) expect(remote.errors).toEqual([])
     else desktop.assertNoPageErrors()
   } finally {
-    if (remote) await remote.disconnect()
-    else await desktop.attachArtifacts()
+    try {
+      if (remote) await remote.disconnect()
+      else await desktop.attachArtifacts()
+    } finally {
+      await assistant?.close()
+    }
   }
 })
