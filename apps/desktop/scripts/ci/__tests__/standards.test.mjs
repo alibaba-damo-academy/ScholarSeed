@@ -142,7 +142,9 @@ test('product entries and PDFE scenarios cannot import Desktop or Feature fixtur
   const files = {
     'src/web/index.html': '<script type="module" src="/features/project/tests/bootstrap.ts"></script>',
     'src/web/features/project/feature.ts': "export { project } from './tests/bootstrap'",
+    'src/web/features/project/screen.ts': "import { project } from './tests'",
     'src/web/features/project/scenarios/start.ts': "const load = () => import('../tests/bootstrap.ts')",
+    'src/web/features/project/tests/index.ts': "export { project } from './bootstrap'",
     'src/pdfe/entry.ts': "import helper = require('../../tests/helpers/render')",
     'src/electron/main/start.ts': "const helper = require('../../../tests/helpers/render')",
     'src/web/features/project/tests/bootstrap.ts': "import '../../memory/tests/fixture.ts'",
@@ -155,6 +157,7 @@ test('product entries and PDFE scenarios cannot import Desktop or Feature fixtur
   assert.deepEqual(scanArchitecture(desktopDir).testDependencies, [
     { path: 'src/web/features/project/feature.ts', specifier: './tests/bootstrap' },
     { path: 'src/web/features/project/scenarios/start.ts', specifier: '../tests/bootstrap.ts' },
+    { path: 'src/web/features/project/screen.ts', specifier: './tests' },
     { path: 'src/web/index.html', specifier: '/features/project/tests/bootstrap.ts' },
     { path: 'src/pdfe/entry.ts', specifier: '../../tests/helpers/render' },
     { path: 'src/electron/main/start.ts', specifier: '../../../tests/helpers/render' }

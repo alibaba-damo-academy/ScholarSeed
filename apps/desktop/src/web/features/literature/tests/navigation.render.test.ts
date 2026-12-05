@@ -13,7 +13,7 @@ test('paper previews and result links use workspace navigation after fulltext re
         import {createRoot} from 'react-dom/client'
         import {I18nextProvider} from 'react-i18next'
         import {createLocalization} from '../../../common/localization/engine'
-        import {resources} from '../localization/resources'
+        import {resources} from '../../localization/resources'
         import {StoreContext} from '../../storeContext'
         import {WebNavigationContext} from '../../contracts/navigation'
         import {Button, ToastProvider} from '../../components/ui'
@@ -76,7 +76,7 @@ test('paper previews and result links use workspace navigation after fulltext re
       `,
     },
     bundle: true,
-    nodePaths: [fileURLToPath(new URL('../../../../node_modules', import.meta.url))],
+    nodePaths: [fileURLToPath(new URL('../../../../../node_modules', import.meta.url))],
     write: false,
     platform: 'browser',
     format: 'iife',
