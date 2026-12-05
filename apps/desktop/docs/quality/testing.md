@@ -25,6 +25,7 @@ cd "$exercise/source"
 git apply --check apps/desktop/tests/pdfe/fixtures/assembly.patch
 git apply apps/desktop/tests/pdfe/fixtures/assembly.patch
 git rev-parse HEAD
+shasum -a 256 apps/desktop/tests/pdfe/fixtures/assembly.patch
 git diff HEAD --stat
 git status --short
 pnpm install --frozen-lockfile
@@ -34,12 +35,13 @@ pnpm ops ci check i18n --base "$revision"
 pnpm ops cd build local --stage app
 pnpm ops ci check preview-bundle
 node apps/desktop/scripts/ci/bundle.mjs "$exercise/product-modules.json"
-pnpm --dir apps/desktop exec playwright test --project workbench feature-assembly-workbench.spec.ts
+pnpm --dir apps/desktop exec playwright test feature-assembly-workbench.spec.ts --project=workbench
 pnpm --dir apps/desktop run test:preview:ui --grep 'Feature assembly exercise in native PDFE'
 ```
 
 Keep any failing baseline output. Compare the same command separately on the unmodified
-revision before attributing a finding to the exercise. The normal Desktop case opens a project
+revision before attributing a finding to the exercise. If you change the sample's locale messages,
+refresh the generated bindings with `pnpm ops ci check i18n --generate`. The normal Desktop case opens a project
 through its real project center and toggles the contribution via the keyboard.
 The native PDFE case selects `page-resource` / `feature-assembly-toggle` from the catalog and toggles
 the same contribution. Both verify a single instance, absence on leaving the project and fresh
