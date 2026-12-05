@@ -85,7 +85,7 @@ func TestDirectoryIssueErrorChain(t *testing.T) {
 
 func TestRelocationMessageExplainsBothLocations(t *testing.T) {
 	for _, language := range []string{"zh", "en"} {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "src", "common", "localization", "locales", language, "native.json"))
+		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "src", "common", "localization", "locales", language, "native.json"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -133,7 +133,7 @@ func TestFormatDirectoryRisks(t *testing.T) {
 func TestDirectoryDiagnosticsResources(t *testing.T) {
 	for _, language := range []string{"en", "zh"} {
 		t.Run(language, func(t *testing.T) {
-			filename := filepath.Join("..", "..", "..", "src", "common", "localization", "locales", language, "native.json")
+			filename := filepath.Join("..", "..", "..", "..", "src", "common", "localization", "locales", language, "native.json")
 			raw, err := os.ReadFile(filename)
 			if err != nil {
 				t.Fatal(err)
@@ -163,7 +163,7 @@ func TestDirectoryDiagnosticsResources(t *testing.T) {
 
 func TestUninstallMessages(t *testing.T) {
 	for _, language := range []string{"zh", "en"} {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "src", "common", "localization", "locales", language, "native.json"))
+		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "src", "common", "localization", "locales", language, "native.json"))
 		if err != nil {
 			t.Fatal(err)
 		}

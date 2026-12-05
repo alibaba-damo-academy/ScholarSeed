@@ -18,7 +18,7 @@ test('standalone protected generation builder exists', () => {
 
 const desktop = fileURLToPath(new URL('.', import.meta.url))
 const DEPENDENCY_DIRECTORY = 'node_modules'
-const HANDOFF_TIMEOUTS = 'updater/handoff/timeouts.json'
+const HANDOFF_TIMEOUTS = 'distribution/updater/handoff/timeouts.json'
 const COMPONENT_MANIFESTS = [
   'scripts/vendor/codex/manifest.json',
   'scripts/vendor/python-build-standalone/manifest.json',

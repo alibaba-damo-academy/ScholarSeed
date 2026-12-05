@@ -663,7 +663,7 @@ The default cache paths are `~/.cache/scholarseed/artifacts` on macOS/Linux and
 `SCHOLARSEED_ARTIFACT_CACHE`. Python, Codex, ripgrep, PowerShell, TeX Live and Go SDK
 archives use publicly readable OSS artifacts and require no download credentials:
 `https://deep-rd.oss-cn-hangzhou.aliyuncs.com/scholarseed-vendor/vendor`。
-The vendor manifests and `url` in `apps/desktop/updater/toolchain.json` own default download URLs.
+The vendor manifests and `url` in `apps/desktop/distribution/updater/toolchain.json` own default download URLs.
 The same verified Go SDK builds the native ScholarSeed CLI for each Desktop
 target. The binary is staged in `backend/bin/` before Skill verification and
 included in the normal App or Velopack payload. The frozen build checks the
@@ -1447,7 +1447,7 @@ with the launcher. Velopack install/update hooks publish it to the installation 
 Installer acceptance checks that the root entry matches the frozen bytes, then uses it
 for silent uninstall and waits for the entire installation directory to be deleted.
 Update-package caches are consolidated under `packages` in the installation root. See
-the [Windows update Owner](../../apps/desktop/updater/README.md#windows-velopack) for
+the [Windows update Owner](../../apps/desktop/distribution/updater/README.md#windows-velopack) for
 handoff helpers outside the installation root and historical cache-cleanup boundaries.
 macOS does not generate this entry. The merged CI must still verify the formally signed
 package and complete install/update/uninstall results.

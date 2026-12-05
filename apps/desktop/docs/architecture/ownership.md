@@ -29,6 +29,15 @@ cannot load Electron, React, or the Web or PDFE application.
 
 `renderer → preload contract → main handler → OS/service`. The permitted direction for business UI is `app/shell/features/business → ui/primitive/contracts/design`; `components/ui` MAY use `components/primitive` when it has no business semantics, but MUST NOT read API/store or any feature.
 
+## Native Update Distribution
+
+`distribution/updater/` owns the Go sources for Windows Velopack integration, including
+Setup, the launcher, handoff, and uninstall. Its Go module remains
+`scholarseed.local/desktop/updater`. The [updater contract](../../distribution/updater/README.md)
+describes the staged inputs and installed layout. On macOS, the
+[ShipIt and Squirrel sources](../../distribution/native/shipit/README.md) stay in
+`distribution/native/shipit/` and are built and verified with the Desktop app.
+
 <a id="对话卡片的绑定校验"></a>
 ## Conversation Card Binding Validation
 
@@ -450,7 +459,7 @@ Windows uses the same exclusive data-domain maintenance. Under the fixed version
 
 In Windows installed mode, after rebuilding, Desktop reacquires the shared cache-version domain and rechecks configuration, holding it until the backend Job drains. Serve independently holds the same cache domain at startup, retains it while project and user storage eligibility is reacquired, and releases it on shutdown after HTTP and resources drain. In development mode and on macOS, Serve's long-lived ancestor domain provides protection. On both, after backend health is ready and before TeX execution is enabled, perform another read-only identity and font-configuration check. If anything changed during handoff, keep TeX unavailable and log the change.
 
-After a successful Windows update, the native after-update hook uniformly reclaims `runtime/cache/texlive` for the current installation, without checking hashes, versions, or contents; the same initialization entry point rebuilds it next startup. Reclamation first acquires the fixed root exclusively and moves it to `texlive.retired`; delete only after the whole tree passes handle-based preflight. Occupancy, links, budget excess, and failures are retained and logged without blocking the update. Interruption does not leave a partial active cache; residuals are retried at the next update. Toolchain, download archives, and macOS behavior are unchanged. See the [update-reclamation contract](../../updater/README.md#windows-velopack).
+After a successful Windows update, the native after-update hook uniformly reclaims `runtime/cache/texlive` for the current installation, without checking hashes, versions, or contents; the same initialization entry point rebuilds it next startup. Reclamation first acquires the fixed root exclusively and moves it to `texlive.retired`; delete only after the whole tree passes handle-based preflight. Occupancy, links, budget excess, and failures are retained and logged without blocking the update. Interruption does not leave a partial active cache; residuals are retried at the next update. Toolchain, download archives, and macOS behavior are unchanged. See the [update-reclamation contract](../../distribution/updater/README.md#windows-velopack).
 
 The installer budget includes directories, identity files, font configuration, and atomic-publication temporary files created during initialization. This does not impose a filename-length limit on arbitrary TeX-generated documents; session tool caches remain under the separate sandbox boundary below.
 

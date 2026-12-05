@@ -172,7 +172,7 @@ func TestNativeHiddenStartupAndFailureRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	producer, err := filepath.Abs("../../src/electron/main/transfer.ts")
+	producer, err := filepath.Abs("../../../src/electron/main/transfer.ts")
 	if err != nil {
 		t.Fatal(err)
 	}
