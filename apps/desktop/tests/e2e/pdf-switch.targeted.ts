@@ -36,7 +36,12 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
     },
     expectedResult: 'request_id',
   }
-  const assistant = lifecycle && !remote ? await startWorkbenchModel(runtime, [bridgeStep, bridgeStep]) : undefined
+  const switchPrompt = '请将当前 PDF 切换到第一页。'
+  const closePrompt = '请再次调用当前 PDF 的翻页工具。'
+  const assistant = lifecycle && !remote ? await startWorkbenchModel(runtime, [
+    { ...bridgeStep, userPrompt: switchPrompt },
+    { ...bridgeStep, userPrompt: closePrompt },
+  ]) : undefined
   const desktop = new DesktopSession(runtime, info, { webmcp: true })
   try {
     const page = remote?.page ?? await desktop.launch()
@@ -160,12 +165,12 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
       await observeBody('b-after-stale', 'b', 2)
       await tabA.click()
       await observeBody('a-after-stale', 'a', 8)
-      const invokeAfter = async (step: string, transition: () => Promise<void>) => {
+      const invokeAfter = async (step: string, prompt: string, transition: () => Promise<void>) => {
         if (!assistant) return transition()
         beforeInvoke = transition
         const prior = assistant.results.length
         const composer = page.getByTestId('composer-input').filter({ visible: true })
-        await composer.fill('请将当前 PDF 切换到第一页。')
+        await composer.fill(prompt)
         await page.getByTestId('composer-send').filter({ visible: true }).click()
         await expect.poll(() => assistant.results.length, { timeout: 100_000 }).toBe(prior + 1)
         const raw = assistant.results[prior]
@@ -179,7 +184,7 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
         expect(assistant.failures).toEqual([])
         await waitForFinishedTurn(page)
       }
-      await invokeAfter('bridge-stale.json', async () => {
+      await invokeAfter('bridge-stale.json', switchPrompt, async () => {
         await tabB.click()
         await expect(reader).toHaveAttribute('data-ob-document', documentIds.b)
       })
@@ -193,7 +198,7 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
       save('fresh.json', { raw })
       expect(JSON.parse(JSON.parse(raw).content[0].text).status).toBe('completed')
       await observeBody('b-after-fresh', 'b', 1)
-      await invokeAfter('bridge-closed.json', async () => {
+      await invokeAfter('bridge-closed.json', closePrompt, async () => {
         for (const tab of [tabB, tabA]) {
           if (tab === tabA) {
             await tabA.click()
