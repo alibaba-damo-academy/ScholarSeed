@@ -50,6 +50,9 @@ The main-window origin, local backend, Host-Key, user/reference, and revision ch
 <a id="feature-贡献与工作台能力"></a>
 ## Feature Contributions and Workbench Capabilities
 
+For the development workflow, test placement and the runnable assembly exercise, see
+[Feature development](feature.md).
+
 Each domain exposes its contributions from `features/<domain>/feature.tsx`; they are collected in
 [`app/composition.tsx`](../../src/web/app/composition.tsx), while
 [`contracts/features.ts`](../../src/web/contracts/features.ts) defines the slots and registry.

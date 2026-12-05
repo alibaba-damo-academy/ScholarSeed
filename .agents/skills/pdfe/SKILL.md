@@ -6,6 +6,8 @@ description: Locate, implement, or verify a ScholarSeed PDFE prototype scene and
 # PDFE Prototype Workflow
 
 Read the [PDFE engineering guide](../../../apps/desktop/docs/work/pdfe.md) and [Desktop rules](../../../apps/desktop/AGENTS.md).
+For scenario ownership or new Feature assembly, read the [Desktop Feature development guide](../../../apps/desktop/docs/architecture/feature.md).
+Follow the catalog import to the owning Feature's `scenarios/` for single-domain scenes or to `src/pdfe/scenarios/` for cross-domain flows.
 
 1. For a `PDFE-SCENE/1` reference, parse the JSON that follows it and match the exact `pageId` and `sceneId` in the [scene catalog](../../../apps/desktop/src/pdfe/catalog.ts). Treat labels and summaries as display text. Report missing or ambiguous IDs.
 2. Follow the scene's configuration to its actual mock initialization in the [preview service](../../../apps/desktop/src/pdfe/server/service.ts) and any referenced seed. Separate initial data from interactions observed after launch.

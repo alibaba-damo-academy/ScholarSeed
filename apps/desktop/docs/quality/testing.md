@@ -9,6 +9,44 @@ This document guides the choice of standards gates, unit, render, typecheck, Ele
 
 By default, run only the tests that cover the changed behavior, its affected callers, and relevant failure paths. For documentation-only changes, run the relevant documentation check. Run the full Desktop test suite only when the user explicitly requests it for the current task. Apply the same scope when comparing a baseline or retrying a failure.
 
+## Feature assembly exercise
+
+Start from a clean candidate or integrated revision. The [exercise patch](../../tests/pdfe/fixtures/assembly.patch)
+adds an isolated project-navigation toggle using the existing Feature contract and
+design-system control. It registers a project scene in the PDFE catalog and adds checks
+through the existing Desktop and native PDFE test entry points. The default product
+source and default catalog in the candidate are independent of the exercise.
+
+```sh
+revision=$(git rev-parse HEAD)
+exercise=$(mktemp -d)
+git worktree add --detach "$exercise/source" "$revision"
+cd "$exercise/source"
+git apply --check apps/desktop/tests/pdfe/fixtures/assembly.patch
+git apply apps/desktop/tests/pdfe/fixtures/assembly.patch
+git rev-parse HEAD
+git diff HEAD --stat
+git status --short
+pnpm install --frozen-lockfile
+node --experimental-transform-types --test apps/desktop/src/web/features/assembly-sample/tests/scenario.test.ts
+pnpm ops ci check docs desktop
+pnpm ops ci check i18n --base "$revision"
+pnpm ops cd build local --stage app
+pnpm ops ci check preview-bundle
+node apps/desktop/scripts/ci/bundle.mjs "$exercise/product-modules.json"
+pnpm --dir apps/desktop exec playwright test --project workbench feature-assembly-workbench.spec.ts
+pnpm --dir apps/desktop run test:preview:ui --grep 'Feature assembly exercise in native PDFE'
+```
+
+Keep any failing baseline output. Compare the same command separately on the unmodified
+revision before attributing a finding to the exercise. The normal Desktop case opens a project
+through its real project center and toggles the contribution via the keyboard.
+The native PDFE case selects `page-resource` / `feature-assembly-toggle` from the catalog and toggles
+the same contribution. Both verify a single instance, absence on leaving the project and fresh
+state after returning. Both use isolated test data. Archive screenshots and the build module
+inventory with the base SHA and patch digest. The inventory must show the sample production
+contribution in each renderer and zero scenario modules in the Electron and Web graphs.
+
 ## Source of truth
 
 Run all `pnpm ops` commands below from the repository root. Desktop package scripts and hooks are internal domain recipes, not a second set of recommended user entry points.
