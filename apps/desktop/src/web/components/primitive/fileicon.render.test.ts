@@ -1,7 +1,7 @@
 import path from 'node:path'
 import test from 'node:test'
 import { expect } from '@playwright/test'
-import { renderFixture } from '../../../test-helpers/render.ts'
+import { renderFixture } from '../../../../tests/helpers/render.ts'
 
 const palettes = {
   blue: [

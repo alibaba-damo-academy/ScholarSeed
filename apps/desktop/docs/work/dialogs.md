@@ -13,7 +13,7 @@ Runtime and isolation boundaries are defined by the [preview architecture](../ar
 - [Scenario registry](../../src/pdfe/scenarios/dialogs.ts): dialogs, business groups, component sources, and original page/scenario identities.
 - [Catalog](../../src/pdfe/catalog.ts): combines the original product catalog with the dialog projection; the original catalog is not migrated or rewritten.
 - [Navigation](../../src/pdfe/console/Navigation.tsx): reuses Collapsible / Button / Badge to display business groups.
-- [Deterministic regression](../../preview/dialogs.test.ts) and [native consumption](../../preview/native.spec.mjs): verify catalog invariants and opening/closing from public menus, respectively. The catalog does not replace runtime verification.
+- [Deterministic regression](../../tests/pdfe/dialogs.test.ts) and [native consumption](../../tests/pdfe/native.spec.mjs): verify catalog invariants and opening/closing from public menus, respectively. The catalog does not replace runtime verification.
 
 ## Required
 

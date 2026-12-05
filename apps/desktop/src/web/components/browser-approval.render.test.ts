@@ -4,7 +4,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { chromium, expect, type Page } from '@playwright/test'
-import { renderFixture } from '../../test-helpers/render.ts'
+import { renderFixture } from '../../../tests/helpers/render.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const BOOTSTRAP_EXIT_TIMEOUT_MS = 30_000

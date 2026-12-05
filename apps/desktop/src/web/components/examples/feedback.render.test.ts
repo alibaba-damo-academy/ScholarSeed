@@ -3,7 +3,7 @@ import { after, test } from 'node:test'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
-import { renderServers } from '../../../test-helpers/render.ts'
+import { renderServers } from '../../../../tests/helpers/render.ts'
 
 const servers = renderServers({ after })
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
 import { chromium, expect } from '@playwright/test'
-import { renderFixture } from '../../test-helpers/render.ts'
+import { renderFixture } from '../../../tests/helpers/render.ts'
 
 test(
   'settings portals share their original React state and keep nested controls and focus inside the destination document',

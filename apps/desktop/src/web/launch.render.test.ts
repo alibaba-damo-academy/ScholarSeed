@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import test, { after, before, type TestContext } from 'node:test'
 import { chromium, expect, type Page, type Request } from '@playwright/test'
 import { createServer } from 'vite'
-import { renderFixture } from '../test-helpers/render.ts'
+import { renderFixture } from '../../tests/helpers/render.ts'
 import { PRODUCT_EVENT_SCHEMA_VERSION } from './api.ts'
 import type { ConvItem, QueuedMessage } from './model'
 

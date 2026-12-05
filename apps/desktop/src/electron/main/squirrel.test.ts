@@ -12,7 +12,7 @@ import fs, { readFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { runInNewContext } from 'node:vm'
 import { InstallationProgress } from './installation.ts'
-import { preparedFixturePath } from '../../test-helpers/squirrel.ts'
+import { preparedFixturePath } from '../../../tests/helpers/squirrel.ts'
 import {
   mkdtemp,
   mkdir,

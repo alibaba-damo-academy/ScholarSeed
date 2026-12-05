@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
-import { block, tail } from '../../test-helpers/source-contract.ts'
+import { block, tail } from '../../../tests/helpers/source-contract.ts'
 
 /**
  * 这个模块在 `node --test` 里无法被 import，原因是加载期依赖而不是逻辑耦合：

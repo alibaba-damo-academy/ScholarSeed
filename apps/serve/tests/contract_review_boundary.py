@@ -18,6 +18,7 @@ REMOVED_PATHS = (
     "apps/desktop/src/web/contracts/documents.ts",
     "apps/desktop/src/web/features/changes",
     "apps/desktop/e2e/workbench-redline.spec.ts",
+    "apps/desktop/tests/e2e/workbench-redline.spec.ts",
 )
 REMOVED_REFERENCES = (
     "service.documents",

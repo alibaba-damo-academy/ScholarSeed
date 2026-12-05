@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { expect } from '@playwright/test'
 import { createServer } from 'vite'
-import { renderFixture } from '../../../test-helpers/render.ts'
+import { renderFixture } from '../../../../tests/helpers/render.ts'
 
 for (const theme of ['light', 'dark'])
   test(

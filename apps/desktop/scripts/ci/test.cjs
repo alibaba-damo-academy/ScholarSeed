@@ -7,8 +7,9 @@ const DESKTOP = path.resolve(__dirname, '../..')
 const TEST_GLOBS = Object.freeze({
   '*.test.ts': { directory: '', recursive: false },
   'src/**/*.test.ts': { directory: 'src', recursive: true },
-  'preview/*.test.ts': { directory: 'preview', recursive: false },
-  'e2e/fixtures/*.test.ts': { directory: 'e2e/fixtures', recursive: false },
+  'tests/helpers/*.test.ts': { directory: 'tests/helpers', recursive: false },
+  'tests/pdfe/*.test.ts': { directory: 'tests/pdfe', recursive: false },
+  'tests/e2e/fixtures/*.test.ts': { directory: 'tests/e2e/fixtures', recursive: false },
 })
 const MAC_SIGNING_FILES = [
   'scripts/cd/__tests__/mac-sign-cache.test.cjs',
@@ -17,11 +18,25 @@ const MAC_SIGNING_FILES = [
 ]
 const MAC_COMPONENTS_FILE = 'src/electron/main/maccomponents.test.ts'
 const MAC_ONLY_FILES = new Set([...MAC_SIGNING_FILES, MAC_COMPONENTS_FILE])
+const PDFE_TOOL_TESTS = Object.freeze([
+  'scripts/ci/__tests__/quality.test.mjs',
+  'scripts/ci/__tests__/report.test.ts',
+  'scripts/ci/__tests__/verify.test.ts',
+])
+const PDFE_TEST_FILES = Object.freeze([
+  'tests/pdfe/*.test.ts',
+  'src/web/features/assistant/tests/conversation.test.ts',
+  'src/web/features/assistant/tests/references.test.ts',
+  'src/web/features/assistant/tests/revisions.test.ts',
+  'src/web/features/translation/tests/translation.test.ts',
+  'src/web/features/workbench/tests/content.test.ts',
+  ...PDFE_TOOL_TESTS,
+])
 
 const TEST_FILES = Object.freeze([
-  'e2e/fixtures/evidence.test.mjs',
-  'e2e/fixtures/observation.test.mjs',
-  'e2e/fixtures/report.test.mjs',
+  'tests/e2e/fixtures/evidence.test.mjs',
+  'tests/e2e/fixtures/observation.test.mjs',
+  'tests/e2e/fixtures/report.test.mjs',
   '../../packages/ui/validation.test.ts',
   '../../packages/ui/layout.test.ts',
   '../../packages/ui/messages.test.ts',
@@ -39,7 +54,7 @@ const TEST_FILES = Object.freeze([
   '../../packages/ui/sdk.test.cjs',
   '../../packages/ui/statistics.test.ts',
   '../../packages/ui/templates.test.cjs',
-  'preview/quality.test.mjs',
+  ...PDFE_TOOL_TESTS,
   '../../scripts/shared/__tests__/lease.test.cjs',
   '../../scripts/dev/__tests__/desktop.test.cjs',
   '../../scripts/shared/__tests__/timing.test.cjs',
@@ -165,7 +180,9 @@ function invocation(coverage = false, forwarded = []) {
 
 function main(argv = process.argv.slice(2), { launch = spawnSync } = {}) {
   const coverage = argv[0] === '--coverage'
-  const command = invocation(coverage, coverage ? argv.slice(1) : argv)
+  const command = argv[0] === '--preview'
+    ? { executable: process.execPath, args: [...NODE_ARGS, ...PDFE_TEST_FILES, ...argv.slice(1)] }
+    : invocation(coverage, coverage ? argv.slice(1) : argv)
   const result = launch(command.executable, command.args, {
     cwd: DESKTOP,
     stdio: 'inherit',
@@ -182,6 +199,7 @@ module.exports = {
   TEST_GLOBS,
   NODE_ARGS,
   TEST_CONCURRENCY,
+  PDFE_TEST_FILES,
   NATIVE_TEST_FILES,
   expandTestGlob,
   platformTestFiles,

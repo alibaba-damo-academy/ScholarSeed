@@ -5,8 +5,8 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { block } from '../test-helpers/source-contract.ts'
-import { jsxWithAttributes } from '../test-helpers/syntax.ts'
+import { block } from '../../tests/helpers/source-contract.ts'
+import { jsxWithAttributes } from '../../tests/helpers/syntax.ts'
 
 import {
   effectiveSessionModelKey,

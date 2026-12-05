@@ -4,7 +4,7 @@ import test, { after } from 'node:test'
 import { chromium, expect } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 import { transformWithEsbuild, type Plugin } from 'vite'
-import { renderServers } from '../../../test-helpers/render.ts'
+import { renderServers } from '../../../../tests/helpers/render.ts'
 import type { FilesResp } from '../../api'
 
 interface DirectoryProbe extends Window {

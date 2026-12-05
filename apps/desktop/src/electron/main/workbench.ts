@@ -17,6 +17,7 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from 'path'
 
 import type { BrowserWindow } from 'electron'
 import { clipboard } from 'electron'
+import { PDFDocument } from 'pdf-lib'
 
 import { IMPORT_PICKER_TARGET, supportsImportPickerTarget } from '../../common/contracts/picker'
 import { typeInputValue } from './drive'
@@ -1266,10 +1267,10 @@ export async function runWorkbenchCheck(win: BrowserWindow, log: LogSink): Promi
     const bibliography = join(fixture.root, LITERATURE_DIR, LITERATURE_FIXTURE_NAME)
     const literaturePdf = join(fixture.root, LITERATURE_DIR, LITERATURE_PDF_NAME)
     writeFileSync(bibliography, LITERATURE_FIXTURE, 'utf-8')
-    copyFileSync(
-      join(dirname(dirname(__dirname)), 'e2e', 'fixtures', 'preview_pdf_1MB.pdf'),
-      literaturePdf
-    )
+    const pdf = await PDFDocument.create()
+    pdf.setTitle('Perovskite attachment')
+    pdf.addPage().drawText('Perovskite attachment')
+    writeFileSync(literaturePdf, await pdf.save())
     // v1 把「题录」与「PDF」拆成两条受理通道，各自 multipart 上传。
     const scoped = (route: string): string =>
       `${route}?project_id=${encodeURIComponent(fixture.id)}`

@@ -26,8 +26,10 @@ function globFixture(context) {
   })
   for (const filename of [
     'root.test.ts', 'src/state.test.ts', 'src/deep/logic.test.ts',
-    'preview/preview.test.ts', 'preview/nested/ignored.test.ts',
-    'e2e/fixtures/native.test.ts', 'e2e/fixtures/nested/ignored.test.ts',
+    'src/web/features/assistant/tests/conversation.test.ts',
+    'tests/helpers/render.test.ts', 'tests/helpers/nested/ignored.test.ts',
+    'tests/pdfe/service.test.ts', 'tests/pdfe/nested/ignored.test.ts',
+    'tests/e2e/fixtures/native.test.ts', 'tests/e2e/fixtures/nested/ignored.test.ts',
     'tmp/duplicate.test.ts', 'node_modules/ignored.test.ts', 'src/node_modules/ignored.test.ts'
   ]) {
     const target = path.join(directory, filename)
@@ -87,7 +89,7 @@ test('migrated PDFE regressions are collected on both native platforms without l
       assert.equal(stage?.kind, 'playwright')
       assert.equal(stage.requiresLivePrerequisites, undefined)
       assert.equal(stage.quarantine, undefined)
-      assert.ok(stage.args.includes('preview/native.config.ts'))
+      assert.ok(stage.args.includes('tests/pdfe/native.config.ts'))
       assert.ok(stage.args.includes('--retries=0'))
       assert.ok(stage.args.includes('--reporter=json'))
       const selected = stage.args[stage.args.indexOf('--grep') + 1]
@@ -379,9 +381,10 @@ test('coverage globs preserve shallow roots and explicitly declared recursive sc
   const directory = globFixture(context)
   assert.deepEqual(expandTestGlob('*.test.ts', directory), ['root.test.ts'])
   assert.deepEqual(expandTestGlob('src/**/*.test.ts', directory),
-    ['src/deep/logic.test.ts', 'src/state.test.ts'])
-  assert.deepEqual(expandTestGlob('preview/*.test.ts', directory), ['preview/preview.test.ts'])
-  assert.deepEqual(expandTestGlob('e2e/fixtures/*.test.ts', directory), ['e2e/fixtures/native.test.ts'])
+    ['src/deep/logic.test.ts', 'src/state.test.ts', 'src/web/features/assistant/tests/conversation.test.ts'])
+  assert.deepEqual(expandTestGlob('tests/helpers/*.test.ts', directory), ['tests/helpers/render.test.ts'])
+  assert.deepEqual(expandTestGlob('tests/pdfe/*.test.ts', directory), ['tests/pdfe/service.test.ts'])
+  assert.deepEqual(expandTestGlob('tests/e2e/fixtures/*.test.ts', directory), ['tests/e2e/fixtures/native.test.ts'])
   assert.throws(() => expandTestGlob('**/*.test.ts', directory), /unsupported test glob/)
   assert.throws(() => expandTestGlob('__proto__', directory), /unsupported test glob/)
 })
@@ -389,8 +392,9 @@ test('coverage globs preserve shallow roots and explicitly declared recursive sc
 test('coverage glob expansion matches the actual Node runner without collecting temporary copies', (context) => {
   const directory = globFixture(context)
   const patterns = Object.keys(TEST_GLOBS)
-  const expected = ['e2e/fixtures/native.test.ts', 'preview/preview.test.ts', 'root.test.ts',
-    'src/deep/logic.test.ts', 'src/state.test.ts']
+  const expected = ['root.test.ts', 'src/deep/logic.test.ts', 'src/state.test.ts',
+    'src/web/features/assistant/tests/conversation.test.ts', 'tests/e2e/fixtures/native.test.ts',
+    'tests/helpers/render.test.ts', 'tests/pdfe/service.test.ts']
   const expanded = [...new Set(patterns.flatMap(pattern => expandTestGlob(pattern, directory)))].sort()
   assert.deepEqual(expanded, expected)
   const env = { ...process.env }
@@ -404,15 +408,16 @@ test('coverage glob expansion matches the actual Node runner without collecting 
 })
 
 test('default coverage plans retain preview and fixture contracts but exclude temporary copies', () => {
-  const expected = ['*.test.ts', 'src/**/*.test.ts', 'preview/*.test.ts', 'e2e/fixtures/*.test.ts']
+  const expected = ['*.test.ts', 'src/**/*.test.ts', 'tests/helpers/*.test.ts',
+    'tests/pdfe/*.test.ts', 'tests/e2e/fixtures/*.test.ts']
   assert.deepEqual(Object.keys(TEST_GLOBS), expected)
   assert.equal(DESKTOP_PACKAGE.scripts.test, 'node scripts/ci/test.cjs')
   assert.equal(DESKTOP_PACKAGE.scripts['test:coverage'], 'node scripts/ci/test.cjs --coverage')
   for (const platform of ['darwin', 'win32']) {
     const stage = planStages(platform, {}, { profile: 'offline', quarantine: true })
       .find(item => item.id === 'desktop-unit')
-    assert.ok(stage.args.includes('preview/browser.test.ts'))
-    assert.ok(stage.args.includes('e2e/fixtures/runtime.test.ts'))
+    assert.ok(stage.args.includes('tests/pdfe/browser.test.ts'))
+    assert.ok(stage.args.includes('tests/e2e/fixtures/runtime.test.ts'))
     assert.equal(stage.args.some(argument => argument.startsWith('tmp/')), false)
   }
 })
@@ -637,7 +642,7 @@ test('Desktop deterministic stages do not repeat direct or aggregated test modul
 })
 
 test('Preview visual and reuse contract has one deterministic coverage owner', () => {
-  const filename = 'preview/quality.test.mjs'
+  const filename = 'scripts/ci/__tests__/quality.test.mjs'
   assert.equal(TEST_FILES.filter(token => token === filename).length, 1)
   const target = path.resolve(sourceDirectory, '../../apps/desktop', filename)
   for (const platform of ['darwin', 'win32']) {
@@ -667,7 +672,7 @@ test('debug contracts run once in default tests and both platform CI coverage pl
 })
 
 test('E2E fixture contracts have one covered execution and one quarantine owner', () => {
-  const files = ['e2e/fixtures/installer.test.ts', 'e2e/fixtures/runtime.test.ts']
+  const files = ['tests/e2e/fixtures/installer.test.ts', 'tests/e2e/fixtures/runtime.test.ts']
   const title = 'a mountable empty DMG fails during installed-app selection'
   for (const platform of ['darwin', 'win32']) {
     const stages = planStages(platform, {}, { profile: 'offline', quarantine: true })
@@ -765,7 +770,7 @@ test('the quarantined Desktop unit launch includes active literature attachment 
   const stage = planStages('darwin', {}, { profile: 'offline', quarantine: true })
     .find(item => item.id === 'desktop-unit')
   const { args } = stageLaunch(stage, os.tmpdir())
-  assert.ok(args.includes('src/web/features/workbench/scope.test.ts'))
+  assert.ok(args.includes('src/web/features/workbench/tests/scope.test.ts'))
   const option = '--test-skip-pattern='
   const pattern = args.find(argument => argument.startsWith(option))
   assert.ok(pattern)
@@ -1108,7 +1113,7 @@ test('native stage plan covers macOS Python and both supported Desktop platforms
   assert.equal(windows.find(stage => stage.id === 'desktop-pretest').env?.SCHOLARSEED_NATIVE_MATRIX,
     undefined)
   assert.ok(mac.find(stage => stage.id === 'desktop-unit').args.includes(
-    'e2e/fixtures/runtime.test.ts'))
+    'tests/e2e/fixtures/runtime.test.ts'))
   assert.ok(!windows.some(stage => stage.id === 'python-run-all'))
   assert.throws(() => planStages('linux'), /unsupported platform/)
 })

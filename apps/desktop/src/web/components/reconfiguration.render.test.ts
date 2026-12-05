@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test, { after, before } from 'node:test'
 import path from 'node:path'
 import { expect, type Page } from '@playwright/test'
-import { renderFixture } from '../../test-helpers/render.ts'
+import { renderFixture } from '../../../tests/helpers/render.ts'
 import {
   RECONFIGURATION_REQUEST_TIMEOUT_MS,
   RECONFIGURATION_POLL_MS,

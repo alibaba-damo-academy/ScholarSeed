@@ -30,8 +30,8 @@
         "src/electron/main/pdfe.ts",
         "src/electron/preload/pdfe.ts",
         "scripts/dev/pdfe.mjs",
-        "preview/native.spec.mjs",
-        "preview/native.config.ts",
+        "tests/pdfe/native.spec.mjs",
+        "tests/pdfe/native.config.ts",
         "src/web/main.tsx",
         "src/web/features/home/HomeOverview.tsx",
         "src/web/app/composition.tsx",
@@ -120,7 +120,7 @@
       ],
       "enforcedBy": [
         "src/web/components/ui.render.test.ts",
-        "apps/desktop/e2e"
+        "apps/desktop/tests/e2e"
       ]
     },
     {
@@ -129,14 +129,14 @@
         "package.json",
         "scripts/shared/native.cjs",
         "scripts/ci/native-contract.cjs",
-        "e2e",
+        "tests/e2e",
         "src/electron/main/shoot.ts",
         "src/electron/main/drive.ts"
       ],
       "enforcedBy": [
         "pnpm ops ci test --scope desktop",
         "pnpm ops ci check types desktop",
-        "apps/desktop/e2e"
+        "apps/desktop/tests/e2e"
       ]
     },
     {

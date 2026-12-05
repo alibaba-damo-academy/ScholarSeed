@@ -1,7 +1,7 @@
 import path from 'node:path'
 import test from 'node:test'
 import { chromium, expect } from '@playwright/test'
-import { renderFixture } from '../../../test-helpers/render.ts'
+import { renderFixture } from '../../../../tests/helpers/render.ts'
 
 test('shared queue view requires callbacks and preserves state and admission gates', async (context) => {
   const fixture = await renderFixture(path.resolve(import.meta.dirname, '../..'), {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { block, tail } from '../test-helpers/source-contract.ts'
+import { block, tail } from '../../tests/helpers/source-contract.ts'
 
 import { CREDITS_LOW_WARNING_THRESHOLD, creditsWarningBucket } from './account.ts'
 

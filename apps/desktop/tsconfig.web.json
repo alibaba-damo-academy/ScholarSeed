@@ -18,8 +18,8 @@
     "types": ["node"]
   },
   "exclude": [
-    "preview/*.test.ts",
-    "preview/*.spec.ts",
+    "tests/helpers/appearance.ts",
+    "tests/helpers/search.ts",
     "src/common/contracts/iterations.test.ts",
     "src/common/contracts/skills.test.ts",
     "src/web/quiescence.test.ts",
@@ -42,6 +42,6 @@
     "../../packages/ui/validation.worker.ts",
     "src/pdfe/**/*",
     "src/web/**/*",
-    "src/test-helpers/**/*"
+    "tests/helpers/**/*"
   ]
 }

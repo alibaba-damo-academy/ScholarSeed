@@ -14,6 +14,10 @@ const NODE_PREVIEW_ENTRIES = [
   'scripts/ci/report.ts',
   'vite.preview.config.ts',
 ]
+const TEST_TOOLS = [
+  'scripts/ci/__tests__/report.test.ts',
+  'scripts/ci/__tests__/verify.test.ts',
+]
 
 function projects() {
   const solution = ts.readConfigFile(SOLUTION, ts.sys.readFile)
@@ -63,7 +67,8 @@ test('every Desktop TypeScript source, test and Playwright configuration has a p
     ...readdirSync(DESKTOP)
       .filter((filename) => TYPESCRIPT_FILE.test(filename))
       .map((filename) => resolve(DESKTOP, filename)),
-    ...['src', 'preview', 'e2e', 'native'].flatMap((directory) =>
+    ...TEST_TOOLS.map((filename) => resolve(DESKTOP, filename)),
+    ...['src', 'tests', 'native'].flatMap((directory) =>
       sources(resolve(DESKTOP, directory))
     ),
   ]
@@ -79,8 +84,11 @@ test('previously uncovered integration tests belong to the explicit test project
   assert.ok(testing, 'a referenced test project is required')
   for (const filename of [
     'playwright.config.ts',
-    'e2e/startup.spec.ts',
-    'e2e/fixtures/installer.test.ts',
+    'tests/e2e/startup.spec.ts',
+    'tests/e2e/fixtures/installer.test.ts',
+    'tests/pdfe/native.config.ts',
+    'tests/helpers/render.ts',
+    ...TEST_TOOLS,
     'endpoints.test.ts',
     'src/pdfe/server/service.ts',
     'src/pdfe/bridge/bridge.ts',
@@ -113,6 +121,11 @@ test('preview host tools have an explicit mixed tools project while browser entr
     assert.equal(web.files.has(filename), false, filename)
   }
   for (const filename of ['src/pdfe/entry.tsx', 'src/pdfe/host.tsx', 'src/pdfe/console/Navigation.tsx']) {
+    assert.ok(web.roots.has(filename), filename)
+    assert.equal(node.roots.has(filename), false, filename)
+  }
+  for (const filename of ['src/web/features/assistant/tests/Images.render.fixture.tsx',
+    'src/web/features/workbench/tests/pdf/geometry.test.ts']) {
     assert.ok(web.roots.has(filename), filename)
     assert.equal(node.roots.has(filename), false, filename)
   }

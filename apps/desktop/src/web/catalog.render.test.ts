@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { after, before, type TestContext } from 'node:test'
 import { expect, type Page, type Route } from '@playwright/test'
-import { renderFixture } from '../test-helpers/render.ts'
+import { renderFixture } from '../../tests/helpers/render.ts'
 import { SKILLS_PATH, SKILL_SURFACE_CONVERSATION, SKILL_SURFACE_SETTINGS } from '../common/contracts/skills.ts'
 
 const ROOT = import.meta.dirname

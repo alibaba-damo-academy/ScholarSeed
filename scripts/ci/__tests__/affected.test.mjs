@@ -124,8 +124,8 @@ test('SDK supplements remain additive when adjacent or consumer tests already ma
   const selected = selectedNodeTests(result)
   for (const file of [
     ...SDK_TESTS,
-    'apps/desktop/src/web/features/assistant/Outputs.render.test.ts',
-    'apps/desktop/src/web/features/literature/export.test.ts',
+    'apps/desktop/src/web/features/assistant/tests/Outputs.render.test.ts',
+    'apps/desktop/src/web/features/literature/tests/export.test.ts',
   ]) assert.ok(selected.includes(file), file)
 })
 
@@ -158,7 +158,7 @@ for (const [file, consumers] of [
   ]],
   ...['Gallery.tsx', 'Images.tsx'].map(name => [
     `apps/desktop/src/web/components/primitive/${name}`, [
-      'apps/desktop/src/web/features/assistant/Images.render.test.ts',
+      'apps/desktop/src/web/features/assistant/tests/Images.render.test.ts',
       'apps/desktop/src/web/components/primitive/images.render.test.cjs',
     ],
   ]),

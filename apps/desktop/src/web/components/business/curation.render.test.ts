@@ -5,7 +5,7 @@ import test from 'node:test'
 import { chromium, expect } from '@playwright/test'
 import react from '@vitejs/plugin-react'
 import { createServer } from 'vite'
-import { renderConfig } from '../../../test-helpers/render.ts'
+import { renderConfig } from '../../../../tests/helpers/render.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 

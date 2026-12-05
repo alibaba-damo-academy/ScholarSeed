@@ -3,7 +3,7 @@ import { after, test } from 'node:test'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
-import { renderServers } from '../../../test-helpers/render.ts'
+import { renderServers } from '../../../../tests/helpers/render.ts'
 import { markdownTypes } from './prose.ts'
 import english from '../../../common/localization/locales/en/examples.json' with { type: 'json' }
 

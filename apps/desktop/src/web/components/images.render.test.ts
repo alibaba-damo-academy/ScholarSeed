@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import test, { after } from 'node:test'
 import { expect, type Page } from '@playwright/test'
-import { renderFixture } from '../../test-helpers/render.ts'
+import { renderFixture } from '../../../tests/helpers/render.ts'
 
 const failedName =
   '20261028141906-图片引用失效后完整名称仍应可以通过键盘及悬停查看-long-image-name.jpg'

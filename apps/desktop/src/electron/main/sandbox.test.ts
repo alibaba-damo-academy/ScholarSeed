@@ -9,7 +9,7 @@ import { resolveConfig } from 'electron-vite'
 import { build as buildScript } from 'esbuild'
 import { _electron, expect } from '@playwright/test'
 import type { BrowserWindow, WebContentsView } from 'electron'
-import { nativeFixture } from '../../test-helpers/native.ts'
+import { nativeFixture } from '../../../tests/helpers/native.ts'
 import type { BrowserOverlayOwner } from './overlay.ts'
 import { model } from './overlay.fixture.ts'
 

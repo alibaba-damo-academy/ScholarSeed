@@ -25,7 +25,7 @@ After a successful import, `imported` invalidates the list/panel/tag caches once
 ### Dragging and Dropping Literature PDF Files
 
 The literature list's [file drop entry point](../../apps/desktop/src/web/features/literature/LiteratureList.tsx) intercepts a drag only when `hasDraggedFiles` is true, so dragging a table column is not mistaken for an import. Nested enter counts maintain the highlight. On drop, the implementation reuses the project/category destination derived from the current query and the per-file results from `importPdfFiles`.
-Each file succeeds or fails independently. Old search and tag filters are cleared and the catalogue refreshed only if at least one file was imported. Closing the import results must not navigate away from the literature page. When changing this behavior, check the [list contract](../../apps/desktop/src/web/features/literature/list.test.ts) and [real Electron drop case](../../apps/desktop/e2e/literature-drop-workbench.spec.ts), observing the empty state, mixed files, project scope, and native file drop separately. Old screenshots do not prove the current build.
+Each file succeeds or fails independently. Old search and tag filters are cleared and the catalogue refreshed only if at least one file was imported. Closing the import results must not navigate away from the literature page. When changing this behavior, check the [list contract](../../apps/desktop/src/web/features/literature/tests/list.test.ts) and [real Electron drop case](../../apps/desktop/tests/e2e/literature-drop-workbench.spec.ts), observing the empty state, mixed files, project scope, and native file drop separately. Old screenshots do not prove the current build.
 
 ## Batch Synchronization of Bibliographic Metadata
 
@@ -33,7 +33,7 @@ The [batch work set](../../apps/desktop/src/web/features/literature/batch.ts) be
 Selected items are processed one at a time using the captured project scope. Batch mode automatically writes back only unique identifier lookups by DOI/arXiv. A fuzzy title match requires individual confirmation; entering batch mode must not bypass confirmation or overwrite user edits.
 Requests are serialized with an interval. A quota error defers items that have not started. Cancellation prevents only not-yet-started items; already-issued queries and saves must finish. Failed, quota-limited, deferred, and cancelled items can be explicitly retried; successes and misses are excluded from the retry set.
 
-When changing this behavior, first check the [batch contract](../../apps/desktop/src/web/features/literature/batch.test.ts) and [papermeta contract](../../apps/serve/tests/contract_literature_papermeta.py), then use a real Desktop to observe mixed DOI/arXiv/title cases, persistence, 429 responses, in-flight saves after cancellation, closing and reopening the panel, and scrolling in a narrow window. Old screenshots and the former four samples do not prove that the current build or Windows has passed.
+When changing this behavior, first check the [batch contract](../../apps/desktop/src/web/features/literature/tests/batch.test.ts) and [papermeta contract](../../apps/serve/tests/contract_literature_papermeta.py), then use a real Desktop to observe mixed DOI/arXiv/title cases, persistence, 429 responses, in-flight saves after cancellation, closing and reopening the panel, and scrolling in a narrow window. Old screenshots and the former four samples do not prove that the current build or Windows has passed.
 
 ## Why the Category Table Is Reused
 

@@ -4,11 +4,11 @@ Start at the [feature index](../../docs/features/README.md). Select a scenario, 
 
 | Scenario | Baseline | Automated coverage |
 | --- | --- | --- |
-| global-library | [Open Literature Center and view all papers](global-library/baseline.md) | [WebMCP navigation](../../apps/desktop/e2e/webmcp.spec.ts) and [targeted evaluation](../../apps/desktop/e2e/global-library.targeted.ts) |
-| resource-copy | [Conflict-free COPY](resource-copy/baseline.md) | [Ordinary import and v1 read-back](../../apps/desktop/e2e/resource-copy.targeted.ts) |
-| project-reopen | [Create and reopen the same project](project-reopen/baseline.md) | [Restart and compare project identity](../../apps/desktop/e2e/project-reopen.targeted.ts) |
-| pdf-switch | [Switch between project PDFs](pdf-switch/baseline.md) | [Page visibility and live tool lifecycle](../../apps/desktop/e2e/pdf-switch.targeted.ts) |
-| project-question | [Answer using project material](project-question/baseline.md) | [Resource read-back, real answer and session history](../../apps/desktop/e2e/project-question.targeted.ts) |
+| global-library | [Open Literature Center and view all papers](global-library/baseline.md) | [WebMCP navigation](../../apps/desktop/tests/e2e/webmcp.spec.ts) and [targeted evaluation](../../apps/desktop/tests/e2e/global-library.targeted.ts) |
+| resource-copy | [Conflict-free COPY](resource-copy/baseline.md) | [Ordinary import and v1 read-back](../../apps/desktop/tests/e2e/resource-copy.targeted.ts) |
+| project-reopen | [Create and reopen the same project](project-reopen/baseline.md) | [Restart and compare project identity](../../apps/desktop/tests/e2e/project-reopen.targeted.ts) |
+| pdf-switch | [Switch between project PDFs](pdf-switch/baseline.md) | [Page visibility and live tool lifecycle](../../apps/desktop/tests/e2e/pdf-switch.targeted.ts) |
+| project-question | [Answer using project material](project-question/baseline.md) | [Resource read-back, real answer and session history](../../apps/desktop/tests/e2e/project-question.targeted.ts) |
 
 Run `python3 tests/evaluation/run.py --help` from the checkout root. Select one row with `--scenario NAME` or the explicit five-row suite with `--suite pilot-five`. Both selections use the same scenario implementation. For example, from the checkout root with the approved candidate values:
 

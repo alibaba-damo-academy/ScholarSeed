@@ -2,7 +2,7 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { expect } from '@playwright/test'
-import { renderFixture } from '../../../test-helpers/render.ts'
+import { renderFixture } from '../../../../tests/helpers/render.ts'
 
 test('ghost text accepts on Right or Tab, never sends, and typing replaces it', async (context) => {
   const fixture = await renderFixture(path.resolve(import.meta.dirname, '../..'))

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
 import { expect } from '@playwright/test'
-import { renderFixture } from '../../../test-helpers/render.ts'
+import { renderFixture } from '../../../../tests/helpers/render.ts'
 
 test('message height transitions in both directions and respects reduced motion', async (context) => {
   const fixture = await renderFixture(path.resolve(import.meta.dirname, '../..'))
