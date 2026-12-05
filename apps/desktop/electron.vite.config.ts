@@ -2,6 +2,7 @@ import { resolve } from 'path'
 import { defineConfig, type UserConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import { nativeLease } from './scripts/shared/lease.mjs'
+import { pdfCallbackValidation } from './scripts/cd/pdf.mjs'
 import { velopackLoader } from './scripts/cd/velopack.mjs'
 import { build as buildPreload } from 'esbuild'
 import { developmentLocalization } from './scripts/ci/localization/dom.mjs'
@@ -58,6 +59,7 @@ export async function desktopConfiguration({
         ),
       },
       plugins: [
+        pdfCallbackValidation(),
         velopackLoader(),
         nativeLease({ command }),
         protectedWatchPolicy(),
