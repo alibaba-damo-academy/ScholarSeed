@@ -97,7 +97,8 @@ export function TodoPanel({
     : Boolean(estimatedSkill?.turnId && thread.turnOutcomes?.[estimatedSkill.turnId] === 'running')
   const turnRunning = Boolean(timingTurnId && thread.turnOutcomes?.[timingTurnId] === 'running')
   React.useEffect(() => {
-    if (!turnRunning || !timing) return
+    if (!turnRunning || !timing || timing.completedAt != null || timing.observedThrough != null)
+      return
     const timer = window.setInterval(() => setNow(Date.now()), ELAPSED_TICK_MS)
     return () => window.clearInterval(timer)
   }, [turnRunning, timing])
