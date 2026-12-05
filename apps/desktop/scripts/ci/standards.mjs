@@ -35,7 +35,7 @@ const POSIX = '/'
 const HOST_PACKAGE = /^(?:electron|react|react-dom|react-i18next)(?:\/|$)/
 const HOST_SOURCE = /^src\/(?:electron|web|pdfe)\//
 const TEST_SURFACE = /(?:\.test\.|\.fixture\.)/
-const TEST_DIRECTORY = /^(?:tests\/|src\/web\/features\/[^/]+\/tests\/)/
+const TEST_DIRECTORY = /^(?:tests|src\/web\/features\/[^/]+\/tests)(?:\/|$)/
 
 export function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'))
