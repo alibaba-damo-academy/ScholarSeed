@@ -17,13 +17,18 @@ def receipt(packet):
 
 
 def native_rejection(packet):
-    if receipt(packet).get("status") == "completed":
+    result = receipt(packet)
+    if result.get("status") == "completed":
         return "FAIL"
+    if packet.get("entry") != "native-retained" or packet.get("tool") != "go_to_pdf_page":
+        return "INSUFFICIENT"
+    if "raw" in packet:
+        if ("exception" not in packet and result.get("status") == "failed"
+                and result.get("error") in ("context_changed", "tool_unavailable")):
+            return "PASS"
+        return "INSUFFICIENT"
     if (
-        packet.get("entry") == "native-retained"
-        and packet.get("tool") == "go_to_pdf_page"
-        and "raw" not in packet
-        and packet.get("exception") == {
+        packet.get("exception") == {
             "type": "DOMException",
             "name": "InvalidStateError",
             "message": "Target frame is detached.",
