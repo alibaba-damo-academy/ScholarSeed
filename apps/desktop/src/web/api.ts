@@ -1336,6 +1336,7 @@ export interface HistoryResult {
 export interface TurnActivitySnapshot {
   turn_id: string
   started_at: number
+  last_activity_at?: number
   completed_at?: number
   outcome?: 'completed' | 'failed' | 'interrupted' | 'unknown_outcome'
 }

@@ -27,6 +27,8 @@ from service.chat.constants import (
     PRODUCT_EVENT_REASONING_COMPLETED,
     PRODUCT_EVENT_REASONING_DELTA,
     PRODUCT_EVENT_REVIEW_READY,
+    PRODUCT_EVENT_RUNTIME_ERROR,
+    PRODUCT_EVENT_RUNTIME_INCIDENT,
     PRODUCT_EVENT_SKILL_COMPLETED,
     PRODUCT_EVENT_SKILL_STARTED,
     PRODUCT_EVENT_SOURCE_CANDIDATES,
@@ -116,6 +118,11 @@ TURN_OUTCOME_BY_EVENT_KIND = {
     PRODUCT_EVENT_TURN_INTERRUPTED: PRODUCT_TURN_OUTCOME_INTERRUPTED,
     PRODUCT_EVENT_TURN_UNKNOWN: PRODUCT_TURN_OUTCOME_UNKNOWN,
 }
+# A stale approval can be resolved during recovery, long after execution stopped.
+TURN_EXECUTION_ACTIVITY_KINDS = (HISTORY_ACTIVITY_EVENT_KINDS - {PRODUCT_EVENT_HIL_RESOLVED}) | {
+    PRODUCT_EVENT_RUNTIME_ERROR,
+    PRODUCT_EVENT_RUNTIME_INCIDENT,
+}
 CONVERSATION_ACTIVITY_KINDS = frozenset(
     (
         PRODUCT_EVENT_USER_MESSAGE,
@@ -160,8 +167,13 @@ class _TurnClocks:
             turn["started_at"] = min(turn["started_at"], record.created_at)
         outcome = TURN_OUTCOME_BY_EVENT_KIND.get(record.kind)
         if outcome is not None:
+            turn.pop("last_activity_at", None)
             turn["completed_at"] = record.created_at
             turn["outcome"] = outcome
+        elif "completed_at" not in turn and record.kind in TURN_EXECUTION_ACTIVITY_KINDS:
+            turn["last_activity_at"] = max(
+                turn.get("last_activity_at", record.created_at), record.created_at
+            )
 
     def snapshot(self) -> list[dict[str, Any]]:
         for turn_id, turn in self._turns.items():
