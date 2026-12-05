@@ -1,4 +1,5 @@
 export interface PageTool {
+  binding?: string
   name: string
   description: string
   inputSchema: {
@@ -24,14 +25,28 @@ export function pageToolRegistry(page: Document) {
       try {
         for (const tool of tools) {
           const existing = registered.get(tool.name)
-          if (existing) {
+          if (existing && existing.tool.binding === tool.binding) {
             existing.tool = tool
             continue
+          }
+          if (existing) {
+            existing.registration.abort()
+            registered.delete(tool.name)
           }
           const entry = { tool, registration: new AbortController() }
           const { signal } = entry.registration
           context
-            .registerTool({ ...tool, execute: (input) => entry.tool.execute(input) }, { signal })
+            .registerTool({
+              name: tool.name,
+              description: tool.description,
+              inputSchema: tool.inputSchema,
+              execute: (input) => signal.aborted
+                ? {
+                    isError: true,
+                    content: [{ type: 'text', text: JSON.stringify({ status: 'failed', error: 'tool_unavailable' }) }],
+                  }
+                : entry.tool.execute(input),
+            }, { signal })
             .catch((error: unknown) => {
               // Electron rejects the registration lifetime promise when its owner unregisters it.
               if (signal.aborted && error === signal.reason) return

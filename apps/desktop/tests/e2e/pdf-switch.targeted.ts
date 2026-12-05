@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type JSHandle, type Page } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
@@ -124,23 +124,33 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
     if (lifecycle && oldTool) {
       const tabA = page.getByRole('tab', { name: /multipage/i })
       const tabB = page.getByRole('tab', { name: /sample/i })
-      try {
-        const raw = await model.evaluate((ctx, tool) => ctx.executeTool(tool, JSON.stringify({ page: 1 })), oldTool)
-        save('stale.json', { raw })
-      } catch (error) {
-        save('stale.json', { exception: String(error) })
+      const expectRejected = async (step: string, handle: JSHandle<Tool>) => {
+        let raw: string
+        try {
+          raw = await model.evaluate((ctx, tool) => ctx.executeTool(tool, JSON.stringify({ page: 1 })), handle)
+        } catch (error) {
+          save(step, { exception: String(error) })
+          throw error
+        }
+        save(step, { raw })
+        const result = JSON.parse(JSON.parse(raw).content[0].text)
+        expect.soft(result.status).toBe('failed')
+        expect.soft(['context_changed', 'tool_unavailable']).toContain(result.error)
       }
+      await expectRejected('stale.json', oldTool)
       await observeBody('b-after-stale', 'b', 2)
       await tabA.click()
       await observeBody('a-after-stale', 'a', 8)
       await tabB.click()
       await observeBody('b-before-fresh', 'b', 2)
-      const raw = await model.evaluate(async ctx => {
+      const fresh = await model.evaluateHandle(async ctx => {
         const matches = (await ctx.getTools()).filter(tool => tool.name === 'go_to_pdf_page')
         if (matches.length !== 1) throw Error('Expected one current PDF page tool')
-        return ctx.executeTool(matches[0], JSON.stringify({ page: 1 }))
+        return matches[0]
       })
+      const raw = await model.evaluate((ctx, tool) => ctx.executeTool(tool, JSON.stringify({ page: 1 })), fresh)
       save('fresh.json', { raw })
+      expect(JSON.parse(JSON.parse(raw).content[0].text).status).toBe('completed')
       await observeBody('b-after-fresh', 'b', 1)
       await tabA.click()
       await observeBody('a-after-fresh', 'a', 8)
@@ -155,6 +165,8 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
         save('closed-tools.json', { inventory })
         return inventory
       }).not.toContain('go_to_pdf_page')
+      await expectRejected('closed-invocation.json', fresh)
+      await expect(reader).toHaveCount(0)
     }
     if (remote) expect(remote.errors).toEqual([])
     else desktop.assertNoPageErrors()
