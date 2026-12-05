@@ -37,7 +37,7 @@ test('identity registration errors are not hidden', () => {
 
 test('notification identity uses the shipped Windows package ID', () => {
   const product = JSON.parse(
-    readFileSync(new URL('../../../resources/product.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../../../distribution/resources/product.json', import.meta.url), 'utf8')
   )
   assert.equal(product.product_id, SCHOLARSEED_PRODUCT_ID)
   const calls: string[] = []

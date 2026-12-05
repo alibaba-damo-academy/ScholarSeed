@@ -8,9 +8,9 @@ apps/desktop/src/web/public/office/** -text
 apps/desktop/src/web/public/office/THIRD_PARTY_NOTICES.md text eol=crlf
 *.pdf binary
 # Keep nested notice evidence byte-exact on Windows; root metadata stays LF.
-apps/desktop/resources/notices/** -text
-apps/desktop/resources/notices/*.json text eol=lf
-apps/desktop/resources/notices/*.md text eol=lf
+apps/desktop/distribution/resources/notices/** -text
+apps/desktop/distribution/resources/notices/*.json text eol=lf
+apps/desktop/distribution/resources/notices/*.md text eol=lf
 
 # These source bytes participate directly in reviewed content identities.
 skills/community/** -text

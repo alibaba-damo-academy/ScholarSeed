@@ -31,7 +31,7 @@ macOS 采用原生构建矩阵：ARM64 使用 `macos-15`，x64 使用 `macos-15-
 
 五项值只注入检查与凭据导入步骤；构建步骤仅接收 Team ID、钥匙串配置名。临时钥匙串、导出的证书及公证凭据存于 GitHub 托管 runner 的临时目录，任务结束时清理，不上传工作区或签名上下文。
 
-更新服务地址来自 `apps/desktop/resources/product.json` 的 `update_base_url`；更新授权公钥来自 `signing/activation-public-keys.json`，沿用已有分发公钥。该文件只有 Ed25519 公钥，没有私钥；服务端轮换密钥时须同步评审公钥更新。`preview` / `release` 选择包内更新渠道，两者均执行生产签名和公证。
+更新服务地址来自 `apps/desktop/distribution/resources/product.json` 的 `update_base_url`；更新授权公钥来自 `signing/activation-public-keys.json`，沿用已有分发公钥。该文件只有 Ed25519 公钥，没有私钥；服务端轮换密钥时须同步评审公钥更新。`preview` / `release` 选择包内更新渠道，两者均执行生产签名和公证。
 
 推送或合并到 main 自动构建 preview 渠道签名包，不创建 tag 或 Release。需要生产渠道安装包时，在 Actions → Package Sigend → Run workflow 中选择 main 和 release；该操作也只构建、不发布。工作流须先进入默认分支，才可从界面手动触发。只有 main 可执行签名任务，PR 和其他分支不会执行。有权修改 main 或工作流的维护者可使用仓库 Secrets，因此应保护 main 的写入和评审权限；如需独立签名审批，管理员应迁移到带审批及分支限制的 Environment。
 

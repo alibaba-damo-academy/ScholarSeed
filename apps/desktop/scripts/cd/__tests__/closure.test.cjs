@@ -21,20 +21,20 @@ test('E2E application cache has physical ancestors without copying build depende
   try {
     const desktop = path.join(root, 'source', 'apps', 'desktop')
     fs.mkdirSync(path.join(root, 'source', 'scripts'), { recursive: true })
-    for (const entry of ['out', 'resources', 'runtime', 'node_modules']) {
+    for (const entry of ['out', path.join('distribution', 'resources'), 'runtime', 'node_modules']) {
       fs.mkdirSync(path.join(desktop, entry), { recursive: true })
     }
     fs.writeFileSync(path.join(desktop, 'node_modules', 'build-only'), 'must not be copied')
     fs.writeFileSync(path.join(desktop, 'package.json'), '{}')
-    fs.writeFileSync(path.join(desktop, 'resources', 'product.json'), JSON.stringify({ features: { browser: false, other: true } }))
+    fs.writeFileSync(path.join(desktop, 'distribution', 'resources', 'product.json'), JSON.stringify({ features: { browser: false, other: true } }))
     const application = createProductAppRoot(path.join(root, 'artifacts'), desktop, true)
     const cache = path.join(application, 'node_modules', '.cache', 'scholarseed', 'codex')
     fs.mkdirSync(cache, { recursive: true })
     assert.doesNotThrow(() => noLinks(cache))
     assert.equal(fs.existsSync(path.join(application, 'node_modules', 'build-only')), false)
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(application, 'resources', 'product.json'))).features,
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(application, 'distribution', 'resources', 'product.json'))).features,
       { browser: true, other: true })
-    assert.equal(JSON.parse(fs.readFileSync(path.join(desktop, 'resources', 'product.json'))).features.browser, false)
+    assert.equal(JSON.parse(fs.readFileSync(path.join(desktop, 'distribution', 'resources', 'product.json'))).features.browser, false)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

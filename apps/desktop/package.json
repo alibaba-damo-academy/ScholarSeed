@@ -167,7 +167,7 @@
     "productName": "ScholarSeed",
     "directories": {
       "output": "release",
-      "buildResources": "resources"
+      "buildResources": "distribution/resources"
     },
     "afterSign": "scripts/cd/notarize.cjs",
     "afterPack": "scripts/cd/sign.cjs",
@@ -181,7 +181,7 @@
     ],
     "extraResources": [
       {
-        "from": "resources/notices",
+        "from": "distribution/resources/notices",
         "to": "notices"
       },
       {
@@ -189,49 +189,49 @@
         "to": "renderer"
       },
       {
-        "from": "resources/backend",
+        "from": "distribution/resources/backend",
         "to": "backend",
         "filter": [
           "**/*"
         ]
       },
       {
-        "from": "resources/defaults",
+        "from": "distribution/resources/defaults",
         "to": "defaults"
       },
       {
-        "from": "resources/windows.ico",
+        "from": "distribution/resources/windows.ico",
         "to": "windows-tray.ico"
       },
       {
-        "from": "resources/tray.ico",
+        "from": "distribution/resources/tray.ico",
         "to": "tray.ico"
       },
       {
-        "from": "resources/tray-white.ico",
+        "from": "distribution/resources/tray-white.ico",
         "to": "tray-white.ico"
       },
       {
-        "from": "resources/icon.png",
+        "from": "distribution/resources/icon.png",
         "to": "icon.png"
       },
       {
-        "from": "resources/tray.png",
+        "from": "distribution/resources/tray.png",
         "to": "tray.png"
       },
       {
-        "from": "resources/product.json",
+        "from": "distribution/resources/product.json",
         "to": "product.json"
       },
       {
-        "from": "resources/mac/zh_CN.lproj",
+        "from": "distribution/resources/mac/zh_CN.lproj",
         "to": "zh_CN.lproj",
         "filter": [
           "InfoPlist.strings"
         ]
       },
       {
-        "from": "resources/mac/en.lproj",
+        "from": "distribution/resources/mac/en.lproj",
         "to": "en.lproj",
         "filter": [
           "InfoPlist.strings"
@@ -244,7 +244,7 @@
     ],
     "mac": {
       "category": "public.app-category.productivity",
-      "icon": "resources/icon.icns",
+      "icon": "distribution/resources/icon.icns",
       "extendInfo": {
         "CFBundleDevelopmentRegion": "en",
         "CFBundleDisplayName": "ScholarSeed",
@@ -272,8 +272,8 @@
         }
       ],
       "hardenedRuntime": true,
-      "entitlements": "resources/entitlements.mac.plist",
-      "entitlementsInherit": "resources/entitlements.mac.plist",
+      "entitlements": "distribution/resources/entitlements.mac.plist",
+      "entitlementsInherit": "distribution/resources/entitlements.mac.plist",
       "signIgnore": [
         "/Contents/Resources/backend/bin/codex$",
         "/Contents/Resources/backend/browser/node$",
@@ -281,7 +281,7 @@
       ]
     },
     "win": {
-      "icon": "resources/windows.ico",
+      "icon": "distribution/resources/windows.ico",
       "target": [
         {
           "target": "dir",

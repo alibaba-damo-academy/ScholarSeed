@@ -51,7 +51,7 @@ test('browser readiness checks strict startup policy with a narrow legacy off-at
 
 test('shipped browser feature is enabled, explicit off and missing policy remain closed', () => {
   const manifest = JSON.parse(
-    readFileSync(new URL('../../../resources/product.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../../../distribution/resources/product.json', import.meta.url), 'utf8')
   )
   const sourceManifest = JSON.parse(
     readFileSync(new URL('../../../../../product.json', import.meta.url), 'utf8')
@@ -102,7 +102,7 @@ test('shipped browser feature is enabled, explicit off and missing policy remain
 
 test('advanced browser settings default to hidden without changing browser availability', () => {
   const manifest = JSON.parse(
-    readFileSync(new URL('../../../resources/product.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../../../distribution/resources/product.json', import.meta.url), 'utf8')
   )
   for (const platform of ['darwin', 'win32'] as const) {
     const { features } = parseDesktopProductConfig(manifest, platform)
@@ -405,7 +405,7 @@ test('Windows distribution policy does not require an Apple Team ID', () => {
 
 test('frozen runtime digest is optional for other platforms and strictly validated when present', () => {
   const source = JSON.parse(
-    readFileSync(new URL('../../../resources/product.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../../../distribution/resources/product.json', import.meta.url), 'utf8')
   )
   assert.equal(parseDesktopProductConfig(source, 'darwin').runtimeManifestSha256, undefined)
   assert.equal(
@@ -423,7 +423,7 @@ test('frozen runtime digest is optional for other platforms and strictly validat
 
 test('Codex reports its exact reviewed build version without impersonating the baseline', () => {
   const source = JSON.parse(
-    readFileSync(new URL('../../../resources/product.json', import.meta.url), 'utf8')
+    readFileSync(new URL('../../../distribution/resources/product.json', import.meta.url), 'utf8')
   )
   source.runtimes.codex.executable_sha256 = 'a'.repeat(64)
   for (const platform of ['darwin', 'win32'] as const) {

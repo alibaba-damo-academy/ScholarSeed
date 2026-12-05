@@ -120,7 +120,8 @@ test('installation-wide process checks cover both engine and launcher beneath th
 test('Windows packaged windows use the program icon instead of the upstream engine icon', () => {
   const config = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'))
   const icon = config.build.extraResources.find(
-    (resource: { from: string; to: string }) => resource.from === 'resources/windows.ico'
+    (resource: { from: string; to: string }) =>
+      resource.from === 'distribution/resources/windows.ico'
   )
   assert.equal(icon.to, 'windows-tray.ico')
   assert.equal(applicationIcon(application, host), join(current, 'resources', icon.to))

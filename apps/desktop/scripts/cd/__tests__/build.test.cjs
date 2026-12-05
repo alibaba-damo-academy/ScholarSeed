@@ -208,21 +208,21 @@ test('build failures remain nonzero after the builder asynchronous cleanup hook'
 
 test('packaging targets preserve independent macOS and Windows artwork', () => {
   const desktopRoot = path.join(sourceDirectory, '../..')
-  for (const [source, destination] of [['resources/tray.png', 'tray.png'], ['resources/tray.ico', 'tray.ico'], ['resources/tray-white.ico', 'tray-white.ico'], ['resources/windows.ico', 'windows-tray.ico']]) {
+  for (const [source, destination] of [['distribution/resources/tray.png', 'tray.png'], ['distribution/resources/tray.ico', 'tray.ico'], ['distribution/resources/tray-white.ico', 'tray-white.ico'], ['distribution/resources/windows.ico', 'windows-tray.ico']]) {
     assert.deepEqual(PACKAGE.build.extraResources.find((entry) => entry.to === destination), {
       from: source, to: destination,
     })
     assert.ok(fs.statSync(path.join(desktopRoot, source)).size > 0)
   }
   assert.notEqual(PACKAGE.build.mac.icon, PACKAGE.build.win.icon)
-  assert.notEqual(PACKAGE.build.win.icon, 'resources/icon.png')
+  assert.notEqual(PACKAGE.build.win.icon, 'distribution/resources/icon.png')
   for (const selected of Object.values(TARGETS)) {
     const config = selected.platform === 'darwin' ? PACKAGE.build.mac : PACKAGE.build.win
     assert.equal(selected.icon, config.icon)
     assert.ok(fs.statSync(path.join(desktopRoot, selected.icon)).size > 0)
   }
   assert.notDeepEqual(
-    fs.readFileSync(path.join(desktopRoot, 'resources/icon.png')),
+    fs.readFileSync(path.join(desktopRoot, 'distribution/resources/icon.png')),
     fs.readFileSync(path.join(desktopRoot, PACKAGE.build.win.icon))
   )
 })
@@ -333,7 +333,7 @@ const ACCOUNT_PANEL_SOURCE = fs
   .replace(/\r\n/g, '\n')
   .replace(/\r\n/g, '\n')
 const PRODUCT_POLICY = JSON.parse(
-  fs.readFileSync(path.join(sourceDirectory, '../../resources/product.json'))
+  fs.readFileSync(path.join(sourceDirectory, '../../distribution/resources/product.json'))
 )
 const DEFAULT_RUNTIME_POLICY = PRODUCT_POLICY.runtimes[PRODUCT_POLICY.default_runtime]
 const REVIEWED_BINARIES = {
@@ -360,8 +360,8 @@ function noticesFixture(context) {
     path.join(original, 'apps', 'desktop', 'package-lock.json'),
     path.join(desktop, 'package-lock.json')
   )
-  const notices = path.join(desktop, 'resources', 'notices')
-  fs.cpSync(path.join(original, 'apps', 'desktop', 'resources', 'notices'), notices, {
+  const notices = path.join(desktop, 'distribution', 'resources', 'notices')
+  fs.cpSync(path.join(original, 'apps', 'desktop', 'distribution', 'resources', 'notices'), notices, {
     recursive: true,
   })
   return { repo, desktop, notices, resources: path.join(repo, 'staged') }
@@ -392,7 +392,7 @@ test('reviewed notices match locked Python and build dependencies and stage with
   }
   assert.ok(
     PACKAGE.build.extraResources.some(
-      (entry) => entry.from === 'resources/notices' && entry.to === 'notices'
+      (entry) => entry.from === 'distribution/resources/notices' && entry.to === 'notices'
     )
   )
 })
@@ -1839,10 +1839,12 @@ test('electron-builder receives one frozen resource set instead of merging packa
     )
     assert.equal(backend.length, 1)
     assert.equal(backend[0].from, path.join(directory, 'resources', 'backend'))
-    assert.equal(
-      config.extraResources.find((entry) => entry.to === 'notices').from,
-      path.join(directory, 'resources', 'notices')
-    )
+    for (const destination of ['defaults', 'product.json', 'notices']) {
+      assert.deepEqual(
+        config.extraResources.filter((entry) => entry.to === destination),
+        [{ from: path.join(directory, 'resources', destination), to: destination }]
+      )
+    }
     assert.equal(config.directories.output, path.join(directory, 'artifacts'))
     assert.equal(config.productName, 'ScholarSeed')
     assert.deepEqual(config.extraMetadata, {
@@ -1859,7 +1861,7 @@ test('electron-builder receives one frozen resource set instead of merging packa
     assert.equal(config.mac.identity, null)
     assert.equal(Object.hasOwn(config.mac, 'sign'), false)
     assert.equal(config.mac.hardenedRuntime, true)
-    assert.equal(config.mac.entitlements, 'resources/entitlements.mac.plist')
+    assert.equal(config.mac.entitlements, 'distribution/resources/entitlements.mac.plist')
     assert.equal(config.mac.extendInfo.CFBundleDevelopmentRegion, 'en')
     assert.equal(config.mac.extendInfo.CFBundleDisplayName, 'ScholarSeed')
     assert.equal(config.mac.extendInfo.CFBundleSpokenName, '书深')
@@ -1868,7 +1870,7 @@ test('electron-builder receives one frozen resource set instead of merging packa
     assert.deepEqual(
       config.extraResources.find((entry) => entry.to === 'zh_CN.lproj'),
       {
-        from: 'resources/mac/zh_CN.lproj',
+        from: 'distribution/resources/mac/zh_CN.lproj',
         to: 'zh_CN.lproj',
         filter: ['InfoPlist.strings'],
       }
@@ -1876,7 +1878,7 @@ test('electron-builder receives one frozen resource set instead of merging packa
     assert.deepEqual(
       config.extraResources.find((entry) => entry.to === 'en.lproj'),
       {
-        from: 'resources/mac/en.lproj',
+        from: 'distribution/resources/mac/en.lproj',
         to: 'en.lproj',
         filter: ['InfoPlist.strings'],
       }

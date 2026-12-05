@@ -89,7 +89,7 @@ discrepancy are explained in [Pillow review](PILLOW.md).
 
 - macOS: `ScholarSeed.app/Contents/Resources/notices/`
 - Windows: `<installation directory>/resources/notices/`
-- Source tree: `apps/desktop/resources/notices/`
+- Source tree: `apps/desktop/distribution/resources/notices/`
 
 保留原始 Python wheel 中的 `.dist-info/licenses/`；本目录是便于接收者阅读的补充副本，
 不是删除原始声明的理由。三份 Pillow 平台声明均随包保留，实际平台对应关系见 manifest。

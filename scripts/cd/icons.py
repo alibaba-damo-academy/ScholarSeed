@@ -23,7 +23,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageOps
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-ICON_DIR = REPO_ROOT / "apps" / "desktop" / "resources"
+ICON_DIR = REPO_ROOT / "apps" / "desktop" / "distribution" / "resources"
 ICONSET_DIR = ICON_DIR / "icon.iconset"
 ICNS_PATH = ICON_DIR / "icon.icns"
 MASTER_PNG = ICON_DIR / "icon.png"

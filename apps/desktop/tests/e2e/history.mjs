@@ -413,7 +413,7 @@ async function run(options, fixture, artifact) {
   const sampling = []
   const evidence = new AbortController()
   const product = JSON.parse(
-    await readFile(join(options.desktop, 'resources', 'product.json'), 'utf8')
+    await readFile(join(options.desktop, 'distribution', 'resources', 'product.json'), 'utf8')
   )
   const env = {
     ...process.env,

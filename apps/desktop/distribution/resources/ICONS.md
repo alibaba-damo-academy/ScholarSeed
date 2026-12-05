@@ -31,7 +31,7 @@ application icon; preserve its mapping to `windows.ico`, not the new tray asset.
 Regenerate the macOS ICNS on macOS from the repository root:
 
 ```sh
-.venv/bin/python scripts/cd/icons.py --from-png apps/desktop/resources/icon.png
+.venv/bin/python scripts/cd/icons.py --from-png apps/desktop/distribution/resources/icon.png
 ```
 
 Always pass `--from-png`; omitting it renders the script's legacy artwork.
