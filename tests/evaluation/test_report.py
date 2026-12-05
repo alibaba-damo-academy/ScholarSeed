@@ -61,6 +61,18 @@ class SummaryTests(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertEqual(classify({**packet, **change}), "INSUFFICIENT")
         completed = {"content": [{"text": json.dumps({"status": "completed"})}]}
+        for status, reason, expected in (
+            ("failed", "context_changed", "PASS"),
+            ("failed", "tool_unavailable", "PASS"),
+            ("failed", "timeout", "INSUFFICIENT"),
+            ("pending", "context_changed", "INSUFFICIENT"),
+        ):
+            raw = json.dumps({"content": [{"text": json.dumps({"status": status, "error": reason})}]})
+            retained = {"entry": "native-retained", "tool": "go_to_pdf_page", "raw": raw}
+            with self.subTest(status=status, reason=reason):
+                self.assertEqual(classify(retained), expected)
+                self.assertEqual(classify(dict(retained, exception=error)), "INSUFFICIENT")
+                self.assertEqual(classify(dict(retained, entry="bridge")), "INSUFFICIENT")
         self.assertEqual(classify({"raw": json.dumps(completed)}), "FAIL")
 
     def test_pdf_bridge_rejection_requires_a_structured_cli_receipt(self):

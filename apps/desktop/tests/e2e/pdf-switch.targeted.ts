@@ -142,23 +142,25 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
       const tabA = page.getByRole('tab', { name: /multipage/i })
       const tabB = page.getByRole('tab', { name: /sample/i })
       const expectRejected = async (step: string, handle: JSHandle<Tool>) => {
-        try {
-          const outcome = await model.evaluate(async (ctx, tool) => {
-            try {
-              return { raw: await ctx.executeTool(tool, JSON.stringify({ page: 1 })) }
-            } catch (error) {
-              if (error instanceof DOMException && error.name === 'InvalidStateError' &&
-                  error.message === 'Target frame is detached.') {
-                return { exception: { type: 'DOMException', name: error.name, message: error.message } }
-              }
-              throw error
+        const outcome = await model.evaluate(async (ctx, tool) => {
+          try {
+            return { raw: await ctx.executeTool(tool, JSON.stringify({ page: 1 })) }
+          } catch (error) {
+            if (error instanceof DOMException && error.name === 'InvalidStateError' &&
+                error.message === 'Target frame is detached.') {
+              return { exception: { type: 'DOMException', name: error.name, message: error.message } }
             }
-          }, handle)
-          save(step, { ...outcome, entry: 'native-retained', tool: 'go_to_pdf_page' })
-          expect.soft(outcome.exception).toBeDefined()
-        } catch (error) {
+            throw error
+          }
+        }, handle).catch(error => {
           save(step, { exception: String(error) })
           throw error
+        })
+        save(step, { ...outcome, entry: 'native-retained', tool: 'go_to_pdf_page' })
+        if (!outcome.exception) {
+          const result = JSON.parse(JSON.parse(outcome.raw).content[0].text)
+          expect.soft(result.status).toBe('failed')
+          expect.soft(['context_changed', 'tool_unavailable']).toContain(result.error)
         }
       }
       await expectRejected('stale.json', oldTool)
