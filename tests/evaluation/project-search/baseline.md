@@ -12,6 +12,12 @@ python3 tests/evaluation/run.py frozen-desktop --source-checkout "$PRODUCT_CHECK
   --source "$PRODUCT_COMMIT" --build-manifest "$BUILD_MANIFEST" --scope tool-acceptance
 ```
 
+The default [freeze recipe](frozen.json) pins both builds. For another comparison,
+pass `--recipe PATH` to select a reviewed JSON file keyed by full Git commit.
+Each entry pins the manifest and Electron executable with `manifestSha256`
+and `electronSha256`. Freeze these values independently before replay. The
+evidence directory retains the exact recipe bytes and their SHA-256 digest.
+
 Each invocation creates a private profile, home and workspace. Keep the printed
 run directory, including identity, observed requests, native window identity,
 screenshots, per-ID summary and any startup or teardown errors. Compare rows

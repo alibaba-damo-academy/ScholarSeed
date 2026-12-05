@@ -5,15 +5,14 @@ const { join, resolve, relative } = require('node:path')
 const { classify, controls } = require('./checks.cjs')
 
 const { createHash } = require('node:crypto')
-const [sourceArg, revision] = process.argv.slice(2)
+const [sourceArg, revision, manifest, scope, recipe = join(__dirname, 'frozen.json')] = process.argv.slice(2)
 const source = realpathSync(sourceArg)
 const desktop = join(source, 'apps/desktop')
 const { _electron, expect } = require(join(desktop, 'node_modules/@playwright/test'))
 const executablePath = require(join(desktop, 'node_modules/electron'))
-const builds = {
-  '16d6dc40b71dd55a89e58f8661f4a89bc4d5ed9d': '61d558c36f05f868c69b03c75b110ee79e9321494b3dbf55babc4a267e064511',
-  '8e6ec00688f86d54a5b6f14d7f46badbfdf9bb24': 'afec036fa9b347c6844cce550f5c952f6854276b579f60f2baf54485a79b4f74',
-}
+const recipeBytes = readFileSync(recipe)
+const builds = JSON.parse(recipeBytes)
+assert.match(revision, /^[a-f0-9]{40}$/)
 assert.ok(Object.hasOwn(builds, revision), 'Expected a frozen Desktop revision')
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8' }).trim()
 assert.equal(git(source, 'rev-parse', 'HEAD'), revision)
@@ -26,13 +25,14 @@ const evidence = mkdtempSync(join(parent, revision.slice(0, 8) + '-'))
 const isolation = mkdtempSync('/private/tmp/ss-eval-')
 const side = revision.slice(0, 8)
 console.log(evidence)
-const manifest = process.argv[4]
-assert.equal(createHash('sha256').update(readFileSync(manifest)).digest('hex'), builds[revision])
+const { manifestSha256, electronSha256 } = builds[revision]
+assert.equal(createHash('sha256').update(readFileSync(manifest)).digest('hex'), manifestSha256)
 execFileSync('shasum', ['-a', '256', '-c', resolve(manifest)], { cwd: source, stdio: 'ignore' })
 const electronDigest = createHash('sha256').update(readFileSync(executablePath)).digest('hex')
-assert.equal(electronDigest, '588478afc5f2bc73b6433d6e565a214dc830144be39a3d79805723292754ccd8')
+assert.equal(electronDigest, electronSha256)
+writeFileSync(join(evidence, 'recipe.json'), recipeBytes)
 writeFileSync(join(evidence, 'identity.json'), JSON.stringify({
-  revision, buildManifest: builds[revision], electronDigest, assetCommit: git(assetRoot, 'rev-parse', 'HEAD'),
+  revision, buildManifest: manifestSha256, electronDigest, recipeSha256: createHash('sha256').update(recipeBytes).digest('hex'), assetCommit: git(assetRoot, 'rev-parse', 'HEAD'),
   dirty: Boolean(git(assetRoot, 'status', '--porcelain')), isolation, replay: process.argv.slice(2),
 }))
 const windowProbe = join(evidence, 'window')
@@ -44,7 +44,7 @@ const summary = () => writeFileSync(join(evidence, 'summary.json'), JSON.stringi
 function observe(expected, facts) {
   const status = classify(expected, facts)
   rows[active] = { status, expected, facts }
-  if (status === 'PASS' && process.argv[5] === 'tool-acceptance') {
+  if (status === 'PASS' && scope === 'tool-acceptance') {
     rows[active].controls = controls(expected, facts)
   }
   summary()

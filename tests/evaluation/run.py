@@ -472,6 +472,9 @@ def main():
         frozen.add_argument("--source-checkout", required=True, type=Path)
         frozen.add_argument("--source", required=True)
         frozen.add_argument("--build-manifest", required=True, type=Path)
+        frozen.add_argument(
+            "--recipe", type=Path, default=ROOT / "tests/evaluation/project-search/frozen.json"
+        )
         frozen.add_argument("--scope", choices=("functional", "tool-acceptance"), required=True)
         args = frozen.parse_args(sys.argv[2:])
         return subprocess.call(
@@ -482,6 +485,7 @@ def main():
                 args.source,
                 args.build_manifest,
                 args.scope,
+                args.recipe,
             ]
         )
     parser = argparse.ArgumentParser(description=__doc__)
