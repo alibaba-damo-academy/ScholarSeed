@@ -62,7 +62,7 @@ diff --git a/apps/desktop/tests/e2e/feature-assembly-workbench.spec.ts b/apps/de
 new file mode 100644
 --- /dev/null
 +++ b/apps/desktop/tests/e2e/feature-assembly-workbench.spec.ts
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,38 @@
 +import { expect, test } from '@playwright/test'
 +import { DesktopSession, enterWorkbenchShell, productWindow } from './fixtures/electron'
 +import { createReadyProject } from './fixtures/projects'
@@ -90,7 +90,8 @@ new file mode 100644
 +      expect(await window.evaluate((host) => host.isVisible() && !host.isMinimized())).toBe(true)
 +      await page.screenshot({ path: testInfo.outputPath('feature-assembly-desktop.png') })
 +
-+      await page.getByTestId('activity-home').click()
++      await page.getByTestId('project-navigation-home').click()
++      await expect(page.getByTestId('project-center')).toBeVisible()
 +      await expect(action).toHaveCount(0)
 +      await page.getByTestId(`home-project-${project.name}`).click()
 +      await expect(action).toHaveCount(1)
