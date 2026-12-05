@@ -361,7 +361,7 @@ def test_packaged_codex_runtime_is_a_complete_pair() -> None:
     check(
         "electron-builder copies the generated backend resource tree",
         any(
-            row.get("from") == "resources/backend" and row.get("to") == "backend"
+            row.get("from") == "distribution/resources/backend" and row.get("to") == "backend"
             for row in resources
         ),
     )
@@ -456,7 +456,7 @@ def test_packaged_codex_runtime_is_a_complete_pair() -> None:
         and credential_profiles["local"]["key_provider"] == "mock_keychain"
         and credential_profiles["distribution"]["key_provider"] == "system_keychain"
         and "use-mock-keychain"
-        in (REPO_ROOT / "apps" / "desktop" / "src" / "main" / "index.ts").read_text(
+        in (REPO_ROOT / "apps" / "desktop" / "src" / "electron" / "main" / "index.ts").read_text(
             encoding="utf-8"
         ),
     )
