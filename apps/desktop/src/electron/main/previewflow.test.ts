@@ -1,4 +1,4 @@
-import type { SERIALIZED_WRITE } from '../../../native/domains.cjs'
+import type { SERIALIZED_WRITE } from '../../../distribution/native/domains.cjs'
 import * as rejections from './rejections.ts'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -20,7 +20,7 @@ import {
 } from './update-authorization.ts'
 import { acquireDirectoryWriter } from './writer.ts'
 import { readRecord, writeJson } from './journal.ts'
-import { REGISTRY_DIRECTORY } from '../../../native/registry.cjs'
+import { REGISTRY_DIRECTORY } from '../../../distribution/native/registry.cjs'
 import { updaterFunctions } from './previewcache.fixture.ts'
 import { artifact, previewFlow as harness } from './previewflow.fixture.ts'
 

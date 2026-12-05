@@ -13,8 +13,8 @@ import { AsyncFileLog } from './logging.ts'
 import { PersistenceClient, type PersistenceRequest } from './persistence.ts'
 import { PreferenceDiagnostics } from '../../common/diagnostics/preferences.ts'
 import { acquireDirectoryWriter } from './writer.ts'
-import type { DomainNative } from '../../../native/domains.cjs'
-import { REGISTRY_DIRECTORY } from '../../../native/registry.cjs'
+import type { DomainNative } from '../../../distribution/native/domains.cjs'
+import { REGISTRY_DIRECTORY } from '../../../distribution/native/registry.cjs'
 
 const desktop = fileURLToPath(new URL('../../../', import.meta.url))
 const require = createRequire(import.meta.url)

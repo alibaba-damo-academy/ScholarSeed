@@ -29,7 +29,7 @@ import { app } from 'electron'
 import type { CommitDataHomeResult } from '../../common/contracts/storage'
 import { writeJson } from './journal.ts'
 import { desktopDirectoryWriter } from './writer'
-import { canonicalPathDigest, REGISTRY_DIRECTORY } from '../../../native/registry.cjs'
+import { canonicalPathDigest, REGISTRY_DIRECTORY } from '../../../distribution/native/registry.cjs'
 
 /** 产品家目录环境变量名（与 serve `brand.py:HOME_ENV` 同字面值）。 */
 export const SCHOLARSEED_HOME_ENV = 'SCHOLARSEED_HOME'

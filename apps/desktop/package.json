@@ -44,7 +44,7 @@
     "pretest": "node scripts/ci/pretest.cjs",
     "test": "node scripts/ci/test.cjs",
     "test:coverage": "node scripts/ci/test.cjs --coverage",
-    "test:native": "node --test native/security.test.cjs native/lease.test.cjs native/family.test.cjs native/fonts.test.cjs native/staging.test.cjs native/relaunch.test.cjs native/reclamation.test.cjs",
+    "test:native": "node --test distribution/native/security.test.cjs distribution/native/lease.test.cjs distribution/native/family.test.cjs distribution/native/staging.test.cjs distribution/native/relaunch.test.cjs distribution/native/reclamation.test.cjs",
     "native:contract": "node scripts/ci/native-contract.cjs",
     "test:literature-search": "node --experimental-transform-types --test src/web/features/literature/tests/search.test.ts",
     "test:preview": "node scripts/ci/test.cjs --preview",

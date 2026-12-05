@@ -6,7 +6,7 @@ const { createHash } = require('node:crypto')
 const { spawnSync } = require('node:child_process')
 const test = require('node:test')
 const { beginDomains } = require('./domains.cjs')
-const { acquireDirectoryWriter } = require('../src/electron/main/writer.ts')
+const { acquireDirectoryWriter } = require('../../src/electron/main/writer.ts')
 const policy = require('./toolchain.json')
 
 const library = process.env.SCHOLARSEED_LEASE_LIBRARY

@@ -1070,7 +1070,7 @@ the fixed-source `lease.node` and tool-only `terminal.node`. Both load into the
 same Node process. A separate holder child cannot qualify mutation: its death
 could release native locks while the parent continues consuming records.
 Supply explicit local Node headers and license archives; their size and SHA-256
-must match `native/toolchain.json`. There is no download or signing fallback.
+must match `distribution/native/toolchain.json`. There is no download or signing fallback.
 
 ```sh
 node --experimental-transform-types apps/desktop/scripts/recovery.ts build-maintenance \

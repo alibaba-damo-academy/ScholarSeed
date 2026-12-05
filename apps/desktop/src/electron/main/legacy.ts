@@ -19,8 +19,8 @@ import {
 import type { BigIntStats } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { writeJson } from './journal.ts'
-import { beginDomains, ensureDirectories } from '../../../native/domains.cjs'
-import type { DomainNative, FamilyAuthorization, Domains } from '../../../native/domains.cjs'
+import { beginDomains, ensureDirectories } from '../../../distribution/native/domains.cjs'
+import type { DomainNative, FamilyAuthorization, Domains } from '../../../distribution/native/domains.cjs'
 
 const RECORD = '.desktop-legacy-migration.json'
 const VERSION = 1

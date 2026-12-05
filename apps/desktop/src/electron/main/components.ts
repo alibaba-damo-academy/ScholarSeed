@@ -11,7 +11,7 @@ import {
   type RuntimeComponent,
   type RuntimeManifest,
 } from '../../../runtime/components.cjs'
-import type { DomainNative } from '../../../native/domains.cjs'
+import type { DomainNative } from '../../../distribution/native/domains.cjs'
 import { VELOPACK_POLICY, type PackageKeys } from './nupkg.ts'
 import { validatedToolPrincipal } from './transfer.ts'
 import updateTimeouts from '../../../updater/handoff/timeouts.json' with { type: 'json' }

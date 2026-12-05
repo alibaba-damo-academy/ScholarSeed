@@ -18,8 +18,8 @@ import { constants } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import test from 'node:test'
-import fingerprints from '../../../native/shipit/fingerprint.cjs'
-import overlays from '../../../native/shipit/overlays.cjs'
+import fingerprints from '../../../distribution/native/shipit/fingerprint.cjs'
+import overlays from '../../../distribution/native/shipit/overlays.cjs'
 import { retirementOperation, verifyRetirementCapability } from './terminal.ts'
 import {
   applyTerminalRecovery,
@@ -41,7 +41,7 @@ import { updateLaunchContextPath } from './relaunch.ts'
 import { squirrelHandoffRecordPath } from './squirrel.ts'
 
 const macosTest = process.platform === 'darwin' ? test : test.skip
-const { metadata } = createRequire(import.meta.url)('../../../native/shipit/artifact.cjs')
+const { metadata } = createRequire(import.meta.url)('../../../distribution/native/shipit/artifact.cjs')
 
 function retirementReceipt(
   helper: string,

@@ -667,10 +667,13 @@ The Linux SDK archive from Go's release service supports source and headless CI
 checks. Desktop installers still build on the target macOS or Windows host.
 macOS and Windows no longer deliver or download Office WASM. DOCX, PPTX and XLSX use local read-only previews; CSV retains its local editor. Legacy DOC, XLS and PPT use external applications or exported copies. New Windows component manifests exclude Office. Existing signed manifests, archives and caches remain intact for older versions.
 
-Desktop native modules are declared in `apps/desktop/native/libraries.cjs`. They
+Desktop native modules are declared in `apps/desktop/distribution/native/libraries.cjs`. They
 are compiled separately and use the existing toolchain, signing, and frozen evidence;
-the build and signing manifests record each module's SHA256 separately. ASAR may unpack
-only the platform's main modules listed in its manifest. Preload and standalone
+the build and signing manifests record each module's SHA256 separately. The source
+directory is separate from the build run's `native/` staging directory and the
+packaged `Resources/native/` evidence directory on macOS (`resources/native/` on Windows).
+ASAR may unpack only the platform's main modules listed in its manifest under
+`app.asar.unpacked/out/main/`. Preload and standalone
 inspection entry points must not load them directly or indirectly. Windows
 libraries retain the current executable's delay-load hook; font enumeration uses
 DirectWrite and does not infer paths from the registry. Do not overwrite artifacts

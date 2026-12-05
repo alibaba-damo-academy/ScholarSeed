@@ -1,7 +1,7 @@
 import { parentPort } from 'node:worker_threads'
 import { performance } from 'node:perf_hooks'
 import { dirname } from 'node:path'
-import { withRegistryObserver, type RegistryTiming } from '../../../native/registry.cjs'
+import { withRegistryObserver, type RegistryTiming } from '../../../distribution/native/registry.cjs'
 import { RotatingFileLog } from './logfile.ts'
 import { assertDirectoryOwnership, desktopDirectoryWriter } from './writer.ts'
 import { PreferenceDiagnostics } from '../../common/diagnostics/preferences.ts'

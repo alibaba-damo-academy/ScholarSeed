@@ -1,6 +1,6 @@
 const fs = require('node:fs')
 const path = require('node:path')
-const { sha256 } = require('../../scripts/shared/digest.cjs')
+const { sha256 } = require('../../../scripts/shared/digest.cjs')
 const { fingerprint } = require('./fingerprint.cjs')
 const { validateSquirrelInputs, validateShipItInputs } = require('./overlays.cjs')
 

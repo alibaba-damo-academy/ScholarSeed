@@ -72,7 +72,7 @@ writable or replaceable build state ACL: C:\Users\gaoquan\AppData\Local ...
 
 **Symptom**: After addressing the cache issue, the build continued to report `Command failed: ...\directory-test.exe 0`.
 
-**Evidence**: The reclamation case in the [native test](../../apps/desktop/native/directory.test.c) reads `TMPDIR`, falls back to `TEMP`, and calls the real `directory_open`. The [native builder](../../apps/desktop/scripts/shared/native.cjs) also selects its test compilation working directory using `os.tmpdir()`.
+**Evidence**: The reclamation case in the [native test](../../apps/desktop/distribution/native/directory.test.c) reads `TMPDIR`, falls back to `TEMP`, and calls the real `directory_open`. The [native builder](../../apps/desktop/scripts/shared/native.cjs) also selects its test compilation working directory using `os.tmpdir()`.
 
 **Handling in this case**: Set `TEMP`, `TMP`, and `TMPDIR` together for the same startup, pointing to the new private directory `$HOME\.cache\ss-dev-temp` after it passed checks. Did not change production directory policy or edit, delete, or reset ACLs on the original system Temp.
 

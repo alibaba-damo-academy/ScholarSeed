@@ -9,13 +9,13 @@ const { createInterface } = require('node:readline')
 const { once } = require('node:events')
 const crypto = require('node:crypto')
 const asar = require('@electron/asar')
-const { verifyAsarClosure } = require('../scripts/cd/closure.cjs')
+const { verifyAsarClosure } = require('../../scripts/cd/closure.cjs')
 const policy = require('./toolchain.json')
 const { DatabaseSync } = require('node:sqlite')
 const { LIBRARIES, BUNDLED_LIBRARIES } = require('./libraries.cjs')
 const { SERIALIZED_WRITE, beginDomains, createDirectory, ensureDirectories } = require('./domains.cjs')
 const { bindRegistry, REGISTRY_DIRECTORY, removeLegacyCoordination } = require('./registry.cjs')
-const texlive = require('../runtime/texlive.cjs')
+const texlive = require('../../runtime/texlive.cjs')
 
 const library = process.env.SCHOLARSEED_LEASE_LIBRARY
 const electron = process.env.SCHOLARSEED_LEASE_ELECTRON

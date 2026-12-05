@@ -76,7 +76,7 @@ const TEST_FILES = Object.freeze([
   'scripts/shared/__tests__/component-cache.test.cjs',
   'scripts/cd/__tests__/build.test.cjs',
   'scripts/cd/__tests__/updater.test.cjs',
-  'native/shipit/fingerprint.test.cjs',
+  'distribution/native/shipit/fingerprint.test.cjs',
   'scripts/cd/__tests__/archive_inventory.test.cjs',
   'scripts/cd/__tests__/windows-runtime.test.cjs',
   'scripts/recovery.test.ts',
@@ -90,9 +90,9 @@ const TEST_FILES = Object.freeze([
   'scripts/shared/__tests__/native.test.cjs',
   'scripts/shared/__tests__/macos.test.cjs',
   'scripts/shared/__tests__/probe.test.cjs',
-  'native/observations.test.cjs',
-  'native/registry.test.cjs',
-  'native/storage.test.cjs',
+  'distribution/native/observations.test.cjs',
+  'distribution/native/registry.test.cjs',
+  'distribution/native/storage.test.cjs',
   'scripts/shared/__tests__/styles.test.cjs',
   'scripts/shared/__tests__/openui.test.cjs',
   'scripts/ci/__tests__/reuse.test.mjs',
@@ -119,9 +119,9 @@ const NATIVE_TEST_FILES = Object.freeze([
   'src/electron/main/agentbrowser.test.ts',
   'src/electron/main/searchdom.test.ts',
   'src/electron/main/browser.test.ts',
-  'native/storage.test.cjs',
+  'distribution/native/storage.test.cjs',
   'scripts/cd/__tests__/updater.test.cjs',
-  'native/shipit/fingerprint.test.cjs',
+  'distribution/native/shipit/fingerprint.test.cjs',
 ])
 
 function walkTestFiles(directory, relative, recursive) {

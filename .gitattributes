@@ -22,9 +22,9 @@ apps/desktop/updater/cmd/setup/legacy-files.json text eol=lf
 apps/cli/internal/catalog/operations.json text eol=lf
 
 # ACL compiler receipts bind the exact source and generated output bytes.
-apps/desktop/native/security.json text eol=lf
-apps/desktop/native/security.outputs.json text eol=lf
-apps/desktop/native/security.h text eol=lf
+apps/desktop/distribution/native/security.json text eol=lf
+apps/desktop/distribution/native/security.outputs.json text eol=lf
+apps/desktop/distribution/native/security.h text eol=lf
 apps/desktop/updater/internal/security/evaluate.go text eol=lf
 apps/serve/service/platform/security.py text eol=lf
 packages/adapters/codex/scholarseed_codex/permissions.py text eol=lf

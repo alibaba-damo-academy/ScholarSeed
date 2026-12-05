@@ -12,7 +12,7 @@ import {
 } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { DomainNative } from '../../../native/domains.cjs'
+import type { DomainNative } from '../../../distribution/native/domains.cjs'
 import { MacZipIntegrityError, UnsafeMacCacheError } from './maccomponentfailure.ts'
 import { UpdateTransportError } from './retry.ts'
 

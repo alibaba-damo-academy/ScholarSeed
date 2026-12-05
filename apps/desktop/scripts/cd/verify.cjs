@@ -28,7 +28,7 @@ const { verifyAsarClosure, verifyDirectoryClosure } = require('./closure.cjs')
 const { APPLICATION_LAYOUT, applicationLayout, assertBridgeApplication } = require('./layout.cjs')
 const { verifyNotices } = require('./notices.cjs')
 const { readNative } = require('./seal.cjs')
-const shipit = require('../../native/shipit/artifact.cjs')
+const shipit = require('../../distribution/native/shipit/artifact.cjs')
 const { REQUIREMENTS_FILENAME, INVENTORY_FILENAME, VERIFIER_FILENAME } = require('./bundle.cjs')
 const { inspectBytecode } = require('./assembly.cjs')
 const {

@@ -45,7 +45,7 @@ function sourceInventory(root: string): string[] {
     ...SCRIPT_DOMAINS.map(domain => join(repositoryScripts, domain))]
   const owned = directories.flatMap(directory => readdirSync(directory, { withFileTypes: true })
     .filter(entry => entry.isFile() && SOURCE_LOADERS[extname(entry.name)]).map(entry => join(directory, entry.name)))
-  const native = tree(join(root, 'native')).filter(filename => SOURCE_LOADERS[extname(filename)])
+  const native = tree(join(root, 'distribution', 'native')).filter(filename => SOURCE_LOADERS[extname(filename)])
   return [...tree(join(root, 'src')), ...BUILD_FILES.map(name => join(root, name)), ...owned, ...native].sort()
 }
 export interface ProtectedCompilation {

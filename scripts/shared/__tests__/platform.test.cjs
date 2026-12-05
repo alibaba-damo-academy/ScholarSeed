@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { pythonEnvironment, pythonPlatformArguments } = require('../platform.cjs')
-const policy = require('../../../apps/desktop/native/toolchain.json')
+const policy = require('../../../apps/desktop/distribution/native/toolchain.json')
 
 test('macOS dependency selection and native compilation share the product floor', () => {
   for (const [arch, triple] of [['arm64', 'aarch64-apple-darwin'], ['x64', 'x86_64-apple-darwin'], ['x86_64', 'x86_64-apple-darwin']]) {

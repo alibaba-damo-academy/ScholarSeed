@@ -66,7 +66,7 @@ import { isNewerRelease } from './version.ts'
 import { parseDownloadInfo, UPDATE_PATH_PREFIX } from './release.ts'
 import { isPreviewUpdateChannel, MACOS_UPDATE_ZIP, type UpdateSnapshot } from '../../common/contracts/updates.ts'
 import type * as Updater from './updater.ts'
-import type { DomainNative } from '../../../native/domains.cjs'
+import type { DomainNative } from '../../../distribution/native/domains.cjs'
 import {
   observeUpdateLaunch,
   persistUpdateLaunch,

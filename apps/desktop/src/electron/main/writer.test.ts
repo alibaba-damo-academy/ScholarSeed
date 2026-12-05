@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { DomainNative } from '../../../native/domains.cjs'
+import type { DomainNative } from '../../../distribution/native/domains.cjs'
 import { acquireDirectoryWriter, acquireFileHandoff, assertDirectoryOwnership } from './writer.ts'
 
 test('handoff rejects missing native support and identical roots before taking ownership', () => {

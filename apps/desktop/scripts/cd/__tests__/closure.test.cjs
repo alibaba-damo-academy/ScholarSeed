@@ -12,7 +12,7 @@ const { build } = require('vite')
 const { verifyClosure, verifyAsarClosure, verifyBuiltClosure, verifyDirectoryClosure } = require('../closure.cjs')
 const closureOwner = require('../closure.cjs')
 const { pdfCallbackValidation } = require('../pdf.mjs')
-const { BUNDLED_LIBRARIES } = require('../../../native/libraries.cjs')
+const { BUNDLED_LIBRARIES } = require('../../../distribution/native/libraries.cjs')
 const { createProductAppRoot } = require('../../../tests/e2e/fixtures/application.cjs')
 const { noLinks } = require('../../shared/build-state.cjs')
 

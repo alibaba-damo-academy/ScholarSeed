@@ -26,7 +26,7 @@ import {
   verifyRuntimeEnvelope,
 } from './components.ts'
 import type { RuntimeComponent, RuntimeManifest } from '../../../runtime/components.cjs'
-import type { DirectoryPinRole } from '../../../native/domains.cjs'
+import type { DirectoryPinRole } from '../../../distribution/native/domains.cjs'
 
 const pair = generateKeyPairSync('ed25519')
 const keys = {

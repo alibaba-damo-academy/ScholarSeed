@@ -3,8 +3,8 @@ import { basename, dirname, isAbsolute, join, normalize } from 'node:path'
 import { lstatSync, readdirSync } from 'node:fs'
 import { constants } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
-import { ensureDirectories } from '../../../native/domains.cjs'
-import type { DomainNative, Domains } from '../../../native/domains.cjs'
+import { ensureDirectories } from '../../../distribution/native/domains.cjs'
+import type { DomainNative, Domains } from '../../../distribution/native/domains.cjs'
 import { uncertainRecordWriteCode, type QualifiedRecordConsumer } from './journal.ts'
 import {
   acquireUpdateLaunchRecordLock,

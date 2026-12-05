@@ -1,4 +1,4 @@
-import { SERIALIZED_WRITE } from '../../../native/domains.cjs'
+import { SERIALIZED_WRITE } from '../../../distribution/native/domains.cjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import {

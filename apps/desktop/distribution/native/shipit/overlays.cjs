@@ -1,6 +1,6 @@
 const fs = require('node:fs')
 const path = require('node:path')
-const { sha256 } = require('../../scripts/shared/digest.cjs')
+const { sha256 } = require('../../../scripts/shared/digest.cjs')
 
 // Exact native inputs frozen into each signed product's build receipt.
 // After timing.patch, ShipIt applies the .patch entries in this order.
