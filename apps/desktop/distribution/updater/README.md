@@ -203,6 +203,15 @@ independently checks the actual local alias and only prepares dynamic directory
 metadata before a conversation. It never scans fixed tools, including on its
 first turn or after a backend restart.
 
+The same signed helper prepares non-inheriting directory lookup rights on the
+parents of the fixed launcher, library, Python, PowerShell, TeX Live and Electron
+paths, bounded to the verified installation root. A valid existing tool receipt
+can be reused while the helper preflights and grants missing lookup rights.
+Inspect only observes these rights and never rewrites a DACL.
+
+同一签名辅助程序为已核验安装根内的固定工具父目录准备非继承的目录查询权限。
+原有工具凭据有效时可以复用，并单独核验和补齐缺失的目录权限。只读检查不会改写 DACL。
+
 Reinstallation explicitly retires only the installed pack version's application
 admission before privatizing `current`. It validates the existing receipt's
 owner, actual SID and version and deletes the pinned record, not any component

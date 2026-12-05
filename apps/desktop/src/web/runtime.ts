@@ -30,7 +30,13 @@ import type {
   SessionStatus,
   Thread,
 } from './model'
-import { projectHilCard, hilResolution, hilSubmissionFailure } from './hil.ts'
+import {
+  projectHilCard,
+  hilRequestedRunState,
+  hilResolution,
+  hilSubmissionFailure,
+  pendingHilItems,
+} from './hil.ts'
 import { insertTurnRuntimeItem, settleInterruptedActivities } from './transcript.ts'
 import {
   compatibleContinuationCode,
@@ -260,6 +266,7 @@ export function canContinueFailedTurn(
     return (
       canOfferTurnRecovery(thread) &&
       !thread.recoveryPending &&
+      !pendingHilItems(thread.conversation).length &&
       Boolean(failure.turnId) &&
       failure.actionState !== 'submitting' &&
       failure.actionState !== 'outcome_unknown' &&
@@ -268,8 +275,8 @@ export function canContinueFailedTurn(
           message.state !== 'outcome_unknown' ||
           ![message.nativeTurnId, message.queuedMessageId].includes(failure.turnId)
       ) &&
-      [...thread.conversation].reverse().find((item) => Boolean(item.turnId))?.turnId ===
-        failure.turnId
+      [...thread.conversation].reverse().find((item) => item.kind !== 'hil' && item.turnId)
+        ?.turnId === failure.turnId
     )
   }
   const signedOut = failure.failure?.authentication === 'signed_out'
@@ -377,7 +384,11 @@ interface TurnUnknownProjection {
 }
 
 /** Project an ambiguous terminal once; the only action is explicit user confirmation. */
-export function reportTurnUnknown(thread: Thread, data: TurnUnknownProjection): ThreadUpdate {
+export function reportTurnUnknown(
+  thread: Thread,
+  data: TurnUnknownProjection,
+  pendingHil: PendingHIL[] = []
+): ThreadUpdate {
   const message =
     TURN_UNKNOWN_MESSAGES[data.message ?? ''] ??
     '请求可能已经送达 Agent 运行时，但客户端没有收到确认。'
@@ -407,13 +418,17 @@ export function reportTurnUnknown(thread: Thread, data: TurnUnknownProjection): 
       item.runtimeAction === 'confirm_turn_unknown' &&
       item.actionTurnId === data.turnId
   )
+  const timing = thread.turnTimings?.[data.turnId]
   const settled = settleInterruptedActivities(
     thread.conversation,
     data.turnId,
-    data.completedAt ?? Date.now()
+    data.completedAt ?? timing?.completedAt ?? timing?.observedThrough
   ).map((item) =>
     item.kind === 'hil' &&
     item.turnId === data.turnId &&
+    !pendingHil.some(
+      (request) => request.lifetime === 'session' && request.request_id === item.requestId
+    ) &&
     (item.hilState === 'pending' || item.hilState === 'submitting')
       ? { ...item, hilState: 'stale' as const, ...hilResolution({ kind: 'stale' }) }
       : item
@@ -478,10 +493,11 @@ export function projectSessionRecovery(
     const pendingCard = projectHilCard(hil, snapshot.timestamp, turnId, itemId)
     projected = {
       ...projected,
-      running: hil.lifetime === 'session' ? snapshot.running : true,
-      status: hil.lifetime === 'session' && !snapshot.running ? projected.status : 'waiting',
+      ...hilRequestedRunState(projected, hil),
       turnOutcomes:
-        turnId && (hil.lifetime !== 'session' || snapshot.activeTurnId === turnId)
+        hil.blocking !== false &&
+        turnId &&
+        (hil.lifetime !== 'session' || snapshot.activeTurnId === turnId)
           ? { ...projected.turnOutcomes, [turnId]: 'running' }
           : projected.turnOutcomes,
       conversation: hasCard
@@ -551,12 +567,16 @@ export function projectSessionRecovery(
         continue
       projected = {
         ...projected,
-        ...reportTurnUnknown(projected, {
-          sessionId: snapshot.sessionId,
-          turnId: operation.correlation_id,
-          incidentId: operation.incident_id,
-          message: operation.safe_error || undefined,
-        }),
+        ...reportTurnUnknown(
+          projected,
+          {
+            sessionId: snapshot.sessionId,
+            turnId: operation.correlation_id,
+            incidentId: operation.incident_id,
+            message: operation.safe_error || undefined,
+          },
+          snapshot.pendingHil
+        ),
       }
     }
   }
