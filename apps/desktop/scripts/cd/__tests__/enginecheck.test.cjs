@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { verifyEngineEvidence, verifyNativeExports, sameRuntimePath } = require('../verify.cjs')
-const { RUNTIME_DOMAIN } = require('../../../runtime/components.cjs')
+const { RUNTIME_DOMAIN } = require('../../../distribution/runtime/components.cjs')
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-enginecheck-'))

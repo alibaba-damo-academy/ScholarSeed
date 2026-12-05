@@ -10,7 +10,7 @@ import {
   validateRuntimeManifest,
   type RuntimeComponent,
   type RuntimeManifest,
-} from '../../../runtime/components.cjs'
+} from '../../../distribution/runtime/components.cjs'
 import type { DomainNative } from '../../../distribution/native/domains.cjs'
 import { VELOPACK_POLICY, type PackageKeys } from './nupkg.ts'
 import { validatedToolPrincipal } from './transfer.ts'

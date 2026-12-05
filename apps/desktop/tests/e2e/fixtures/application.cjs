@@ -4,7 +4,7 @@ const { join, resolve } = require('node:path')
 const PRODUCT_APP_ROOT_DIRECTORY = 'app-root'
 const PRODUCT_CONFIG_FILE = 'product.json'
 const PRODUCT_RESOURCES_DIRECTORY = join('distribution', 'resources')
-const PRODUCT_DIRECTORIES = ['out', PRODUCT_RESOURCES_DIRECTORY, 'runtime']
+const PRODUCT_DIRECTORIES = ['out', PRODUCT_RESOURCES_DIRECTORY, join('distribution', 'runtime')]
 
 function createProductAppRoot(artifacts, desktopRoot, browserEnabled, browserAdvancedSettings) {
   const repository = join(artifacts, PRODUCT_APP_ROOT_DIRECTORY)

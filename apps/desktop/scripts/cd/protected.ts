@@ -20,7 +20,7 @@ const BUILD_FILES = [
   'updater/handoff/timeouts.json',
 ]
 const SCRIPT_DOMAINS = ['pre', 'dev', 'ci', 'cd', 'shared']
-const COMPILATION_DIRECTORIES = ['runtime', 'scripts', ...SCRIPT_DOMAINS.map(domain => `scripts/${domain}`)]
+const COMPILATION_DIRECTORIES = ['distribution/runtime', 'scripts', ...SCRIPT_DOMAINS.map(domain => `scripts/${domain}`)]
 const SOURCE_LOADERS: Record<string, Loader> = { '.ts': 'ts', '.tsx': 'tsx', '.js': 'js', '.jsx': 'jsx', '.cjs': 'js', '.mjs': 'js', '.json': 'json' }
 const GENERATED_CODE_QUERIES = new Set(['commonjs-proxy', 'commonjs-entry', 'commonjs-es-import'])
 const FORBIDDEN = /(?:\/src\/web\/(?:api|store|browser|live)\.(?:ts|tsx)$|\/src\/electron\/preload\/index\.ts$|\/src\/web\/app\/|\/vite\/.*client|(?:^|\/)@vite\/client)/

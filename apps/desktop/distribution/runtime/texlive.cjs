@@ -8,9 +8,9 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const { execFileSync, spawn } = require('node:child_process')
 const reviewedVersions = require('./versions.json')
-const reviewedTexlive = require('../../../scripts/vendor/texlive/manifest.json')
-const { nativeTar } = require('../../../scripts/shared/python.cjs')
-const { artifactCache, ensureArtifact } = require('../../../scripts/shared/artifacts.cjs')
+const reviewedTexlive = require('../../../../scripts/vendor/texlive/manifest.json')
+const { nativeTar } = require('../../../../scripts/shared/python.cjs')
+const { artifactCache, ensureArtifact } = require('../../../../scripts/shared/artifacts.cjs')
 
 const VENDOR_RELATIVE = path.join('scripts', 'vendor', 'texlive')
 const MANIFEST_NAME = 'manifest.json'

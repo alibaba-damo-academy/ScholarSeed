@@ -295,7 +295,7 @@ const NATIVE_NOTARIZATION_SOURCE = fs.readFileSync(
   'utf8'
 )
 const COMPONENTS_CJS_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../runtime/components.cjs'),
+  path.join(sourceDirectory, '../../distribution/runtime/components.cjs'),
   'utf8'
 )
 const SHELL_SOURCE = fs

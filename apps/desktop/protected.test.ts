@@ -33,7 +33,7 @@ function isolatedSource() {
     recursive: true, filter: source => basename(source) !== DEPENDENCY_DIRECTORY
   })
   for (const file of ['electron.vite.config.ts', 'package-lock.json', 'package.json', 'tsconfig.base.json', 'tsconfig.web.json']) cpSync(join(desktop, file), join(root, file))
-  for (const owner of ['runtime', 'scripts', 'distribution/native']) cpSync(join(desktop, owner), join(root, owner), { recursive: true })
+  for (const owner of ['distribution/runtime', 'scripts', 'distribution/native']) cpSync(join(desktop, owner), join(root, owner), { recursive: true })
   mkdirSync(dirname(join(root, HANDOFF_TIMEOUTS)), { recursive: true })
   cpSync(join(desktop, HANDOFF_TIMEOUTS), join(root, HANDOFF_TIMEOUTS))
   cpSync(join(desktop, '../../packages/ui'), join(container, 'packages/ui'), {

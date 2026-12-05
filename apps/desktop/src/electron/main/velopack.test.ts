@@ -71,7 +71,7 @@ function startup(
     './resources.ts': { applicationResources: () => applicationResources(app, host) },
     './transfer.ts': {},
     './components.ts': {},
-    '../../../runtime/components.cjs': {},
+    '../../../distribution/runtime/components.cjs': {},
     './nupkg.ts': {},
     './redaction.ts': { redactDiagnosticError: (error: unknown) => error },
     './retry.ts': { UpdateTransportError },

@@ -74,7 +74,7 @@ import {
 import { CoordinationReclamation } from './reclamation'
 import { uncertainRelease, type ReclamationNative } from '../../../distribution/native/reclamation.cjs'
 import { serveAssets, type AssetServer } from './assets'
-import { bundledWindowsRuntime } from '../../../runtime/components.cjs'
+import { bundledWindowsRuntime } from '../../../distribution/runtime/components.cjs'
 import {
   STARTUP_CHANNEL,
   STARTUP_RETRY_CHANNEL,

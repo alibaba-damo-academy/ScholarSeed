@@ -100,7 +100,7 @@ test('local lane skips update checks and still offers the read-only diagnosis', 
   const currentVersion = JSON.parse(readFileSync(join(DESKTOP_ROOT, 'package.json'), 'utf8')).version as string
   copyFileSync(join(DESKTOP_ROOT, 'package.json'), join(appRoot, 'package.json'))
   cpSync(join(DESKTOP_ROOT, 'out'), join(appRoot, 'out'), { recursive: true })
-  // runtime/codex.cjs 把 vendor 根锚在 resolve(desktopRoot, '..', '..', 'scripts/vendor/codex')。
+  // distribution/runtime/codex.cjs 把 vendor 根锚在 resolve(desktopRoot, '..', '..', 'scripts/vendor/codex')。
   // 本用例的 app 根在 playwright 输出目录里，上两级不是仓库根，后端会因读不到
   // codex manifest 而起不来。符号链接只落在测试输出目录，比拷 363MB 的 vendor 便宜。
   const vendorAnchor = resolve(appRoot, '..', '..', 'scripts')

@@ -17,7 +17,7 @@ import childProcess, { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { PassThrough } from 'node:stream'
 import type { BackendHandle } from './backend.ts'
-import { RUNTIME_ENTRIES, RUNTIME_COMPONENT_KINDS } from '../../../runtime/components.cjs'
+import { RUNTIME_ENTRIES, RUNTIME_COMPONENT_KINDS } from '../../../distribution/runtime/components.cjs'
 import { RotatingFileLog } from './logfile.ts'
 import { isFirstRun, resolveStartupBudgetMs, writeStartupMarker } from './startupmarker.ts'
 import { STARTUP_BUILD_NUMBER } from './version.ts'
@@ -799,7 +799,7 @@ test('backend preserves the default project seed and independently decodes UTF-8
     ],
     ['./source.ts', 'export const captureSourceBaseline = async () => undefined;'],
     [
-      '../../../runtime/cli.cjs',
+      '../../../distribution/runtime/cli.cjs',
       `export const cliExecutablePath = () => ${JSON.stringify(process.execPath)}; export const developmentBin = () => ${JSON.stringify(directory)};`,
     ],
     [
@@ -807,15 +807,15 @@ test('backend preserves the default project seed and independently decodes UTF-8
       `export const verifyDevelopmentPythonAsync = async () => ({ python: '3.12', sqlite: '3', base_prefix: ${JSON.stringify(directory)}, scripts: ${JSON.stringify(directory)} });`,
     ],
     [
-      '../../../runtime/python.cjs',
+      '../../../distribution/runtime/python.cjs',
       'export const writeSkillPythonLauncher = () => {}; export const writeBridgeLauncher = () => {};',
     ],
     [
-      '../../../runtime/codex.cjs',
+      '../../../distribution/runtime/codex.cjs',
       `export const resolveVendoredCodex = async () => ({ path: ${JSON.stringify(process.execPath)} });`,
     ],
     [
-      '../../../runtime/texlive.cjs',
+      '../../../distribution/runtime/texlive.cjs',
       'export const vendoredTexliveLocation = () => { throw new Error("no TeX needed for output contract"); };',
     ],
     [

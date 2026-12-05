@@ -1,8 +1,8 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawn, spawnSync } = require('node:child_process')
-const { nativeTar } = require('../../../scripts/shared/python.cjs')
-const { ensureArtifact } = require('../../../scripts/shared/artifacts.cjs')
+const { nativeTar } = require('../../../../scripts/shared/python.cjs')
+const { ensureArtifact } = require('../../../../scripts/shared/artifacts.cjs')
 
 const VENDOR_RELATIVE = path.join('scripts', 'vendor', 'powershell')
 const MANIFEST_NAME = 'manifest.json'

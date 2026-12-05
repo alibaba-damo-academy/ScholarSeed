@@ -3,8 +3,8 @@ const fs = require('node:fs')
 const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
 const { setTimeout: delay } = require('node:timers/promises')
-const state = require('../scripts/shared/build-state.cjs')
-const { ciCacheVersion } = require('../scripts/shared/ci-cache-version.cjs')
+const state = require('../../scripts/shared/build-state.cjs')
+const { ciCacheVersion } = require('../../scripts/shared/ci-cache-version.cjs')
 
 const run = promisify(execFile)
 const LOCK_TIMEOUT_MS = 15 * 60 * 1000
@@ -19,7 +19,7 @@ function sharedRegistry(selected, log) {
   const target = { 'darwin-arm64': 'darwin-arm64', 'darwin-x64': 'darwin-x86_64' }[selected.key]
   if (!target) throw new Error('Unsupported shared Codex runtime target')
   const key = selected.receiptSha256
-  const { macComponentVersions } = require('../scripts/cd/mac-component-versions.cjs')
+  const { macComponentVersions } = require('../../scripts/cd/mac-component-versions.cjs')
   const version = ciCacheVersion(target, 'codex', macComponentVersions(selected.version).codex)
   const invoke = async (operation, root) => {
     try {

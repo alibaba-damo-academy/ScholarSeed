@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { TextDecoder } from 'node:util'
-import { pythonExecutablePath } from '../../../runtime/python.cjs'
+import { pythonExecutablePath } from '../../../distribution/runtime/python.cjs'
 import { BROWSER_ERROR } from '../../common/contracts/browser.ts'
 
 const VERSION = 1
