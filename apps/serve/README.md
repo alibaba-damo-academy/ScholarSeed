@@ -56,6 +56,17 @@ Literature material extraction and AI reading share the block contract, parser, 
 
 Cross-domain protocols live in `platform/`, and implementations are injected by the composition root. Project paths are resolved through `ContentPort`; project business databases are opened uniformly through `persistence/project.py`.
 
+## Paper Discovery searches
+
+For `POST /api/literature/searches` with `origin="discovery"`, Serve checks the
+built-in Fast Search skill's availability and uses tool-free model calls to plan
+retrieval. The official web service collects candidate titles. Serve then runs the
+bundled `fast-search/tools/quick_search.py` with the task's plan and the signed-in
+user's PaperHub key. The task publishes completion after validating the CLI's
+`metadata.json`. An official web service failure ends the task with its error code.
+The backend logs `discovery_cli_started` with the task ID once PaperHub retrieval
+starts. This flow also applies when the desktop runtime uses offline Windows MXC.
+
 ## Literature Version Previews
 
 Version previews send both original PDF attachments to the tool-free model with
