@@ -47,7 +47,7 @@ caller's wall clock; do not judge the whole call as passed from the snapshot alo
 fixed smoke check is not the Playwright smoke project or the full PDFE UI suite, and it
 does not replace the post-build payload inventory, digests, or installer acceptance.
 Smoke does not replace full CI, signed-installer acceptance, or real release acceptance.
-See the [CI guide](../../scripts/ci/README.md#冒烟检查) for its scope and report.
+See the [CI guide](../../scripts/ci/README.md#smoke-checks) for its scope and report.
 
 `pnpm ops dev` and `pnpm ops cd build local --stage app` automatically prepare the Python
 archive and `.venv` build-time dependencies through `prepare:python`; users do not need
@@ -97,8 +97,8 @@ read back, or an image that remains mounted continue to fail. Do not clean up ot
 images or disable the host's Spotlight.
 
 For both macOS architectures, the native regression entry point is run with Python that
-has the pinned dmgbuild: `apps/desktop/scripts/cd/__tests__/detachment.py <空的任务证据目录>`
-(where the argument is an empty task-evidence directory). A real file handle keeps the volume busy; the test first verifies
+has the pinned dmgbuild: `apps/desktop/scripts/cd/__tests__/detachment.py <empty-task-evidence-directory>`.
+A real file handle keeps the volume busy; the test first verifies
 the upstream failure, then recovery, evidence for the process holding it, DMG
 verification, and read-only mounted contents. This focused regression does not sign or
 publish, and does not replace full installer acceptance in formal CI.
@@ -161,15 +161,6 @@ Ordinary task branches and detached commits without a versioned ref keep their e
 source contract; the builder does not infer a version branch from a timestamp. Local `dev` builds
 remain available for work on a different version line. These checks do not replace
 verification of the exact commit and installed package payload.
-
-`preview`/`release`（包括未签名候选包）的源码分支若命名为 `preview/<x.y.z>` 或
-`release/<x.y.z>`，必须与实际构建版本一致；版本依次取 `--version`、
-`SCHOLARSEED_DESKTOP_VERSION`、Desktop `package.json`。检查发生在依赖准备、签名和
-打包之前。CI 分离检出只有在 `CI_COMMIT_SHA` 与已捕获的源码提交一致时，才采用
-`CI_COMMIT_REF_NAME` 进行检查；传入但未绑定提交的 CI ref 会被拒绝。没有 CI ref 时，
-分离检出检查精确指向源码提交的本地和 origin 版本 ref；版本线冲突时，须先选定实际分支。
-普通任务分支和没有版本 ref 的分离提交沿用既有源码契约，不从时间戳推断版本分支。本地 `dev` 构建仍可
-用于其他版本线的开发。这些检查不替代精确提交和已安装包内容的验证。
 
 | Type | Purpose | Signing |
 |---|---|---|
@@ -263,7 +254,7 @@ macOS dev:
 ```bash
 pnpm ops cd build local --platform darwin --arch arm64
 
-# 在 Intel macOS 原生终端运行
+# Run in a native Intel macOS terminal
 pnpm ops cd build local --platform darwin --arch x86_64
 ```
 
@@ -305,14 +296,14 @@ registered contract):
 
 ```text
 cd build local|release
---target desktop|web|backend|wheels|trace|skills   仅local支持非Desktop目标
---stage app|dir|installer                        app仅local；其他约束按命令登记
---channel preview|release                       仅release构建类别；direct/distribution均支持
+--target desktop|web|backend|wheels|trace|skills   non-Desktop targets are local-only
+--stage app|dir|installer                        app is local-only; other constraints per the command's registration
+--channel preview|release                       release build type only; both direct/distribution are supported
 --workflow direct|distribution|package-acceptance
 --platform darwin|win32
 --arch arm64|x86_64
 --version X.Y.Z
---build-number YYYYMMDDHHMM   缺省取 HEAD 提交时刻的北京时间
+--build-number YYYYMMDDHHMM   defaults to the HEAD commit time in Beijing time
 --candidate
 --result <new-result.json>
 ```
@@ -410,42 +401,6 @@ fragments. Runtime versions use the pinned
 upstream version and a packaging revision from `apps/desktop/scripts/cd/mac-component-versions.cjs`.
 Bump the affected revision when packaged runtime bytes change at the same upstream version.
 
-macOS 签名分发构建从同一份应用生成安装 DMG 和更新 ZIP。官网下载和只支持安装器协议的
-旧客户端都使用普通 DMG。安装这个普通版本后，后续自动更新优先使用 CI 生成的 ZIP。
-选定的发布没有 ZIP 时使用 DMG。
-
-arm64 和 x86_64 上的 Release 构建 `202611181656` 是已有过渡规则的例外。这个客户端
-无法扫描挂载包中的 ASAR，因此先安装已发布的目录布局过渡 DMG `0.3.2-202611192102`，
-再通过普通 DMG 获得 ZIP 更新能力。两个架构的正式签名验收都应覆盖普通 DMG 到 ZIP 的
-路径和这条历史路径，包括曾经更新失败的客户端以及重启后原工作区是否可用。
-
-CI 从挂载的 DMG 按旧客户端的方式生成 1 级 ZIP。正式分发时，从同一份应用生成
-6 级 ZIP。应用含有资源分支或存于扩展属性中的代码签名时，发布 ZIP 使用 AppleDouble
-保留这些数据。两份归档都须通过 Squirrel 的大小和结构检查。CI 解开 6 级 ZIP，
-校验 Developer ID 签名、公证票据及应用身份，并在 `artifacts.macos_update_zip`
-记录发布 ZIP 的大小和摘要。客户端复用 Squirrel 解出的应用校验身份和
-票据。票据暂无法判定时可以重试同一笔已绑定的请求。正式安装仍需重新获取在线授权。
-
-macOS 正式构建支持复用已签名的 Electron Framework、Python 第三方 Mach-O 和 TeX Live Mach-O，
-共三组缓存。Mantle、ReactiveObjC 和 Squirrel 框架在每次构建中签名。
-仅改应用代码时，CI 在签名前恢复命中的组。缓存键绑定该组输入、目标架构、Developer ID
-Application 签名策略、Team ID、entitlements 和签名工具。恢复时比对本次构建的代码，并逐架构验签。每次发布仍会签署
-本次外层应用，执行公证与安装器验收。私有分发 CI 默认跨机器共享缓存，也可用
-`--no-shared-components` 切换到本机复用。日志中每组的 `[sign-cache]` 行会给出
-`miss`（首次签名）、`local`（本机命中）或 `registry`（共享库命中）。
-macOS 和 Windows 共用私有目录 `scholarseed-components/v3/<平台>/<组件>/<版本>/`。
-每版保存 `receipt.json` 和 `<组件>.zip`。CI 按版本读取收据，核对完整输入 SHA、归档摘要和大小。
-远端版本目录缺失时，热构建机可从已校验的本机副本补库。输入冲突时显式指定新的私有修订，例如
-`SCHOLARSEED_CI_CACHE_VERSION_DARWIN_X86_64_CODEX=0.171.0-r2`。此设置只选择构建缓存。
-
-恢复时逐架构校验 Apple 信任链、Developer ID Application 证书类型、配置的 Team ID，
-以及代码标识、指定要求、安全时间戳、hardened runtime 和 entitlements。使用不同证书的同团队
-构建机可在其他缓存输入一致时共享签名结果。
-签名策略文件或 Team ID 变化会改变缓存键。若旧任务和新任务需要并行，请为每个受影响组配置
-未占用的私有缓存修订号，并在共享同一输入的新任务之间使用相同修订。
-若要沿用旧修订，先停止使用旧输入的任务，完成签名策略和输入切换，再清理对应平台、组件和修订
-前缀下的收据及 ZIP，由新任务重新填充。
-
 Cache restore verifies the Apple trust chain, Developer ID Application certificate type, configured
 Team ID, code identifier, designated requirement, secure timestamp, hardened runtime, and entitlements
 for every architecture. Runners using different certificates from the same team can share results
@@ -453,36 +408,10 @@ when all other cache inputs match. Policy source or Team ID changes alter the ca
 in parallel, allocate an unused private revision per affected component and share it across new
 jobs with identical inputs.
 To reuse an existing revision, stop jobs that can publish the former input and coordinate the
-policy and input cutover before clearing the receipt and ZIP under that exact version prefix.
+policy and input cutover before clearing the receipt and ZIP under that exact version prefix;
+new jobs then repopulate it.
 
-在 macOS 上用正式分发包运行签名样本验收：
-`SCHOLARSEED_SIGNED_RUNTIME_SAMPLE=/path/to/ScholarSeed.app node --test apps/desktop/scripts/cd/__tests__/signed-sample.acceptance.cjs`。
-默认 CI 独立运行缓存与签名策略回归。
-
-支持组件的客户端在所选 ZIP 的下载接口请求 `macos_components=1`。首次组件更新需要获取全部对象。
-后续按 SHA-256 校验并复用当前用户配置的缓存。如果只有应用代码变化，仅需下载应用组件和 ZIP 布局。
-对框架、Python 和 TeX 中受支持的已签名 Mach-O，CI 将代码与签名数据分段压缩。重新签名的字节、
-Python wheel 安装时间、来源 URL 和引用它们的 RECORD 随应用组件传输。运行时组件的内容发生变化时，客户端会下载该组件的新版本。客户端重组发布 ZIP，核对该版本的 SHA-512，
-再交给原有 Squirrel 准备安装。清单缺失或组件传输失败时，客户端回退到同一候选的完整 ZIP。
-
-每次发布在 `<渠道>/<架构>/<版本>-<构建号>/` 下存放 `app.bin`、`layout.gz`、
-`macos-zip-components-v3.json` 和 `scholarseed-update.zip`。`app.bin` 包含 Mantle、
-ReactiveObjC 和 Squirrel。
-内置 Skill 的整棵 `site-packages/service/capabilities/skills/` 目录及其中生成的清单和字节码也随
-`app.bin` 发布。采用此划分的首个 macOS Python 组件版本是 `3.14.10-r2`。发布器按
-`backend/python-dependencies.json` 的 `workspace_wheels` 识别 `deep-rnd-l1` 等产品 wheel。
-锁定的第三方 Skill 依赖随共享 Python 组件交付，单独修改内置 Skill 时可复用该组件。
-
-通过验收的构建在 `artifacts.macos_update_zip.component_versions` 中记录 browser、Codex、
-Electron、Python 和 TeX Live 五组共享运行时的版本。两种 macOS 架构都按
-`components/<架构>/<组件>/<版本>/` 存放这些运行时，每个版本下有不可变的
-`identity.json` 和以完整 SHA-256 命名的子目录。例如
-`components/darwin-arm64/codex/0.171.0-r1/<sha256>/codex.bin` 存放 Codex 的 ZIP 数据片段。
-运行时版本取自锁定的上游依赖，打包修订号由
-`apps/desktop/scripts/cd/mac-component-versions.cjs` 维护。同一上游版本的运行时字节发生变化时，
-递增对应组件的修订号。
-
-<a id="cicd-渠道与发布职责"></a>
+<a id="cicd-channels-and-release-responsibilities"></a>
 ### CI/CD Channels and Release Responsibilities
 
 Public source owns local build, package verification, channel behavior and artifact contracts.
@@ -500,16 +429,16 @@ plan. Preserve existing native package and installed-product acceptance requirem
 
 ```text
 build.cjs
-├── target.cjs       平台、架构、Runtime路径和安装包类型
-├── bundle.cjs       组装CPython后端、Python wheels、Codex和ripgrep
-├── sign.cjs         macOS ad-hoc签名
-├── notarize.cjs     macOS Developer ID公证
-├── verify.cjs       App、安装包和真实Electron自检
-├── electron-builder 生成macOS App/DMG或Windows unpacked
-└── velopack.cjs     Windows vpk 1.2.161 Setup/full/delta + 签名清单
+├── target.cjs       Platform, architecture, runtime paths, and installer type
+├── bundle.cjs       Assembles the CPython backend, Python wheels, Codex, and ripgrep
+├── sign.cjs         macOS ad-hoc signing
+├── notarize.cjs     macOS Developer ID notarization
+├── verify.cjs       App, installer, and real Electron self-check
+├── electron-builder Produces macOS App/DMG or Windows unpacked
+└── velopack.cjs     Windows vpk 1.2.161 Setup/full/delta + signed manifest
 ```
 
-`electron-vite build` 生成：
+`electron-vite build` produces:
 
 ```text
 apps/desktop/out/main
@@ -573,7 +502,7 @@ artifacts and update the notices; updating only the lockfile is insufficient.
 | --- | --- | --- |
 | macOS arm64 | `ScholarSeed.app/Contents/Resources/notices/` | CPython 3.12 macOS 11 arm64 wheel |
 | macOS x86_64 | `ScholarSeed.app/Contents/Resources/notices/` | CPython 3.12 macOS 10.13 x86_64 wheel |
-| Windows x86_64 | `<安装目录>/resources/notices/` (install directory) | CPython 3.12 Windows amd64 wheel |
+| Windows x86_64 | `<install-directory>/resources/notices/` | CPython 3.12 Windows amd64 wheel |
 
 Paths are handled through `node:path`; the lockfile accepts LF/CRLF. On the first
 extraction, only CRLF in the notices is normalized to LF. The manifest records digests
@@ -662,7 +591,7 @@ The default cache paths are `~/.cache/scholarseed/artifacts` on macOS/Linux and
 `%LOCALAPPDATA%\ScholarSeed\cache\artifacts` on Windows; override them with
 `SCHOLARSEED_ARTIFACT_CACHE`. Python, Codex, ripgrep, PowerShell, TeX Live and Go SDK
 archives use publicly readable OSS artifacts and require no download credentials:
-`https://deep-rd.oss-cn-hangzhou.aliyuncs.com/scholarseed-vendor/vendor`。
+`https://deep-rd.oss-cn-hangzhou.aliyuncs.com/scholarseed-vendor/vendor`.
 The vendor manifests and `url` in `apps/desktop/distribution/updater/toolchain.json` own default download URLs.
 The same verified Go SDK builds the native ScholarSeed CLI for each Desktop
 target. The binary is staged in `backend/bin/` before Skill verification and
@@ -689,7 +618,7 @@ Windows retains its component registry, canonical ZIP, and frozen-inventory cont
 Signed CI publishes the Python, TeX Live, PowerShell, Codex and Electron ZIPs
 separately; only the signed manifest enters `current/resources/components`. Component
 versions are bound to content digests. On first use or when content changes, components
-are downloaded and expanded to `<安装根>/runtime/<kind>/<component-version>` (the installation root);
+are downloaded and expanded to `<installation-root>/runtime/<kind>/<component-version>`;
 unchanged components are reused. vpk full/delta packages deliver only program code,
 resources, native modules, and the minimal launcher/helper. If no delta base is available,
 the build still falls back to full and does not re-download unchanged runtimes. macOS
@@ -788,10 +717,6 @@ encoding across different import/compilation histories (CPython #129724). Regres
 compare independent interpreter histories; source hashes alone do not prove identical
 cache bytes. Component version and archive-digest checks remain mandatory.
 
-每个缓存写入前，编译器保留一次准备编译的代码对象直至最终编译完成，稳定不同导入和编译历史下的
-CPython 常量驻留与 marshal 引用编码（CPython #129724）。回归需比较独立解释器历史；源码哈希相同
-不代表缓存字节相同。组件版本绑定和归档摘要校验仍为必需检查。
-
 When changing dependencies, update the relevant pyproject/registry, run `uv lock`, and
 commit the lockfile. A stale lock fails before installation. This constraint pins runtime
 dependencies; PEP 517 isolated build tools are still declared by each package's
@@ -818,7 +743,7 @@ acceptance.
 ### Product Skill Freezing and Artifact Verification
 
 Before changing product Skill source, prebundling, dependencies, pack, installation, or
-distribution, read this section and the [adaptation guide](../../skills/ADAPTATION.md#4-验证真实边界).
+distribution, read this section and the [adaptation guide](../../skills/ADAPTATION.md#4-verify-real-boundaries).
 The existing root npm entry point, native target Python, isolated run directory, and
 offline dependency contract still apply; do not create another build process.
 `skills/community/` contains bundled source; `skills/registry.json` holds dependency
@@ -830,8 +755,8 @@ to SAFE.
 The compiler generates `.scholarseed.json.inventory` and `.scholarseed-package.json`
 from the copied payload and writes them only to the artifact. Script execution does not
 use the shipped inventory as an admission gate; it still checks paths and applicable
-session permissions. `python -m service.cli.prebundle --diagnose-local-skill "<预置 Skill 目录>"`
-(where the argument is the prebundled Skill directory) can read-only diagnose added,
+session permissions. `python -m service.cli.prebundle --diagnose-local-skill "<prebundled-skill-directory>"`
+can read-only diagnose added,
 missing, or changed files; it does not execute or modify scripts. A difference does not
 by itself identify the cause of a failure.
 
@@ -929,10 +854,10 @@ acceptance and does not use the macOS image entry point.
 
 macOS preview/release:
 
-- Developer ID Application；
-- Apple notarization；
-- staple；
-- Gatekeeper。
+- Developer ID Application;
+- Apple notarization;
+- staple;
+- Gatekeeper.
 
 Use `SCHOLARSEED_NOTARY_KEYCHAIN_PROFILE` for notarization credentials, or provide the
 Apple API Key, Key ID, and Issuer.
@@ -1014,8 +939,8 @@ clients can order builds of the same version.
 
 The result records:
 
-- Git branch/commit；
-- version/build_number/type/channel/candidate/lane/platform/arch/arch_type；
+- Git branch/commit;
+- version/build_number/type/channel/candidate/lane/platform/arch/arch_type;
 - App and installer paths, SHA-256, SHA-512, and sizes;
 - Runtime, skill, and Python dependency-inventory digests, and signature trust evidence;
 - package-check results.
@@ -1027,7 +952,7 @@ and the client uses it to verify downloads; without it, the build cannot be dist
 
 Windows `artifacts.exe` remains the Setup path, digest, size, and installer-acceptance
 evidence. Add
-`artifacts.velopack`：`schema: 1`、`tool_version`、`pack_version`、`app_id`、`channel`、
+`artifacts.velopack`: `schema: 1`, `tool_version`, `pack_version`, `app_id`, `channel`,
 `base_version`, `manifest_path`, `feed_path`, `full_path`, `delta_path`, `setup_path`,
 `assets`, `files`, and `signed` to `artifacts.velopack`. No MSI is generated, and no MSI
 artifact fields are emitted. `artifacts.runtime` is `{manifest_path, components}`; each
@@ -1110,7 +1035,6 @@ Formal Windows signing runs only in CI and requires:
   still required.
 
 The corresponding npm variables remain `SCHOLARSEED_UPDATE_PAYLOAD_PUBLIC_KEYS`,
-`SCHOLARSEED_UPDATE_PAYLOAD_KEY_ID`、`SCHOLARSEED_UPDATE_PAYLOAD_PRIVATE_KEY`。
 `SCHOLARSEED_UPDATE_PAYLOAD_KEY_ID`, and `SCHOLARSEED_UPDATE_PAYLOAD_PRIVATE_KEY`.
 Payload activation keys, launcher/updater capability, and data rollback compatibility
 are no longer required. The `velopack.json` envelope is
@@ -1197,14 +1121,6 @@ Before publishing under the default private cache version, Windows checks the fi
 and ZIP against the hashes in `versions.json`. If only the ZIP encoding differs, CI
 retrieves the reviewed archive and verifies its file inventory before caching it.
 
-Windows Python 使用导出的运行时依赖及源码包构建约束。Go 缓存和临时目录权限独立管理，
-无需进入 Python 缓存键。Windows 的 TeX Live 和 PowerShell 缓存键包含上游归档摘要
-和归档生成脚本。TeX Live 还校验构建规范化脚本和实际安装的 PE 库。窗口显示等运行时
-准备选项不进入这两个缓存键。
-只改应用版本或无关开发依赖时，两组均可复用已有缓存，每次构建仍执行测试、验签和安装验收。
-写入默认私有缓存版本前，Windows 会核对 `versions.json` 中的文件树和 ZIP 摘要。
-如果只有 ZIP 编码不同，CI 会取回该版本已审核的归档，逐文件核对通过后再写入缓存。
-
 On a Windows Python-component cache miss, synchronize dependencies in a private short
 directory, then copy them to the final component directory through the Node filesystem
 after success. A failed install does not replace the original interpreter tree; clean
@@ -1219,7 +1135,7 @@ empty Python-component cache; confirm an actual cache miss, dependency installat
 successful local installer result. A cache hit, installing one package into a short
 path, or merely adding an extended-length path prefix does not replace this verification.
 Declare macOS/Windows source-build dependencies in root `pyproject.toml` groups named
-`component-build-<源码包名>` (where the placeholder is the source package name); the same
+`component-build-<source-package-name>`; the same
 `uv.lock` pins versions and hashes.
 Mutually exclusive groups allow different source packages to use different builder
 versions; do not install them all together with `--all-groups`. The export Owner reads
@@ -1255,8 +1171,7 @@ Deploy the update service's exact component-download route before running Window
 acceptance that depends on it. Formal Windows CI publishes immutable components before
 app acceptance. The distribution repository injects
 `SCHOLARSEED_RUNTIME_PUBLISH_COMMAND` (a JSON argument array), and the builder appends
-`--manifest <冻结 runtime.json> --directory <runtime-components>` (the frozen runtime manifest
-and runtime-components directory). Only formal signed
+`--manifest <frozen-runtime.json> --directory <runtime-components>`. Only formal signed
 CI calls this command. If it is missing or publishing fails, stop; do not put components
 pending publication back into the app package. When distributing the app version last,
 check again that all standalone component objects are available before writing the
@@ -1417,11 +1332,6 @@ earlier build can seed the same shared cache, including after an interrupted
 upload. Subsequent local hits skip OSS. The Desktop packaging step still applies
 the macOS voice exclusion to its staging copy.
 
-macOS 正式构建可通过共享缓存复用保留 OpenAI 原签名的完整运行时。新构建机先核对该架构的
-`receiptSha256` 和所有文件摘要，再在最终路径探测版本。共享缓存缺失时，
-CI 会上传已校验的运行时。本机已有缓存也可用于首次补传或失败重试。
-确认上传后，同一构建机可直接复用。Desktop 仍在打包副本中排除 voice 文件。
-
 Windows Velopack acceptance does not start Go sessions or retirement for the old
 store/launcher. Clean only the installation directory and isolated HOME owned by this
 acceptance run; if uninstall fails, preserve the state and fail acceptance.
@@ -1472,7 +1382,7 @@ authentication, and URL query parameters, but full local evidence remains privat
 diagnostic material.
 
 Failure-evidence JSON is also copied to
-`SCHOLARSEED_INSTALLER_DIAGNOSTICS_ROOT/failure-<随机值>/` (using a random value).
+`SCHOLARSEED_INSTALLER_DIAGNOSTICS_ROOT/failure-<random-value>/`.
 If this variable is unset while `SCHOLARSEED_BUILD_CACHE_ROOT` is set, use the sibling
 `installer-diagnostics/` directory next to the cache, not a directory inside the cache
 tree. The current Windows distribution CI sets a persistent cache root, so checkout
@@ -1536,16 +1446,6 @@ For a matching receipt whose install directory or process remains, it also repor
 the exact sandbox path and why remediation was blocked. Have the runner owner
 inspect that sandbox and retire the CI installation under the original account
 before retrying.
-
-Windows 正式签名包先跳过已有产物或占位的任务，其余任务在申请新占位前执行
-`npm run package:preflight`，并在运行 Setup
-前持安装验收锁复查。只有显式配置 `SCHOLARSEED_CI_VELOPACK_ROOT` 的 CI 才会在
-私有验收根下写入 `.installer-registration/<appId>.json`。正常卸载且注册表回读干净后
-删除凭据。异常中断时，下次预检只清理安装路径、卸载命令及版本均与凭据匹配，
-且安装目录和相关进程均已消失的 HKCU 登记。普通安装、来源不明的登记和旧版 CI
-留下的无凭据登记继续触发阻断。预检不会启动卸载程序或删除应用文件。
-凭据匹配但目录或进程尚在时会报告对应沙箱路径与阻断原因，由 Runner 管理者核查后
-以原构建账号处理该 CI 安装，再重试。
 
 Focused check: `node --test apps/desktop/scripts/cd/__tests__/registration.test.cjs`, also
 registered in the build-contract aggregate entry point. Native Windows integration tests
