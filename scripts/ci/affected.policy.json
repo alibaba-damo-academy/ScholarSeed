@@ -13,7 +13,7 @@
   "supplements": [
     {
       "id": "official-ui-shared-resources",
-      "match": "^(?:packages/ui/(?:ui\\.css|(?:build|render)\\.test\\.cjs|preview/browser\\.test\\.cjs)|apps/desktop/src/renderer/src/(?:components/primitive/(?:utils\\.ts|Gallery\\.tsx|Images\\.tsx)|features/literature/(?:Matches\\.tsx|export\\.ts)))$",
+      "match": "^(?:packages/ui/(?:ui\\.css|(?:build|render)\\.test\\.cjs|preview/browser\\.test\\.cjs)|apps/desktop/src/web/(?:components/primitive/(?:utils\\.ts|Gallery\\.tsx|Images\\.tsx)|features/literature/(?:Matches\\.tsx|export\\.ts)))$",
       "tests": [
         "packages/ui/build.test.cjs",
         "packages/ui/render.test.cjs",
@@ -22,17 +22,17 @@
     },
     {
       "id": "desktop-shared-card-styles",
-      "match": "^apps/desktop/src/renderer/src/components/primitive/utils\\.ts$",
+      "match": "^apps/desktop/src/web/components/primitive/utils\\.ts$",
       "tests": [
-        "apps/desktop/src/renderer/src/components/markdown.render.test.ts"
+        "apps/desktop/src/web/components/markdown.render.test.ts"
       ]
     },
     {
       "id": "desktop-shared-image-preview",
-      "match": "^apps/desktop/src/renderer/src/components/primitive/(?:Gallery|Images)\\.tsx$",
+      "match": "^apps/desktop/src/web/components/primitive/(?:Gallery|Images)\\.tsx$",
       "tests": [
-        "apps/desktop/src/renderer/src/features/assistant/Images.render.test.ts",
-        "apps/desktop/src/renderer/src/components/primitive/images.render.test.cjs"
+        "apps/desktop/src/web/features/assistant/tests/Images.render.test.ts",
+        "apps/desktop/src/web/components/primitive/images.render.test.cjs"
       ]
     }
   ],

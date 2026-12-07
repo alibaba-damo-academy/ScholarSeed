@@ -31,11 +31,18 @@ function changedFiles(argv) {
 
 function adjacentTest(file) {
   const absolute = path.join(ROOT, file)
+  const feature = /^(apps\/desktop\/src\/web\/features\/[^/]+)\/(.+)$/.exec(file)
   for (const suffix of TEST_SUFFIXES) {
     const candidate = absolute.replace(/\.(tsx?|jsx?|mjs|cjs)$/, suffix)
-    if (candidate !== absolute && fs.existsSync(candidate)) return path.relative(ROOT, candidate).split(path.sep).join('/')
+    if (candidate === absolute) continue
+    if (fs.existsSync(candidate)) return path.relative(ROOT, candidate).split(path.sep).join('/')
     const owned = path.join(path.dirname(absolute), '__tests__', path.basename(candidate))
-    if (candidate !== absolute && fs.existsSync(owned)) return path.relative(ROOT, owned).split(path.sep).join('/')
+    if (fs.existsSync(owned)) return path.relative(ROOT, owned).split(path.sep).join('/')
+    if (feature) {
+      const featureRoot = path.join(ROOT, feature[1])
+      const contained = path.join(featureRoot, 'tests', path.relative(featureRoot, candidate))
+      if (fs.existsSync(contained)) return path.relative(ROOT, contained).split(path.sep).join('/')
+    }
   }
   return null
 }

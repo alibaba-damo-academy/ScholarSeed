@@ -6,15 +6,15 @@ import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { build } from 'esbuild'
 import { createServer } from 'vite'
-import { PREVIEW_CATALOG } from '../../preview/catalog.ts'
-import { pdfeSceneClipboard } from '../../preview/collaboration.ts'
+import { PREVIEW_CATALOG } from '../../src/pdfe/catalog.ts'
+import { pdfeSceneClipboard } from '../../src/pdfe/console/collaboration.ts'
 import i18next from 'i18next'
-import zh from '../../preview/locales/zh.json' with { type: 'json' }
-import en from '../../preview/locales/en.json' with { type: 'json' }
-import { PREVIEW_ORIGIN } from '../../preview/constants.ts'
-import { createPreviewDiagnosticAccess, PREVIEW_DIAGNOSTIC_ACCESS_PLUGIN } from '../../preview/access.ts'
-import { PDFE_DIAGNOSTIC_ENV, PDFE_REAL_FEEDBACK_ENV, PDFE_RESTART_ENV, PDFE_RESTART_EXIT } from '../../src/pdfe.ts'
-import { PDFE_ITERATION_EDIT_ENV, PDFE_ITERATION_WORKTREE_ENV } from '../../src/iterations.ts'
+import zh from '../../src/pdfe/console/locales/zh.json' with { type: 'json' }
+import en from '../../src/pdfe/console/locales/en.json' with { type: 'json' }
+import { PREVIEW_ORIGIN } from '../../src/pdfe/constants.ts'
+import { createPreviewDiagnosticAccess, PREVIEW_DIAGNOSTIC_ACCESS_PLUGIN } from '../../src/pdfe/server/access.ts'
+import { PDFE_DIAGNOSTIC_ENV, PDFE_REAL_FEEDBACK_ENV, PDFE_RESTART_ENV, PDFE_RESTART_EXIT } from '../../src/common/contracts/pdfe.ts'
+import { PDFE_ITERATION_EDIT_ENV, PDFE_ITERATION_WORKTREE_ENV } from '../../src/common/contracts/iterations.ts'
 
 const require = createRequire(import.meta.url)
 const { acquire } = require('../../../../scripts/shared/lease.cjs')
@@ -22,7 +22,7 @@ const { launchLong } = require('../../../../scripts/shared/execution.cjs')
 const { prepareNative, readNative } = require('../cd/seal.cjs')
 const { ensurePrivateDirectory } = require('../shared/build-state.cjs')
 const { artifactCache, matches } = require('../../../../scripts/shared/artifacts.cjs')
-const nativePolicy = require('../../native/toolchain.json')
+const nativePolicy = require('../../distribution/native/toolchain.json')
 const desktop = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const artifactRoot = path.join(desktop, 'test-results', 'pdfe-native')
 const OS_ENVIRONMENT = /^(PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TMP|TEMP|LANG|LC_.*|SystemRoot|WINDIR|COMSPEC|USERPROFILE|LOCALAPPDATA|APPDATA|DISPLAY|WAYLAND_DISPLAY|XDG_.*|DBUS_SESSION_BUS_ADDRESS)$/i
@@ -97,8 +97,8 @@ export async function buildPdfe(origin = PREVIEW_ORIGIN) {
     ])))
   ]))
   fs.writeFileSync(path.join(application, 'pdfe-clipboard.json'), JSON.stringify(clipboard), { mode: 0o600, flag: 'wx' })
-  await build({ entryPoints: [path.join(desktop, 'src/main/pdfe.ts')], outfile: path.join(application, 'main.cjs'), bundle: true, platform: 'node', format: 'cjs', external: ['electron', './lease.node'], sourcemap: true })
-  await build({ entryPoints: [path.join(desktop, 'src/preload/pdfe.ts')], outfile: path.join(application, 'preload.cjs'), bundle: true, platform: 'node', format: 'cjs', external: ['electron'], sourcemap: true })
+  await build({ entryPoints: [path.join(desktop, 'src/electron/main/pdfe.ts')], outfile: path.join(application, 'main.cjs'), bundle: true, platform: 'node', format: 'cjs', external: ['electron', './lease.node'], sourcemap: true })
+  await build({ entryPoints: [path.join(desktop, 'src/electron/preload/pdfe.ts')], outfile: path.join(application, 'preload.cjs'), bundle: true, platform: 'node', format: 'cjs', external: ['electron'], sourcemap: true })
   const nativeDirectory = path.join(output, 'native')
   const frozen = await prepareNative({ directory: nativeDirectory, signing: { mode: process.platform === 'darwin' ? 'ad-hoc-local-only' : 'unsigned-dev' }, runContract: false, artifacts })
   const libraries = readNative(nativeDirectory, frozen)

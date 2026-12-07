@@ -429,7 +429,7 @@
     },
     {
       "id": "delivery-projection",
-      "owner": "apps/desktop/src/renderer/src/delivery.test.ts",
+      "owner": "apps/desktop/src/web/delivery.test.ts",
       "markers": [
         "smoke-unit"
       ],
@@ -448,7 +448,7 @@
       "runner": {
         "kind": "node",
         "files": [
-          "apps/desktop/src/renderer/src/delivery.test.ts"
+          "apps/desktop/src/web/delivery.test.ts"
         ]
       },
       "expectedCases": [

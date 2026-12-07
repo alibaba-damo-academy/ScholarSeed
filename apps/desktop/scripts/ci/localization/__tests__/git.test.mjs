@@ -4,12 +4,26 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { checkSources, generateDebt } from '../git.mjs'
+import { checkSources, generateDebt, productLocalizationCandidates } from '../git.mjs'
+
+test('product localization audits feature UI while PDFE data uses its own locale checks', () => {
+  const root = 'apps/desktop/src/web/features'
+  const electron = 'apps/desktop/src/electron'
+  const product = [root + '/search/GlobalSearch.tsx', root + '/project/scenarios.ts',
+    electron + '/main/localization.ts', electron + '/preload/index.ts']
+  assert.deepEqual(productLocalizationCandidates([
+    ...product,
+    root + '/search/scenarios/index.ts',
+    root + '/literature/scenarios/examples/paper.ts',
+    electron + '/main/localization.test.ts',
+    electron + '/preload/menu.fixture.ts',
+  ]), product)
+})
 
 test('audited localization budget works without historical Git objects and still blocks staged debt', () => {
   const root = mkdtempSync(join(tmpdir(), 'scholarseed-i18n-portable-'))
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' }).trim()
-  const dir = join(root, 'apps/desktop/src/renderer/src')
+  const dir = join(root, 'apps/desktop/src/web')
   const file = join(dir, 'PortableFixture.tsx')
   const options = { root, debtPath: join(root, 'debt.json') }
   const previous = process.env.I18N_BASE_REF
@@ -27,15 +41,15 @@ test('audited localization budget works without historical Git objects and still
     writeFileSync(file, 'export const Page=()=> <div />')
     assert.match(checkSources(undefined, options).errors.join(), /New text \[index\]/)
     git('add', file)
-    const legacy = join(root, 'apps/desktop/src/main/appsForFile.ts')
-    mkdirSync(join(root, 'apps/desktop/src/main'), { recursive: true })
+    const current = join(root, 'apps/desktop/src/electron/main/appsForFile.ts')
+    mkdirSync(join(root, 'apps/desktop/src/electron/main'), { recursive: true })
     const legacyPath = 'apps/desktop/src/main/appsForFile.ts'
     writeFileSync(options.debtPath, JSON.stringify({ version: 1, baseCommit: '405f3f60ee6413b5a8cfc1fffb8f623a42282b54', files: {
       [legacyPath]: [{ identity: '0c6a84cdd20119edd452859e7f4346c401d433c2cc5b0f27331dc354286bd7fe' }],
     } }))
-    writeFileSync(legacy, 'function openPathWith(){ return {error: `open exited ${code}`} }')
+    writeFileSync(current, 'function openPathWith(){ return {error: `open exited ${code}`} }')
     assert.deepEqual(checkSources(undefined, options).errors, [])
-    writeFileSync(legacy, 'function openPathWith(){ return [{error: `open exited ${code}`},{error: `open exited ${code}`}] }')
+    writeFileSync(current, 'function openPathWith(){ return [{error: `open exited ${code}`},{error: `open exited ${code}`}] }')
     assert.equal(checkSources(undefined, options).errors.length, 1)
     assert.throws(() => checkSources('missing-base', options))
   } finally {
@@ -48,7 +62,7 @@ test('audited localization budget works without historical Git objects and still
 test('real Git fixture covers staged, unstaged, untracked, missing refs and debt tightening', () => {
   const root = mkdtempSync(join(tmpdir(), 'scholarseed-i18n-git-'))
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
-  const dir = join(root, 'apps/desktop/src/renderer/src')
+  const dir = join(root, 'apps/desktop/src/web')
   const file = join(dir, 'Page.tsx')
   const options = { root, debtPath: join(root, 'debt.json') }
   try {

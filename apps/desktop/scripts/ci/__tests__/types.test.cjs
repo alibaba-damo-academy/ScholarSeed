@@ -10,10 +10,13 @@ const DESKTOP = resolve(__dirname, '../../..')
 const SOLUTION = resolve(DESKTOP, 'tsconfig.json')
 const TYPESCRIPT_FILE = /\.(?:[cm]?ts|tsx)$/
 const NODE_PREVIEW_ENTRIES = [
-  'preview/plugin.ts',
-  'preview/verify.ts',
-  'preview/report.ts',
+  'scripts/ci/verify.ts',
+  'scripts/ci/report.ts',
   'vite.preview.config.ts',
+]
+const TEST_TOOLS = [
+  'scripts/ci/__tests__/report.test.ts',
+  'scripts/ci/__tests__/verify.test.ts',
 ]
 
 function projects() {
@@ -64,7 +67,8 @@ test('every Desktop TypeScript source, test and Playwright configuration has a p
     ...readdirSync(DESKTOP)
       .filter((filename) => TYPESCRIPT_FILE.test(filename))
       .map((filename) => resolve(DESKTOP, filename)),
-    ...['src', 'preview', 'e2e', 'native'].flatMap((directory) =>
+    ...TEST_TOOLS.map((filename) => resolve(DESKTOP, filename)),
+    ...['src', 'tests', 'distribution/native'].flatMap((directory) =>
       sources(resolve(DESKTOP, directory))
     ),
   ]
@@ -80,14 +84,19 @@ test('previously uncovered integration tests belong to the explicit test project
   assert.ok(testing, 'a referenced test project is required')
   for (const filename of [
     'playwright.config.ts',
-    'e2e/startup.spec.ts',
-    'e2e/fixtures/installer.test.ts',
+    'tests/e2e/startup.spec.ts',
+    'tests/e2e/fixtures/installer.test.ts',
+    'tests/pdfe/native.config.ts',
+    'tests/helpers/render.ts',
+    ...TEST_TOOLS,
     'endpoints.test.ts',
+    'src/pdfe/server/service.ts',
+    'src/pdfe/bridge/bridge.ts',
   ]) {
     assert.ok(testing.roots.has(filename), filename)
   }
   assert.equal(
-    testing.files.has('src/main/index.ts'),
+    testing.files.has('src/electron/main/index.ts'),
     false,
     'unrelated main entry must retain its Node-only environment'
   )
@@ -98,14 +107,40 @@ test('preview host tools have an explicit mixed tools project while browser entr
   const tools = configured.find((project) => project.name === 'tsconfig.tools.json')
   const node = configured.find((project) => project.name === 'tsconfig.node.json')
   const web = configured.find((project) => project.name === 'tsconfig.web.json')
+  for (const filename of ['src/electron/main/index.ts', 'src/electron/preload/index.ts',
+    'src/electron/main/pdfe.ts', 'src/electron/preload/pdfe.ts']) {
+    assert.ok(node.roots.has(filename), filename)
+    assert.equal(web.roots.has(filename), false, filename)
+  }
   for (const filename of NODE_PREVIEW_ENTRIES) {
     assert.ok(tools.roots.has(filename), filename)
     assert.equal(web.roots.has(filename), false, filename)
   }
-  for (const filename of ['preview/entry.tsx', 'preview/host.tsx', 'preview/Navigation.tsx']) {
+  for (const filename of ['src/pdfe/server/plugin.ts', 'src/pdfe/server/service.ts']) {
+    assert.ok(tools.files.has(filename), filename)
+    assert.equal(web.files.has(filename), false, filename)
+  }
+  for (const filename of ['src/pdfe/entry.tsx', 'src/pdfe/host.tsx', 'src/pdfe/console/Navigation.tsx']) {
     assert.ok(web.roots.has(filename), filename)
     assert.equal(node.roots.has(filename), false, filename)
   }
+  for (const filename of ['src/web/features/assistant/tests/Images.render.fixture.tsx',
+    'src/web/features/workbench/tests/pdf/geometry.test.ts']) {
+    assert.ok(web.roots.has(filename), filename)
+    assert.equal(node.roots.has(filename), false, filename)
+  }
+  for (const filename of [
+    'src/common/contracts/pdfe.ts', 'src/common/contracts/notifications.ts',
+    'src/common/config/endpoints.ts', 'src/common/localization/types.d.ts',
+  ]) {
+    assert.ok(web.roots.has(filename), filename)
+    assert.ok(node.roots.has(filename), filename)
+  }
+  assert.ok(node.roots.has('scripts/cd/protected.ts'))
+  assert.ok(tools.roots.has('scripts/shared/renderer.ts'))
+  assert.ok(node.roots.has('scripts/shared/renderer.ts'))
+  assert.equal(web.files.has('scripts/cd/protected.ts'), false)
+  assert.equal(node.files.has('src/web/localization/resources.ts'), false)
 })
 
 test('project targets and strict checking contracts remain intact', () => {

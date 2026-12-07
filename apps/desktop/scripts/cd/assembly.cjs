@@ -8,7 +8,7 @@ const wheelBuilder = require('./wheels.cjs')
 const { pythonEnvironment, pythonPlatformArguments } = require('../../../../scripts/shared/platform.cjs')
 const { prepareBuildDirectoryPermissions } = require('../../../../scripts/shared/permissions.cjs')
 const { execFileSync, spawnSync } = require('node:child_process')
-const { sha256FileSync } = require('../../runtime/components.cjs')
+const { sha256FileSync } = require('../../distribution/runtime/components.cjs')
 
 const PYTHON_INDEX = 'https://mirrors.aliyun.com/pypi/simple/'
 const BINARY_PACKAGES = Object.freeze(['cryptography', 'pydantic-core', 'orjson', 'rpds-py'])

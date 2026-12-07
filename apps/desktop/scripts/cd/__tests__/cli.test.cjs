@@ -6,7 +6,7 @@ const path = require('node:path')
 const vm = require('node:vm')
 const { createRequire } = require('node:module')
 const { goModules } = require('../go-cache.cjs')
-const { cliExecutablePath, developmentBin } = require('../../../runtime/cli.cjs')
+const { cliExecutablePath, developmentBin } = require('../../../distribution/runtime/cli.cjs')
 
 // Compiler-boundary contracts; real Go builds and Windows startup are separate evidence.
 function fixture(t) {

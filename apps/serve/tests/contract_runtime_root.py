@@ -101,8 +101,8 @@ def main() -> int:
     legacy_registry_contract()
     assert brand.HOME_ENV == "SCHOLARSEED_HOME"
     root = Path(__file__).resolve().parents[3]
-    desktop = (root / "apps/desktop/src/main/backend.ts").read_text()
-    storage = (root / "apps/desktop/src/main/storage.ts").read_text()
+    desktop = (root / "apps/desktop/src/electron/main/backend.ts").read_text()
+    storage = (root / "apps/desktop/src/electron/main/storage.ts").read_text()
     assert "SCHOLARSEED_HOME_ENV = 'SCHOLARSEED_HOME'" in storage
     assert "process.env[SCHOLARSEED_HOME_ENV] = activeHome" in desktop
     assert "'SCHOLARSEED_PROJECT_DIRNAME'" in desktop

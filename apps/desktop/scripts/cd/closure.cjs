@@ -6,7 +6,7 @@ const { isBuiltin } = require('node:module')
 const ts = require('typescript')
 const asar = require('@electron/asar')
 const { main: APPLICATION_MAIN } = require('../../package.json')
-const { BUNDLED_LIBRARIES } = require('../../native/libraries.cjs')
+const { BUNDLED_LIBRARIES } = require('../../distribution/native/libraries.cjs')
 const { APPLICATION_LAYOUT, applicationLayout } = require('./layout.cjs')
 
 const ENTRY_DIRECTORIES = ['out/main/', 'out/preload/']

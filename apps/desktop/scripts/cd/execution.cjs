@@ -4,7 +4,7 @@ const { spawn } = require('node:child_process')
 const { performance } = require('node:perf_hooks')
 const { executableDigest } = require('../shared/digest.cjs')
 const { containedFile } = require('./browser.cjs')
-const { BROWSER_NODE_RELATIVE } = require('../../runtime/browser.cjs')
+const { BROWSER_NODE_RELATIVE } = require('../../distribution/runtime/browser.cjs')
 
 const START_TIMEOUT_MS = 300_000
 const EXIT_TIMEOUT_MS = 30_000

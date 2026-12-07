@@ -4708,8 +4708,8 @@ class AssistantTurnContract(unittest.TestCase):
         sessions.bind_turn_confirmation(self.turns.confirm_queued_unknown)
 
         async def exercise() -> None:
-            await sessions._publish_recovery(self.live, record, ())
-            await sessions._publish_recovery(self.live, record, ())
+            await sessions._publish_recovery(self.live, record)
+            await sessions._publish_recovery(self.live, record)
             after = self.catalog.get(SESSION_ID)
             self.assertEqual(after.status, SessionStatus.ERROR)
             self.assertEqual(after.last_turn_status, PRODUCT_TURN_OUTCOME_UNKNOWN)
@@ -4758,7 +4758,7 @@ class AssistantTurnContract(unittest.TestCase):
             settings=SimpleNamespace(),
             credentials=SimpleNamespace(),
         )
-        asyncio.run(sessions._publish_recovery(self.live, self.catalog.get(SESSION_ID), ()))
+        asyncio.run(sessions._publish_recovery(self.live, self.catalog.get(SESSION_ID)))
         self.assertEqual(self.catalog.get(SESSION_ID).last_turn_status, "interrupted")
         self.assertEqual(
             [row.kind for row in self.events.replay(SESSION_ID)], [PRODUCT_EVENT_TURN_INTERRUPTED]

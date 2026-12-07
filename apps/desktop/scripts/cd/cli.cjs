@@ -3,7 +3,7 @@ const path = require('node:path')
 const { performance } = require('node:perf_hooks')
 const { setTimeout: delay } = require('node:timers/promises')
 const { withCompiler, run } = require('./compiler.cjs')
-const { cliExecutablePath, developmentBin } = require('../../runtime/cli.cjs')
+const { cliExecutablePath, developmentBin } = require('../../distribution/runtime/cli.cjs')
 const { goModules } = require('./go-cache.cjs')
 const state = require('../shared/build-state.cjs')
 

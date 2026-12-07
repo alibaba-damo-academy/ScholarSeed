@@ -8,7 +8,7 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const { runInNewContext } = require('node:vm')
 const { createRequire } = require('node:module')
-const { libraries } = require('../../../native/libraries.cjs')
+const { libraries } = require('../../../distribution/native/libraries.cjs')
 const source = fs.readFileSync(path.join(sourceDirectory, 'seal.cjs'), 'utf8')
 const sourceRequire = createRequire(path.join(sourceDirectory, 'seal.cjs'))
 const digest = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
@@ -26,7 +26,7 @@ function fixture(t, platform = 'win32', options = {}) {
   const module = { exports: {} }
   runInNewContext(source, { module, Buffer, process: { platform }, require(name) {
     if (name === '../shared/native.cjs') return { compileNative: async () => build }
-    if (name === '../../native/libraries.cjs') return { LIBRARIES: names, BUNDLED_LIBRARIES: names.map(n => `out/main/${n}`) }
+    if (name === '../../distribution/native/libraries.cjs') return { LIBRARIES: names, BUNDLED_LIBRARIES: names.map(n => `out/main/${n}`) }
     if (name === './windows-sign.cjs') return {
       async signFiles(files) {
         calls.batches.push([...files])

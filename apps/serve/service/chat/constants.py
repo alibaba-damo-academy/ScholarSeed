@@ -159,6 +159,7 @@ QUEUED_REFERENCES = "queued_references"
 USER_MESSAGE_ORIGIN_TURN = "turn"
 USER_MESSAGE_ORIGIN_STEER = "steer"
 USER_MESSAGE_ORIGIN_RECOVERY = "recovery"
+QUEUED_COMPONENT_CONTINUATION = "queued_component_continuation"
 USER_MESSAGE_ORIGIN_AUTHORIZATION = "authorization"
 AUTOMATIC_RECOVERY_MESSAGE = "Automatic recovery continuation (system-generated)."
 USER_MESSAGE_ORIGINS = frozenset(

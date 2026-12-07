@@ -9,6 +9,7 @@ from collections import defaultdict
 from contextlib import ExitStack, closing, contextmanager
 from ctypes import wintypes
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import Iterator, Protocol
 
@@ -39,6 +40,8 @@ GENERIC_MAPPING = {
 READ_EXECUTE = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE
 DIRECTORY_ATTRIBUTES = 0x80
 DIRECTORY_LOOKUP = 0x1 | DIRECTORY_ATTRIBUTES | windows.SYNCHRONIZE
+DIRECTORY_INSPECT_ACCESS = windows.READ | windows.READ_CONTROL | windows.SYNCHRONIZE
+DACL_UPDATE_ACCESS = DIRECTORY_INSPECT_ACCESS | windows.WRITE_DAC
 GRANT_MASKS = frozenset(
     {
         READ_EXECUTE,
@@ -55,6 +58,7 @@ TRUSTEE_IS_SID = 0
 TRUSTEE_IS_GROUP = 2
 SID_TYPE_ALIAS = 4
 ERROR_INSUFFICIENT_BUFFER = 122
+ERROR_NONE_MAPPED = 1332
 MAX_COMPUTER_NAME = 256
 MAX_GROUP_SID_BYTES = 1024
 MAX_TOOL_ENTRIES = 100000
@@ -95,6 +99,24 @@ class ToolAsset(Protocol):
 
     @property
     def path(self) -> Path: ...
+
+
+class DirectoryKind(StrEnum):
+    INSTALLATION_LOOKUP = "installation_lookup"
+    DEVELOPMENT_ENVIRONMENT_ANCESTOR = "development_environment_ancestor"
+    PRODUCT_HOME = "product_home"
+    SERVICE_STATE = "service_state"
+    SESSION_RUNTIME = "session_runtime"
+    WORKSPACE = "workspace"
+    WORKSPACE_ANCESTOR = "workspace_ancestor"
+    BRIDGE_DIRECTORY = "bridge_directory"
+
+
+class DirectoryAccessStage(StrEnum):
+    OPEN_DIRECTORY = "open_directory"
+    INSPECT_ACL = "inspect_acl"
+    OPEN_WRITE_DAC = "open_write_dac"
+    APPLY_ACL = "apply_acl"
 
 
 @dataclass(frozen=True)
@@ -165,7 +187,7 @@ def _configure() -> None:
 _configure()
 
 
-def local_group_sid(name: str):
+def local_group_sid(name: str, *, missing_ok: bool = False):
     if windows.KERNEL is None or windows.SECURITY is None:
         raise OSError("Windows ACL backend unavailable")
     if not name or any(character in name for character in "\\/:\x00"):
@@ -186,11 +208,10 @@ def local_group_sid(name: str):
         ctypes.byref(domain_size),
         ctypes.byref(kind),
     )
-    if (
-        windows.GET_LAST_ERROR is None
-        or windows.GET_LAST_ERROR() != ERROR_INSUFFICIENT_BUFFER
-        or not 0 < sid_size.value <= MAX_GROUP_SID_BYTES
-    ):
+    lookup_error = windows.GET_LAST_ERROR() if windows.GET_LAST_ERROR is not None else None
+    if missing_ok and lookup_error == ERROR_NONE_MAPPED:
+        return None
+    if lookup_error != ERROR_INSUFFICIENT_BUFFER or not 0 < sid_size.value <= MAX_GROUP_SID_BYTES:
         raise PermissionError("sandbox local group SID unavailable")
     sid = ctypes.create_string_buffer(sid_size.value)
     domain = ctypes.create_unicode_buffer(domain_size.value)
@@ -354,21 +375,61 @@ def verify_increment(
         raise PermissionError("tool access grant verification failed")
 
 
-def grant_access(handle: int, sid, required: int = READ_EXECUTE) -> bool:
+def _record_directory_failure(
+    error: OSError,
+    kind: DirectoryKind | None,
+    stage: DirectoryAccessStage,
+    requested_access: int,
+    required: int,
+) -> None:
+    if kind is None:
+        return
+    system_code = getattr(error, "winerror", None) or error.errno
+    LOGGER.warning(
+        "windows_sandbox_directory_access_failed directory_kind=%s stage=%s "
+        "requested_access=0x%08x sandbox_access=0x%08x system_code=%s correlation_id=%s",
+        kind,
+        stage,
+        requested_access,
+        required,
+        system_code if isinstance(system_code, int) else 0,
+        getattr(error, "permission_incident_id", None) or "-",
+    )
+
+
+def grant_access(
+    handle: int,
+    sid,
+    required: int = READ_EXECUTE,
+    *,
+    directory_kind: DirectoryKind | None = None,
+) -> bool:
     principal = windows.sid_text(sid)
-    with security_snapshot(handle) as (before, _):
-        if not needs_access(before, principal, required):
-            return False
+    try:
+        with security_snapshot(handle) as (before, _):
+            if not needs_access(before, principal, required):
+                return False
+    except OSError as error:
+        _record_directory_failure(
+            error, directory_kind, DirectoryAccessStage.INSPECT_ACL, windows.READ_CONTROL, required
+        )
+        raise
     # ReOpenFile does not support directory handles. An empty NT relative name
     # opens the pinned object itself, without resolving a mutable absolute path.
-    writable = windows.open_relative(
-        handle,
-        "",
-        directory=None,
-        private=False,
-        access=windows.READ | windows.READ_CONTROL | windows.WRITE_DAC | windows.SYNCHRONIZE,
-        share=windows.SHARE_READ | windows.SHARE_WRITE,
-    )
+    try:
+        writable = windows.open_relative(
+            handle,
+            "",
+            directory=None,
+            private=False,
+            access=DACL_UPDATE_ACCESS,
+            share=windows.SHARE_READ | windows.SHARE_WRITE,
+        )
+    except OSError as error:
+        _record_directory_failure(
+            error, directory_kind, DirectoryAccessStage.OPEN_WRITE_DAC, DACL_UPDATE_ACCESS, required
+        )
+        raise
     updated = wintypes.LPVOID()
     try:
         if windows.identity(writable) != windows.identity(handle):
@@ -408,7 +469,15 @@ def grant_access(handle: int, sid, required: int = READ_EXECUTE) -> bool:
             )
             if status < 0:
                 code = windows._native(windows.NT).RtlNtStatusToDosError(status)
-                raise OSError(code, "apply tool access ACL failed")
+                error = OSError(code, "apply tool access ACL failed")
+                _record_directory_failure(
+                    error,
+                    directory_kind,
+                    DirectoryAccessStage.APPLY_ACL,
+                    windows.WRITE_DAC,
+                    required,
+                )
+                raise error
             with security_snapshot(writable) as (after, _):
                 verify_increment(before, after, principal, required)
             return True
@@ -555,7 +624,12 @@ def _prepare_cwd_access(cwd: Path, sid) -> None:
             with security_snapshot(handle) as (snapshot, _):
                 needs_access(snapshot, principal, DIRECTORY_ATTRIBUTES)
             pinned.append(handle)
-        changed = sum(grant_access(handle, sid, DIRECTORY_ATTRIBUTES) for handle in pinned)
+        changed = sum(
+            grant_access(
+                handle, sid, DIRECTORY_ATTRIBUTES, directory_kind=DirectoryKind.WORKSPACE_ANCESTOR
+            )
+            for handle in pinned
+        )
     LOGGER.info(
         "Sandbox cwd ancestor metadata prepared: directories=%s changed=%s", len(ancestors), changed
     )
@@ -600,7 +674,13 @@ def _prepare_bridge_access(root: Path, sid) -> None:
             with security_snapshot(handle) as (snapshot, _):
                 needs_access(snapshot, principal, required)
         changed = sum(
-            grant_access(handle, sid, windows.DIRECTORY_SEARCH_ACCESS) for handle in pinned
+            grant_access(
+                handle,
+                sid,
+                windows.DIRECTORY_SEARCH_ACCESS,
+                directory_kind=DirectoryKind.BRIDGE_DIRECTORY,
+            )
+            for handle in pinned
         )
         changed += sum(grant_access(handle, sid, required) for handle, required in entries)
     LOGGER.info(
@@ -618,7 +698,7 @@ def prepare_tool_access(
     workspace: Path | None = None,
     *,
     expected_principal: str | None = None,
-    metadata_directories: tuple[Path, ...] = (),
+    metadata_directories: tuple[tuple[Path, DirectoryKind], ...] = (),
     cwd: Path | None = None,
     bridge_directory: Path | None = None,
 ) -> str:
@@ -630,27 +710,35 @@ def prepare_tool_access(
         _prepare_bridge_access(bridge_directory, sid)
     if cwd is not None:
         _prepare_cwd_access(cwd, sid)
-    metadata = [(path, DIRECTORY_LOOKUP) for path in directories]
+    metadata = {(path, DIRECTORY_LOOKUP): DirectoryKind.INSTALLATION_LOOKUP for path in directories}
     # Supplied only by the product path owner, never derived by climbing cwd.
-    metadata.extend((path, DIRECTORY_ATTRIBUTES) for path in metadata_directories)
+    for path, kind in metadata_directories:
+        metadata.setdefault((path, DIRECTORY_ATTRIBUTES), kind)
     if workspace is not None:
-        metadata.append((workspace, DIRECTORY_ATTRIBUTES))
-    for path, required in dict.fromkeys(metadata):
+        metadata[(workspace, DIRECTORY_ATTRIBUTES)] = DirectoryKind.WORKSPACE
+    owned_paths = {path for path, _ in metadata_directories}
+    for (path, required), kind in metadata.items():
         try:
             directory = open_directory(
-                canonical_root(path),
-                (),
-                final_access=windows.READ | windows.READ_CONTROL | windows.SYNCHRONIZE,
+                canonical_root(path), (), final_access=DIRECTORY_INSPECT_ACCESS
             )
-        except FileNotFoundError:
+        except OSError as error:
             # A project-only install need not have created global session storage.
             # Every later runtime preparation rechecks these product-owned paths.
-            if path in metadata_directories and path != workspace and path not in directories:
+            if (
+                isinstance(error, FileNotFoundError)
+                and path in owned_paths
+                and path != workspace
+                and path not in directories
+            ):
                 continue
+            _record_directory_failure(
+                error, kind, DirectoryAccessStage.OPEN_DIRECTORY, DIRECTORY_INSPECT_ACCESS, required
+            )
             raise
         with closing(directory):
             with resource_mutex(directory.identity()):
-                grant_access(directory.native_handles[-1], sid, required)
+                grant_access(directory.native_handles[-1], sid, required, directory_kind=kind)
     for resource in resources:
         current_path = resource.path
         try:

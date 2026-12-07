@@ -6,7 +6,7 @@ const UPDATE_TIMEOUT_MS = 90_000
 const PACKAGE_TIMEOUT_MS = 1_800_000
 
 export default defineConfig({
-  testDir: './e2e',
+  testDir: './tests/e2e',
   outputDir: './test-results/e2e',
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),

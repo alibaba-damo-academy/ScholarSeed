@@ -470,37 +470,37 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 <td><code>interaction.question</code></td>
 <td>问题选项与确认</td>
 <td>由 AI 的原生提问流程展示并收集回答。</td>
-<td><a href="../apps/desktop/src/renderer/src/features/literature/Choices.tsx#L19">Choices.tsx:19</a></td>
+<td><a href="../apps/desktop/src/web/features/literature/Choices.tsx#L19">Choices.tsx:19</a></td>
 </tr>
 <tr>
 <td><code>display.literature-search</code></td>
 <td>检索摘要、进入完整结果的按钮</td>
 <td>在文献检索结果流程中展示，使用本轮结果集。</td>
-<td><a href="../apps/desktop/src/renderer/src/features/literature/Summary.tsx#L45">Summary.tsx:45</a></td>
+<td><a href="../apps/desktop/src/web/features/literature/Summary.tsx#L45">Summary.tsx:45</a></td>
 </tr>
 <tr>
 <td><code>preview.literature-results</code></td>
 <td>完整结果、筛选、分页与来源</td>
 <td>从检索摘要打开详情，可选择论文、查看来源或加入文献库。</td>
-<td><a href="../apps/desktop/src/renderer/src/features/literature/Details.tsx#L35">Details.tsx:35</a></td>
+<td><a href="../apps/desktop/src/web/features/literature/Details.tsx#L35">Details.tsx:35</a></td>
 </tr>
 <tr>
 <td><code>literature.selection</code></td>
 <td>论文子集选择</td>
 <td>兼容已有文献流程；用户勾选后返回论文 ID 列表。</td>
-<td><a href="../apps/desktop/src/renderer/src/features/literature/Choices.tsx#L19">Choices.tsx:19</a></td>
+<td><a href="../apps/desktop/src/web/features/literature/Choices.tsx#L19">Choices.tsx:19</a></td>
 </tr>
 <tr>
 <td><code>literature.authorization</code></td>
 <td>全文授权涉及的论文</td>
 <td>通过文献授权流程展示，用户确认后才获取全文。</td>
-<td><a href="../apps/desktop/src/renderer/src/features/literature/Choices.tsx#L19">Choices.tsx:19</a></td>
+<td><a href="../apps/desktop/src/web/features/literature/Choices.tsx#L19">Choices.tsx:19</a></td>
 </tr>
 <tr>
 <td><code>display.literature-references</code></td>
 <td>引用列表与来源操作</td>
 <td>展示正文引用的文献，可打开来源、入库或设置分类。</td>
-<td><a href="../apps/desktop/src/renderer/src/features/literature/References.tsx#L131">References.tsx:131</a></td>
+<td><a href="../apps/desktop/src/web/features/literature/References.tsx#L131">References.tsx:131</a></td>
 </tr>
 </tbody>
 </table>
@@ -512,7 +512,7 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 </ul>
 <p>书深在原生综述流程中渲染 <code>literature.outline</code> 并处理大纲确认。<code>display.literature-review</code> 仍是技能包内的自定义 slot。</p>
 <h3 id="cards--slot-怎样找到组件">slot 怎样找到组件</h3>
-<p>前端入口在 <code>apps/desktop/src/renderer/src/features/literature/Component.tsx</code>。<a href="../apps/desktop/src/renderer/src/features/literature/Component.tsx">源码路由</a>节选：</p>
+<p>前端入口在 <code>apps/desktop/src/web/features/literature/Component.tsx</code>。<a href="../apps/desktop/src/web/features/literature/Component.tsx">源码路由</a>节选：</p>
 <pre><code class="language-typescript">const VIEWS = {
   'display.literature-search': LiteratureResults,
   'display.literature-references': LiteratureReferences,
@@ -522,7 +522,7 @@ const CHOICES = ['interaction.question', 'literature.authorization'];
 const LEGACY_SELECTION = 'literature.selection';
 </code></pre>
 <p>结果卡片接收 <code>content</code> 与业务操作端口 <code>ports</code>；选项卡片接收 <code>data/status/slot/submit</code>。<code>literature.selection</code> 的前端注册标为 <code>legacyOnly</code>，用于已有绑定兼容，不作为新插件的通用问答入口。</p>
-<p>公共 slot 的后端清单在 <a href="../apps/serve/service/capabilities/service/descriptor.py">descriptor.py</a>，动作约束在 <a href="../apps/serve/service/capabilities/service/ui.py">ui.py</a>，前端操作到领域能力的映射在 <a href="../apps/desktop/src/renderer/src/features/literature/ports.ts">ports.ts</a>。修改或复用前同时查这三处，不能只看按钮。</p>
+<p>公共 slot 的后端清单在 <a href="../apps/serve/service/capabilities/service/descriptor.py">descriptor.py</a>，动作约束在 <a href="../apps/serve/service/capabilities/service/ui.py">ui.py</a>，前端操作到领域能力的映射在 <a href="../apps/desktop/src/web/features/literature/ports.ts">ports.ts</a>。修改或复用前同时查这三处，不能只看按钮。</p>
 <p>在描述符中引用已有公共卡片，例如：</p>
 <pre><code class="language-json">{
   &quot;id&quot;: &quot;results&quot;,
@@ -962,7 +962,7 @@ mount(state =&gt; React.createElement(Notes, { state }));
 <li><a href="../apps/serve/service/capabilities/service/descriptor.py">描述符与 schema</a>、<a href="../apps/serve/service/capabilities/README.md">离线工具</a></li>
 <li><a href="../packages/ui/manifest.json">官方 UI 导出</a>、<a href="../packages/ui/catalog.ts">组件目录</a></li>
 <li><a href="../packages/ui/contract.ts">SDK 类型</a>、<a href="../packages/ui/conversation.ts">Conversation 导出</a></li>
-<li><a href="../apps/serve/service/capabilities/api/routes.py">书深动作处理</a>、<a href="../apps/desktop/src/renderer/src/features/literature/ports.ts">科研卡片端口</a></li>
+<li><a href="../apps/serve/service/capabilities/api/routes.py">书深动作处理</a>、<a href="../apps/desktop/src/web/features/literature/ports.ts">科研卡片端口</a></li>
 <li><a href="../apps/serve/service/cli/bridge.py">命令行子命令</a>、<a href="../apps/serve/service/platform/bridge.py">后端操作注册与副作用说明</a></li>
 </ul>
 <p>升级出现不兼容时，修改源码并重新检查；不要只扩大 host 范围或略过校验。</p>

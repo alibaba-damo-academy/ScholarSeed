@@ -5,7 +5,7 @@ import {
   CHART_KINDS,
   validateDataset,
   type Dataset,
-} from "../../apps/desktop/src/renderer/src/components/ui/statistics.ts";
+} from "../../apps/desktop/src/web/components/ui/statistics.ts";
 
 const dataset: Dataset = {
   columns: [

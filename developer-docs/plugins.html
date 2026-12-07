@@ -469,37 +469,37 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 <td><code>interaction.question</code></td>
 <td>Choices and confirmation</td>
 <td>ScholarSeed's native question flow displays it and collects answers.</td>
-<td><a href="../apps/desktop/src/renderer/src/features/literature/Choices.tsx">Choices</a></td>
+<td><a href="../apps/desktop/src/web/features/literature/Choices.tsx">Choices</a></td>
 </tr>
 <tr>
 <td><code>display.literature-search</code></td>
 <td>Search summary and a button for full results</td>
 <td>Shown in the literature-result flow with the current result set.</td>
-<td><a href="../apps/desktop/src/renderer/src/features/literature/Summary.tsx">Summary</a></td>
+<td><a href="../apps/desktop/src/web/features/literature/Summary.tsx">Summary</a></td>
 </tr>
 <tr>
 <td><code>preview.literature-results</code></td>
 <td>Full results, filters, pagination, and sources</td>
 <td>Open from the summary to select papers, inspect sources, or add to the library.</td>
-<td><a href="../apps/desktop/src/renderer/src/features/literature/Details.tsx">Details</a></td>
+<td><a href="../apps/desktop/src/web/features/literature/Details.tsx">Details</a></td>
 </tr>
 <tr>
 <td><code>literature.selection</code></td>
 <td>A paper subset</td>
 <td>Compatibility with existing literature flows; returns selected paper IDs.</td>
-<td><a href="../apps/desktop/src/renderer/src/features/literature/Choices.tsx">Choices</a></td>
+<td><a href="../apps/desktop/src/web/features/literature/Choices.tsx">Choices</a></td>
 </tr>
 <tr>
 <td><code>literature.authorization</code></td>
 <td>Papers within a full-text authorization request</td>
 <td>The literature authorization flow waits for confirmation before acquiring full text.</td>
-<td><a href="../apps/desktop/src/renderer/src/features/literature/Choices.tsx">Choices</a></td>
+<td><a href="../apps/desktop/src/web/features/literature/Choices.tsx">Choices</a></td>
 </tr>
 <tr>
 <td><code>display.literature-references</code></td>
 <td>References and source actions</td>
 <td>Shows cited literature, with source opening, import, and collection actions.</td>
-<td><a href="../apps/desktop/src/renderer/src/features/literature/References.tsx">References</a></td>
+<td><a href="../apps/desktop/src/web/features/literature/References.tsx">References</a></td>
 </tr>
 </tbody>
 </table>
@@ -511,8 +511,8 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 </ul>
 <p>ScholarSeed renders <code>literature.outline</code> and handles outline confirmation through the native literature-review flow. <code>display.literature-review</code> remains a package-local slot.</p>
 <h3 id="cards--how-a-slot-resolves-to-a-component">How a Slot Resolves to a Component</h3>
-<p>The frontend routing lives in <a href="../apps/desktop/src/renderer/src/features/literature/Component.tsx">Component.tsx</a>. Result cards receive <code>content</code> and business-operation <code>ports</code>; choice cards receive <code>data/status/slot/submit</code>. The <code>literature.selection</code> registration is marked <code>legacyOnly</code> for existing bindings and is not a general-purpose question entry for new plugins.</p>
-<p>Inspect all three boundaries before reuse: the public-slot list in <a href="../apps/serve/service/capabilities/service/descriptor.py">descriptor.py</a>, action constraints in <a href="../apps/serve/service/capabilities/service/ui.py">ui.py</a>, and frontend-to-domain mappings in <a href="../apps/desktop/src/renderer/src/features/literature/ports.ts">ports.ts</a>. A visible button alone does not establish a working operation.</p>
+<p>The frontend routing lives in <a href="../apps/desktop/src/web/features/literature/Component.tsx">Component.tsx</a>. Result cards receive <code>content</code> and business-operation <code>ports</code>; choice cards receive <code>data/status/slot/submit</code>. The <code>literature.selection</code> registration is marked <code>legacyOnly</code> for existing bindings and is not a general-purpose question entry for new plugins.</p>
+<p>Inspect all three boundaries before reuse: the public-slot list in <a href="../apps/serve/service/capabilities/service/descriptor.py">descriptor.py</a>, action constraints in <a href="../apps/serve/service/capabilities/service/ui.py">ui.py</a>, and frontend-to-domain mappings in <a href="../apps/desktop/src/web/features/literature/ports.ts">ports.ts</a>. A visible button alone does not establish a working operation.</p>
 <p>Example public-card reference:</p>
 <pre><code class="language-json">{
   &quot;id&quot;: &quot;results&quot;,
@@ -942,7 +942,7 @@ mount(state =&gt; React.createElement(Notes, { state }));
 <li><a href="../apps/serve/service/capabilities/service/descriptor.py">Descriptor and schema</a>, <a href="../apps/serve/service/capabilities/README.md">offline tools</a>.</li>
 <li><a href="../packages/ui/manifest.json">Official UI exports</a>, <a href="../packages/ui/catalog.ts">component catalog</a>.</li>
 <li><a href="../packages/ui/contract.ts">SDK types</a>, <a href="../packages/ui/conversation.ts">Conversation exports</a>.</li>
-<li><a href="../apps/serve/service/capabilities/api/routes.py">Action handlers</a>, <a href="../apps/desktop/src/renderer/src/features/literature/ports.ts">research-card ports</a>.</li>
+<li><a href="../apps/serve/service/capabilities/api/routes.py">Action handlers</a>, <a href="../apps/desktop/src/web/features/literature/ports.ts">research-card ports</a>.</li>
 <li><a href="../apps/serve/service/cli/bridge.py">CLI commands</a>, <a href="../apps/serve/service/platform/bridge.py">backend operation registry and effects</a>.</li>
 </ul>
 <p>When an upgrade is incompatible, update the plugin and rerun checks. Do not merely widen the <code>host</code> range or skip validation.</p>

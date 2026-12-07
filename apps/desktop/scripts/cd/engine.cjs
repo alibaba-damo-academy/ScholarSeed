@@ -4,13 +4,13 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { ensureArtifact } = require('../../../../scripts/shared/artifacts.cjs')
 const { nativeTar } = require('../../../../scripts/shared/python.cjs')
-const { sha256FileSync } = require('../../runtime/components.cjs')
+const { sha256FileSync } = require('../../distribution/runtime/components.cjs')
 const { sourceIdentity } = require('./compression.cjs')
-const artifact = require('../../runtime/electron.json')
+const artifact = require('../../distribution/runtime/electron.json')
 const pkg = require('../../package.json')
 
 const ENGINE = 'ScholarSeedEngine.exe'
-const BOOTSTRAP = path.join(__dirname, '../../runtime/electron')
+const BOOTSTRAP = path.join(__dirname, '../../distribution/runtime/electron')
 async function prepare({runDirectory, platform, environment = process.env}) {
   if (platform !== 'win32') return null
   if (pkg.devDependencies.electron !== artifact.version) throw new Error('Electron artifact version differs from Desktop dependency')

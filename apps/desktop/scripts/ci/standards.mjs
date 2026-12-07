@@ -1,12 +1,13 @@
 /** Desktop 规范、派生库存与防漂移门禁的单一实现。 */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { isBuiltin } from 'node:module'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import postcss from 'postcss'
 
-import { UI_REGISTRY } from '../../src/renderer/src/components/ui/registry.ts'
+import { UI_REGISTRY } from '../../src/web/components/ui/registry.ts'
 import { scan as scanReuse } from './reuse.mjs'
 import { cssDebtErrors } from './css.mjs'
 import { layerTokenFindings, visualErrors } from './visual.mjs'
@@ -31,13 +32,24 @@ const REQUIRED_SECTIONS = [
 const RAW_COLOR_PATTERN = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl)a?\s*\(/g
 const FIXED_TAILWIND_COLOR_PATTERN = /\b(?:bg|text|border|fill|stroke)-(?:black|white|red|orange|yellow|green|blue|purple|pink|gray|slate|zinc|neutral|stone)-\d{2,3}\b|\b(?:bg|text|border|fill|stroke)-\[(?:#|rgb|hsl)/g
 const POSIX = '/'
+const HOST_PACKAGE = /^(?:electron|react|react-dom|react-i18next)(?:\/|$)/
+const HOST_SOURCE = /^src\/(?:electron|web|pdfe)\//
+const TEST_SURFACE = /(?:\.test\.|\.fixture\.)/
+const TEST_DIRECTORY = /^(?:tests|src\/web\/features\/[^/]+\/tests)(?:\/|$)/
+const FEATURE_SOURCE = /^src\/web\/features\/[^/]+\//
+const FEATURE_SCENARIO = /^src\/web\/features\/[^/]+\/scenarios(?:\/|$)/
+const PDFE_SOURCE = /^src\/pdfe(?:\/|$)/
+const PDFE_NATIVE_ENTRY = /^src\/electron\/(?:main|preload)\/pdfe(?:\.ts)?$/
+const PDFE_SERVER = /^src\/pdfe\/server(?:\/|$)/
+const PDFE_BROWSER = /^src\/pdfe\/(?:(?:entry|host|catalog|constants)\.|bridge\/|console\/|scenarios\/)/
+const ARCHITECTURE_SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.html']
 
 export function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'))
 }
 
-function key(path) {
-  return relative(DESKTOP_DIR, path).split(/[\\/]/).join(POSIX)
+function key(path, desktopDir = DESKTOP_DIR) {
+  return relative(desktopDir, path).split(/[\\/]/).join(POSIX)
 }
 
 function walk(directory, extensions = null, out = []) {
@@ -114,14 +126,20 @@ export function classifyStyleSource(source, filename, policy = readJson(POLICY_P
 }
 
 export function moduleSpecifiers(source, filename = 'source.tsx') {
-  const scriptKind = filename.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  const sourceFile = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true, scriptKind)
+  const sourceFile = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true)
   const specifiers = []
   function visit(node) {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) {
       specifiers.push(node.moduleSpecifier.text)
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0])) {
+    } else if (ts.isCallExpression(node) &&
+        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+         (ts.isIdentifier(node.expression) && node.expression.text === 'require')) &&
+        node.arguments.length > 0 && ts.isStringLiteralLike(node.arguments[0])) {
       specifiers.push(node.arguments[0].text)
+    } else if (ts.isExternalModuleReference(node) && ts.isStringLiteralLike(node.expression)) {
+      specifiers.push(node.expression.text)
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) {
+      specifiers.push(node.argument.literal.text)
     }
     ts.forEachChild(node, visit)
   }
@@ -129,21 +147,39 @@ export function moduleSpecifiers(source, filename = 'source.tsx') {
   return specifiers
 }
 
-export function scanArchitecture() {
-  const root = join(DESKTOP_DIR, 'src/renderer/src')
+function localTarget(specifier, importer, desktopDir, webRoot) {
+  const [path] = specifier.split(/[?#]/, 1)
+  if (path.startsWith('/src/')) return key(resolve(desktopDir, '.' + path), desktopDir)
+  if (path.startsWith('/')) return key(resolve(webRoot, '.' + path), desktopDir)
+  if (path.startsWith('.')) return key(resolve(dirname(importer), path), desktopDir)
+  return null
+}
+
+export function scanArchitecture(desktopDir = DESKTOP_DIR) {
+  const root = join(desktopDir, 'src/web')
   const deepImports = []
   const reverseDependencies = []
+  const featureCompositionImports = []
+  const commonDependencies = []
+  const testDependencies = []
+  const featureTestLocations = []
+  const productPreviewDependencies = []
+  const browserServerDependencies = []
   for (const path of walk(root, ['.ts', '.tsx']).sort()) {
-    const pathKey = key(path)
+    const pathKey = key(path, desktopDir)
     const source = readFileSync(path, 'utf8')
     for (const specifier of moduleSpecifiers(source, path)) {
-      const isTestSurface = /(?:\.test\.|\.fixture\.)/.test(pathKey) || pathKey.includes('/components/examples/')
+      const isTestSurface = TEST_DIRECTORY.test(pathKey) || TEST_SURFACE.test(pathKey) || pathKey.includes('/components/examples/')
+      if (!isTestSurface && pathKey.startsWith('src/web/features/') &&
+          resolve(dirname(path), specifier).replace(/\.[jt]sx?$/, '') === join(root, 'app/composition')) {
+        featureCompositionImports.push({ path: pathKey, specifier })
+      }
       if (!isTestSurface && !pathKey.includes('/components/ui/') && /components\/ui\//.test(specifier)) {
         deepImports.push({ path: pathKey, specifier })
       }
       if (pathKey.includes('/components/ui/')) {
         const resolved = resolve(dirname(path), specifier)
-        const normalized = `/${key(resolved)}`
+        const normalized = `/${key(resolved, desktopDir)}`
         const policy = readJson(POLICY_PATH)
         if (policy.uiForbiddenDependencies.some((fragment) => normalized.includes(fragment))) {
           reverseDependencies.push({ path: pathKey, specifier })
@@ -151,12 +187,55 @@ export function scanArchitecture() {
       }
     }
   }
-  return { deepImports, reverseDependencies }
+  const common = join(desktopDir, 'src/common')
+  if (existsSync(common)) {
+    for (const path of walk(common, ['.ts', '.tsx']).sort()) {
+      const pathKey = key(path, desktopDir)
+      if (TEST_SURFACE.test(pathKey)) continue
+      for (const specifier of moduleSpecifiers(readFileSync(path, 'utf8'), path)) {
+        const target = key(resolve(dirname(path), specifier), desktopDir)
+        if (isBuiltin(specifier) || HOST_PACKAGE.test(specifier) || HOST_SOURCE.test(target)) {
+          commonDependencies.push({ path: pathKey, specifier })
+        }
+      }
+    }
+  }
+  for (const directory of ['src/web', 'src/pdfe', 'src/electron', 'src/common']) {
+    const sourceRoot = join(desktopDir, directory)
+    if (!existsSync(sourceRoot)) continue
+    for (const path of walk(sourceRoot, ARCHITECTURE_SOURCE_EXTENSIONS).sort()) {
+      const pathKey = key(path, desktopDir)
+      if (FEATURE_SOURCE.test(pathKey) && !TEST_DIRECTORY.test(pathKey) && TEST_SURFACE.test(pathKey)) {
+        featureTestLocations.push(pathKey)
+      }
+      if (TEST_DIRECTORY.test(pathKey) || TEST_SURFACE.test(pathKey)) continue
+      const source = readFileSync(path, 'utf8')
+      const specifiers = path.endsWith('.html')
+        ? [...source.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/g)].map(match => match[1])
+        : moduleSpecifiers(source, path)
+      for (const specifier of specifiers) {
+        const target = localTarget(specifier, path, desktopDir, root)
+        if (!target) continue
+        if (TEST_DIRECTORY.test(target) || TEST_SURFACE.test(target)) {
+          testDependencies.push({ path: pathKey, specifier })
+        }
+        if (!PDFE_SOURCE.test(pathKey) && !PDFE_NATIVE_ENTRY.test(pathKey) && !FEATURE_SCENARIO.test(pathKey) &&
+            (PDFE_SOURCE.test(target) || PDFE_NATIVE_ENTRY.test(target) || FEATURE_SCENARIO.test(target))) {
+          productPreviewDependencies.push({ path: pathKey, specifier })
+        }
+        if ((PDFE_BROWSER.test(pathKey) || FEATURE_SCENARIO.test(pathKey)) && PDFE_SERVER.test(target)) {
+          browserServerDependencies.push({ path: pathKey, specifier })
+        }
+      }
+    }
+  }
+  return { deepImports, reverseDependencies, featureCompositionImports, commonDependencies, testDependencies,
+    featureTestLocations, productPreviewDependencies, browserServerDependencies }
 }
 
 /** Unlike page debt, shared UI must never retain a numeric z-index allowance. */
 export function checkUiLayerTokens() {
-  const root = join(DESKTOP_DIR, 'src/renderer/src/components/ui')
+  const root = join(DESKTOP_DIR, 'src/web/components/ui')
   const errors = []
   for (const path of walk(root, ['.ts', '.tsx', '.css']).sort()) {
     if (/\.(?:test|fixture)\./.test(path)) continue
@@ -182,7 +261,7 @@ export function validateEnglishRegistry(registry, translations) {
 }
 
 function generateComponents() {
-  const sourceRoot = '../../src/renderer/src/components'
+  const sourceRoot = '../../src/web/components'
   const translations = readJson(REGISTRY_EN_PATH)
   validateEnglishRegistry(UI_REGISTRY, translations)
   const rows = Object.entries(UI_REGISTRY).sort(([a], [b]) => a.localeCompare(b)).map(([family, entry]) => {
@@ -190,7 +269,7 @@ function generateComponents() {
     return `| ${family} | ${entry.exports.map((name) => `\`${name}\``).join(', ')} | ${translated.intents.join(', ')} | ${translated.use.replaceAll('|', '\\|')} | ${translated.avoid.replaceAll('|', '\\|')} |`
   })
   const sections = ['business', 'primitive'].map((owner) => {
-    const files = walk(join(DESKTOP_DIR, 'src/renderer/src/components', owner), ['.tsx', '.ts'])
+    const files = walk(join(DESKTOP_DIR, 'src/web/components', owner), ['.tsx', '.ts'])
       .filter((path) => !/\/(?:download)\/|\.(?:test|fixture)\./.test(path)).sort()
     const program = ts.createProgram(files, { noResolve: true, jsx: ts.JsxEmit.Preserve })
     const checker = program.getTypeChecker()
@@ -200,7 +279,7 @@ function generateComponents() {
       if (!symbol) return []
       const names = checker.getExportsOfModule(symbol).map((item) => item.name).sort()
       if (!names.length) return []
-      const file = relative(join(DESKTOP_DIR, 'src/renderer/src/components'), path).split(/[\\/]/).join('/')
+      const file = relative(join(DESKTOP_DIR, 'src/web/components'), path).split(/[\\/]/).join('/')
       const imports = moduleSpecifiers(sourceFile.text, path)
       return [`| [${file}](${sourceRoot}/${file}) | ${names.map((name) => `\`${name}\``).join(', ')} | ${[...new Set(imports)].map((name) => `\`${name}\``).join(', ')} |`]
     })
@@ -210,8 +289,8 @@ function generateComponents() {
 }
 
 function generateTokens() {
-  const designDir = join(DESKTOP_DIR, 'src/renderer/src/design')
-  const definitionFiles = [...walk(designDir, ['.css']), join(DESKTOP_DIR, 'src/renderer/src/styles.css')].filter(existsSync).sort()
+  const designDir = join(DESKTOP_DIR, 'src/web/design')
+  const definitionFiles = [...walk(designDir, ['.css']), join(DESKTOP_DIR, 'src/web/styles.css')].filter(existsSync).sort()
   const definitions = new Map()
   for (const path of definitionFiles) {
     postcss.parse(readFileSync(path, 'utf8').replaceAll('\r\n', '\n'), { from: path }).walkDecls(/^--/, (declaration) => {
@@ -224,7 +303,7 @@ function generateTokens() {
   const rows = [...definitions.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, items]) =>
     `| \`${name}\` | ${items.map((item) => `\`${item.path}\` · \`${item.selector}\``).join('<br>')} | ${items.length > 1 ? `variants (${items.length})` : 'single'} |`
   )
-  return `${GENERATED_NOTICE}\n<a id="token-库存"></a>\n# Token Inventory\n\nSources: \`src/renderer/src/design/*.css\` and the compatibility entry \`src/renderer/src/styles.css\`. A token may have multiple variants under theme selectors; duplication across compatibility entries still warrants review.\n\n| Token | Definition contexts | Definitions |\n| --- | --- | --- |\n${rows.join('\n')}\n`
+  return `${GENERATED_NOTICE}\n<a id="token-库存"></a>\n# Token Inventory\n\nSources: \`src/web/design/*.css\` and the compatibility entry \`src/web/styles.css\`. A token may have multiple variants under theme selectors; duplication across compatibility entries still warrants review.\n\n| Token | Definition contexts | Definitions |\n| --- | --- | --- |\n${rows.join('\n')}\n`
 }
 
 function totalStyle(counts) {
@@ -282,7 +361,7 @@ export function unresolvedTokens(sources) {
 }
 
 export function checkTokenReferences() {
-  const root = join(DESKTOP_DIR, 'src/renderer/src')
+  const root = join(DESKTOP_DIR, 'src/web')
   const paths = [...walk(join(root, 'design'), ['.css']), ...walk(join(root, 'components/ui'), ['.ts', '.tsx'])]
   return unresolvedTokens(paths.map((path) => [key(path), readFileSync(path, 'utf8')]))
 }
@@ -305,7 +384,7 @@ export function foundationCssErrors(source, path) {
 }
 
 function checkFoundationCss() {
-  const root = join(DESKTOP_DIR, 'src/renderer/src')
+  const root = join(DESKTOP_DIR, 'src/web')
   return [
     ...walk(join(root, 'design'), ['.css']).flatMap((path) => foundationCssErrors(readFileSync(path, 'utf8'), key(path))),
     ...walk(join(root, 'components/ui'), ['.css']).map((path) => `${key(path)}: UI styles must use Tailwind`)
@@ -318,8 +397,8 @@ export function checkStandards() {
   catch (error) { errors.push(`visual gate failed: ${error.message}; ensure the audited Git base in scripts/ci/visual.mjs is available (fetch full history in shallow clones)`) }
   errors.push(...checkUiLayerTokens())
   errors.push(...checkFoundationCss())
-  const renderer = join(DESKTOP_DIR, 'src/renderer/src')
-  const cssSources = walk(renderer, ['.css']).filter((path) => !key(path).startsWith('src/renderer/src/design/'))
+  const renderer = join(DESKTOP_DIR, 'src/web')
+  const cssSources = walk(renderer, ['.css']).filter((path) => !key(path).startsWith('src/web/design/'))
     .map((path) => [key(path), readFileSync(path, 'utf8')])
   const cssBaseline = readJson(join(SCRIPTS_DIR, 'css.baseline.json'))
   // The immutable CSS audit predates the token rename. Match the old spelling
@@ -354,6 +433,12 @@ export function checkStandards() {
   const architecture = scanArchitecture()
   for (const hit of architecture.deepImports) errors.push(`UI deep import: ${hit.path} -> ${hit.specifier}`)
   for (const hit of architecture.reverseDependencies) errors.push(`UI reverse dependency: ${hit.path} -> ${hit.specifier}`)
+  for (const hit of architecture.featureCompositionImports) errors.push(`Feature reverse dependency: ${hit.path} -> ${hit.specifier}`)
+  for (const hit of architecture.commonDependencies) errors.push(`Common host dependency: ${hit.path} -> ${hit.specifier}`)
+  for (const hit of architecture.testDependencies) errors.push(`Test dependency in product or PDFE source: ${hit.path} -> ${hit.specifier}`)
+  for (const path of architecture.featureTestLocations) errors.push(`Feature test or fixture belongs in its Feature tests/ directory: ${path}`)
+  for (const hit of architecture.productPreviewDependencies) errors.push(`PDFE dependency in product source: ${hit.path} -> ${hit.specifier}`)
+  for (const hit of architecture.browserServerDependencies) errors.push(`PDFE server dependency in browser source: ${hit.path} -> ${hit.specifier}`)
   compareRatchet(scanStyles().counts, readJson(STYLE_BASELINE_PATH), errors)
   return errors
 }

@@ -1158,7 +1158,7 @@
   "publicExports": "export {\n  Accordion,\n  AccordionContent,\n  AccordionItem,\n  AccordionTrigger,\n  type AccordionContentProps,\n  type AccordionItemProps,\n  type AccordionMode,\n  type AccordionProps,\n  type AccordionTriggerProps\n} from './Accordion'\nexport {\n  Alert,\n  AlertDescription,\n  AlertTitle,\n  type AlertDescriptionProps,\n  type AlertProps,\n  type AlertTitleProps,\n  type AlertTone\n} from './Alert'\nexport {\n  AlertDialog,\n  AlertDialogAction,\n  AlertDialogCancel,\n  AlertDialogContent,\n  AlertDialogDescription,\n  AlertDialogFooter,\n  AlertDialogHeader,\n  AlertDialogOverlay,\n  AlertDialogPortal,\n  AlertDialogTitle,\n  AlertDialogTrigger,\n  type AlertDialogProps\n} from './AlertDialog'\nexport { AspectRatio, type AspectRatioProps } from './AspectRatio'\nexport {\n  Avatar,\n  AvatarFallback,\n  AvatarImage,\n  type AvatarFallbackProps,\n  type AvatarImageProps,\n  type AvatarProps,\n  type AvatarSize\n} from './Avatar'\nexport { Badge, badgeVariants, type BadgeProps, type BadgeSize, type BadgeTone, type BadgeVariantsOptions } from './Badge'\nexport {\n  Breadcrumb,\n  BreadcrumbEllipsis,\n  BreadcrumbItem,\n  BreadcrumbLink,\n  BreadcrumbList,\n  BreadcrumbPage,\n  BreadcrumbSeparator,\n  type BreadcrumbEllipsisProps,\n  type BreadcrumbItemProps,\n  type BreadcrumbLinkProps,\n  type BreadcrumbListProps,\n  type BreadcrumbPageProps,\n  type BreadcrumbProps,\n  type BreadcrumbSeparatorProps\n} from './Breadcrumb'\nexport { Button, buttonVariants, type ButtonProps, type ButtonSize, type ButtonVariant, type ButtonVariantsOptions } from './Button'\nexport { Calendar, CalendarDayButton, type CalendarDayButtonProps, type CalendarProps } from './Calendar'\nexport {\n  Carousel,\n  CarouselContent,\n  CarouselItem,\n  CarouselNext,\n  CarouselPrevious,\n  type CarouselApi,\n  type CarouselProps\n} from './Carousel'\nexport {\n  Card,\n  CardContent,\n  CardDescription,\n  CardFooter,\n  CardHeader,\n  CardTitle,\n  type CardContentProps,\n  type CardDescriptionProps,\n  type CardFooterProps,\n  type CardHeaderProps,\n  type CardPadding,\n  type CardProps,\n  type CardTitleProps,\n  type CardVariant\n} from './Card'\nexport { Checkbox, type CheckboxProps } from './Checkbox'\nexport {\n  Collapsible,\n  CollapsibleContent,\n  CollapsibleTrigger,\n  type CollapsibleContentProps,\n  type CollapsibleProps,\n  type CollapsibleTriggerProps\n} from './Collapsible'\nexport {\n  Command,\n  CommandDialog,\n  CommandEmpty,\n  CommandGroup,\n  CommandInput,\n  CommandItem,\n  CommandList,\n  CommandSeparator,\n  CommandShortcut,\n  type CommandDialogProps,\n  type CommandEmptyProps,\n  type CommandGroupProps,\n  type CommandInputProps,\n  type CommandItemProps,\n  type CommandListProps,\n  type CommandProps,\n  type CommandSeparatorProps,\n  type CommandShortcutProps\n} from './Command'\nexport {\n  Chart,\n  ChartContainer,\n  ChartLegend,\n  ChartLegendContent,\n  ChartTooltip,\n  ChartTooltipContent,\n  type ChartDatum,\n  type ChartProps\n} from './Chart'\nexport {\n  ContextMenu,\n  ContextMenuCheckboxItem,\n  ContextMenuContent,\n  ContextMenuGroup,\n  ContextMenuItem,\n  ContextMenuLabel,\n  ContextMenuPortal,\n  ContextMenuRadioGroup,\n  ContextMenuRadioItem,\n  ContextMenuSeparator,\n  ContextMenuShortcut,\n  ContextMenuSub,\n  ContextMenuSubContent,\n  ContextMenuSubTrigger,\n  ContextMenuTrigger\n} from './ContextMenu'\nexport { CopyButton, type CopyButtonProps } from './CopyButton'\nexport {\n  Dialog,\n  DialogClose,\n  DialogContent,\n  DialogDescription,\n  DialogFooter,\n  DialogHeader,\n  DialogOverlay,\n  DialogPortal,\n  DialogTitle,\n  type DialogContentProps,\n  DialogTrigger,\n  type DialogProps\n} from './Dialog'\nexport {\n  DropdownMenu,\n  DropdownMenuCheckboxItem,\n  DropdownMenuContent,\n  DropdownMenuGroup,\n  DropdownMenuItem,\n  DropdownMenuLabel,\n  DropdownMenuPortal,\n  DropdownMenuRadioGroup,\n  DropdownMenuRadioItem,\n  DropdownMenuSeparator,\n  DropdownMenuShortcut,\n  DropdownMenuSub,\n  DropdownMenuSubContent,\n  DropdownMenuSubTrigger,\n  DropdownMenuTrigger\n} from './DropdownMenu'\nexport {\n  Drawer,\n  DrawerClose,\n  DrawerContent,\n  DrawerDescription,\n  DrawerFooter,\n  DrawerHeader,\n  DrawerOverlay,\n  DrawerPortal,\n  DrawerTitle,\n  DrawerTrigger,\n  type DrawerCloseProps,\n  type DrawerContentProps,\n  type DrawerDescriptionProps,\n  type DrawerDirection,\n  type DrawerFooterProps,\n  type DrawerHeaderProps,\n  type DrawerOverlayProps,\n  type DrawerProps,\n  type DrawerTitleProps\n} from './Drawer'\nexport { FloatingToolbar, type FloatingToolbarProps } from './FloatingToolbar'\nexport {\n  Divider,\n  Separator,\n  type DividerOrientation,\n  type DividerProps,\n  type SeparatorOrientation,\n  type SeparatorProps\n} from './Divider'\nexport { EmptyState, type EmptyStateProps } from './EmptyState'\nexport {\n  Field,\n  Form,\n  FormControl,\n  FormDescription,\n  FormField,\n  FormItem,\n  FormLabel,\n  FormMessage,\n  useFormField,\n  type FormControlProps,\n  type FormDescriptionProps,\n  type FormFieldProps,\n  type FormItemProps,\n  type FormLabelProps,\n  type FormMessageProps,\n  type FormProps\n} from './Form'\nexport { HoverCard, HoverCardContent, HoverCardTrigger, type HoverCardContentProps, type HoverCardProps } from './HoverCard'\nexport { IconButton, type IconButtonProps } from './IconButton'\nexport { Input, PasswordInput, type InputProps, type InputSize, type PasswordInputProps } from './Input'\nexport {\n  InputOTP,\n  InputOTPGroup,\n  InputOTPSeparator,\n  InputOTPSlot,\n  type InputOtpMode,\n  type InputOTPGroupProps,\n  type InputOTPProps,\n  type InputOTPSeparatorProps,\n  type InputOTPSlotProps\n} from './InputOTP'\nexport { Label, type LabelProps } from './Label'\nexport { LoadingOverlay, type LoadingOverlayProps } from './LoadingOverlay'\nexport {\n  Menubar,\n  MenubarCheckboxItem,\n  MenubarContent,\n  MenubarGroup,\n  MenubarItem,\n  MenubarLabel,\n  MenubarMenu,\n  MenubarPortal,\n  MenubarRadioGroup,\n  MenubarRadioItem,\n  MenubarSeparator,\n  MenubarShortcut,\n  MenubarSub,\n  MenubarSubContent,\n  MenubarSubTrigger,\n  MenubarTrigger\n} from './Menubar'\nexport {\n  NavigationMenu,\n  NavigationMenuContent,\n  NavigationMenuIndicator,\n  NavigationMenuItem,\n  NavigationMenuLink,\n  NavigationMenuList,\n  NavigationMenuTrigger,\n  NavigationMenuViewport,\n  navigationMenuTriggerStyle\n} from './NavigationMenu'\nexport { NavigationTabClose, NavigationTabs, type NavigationTabCloseProps, type NavigationTabItem, type NavigationTabsProps } from './NavigationTabs'\nexport { getPaginationItems } from './classes'\nexport { Pagination, type PaginationProps } from './Pagination'\nexport { Popover, PopoverAnchor, PopoverContent, PopoverTrigger, type PopoverProps } from './Popover'\nexport { Progress, ProgressBar, type ProgressBarProps, type ProgressProps } from './ProgressBar'\nexport { Radio, RadioGroup, RadioGroupItem, type RadioGroupOrientation, type RadioGroupProps, type RadioProps } from './Radio'\nexport {\n  ResizableHandle,\n  ResizablePanel,\n  ResizablePanelGroup,\n  type ResizableDirection,\n  type ResizableHandleProps,\n  type ResizablePanelGroupProps,\n  type ResizablePanelProps\n} from './Resizable'\nexport {\n  Select,\n  SelectContent,\n  SelectGroup,\n  SelectItem,\n  SelectLabel,\n  SelectScrollDownButton,\n  SelectScrollUpButton,\n  SelectSeparator,\n  SelectTrigger,\n  SelectValue,\n  type SelectContentProps,\n  type SelectGroupProps,\n  type SelectItemProps,\n  type SelectLabelProps,\n  type SelectProps,\n  type SelectScrollButtonProps,\n  type SelectSeparatorProps,\n  type SelectSize,\n  type SelectTriggerProps,\n  type SelectValueProps\n} from './Select'\nexport {\n  Sheet,\n  SheetClose,\n  SheetContent,\n  SheetDescription,\n  SheetFooter,\n  SheetHeader,\n  SheetOverlay,\n  SheetPortal,\n  SheetTitle,\n  SheetTrigger,\n  type SheetCloseProps,\n  type SheetContentProps,\n  type SheetDescriptionProps,\n  type SheetFooterProps,\n  type SheetHeaderProps,\n  type SheetOverlayProps,\n  type SheetPortalProps,\n  type SheetProps,\n  type SheetSide,\n  type SheetTitleProps,\n  type SheetTriggerProps\n} from './Sheet'\nexport {\n  ScrollArea,\n  ScrollBar,\n  type ScrollAreaOrientation,\n  type ScrollAreaProps,\n  type ScrollAreaViewportProps,\n  type ScrollBarProps\n} from './ScrollArea'\nexport { Skeleton, type SkeletonProps, Spinner, type SpinnerProps, type SpinnerSize } from './Spinner'\nexport { Switch, type SwitchProps } from './Switch'\nexport { Slider, type SliderOrientation, type SliderProps } from './Slider'\nexport { Tag, TagClose, tagVariants, type TagClassOptions, type TagCloseProps, type TagProps, type TagSize, type TagTone, type TagVariant } from './Tag'\nexport {\n  Table,\n  TableBody,\n  TableCaption,\n  TableCell,\n  TableFooter,\n  TableHead,\n  TableHeader,\n  TableRow,\n  type TableProps\n} from './Table'\nexport {\n  Toast,\n  SonnerToaster,\n  Toaster,\n  ToastProvider,\n  useToast,\n  type ToastData,\n  type ToastDuration,\n  type ToastInput,\n  type ToastProps,\n  type ToasterProps,\n  type ToastProviderProps,\n  type ToastTone\n} from './Toast'\nexport {\n  Tabs,\n  TabsContent,\n  TabsList,\n  TabsTrigger,\n  type TabsContentProps,\n  type TabsListProps,\n  type TabsOrientation,\n  type TabsProps,\n  type TabsTriggerProps\n} from './Tabs'\nexport { Textarea, type TextareaProps, type TextareaSize } from './Textarea'\nexport {\n  Tooltip,\n  TooltipContent,\n  TooltipProvider,\n  TooltipTrigger,\n  type TooltipContentProps,\n  type TooltipProviderProps,\n  type TooltipProps,\n  type TooltipSide,\n  type TooltipTriggerProps\n} from './Tooltip'\nexport { Toggle, toggleVariants, type ToggleProps, type ToggleSize, type ToggleVariant, type ToggleVariantsOptions } from './Toggle'\nexport {\n  SegmentedControl,\n  ToggleGroup,\n  ToggleGroupItem,\n  type SegmentedControlProps,\n  type ToggleGroupItemProps,\n  type ToggleGroupMode,\n  type ToggleGroupOrientation,\n  type ToggleGroupProps\n} from './ToggleGroup'\nexport { cx } from './utils'\n",
   "files": [
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Accordion.tsx",
+      "path": "apps/desktop/src/web/components/ui/Accordion.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1168,7 +1168,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Alert.tsx",
+      "path": "apps/desktop/src/web/components/ui/Alert.tsx",
       "findings": [
         {
           "identity": "ae99512a6951cd7348a462a19ada6a55c5be50bd845131dfb7b56482640d9289",
@@ -1193,7 +1193,7 @@
       "review": "Built-in visible defaults are routed through ui/components resources; explicit caller props and raw user data remain caller-owned. Covered by i18n:check, i18n:test, typecheck, build, and dev:web component-page evidence where interactive."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/AlertDialog.tsx",
+      "path": "apps/desktop/src/web/components/ui/AlertDialog.tsx",
       "findings": [],
       "status": "migrated_verified_by_source_and_gates",
       "formatting": false,
@@ -1203,7 +1203,7 @@
       "review": "Built-in accessibility/default text is translated through ui namespace at render time; explicit caller labels/children remain caller-owned. Verified by i18n:generate, i18n:check and typecheck after inventory normalization."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/AspectRatio.tsx",
+      "path": "apps/desktop/src/web/components/ui/AspectRatio.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1213,7 +1213,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Avatar.tsx",
+      "path": "apps/desktop/src/web/components/ui/Avatar.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1223,7 +1223,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Badge.tsx",
+      "path": "apps/desktop/src/web/components/ui/Badge.tsx",
       "findings": [
         {
           "identity": "33d0c961692345d95515b023cff07a70fe17527f9bd6a5051c7f7e2b76b659c5",
@@ -1241,7 +1241,7 @@
       "review": "Badge renders caller-provided children. The remove affordance keeps the conventional English icon-button name \"Remove\" as an explicit prop-level accessibility label; no language-specific product copy is embedded."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Breadcrumb.tsx",
+      "path": "apps/desktop/src/web/components/ui/Breadcrumb.tsx",
       "findings": [],
       "status": "migrated_verified_by_source_and_gates",
       "formatting": false,
@@ -1251,7 +1251,7 @@
       "review": "Built-in accessibility/default text is translated through ui namespace at render time; explicit caller labels/children remain caller-owned. Verified by i18n:generate, i18n:check and typecheck after inventory normalization."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Button.tsx",
+      "path": "apps/desktop/src/web/components/ui/Button.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1261,7 +1261,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Calendar.tsx",
+      "path": "apps/desktop/src/web/components/ui/Calendar.tsx",
       "findings": [
         {
           "identity": "08537712765fd2685ffabf9c7cd2a3011ea6b7c260c47b0187fe4c3fd2d01f4d",
@@ -1279,7 +1279,7 @@
       "review": "Visible default and accessibility strings moved to ui JSON. Calendar existing fixed September 2026 caption retained semantically, no calendar behavior expansion. Caller-provided OTP label content remains raw. Built-in visible defaults are routed through ui/components resources; explicit caller props and raw user data remain caller-owned. Covered by i18n:check, i18n:test, typecheck, build, and dev:web component-page evidence where interactive."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Card.tsx",
+      "path": "apps/desktop/src/web/components/ui/Card.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1289,7 +1289,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Carousel.tsx",
+      "path": "apps/desktop/src/web/components/ui/Carousel.tsx",
       "findings": [],
       "status": "migrated_verified_by_source_and_gates",
       "formatting": false,
@@ -1299,7 +1299,7 @@
       "review": "Visible default and accessibility strings moved to ui JSON. Calendar existing fixed September 2026 caption retained semantically, no calendar behavior expansion. Caller-provided OTP label content remains raw. Built-in visible defaults are routed through ui/components resources; explicit caller props and raw user data remain caller-owned. Covered by i18n:check, i18n:test, typecheck, build, and dev:web component-page evidence where interactive."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Chart.tsx",
+      "path": "apps/desktop/src/web/components/ui/Chart.tsx",
       "findings": [
         {
           "identity": "4c45d9e7d34e6a8985efe3de5319f578a4419a48287c21fb566a7222b6cacfd0",
@@ -1317,7 +1317,7 @@
       "review": "Chart datum labels and legend/tooltip labels are caller-owned. The default SVG aria-label \"Chart\" is a generic visualization role name rather than product copy; no date, count, placeholder, or state text is embedded."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Checkbox.tsx",
+      "path": "apps/desktop/src/web/components/ui/Checkbox.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1327,7 +1327,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Collapsible.tsx",
+      "path": "apps/desktop/src/web/components/ui/Collapsible.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1337,7 +1337,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Command.tsx",
+      "path": "apps/desktop/src/web/components/ui/Command.tsx",
       "findings": [
         {
           "identity": "18902a84a890d0b25ac3eab2e38877e4eaf2203526e003c0d070f6ff9be02e3f",
@@ -1355,7 +1355,7 @@
       "review": "Built-in accessibility/default text is translated through ui namespace at render time; explicit caller labels/children remain caller-owned. Verified by i18n:generate, i18n:check and typecheck after inventory normalization."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/ContextMenu.tsx",
+      "path": "apps/desktop/src/web/components/ui/ContextMenu.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1365,7 +1365,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/CopyButton.tsx",
+      "path": "apps/desktop/src/web/components/ui/CopyButton.tsx",
       "findings": [],
       "status": "migrated_verified_by_source_and_gates",
       "formatting": false,
@@ -1375,7 +1375,7 @@
       "review": "Defaults now read ui namespace during render; explicit props still override; no component state reset. Skeleton shares Spinner file and has no built-in visible text. Built-in visible defaults are routed through ui/components resources; explicit caller props and raw user data remain caller-owned. Covered by i18n:check, i18n:test, typecheck, build, and dev:web component-page evidence where interactive."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Dialog.tsx",
+      "path": "apps/desktop/src/web/components/ui/Dialog.tsx",
       "findings": [
         {
           "identity": "814f1ccbc2f9c5b7ec14eb3c15fda0113a2fd7fcbb7cd2fd493f95949af164af",
@@ -1393,7 +1393,7 @@
       "review": "Built-in accessibility/default text is translated through ui namespace at render time; explicit caller labels/children remain caller-owned. Verified by i18n:generate, i18n:check and typecheck after inventory normalization."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Divider.tsx",
+      "path": "apps/desktop/src/web/components/ui/Divider.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1403,7 +1403,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Drawer.tsx",
+      "path": "apps/desktop/src/web/components/ui/Drawer.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1413,7 +1413,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/DropdownMenu.tsx",
+      "path": "apps/desktop/src/web/components/ui/DropdownMenu.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1423,7 +1423,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/EmptyState.tsx",
+      "path": "apps/desktop/src/web/components/ui/EmptyState.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1433,7 +1433,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/FloatingToolbar.tsx",
+      "path": "apps/desktop/src/web/components/ui/FloatingToolbar.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1443,7 +1443,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Form.tsx",
+      "path": "apps/desktop/src/web/components/ui/Form.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1453,7 +1453,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/HoverCard.tsx",
+      "path": "apps/desktop/src/web/components/ui/HoverCard.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1463,7 +1463,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/IconButton.tsx",
+      "path": "apps/desktop/src/web/components/ui/IconButton.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1473,7 +1473,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Input.tsx",
+      "path": "apps/desktop/src/web/components/ui/Input.tsx",
       "findings": [],
       "status": "migrated_verified_by_source_and_gates",
       "formatting": false,
@@ -1483,7 +1483,7 @@
       "review": "Built-in visible defaults are routed through ui/components resources; explicit caller props and raw user data remain caller-owned. Covered by i18n:check, i18n:test, typecheck, build, and dev:web component-page evidence where interactive."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/InputOTP.tsx",
+      "path": "apps/desktop/src/web/components/ui/InputOTP.tsx",
       "findings": [
         {
           "identity": "0b240c468ffaca570fdfe98a8c20ae94d839a25ec22ca69dc72c335aeed12a97",
@@ -1508,7 +1508,7 @@
       "review": "Visible default and accessibility strings moved to ui JSON. Calendar existing fixed September 2026 caption retained semantically, no calendar behavior expansion. Caller-provided OTP label content remains raw. Built-in visible defaults are routed through ui/components resources; explicit caller props and raw user data remain caller-owned. Covered by i18n:check, i18n:test, typecheck, build, and dev:web component-page evidence where interactive."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Label.tsx",
+      "path": "apps/desktop/src/web/components/ui/Label.tsx",
       "findings": [
         {
           "identity": "25d4dd06910939bc03b0c9308d6222dadbe942884587119151dac95490ed7f1d",
@@ -1526,7 +1526,7 @@
       "review": "Optional marker uses ui.optional via useTranslation at render time. Required marker is symbolic; caller label text remains caller-owned."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/LoadingOverlay.tsx",
+      "path": "apps/desktop/src/web/components/ui/LoadingOverlay.tsx",
       "findings": [],
       "status": "migrated_verified_by_source_and_gates",
       "formatting": false,
@@ -1536,7 +1536,7 @@
       "review": "Defaults now read ui namespace during render; explicit props still override; no component state reset. Skeleton shares Spinner file and has no built-in visible text. Built-in visible defaults are routed through ui/components resources; explicit caller props and raw user data remain caller-owned. Covered by i18n:check, i18n:test, typecheck, build, and dev:web component-page evidence where interactive."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Menu.tsx",
+      "path": "apps/desktop/src/web/components/ui/Menu.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1544,7 +1544,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Menubar.tsx",
+      "path": "apps/desktop/src/web/components/ui/Menubar.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1554,7 +1554,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/NavigationMenu.tsx",
+      "path": "apps/desktop/src/web/components/ui/NavigationMenu.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1564,7 +1564,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/NavigationTabs.tsx",
+      "path": "apps/desktop/src/web/components/ui/NavigationTabs.tsx",
       "findings": [
         {
           "identity": "a6c5bd5130664637c414f8bb47d24d5ff05b3b8099b214cbfdd4952147c27f19",
@@ -1589,7 +1589,7 @@
       "review": "Built-in visible defaults are routed through ui/components resources; explicit caller props and raw user data remain caller-owned. Covered by i18n:check, i18n:test, typecheck, build, and dev:web component-page evidence where interactive."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Pagination.tsx",
+      "path": "apps/desktop/src/web/components/ui/Pagination.tsx",
       "findings": [
         {
           "identity": "ff6c3b800e2e03e674260ad19fa46fdb3ae17c0379fa5556cfb85bf0dc40772b",
@@ -1621,7 +1621,7 @@
       "review": "Built-in accessibility/default text is translated through ui namespace at render time; explicit caller labels/children remain caller-owned. Verified by i18n:generate, i18n:check and typecheck after inventory normalization."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Popover.tsx",
+      "path": "apps/desktop/src/web/components/ui/Popover.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1631,7 +1631,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/ProgressBar.tsx",
+      "path": "apps/desktop/src/web/components/ui/ProgressBar.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1641,7 +1641,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Radio.tsx",
+      "path": "apps/desktop/src/web/components/ui/Radio.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1651,7 +1651,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Resizable.tsx",
+      "path": "apps/desktop/src/web/components/ui/Resizable.tsx",
       "findings": [
         {
           "identity": "d35fb7f9540465ac02cfef8c4b7045c32f72d54c38abb40d220b56450fdfd85e",
@@ -1676,7 +1676,7 @@
       "review": "Visible default and accessibility strings moved to ui JSON. Calendar existing fixed September 2026 caption retained semantically, no calendar behavior expansion. Caller-provided OTP label content remains raw. Built-in visible defaults are routed through ui/components resources; explicit caller props and raw user data remain caller-owned. Covered by i18n:check, i18n:test, typecheck, build, and dev:web component-page evidence where interactive."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/ScrollArea.tsx",
+      "path": "apps/desktop/src/web/components/ui/ScrollArea.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1686,7 +1686,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Select.tsx",
+      "path": "apps/desktop/src/web/components/ui/Select.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1696,7 +1696,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Sheet.tsx",
+      "path": "apps/desktop/src/web/components/ui/Sheet.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1706,7 +1706,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Slider.tsx",
+      "path": "apps/desktop/src/web/components/ui/Slider.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1716,7 +1716,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Spinner.tsx",
+      "path": "apps/desktop/src/web/components/ui/Spinner.tsx",
       "findings": [
         {
           "identity": "f18796a1cf7e24209816751b5e68c9983495bf0d37a52e294ede7661ba068195",
@@ -1734,7 +1734,7 @@
       "review": "Defaults now read ui namespace during render; explicit props still override; no component state reset. Skeleton shares Spinner file and has no built-in visible text. Built-in visible defaults are routed through ui/components resources; explicit caller props and raw user data remain caller-owned. Covered by i18n:check, i18n:test, typecheck, build, and dev:web component-page evidence where interactive."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Switch.tsx",
+      "path": "apps/desktop/src/web/components/ui/Switch.tsx",
       "findings": [
         {
           "identity": "05689bcaaa034eced2236bd83f47fb19bde4ab0cf30006d5f65e0461ce01a7a7",
@@ -1759,7 +1759,7 @@
       "review": "Switch text variant defaults render protocol-like ON/OFF tokens inside aria-hidden decoration. Accessible label remains caller-provided through label/aria-label. No locale-dependent visible product text is embedded."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Table.tsx",
+      "path": "apps/desktop/src/web/components/ui/Table.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1769,7 +1769,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Tabs.tsx",
+      "path": "apps/desktop/src/web/components/ui/Tabs.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1779,7 +1779,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Tag.tsx",
+      "path": "apps/desktop/src/web/components/ui/Tag.tsx",
       "findings": [],
       "status": "migrated_verified_by_source_and_gates",
       "formatting": false,
@@ -1789,7 +1789,7 @@
       "review": "Visible default and accessibility strings moved to ui JSON. Calendar existing fixed September 2026 caption retained semantically, no calendar behavior expansion. Caller-provided OTP label content remains raw. Built-in visible defaults are routed through ui/components resources; explicit caller props and raw user data remain caller-owned. Covered by i18n:check, i18n:test, typecheck, build, and dev:web component-page evidence where interactive."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Textarea.tsx",
+      "path": "apps/desktop/src/web/components/ui/Textarea.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1799,7 +1799,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Toast.tsx",
+      "path": "apps/desktop/src/web/components/ui/Toast.tsx",
       "findings": [
         {
           "identity": "5d676cb2c3c814b0e685600c329c5b28f23115ec5e7ca36dee92e04ca6bff9a6",
@@ -1824,7 +1824,7 @@
       "review": "Toast close label uses ui.toast.close; title/description/action remain caller-owned. Remaining findings are icon/style token names, not user-visible copy."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Toggle.tsx",
+      "path": "apps/desktop/src/web/components/ui/Toggle.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1834,7 +1834,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/ToggleGroup.tsx",
+      "path": "apps/desktop/src/web/components/ui/ToggleGroup.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1844,7 +1844,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/Tooltip.tsx",
+      "path": "apps/desktop/src/web/components/ui/Tooltip.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1854,7 +1854,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/classes.ts",
+      "path": "apps/desktop/src/web/components/ui/classes.ts",
       "findings": [
         {
           "identity": "a9b8522eb04f7296eb0b9b244529a30998a8015ea9d2e3d4812ee534f09edc6f",
@@ -1884,7 +1884,7 @@
       "review": "Findings are Tailwind/CSS token strings such as error/fill/text/background class names. They are styling tokens, not user-visible copy."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/floating.tsx",
+      "path": "apps/desktop/src/web/components/ui/floating.tsx",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1892,7 +1892,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/index.ts",
+      "path": "apps/desktop/src/web/components/ui/index.ts",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1900,7 +1900,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/registry.ts",
+      "path": "apps/desktop/src/web/components/ui/registry.ts",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1908,7 +1908,7 @@
       "review": "Source and public props reviewed: the component renders caller-provided children/labels or visual structure only and has no built-in user-visible copy requiring a locale key."
     },
     {
-      "path": "apps/desktop/src/renderer/src/components/ui/utils.ts",
+      "path": "apps/desktop/src/web/components/ui/utils.ts",
       "findings": [],
       "status": "no_builtin_copy_verified",
       "formatting": false,
@@ -1917,7 +1917,7 @@
     }
   ],
   "examples": {
-    "path": "apps/desktop/src/renderer/src/components/examples/ComponentsPage.tsx",
+    "path": "apps/desktop/src/web/components/examples/ComponentsPage.tsx",
     "status": "bilingual_with_dev_web_evidence",
     "evidence": [
       "tmp/test_snapshot/desktop/i18n/components-stream-seed-en.png",

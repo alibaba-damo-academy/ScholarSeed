@@ -6,9 +6,9 @@ const { createRequire } = require('node:module')
 const vm = require('node:vm')
 const sealing = require('../../cd/seal.cjs')
 const leaseModule = import('../lease.mjs')
-const { libraries } = require('../../../native/libraries.cjs')
-const { SHIPIT_OVERLAYS } = require('../../../native/shipit/overlays.cjs')
-const { SUPPORT_UNITS, REPAIR_FLAGS } = require('../../../native/shipit/compilation.cjs')
+const { libraries } = require('../../../distribution/native/libraries.cjs')
+const { SHIPIT_OVERLAYS } = require('../../../distribution/native/shipit/overlays.cjs')
+const { SUPPORT_UNITS, REPAIR_FLAGS } = require('../../../distribution/native/shipit/compilation.cjs')
 const {
   compileNative,
   nativeSourceFiles,
@@ -43,7 +43,7 @@ test('Darwin-only repair libraries are not declared for another platform', () =>
 })
 
 test('the Darwin native receipt freezes every local repair translation unit and import', () => {
-  const owner = path.resolve(__dirname, '../../../native')
+  const owner = path.resolve(__dirname, '../../../distribution/native')
   const units = ['directory.c', ...['bridge.m', ...SUPPORT_UNITS].map(name => `shipit/${name}`)]
   const dependencies = new Set(units)
   for (const name of dependencies) {

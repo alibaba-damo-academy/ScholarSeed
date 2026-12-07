@@ -15,14 +15,14 @@ const {
   sourceUnchanged,
 } = require('../../../../scripts/shared/source.cjs')
 const { parseNodeEvents, nodeReporterArgs } = require('../../../../scripts/ci/events.cjs')
-const policy = require('../../native/toolchain.json')
+const policy = require('../../distribution/native/toolchain.json')
 
 const DESKTOP = path.resolve(__dirname, '../..')
 const REPOSITORY = path.resolve(DESKTOP, '../..')
 const RECOVERY_SUITES = Object.freeze([
-  'native/consumption.test.cjs',
-  'native/shipit/bridge.test.cjs',
-  'native/restoration.test.cjs',
+  'distribution/native/consumption.test.cjs',
+  'distribution/native/shipit/bridge.test.cjs',
+  'distribution/native/restoration.test.cjs',
 ])
 const MODE = '--recovery-maintenance'
 const PRIVATE_MODE = 0o600
