@@ -4,43 +4,23 @@
 
 The development gallery's **A2UI** category follows **Workbench** and ends the conversation directory. **Canvas** reuses the existing Canvas preview, and **OpenUI basic components** reuses the installed upstream component directory and inspector. Legacy categories below A2UI and the separate UI/primitive/business menus are hidden; their implementations and standalone preview catalog remain intact. The initial preview is Text messages. This navigation does not change Agent admission.
 
-开发组件页的会话目录在“工作台”后的同级“A2UI”类目结束：“画布”复用既有 Canvas 预览，“OpenUI基础组件”复用已安装上游组件的目录及检查器。A2UI 之后的旧类目及独立的基础／原子／业务组件菜单不再显示，组件实现及独立预览目录保留；默认预览为“文字消息”。此导航调整不改变 Agent 准入范围。
-
 The development gallery's **Workbench** category follows **Charts** and reuses the existing **Research results** (`Results`) and **Research review** (`Review`) previews, presets and workspace interactions.
-
-开发组件页在“图表”后提供同级“工作台”类目，复用既有“科研结果”（`Results`）和“科研综述”（`Review`）预览、预设及工作台交互。
 
 The development gallery has a separate **Charts** category next to **Conversation components**. Its **General chart** entry reuses the existing foundation `Plot` preview, including its presets and JSON inspector.
 
-开发组件页在“对话组件”旁新增同级“图表”类目；其中“通用图表”复用既有基础组件 `Plot` 的预览、预设和 JSON 检查器。
-
 The General chart gallery combines the original Plot presets with every preset from the chart category, including variant-specific area/line/horizontal charts, radar, radial and single-stacked charts, and the basic table. A bounded preset selector preserves the original component, schema and data for each example, and switches the renderer and JSON inspector together. This is preview aggregation, not an expansion of the production Plot model's supported chart kinds.
-
-通用图表示例汇集原 Plot 预设与图表类目中的全部组件预设，包括面积图、折线图、水平条形图的各变体、雷达图、径向柱状图、单条堆叠条形图及基础表格。限高下拉选择器保留每个示例的原组件、Schema 和数据，渲染器与 JSON 检查器同步切换；这是预览聚合，不扩展产品 Plot 模型支持的图表类型。
 
 **Conversation components → Processing** reuses the tool execution and plan previews, plus the interrupted-task, recoverable-session and retry alerts from the Alert gallery. These examples remain local demonstrations and do not resume tasks or reconnect services.
 
-“对话组件 → 处理过程”复用工具执行与执行计划预览，以及 Alert 组件页中的任务中断、会话恢复和正在重试提示。示例仍为本地演示，不恢复任务或重新连接服务。
-
 The development gallery also groups artifacts under **Conversation components → Artifacts**, with file, four-image and combined previews, and citations under **Conversation components → Citations**, with citation sources and citation markers reusing the existing foundation previews. **Conversation components → Body content** reuses the existing Formula, Tabulation and Markdown previews in three tabs. Embedded `Preview` callers can pin an existing preset using `sample` and `example`; pinned previews list only that preset, restore it on reset and keep their editable drafts separate from the original gallery.
-
-开发组件页另在“对话组件 → 产物”下提供文件产物、四张图片产物及组合示例，在“对话组件 → 引用”下复用既有基础组件的引用来源与引用标记预览。“对话组件 → 正文”通过三个 Tab 复用既有 Formula、Tabulation 和 Markdown 预览。内嵌 `Preview` 可通过 `sample` 和 `example` 固定既有预设；固定预览仅列出该预设，重置时恢复该预设，可编辑草稿与原组件页分开保存。
 
 The development component gallery (`?dev=components`) exposes **OpenUI basic components** immediately after **Canvas** under **A2UI**. It discovers every installed upstream definition, including helper components, and reuses the JSON/schema inspector. Helpers render in their parent composition. This inspection-only library, drafts and local interactions are separate from the production Agent registry and do not grant tools or business actions.
 
-开发组件页（`?dev=components`）在“A2UI”的“画布”条目下方紧接提供“OpenUI基础组件”，自动发现当前安装版本的全部上游定义（含辅助子组件），复用 JSON／Schema 检查面板；子组件在父组件中组合展示。核验库、草稿与本地交互均独立于生产 Agent 注册表，不授予工具或业务操作权限。
-
 Each built-in has literature-review and experiment-comparison presets, including long content and zero/negative chart data where applicable. Use the Conversation/Canvas switch to compare the same editable JSON in the answer flow and the existing collapsible, bounded Canvas container. Preset selection replaces the current component's draft; switching containers preserves it. These synthetic samples and local interactions do not publish a Canvas, run an Agent, or demonstrate production admission. Presets live in `preview/samples/upstream.mjs` and are validated against the installed upstream schemas.
-
-每个内置组件均提供“文献调研”和“实验对比”预置示例，按组件能力覆盖长内容、图表零值和负值。切换“对话展示／Canvas 展示”，可对比同一份可编辑 JSON 在回答流和现有可折叠、限高 Canvas 容器中的效果。加载示例会替换当前组件的草稿；切换容器保留草稿。合成示例及本地交互不会发布画布、运行 Agent，也不代表生产组件准入。示例位于 `preview/samples/upstream.mjs`，按已安装上游 Schema 校验。
 
 Data-bearing entries also retain the small/medium/large presets from `preview/samples/registered.mjs`. Collections list scenario presets first, then compatible scale presets, without replacing either set.
 
-数据型组件同时保留 `preview/samples/registered.mjs` 中的小／中／大规模示例。集合中先列出场景示例，再追加兼容的分档示例，不覆盖任一类数据。
-
 The upstream OpenUI Renderer admits registered literal display components only: Markdown narrative, tags and charts. Worker preflight enforces source/tree budgets and rejects actions. It never evaluates generated JavaScript or exposes network, files, MCP or native APIs. Desktop supplies its theme. Code fences and section breaks belong in `TextContent`; standalone `CodeBlock`, `Separator`, `Citation` and resource-reference `Artifact` are not registered.
-
-声明式对话仅注册 Markdown 正文、标签和图表。代码围栏和分节由 `TextContent` 承载，不注册独立的 `CodeBlock`、`Separator`、`Citation` 和资源引用 `Artifact`。Worker 保留预算与动作校验，不执行生成的 JavaScript，也不暴露网络、文件、MCP 或原生 API；主题由 Desktop 提供。
 
 For fixed-target radial progress, use `RadialChart(labels, values, title, maximum)`,
 for example `RadialChart(["Progress"], [60], "Progress", 100)`. The arc and label
@@ -48,22 +28,13 @@ both show 60%, and the source table retains 60 and 100. The maximum must be posi
 and values must lie within `[0, maximum]`. Omitting it preserves the upstream
 relative-category chart; its category shares must not be described as absolute progress.
 
-固定目标进度使用 `RadialChart(labels, values, title, maximum)`，例如
-`RadialChart(["进度"], [60], "进度", 100)`。圆弧与标签均表示 60%，原始数据表保留
-60 和 100。分母必须为正数，数值必须落在 `[0, maximum]`；省略分母时仍为上游相对分类图，
-不能将分类占比解释为固定目标的完成率。
-
 User input, processing records, confirmation/clarification, and exception/fallback components are removed from the official conversation library and live preview. Existing native product flows remain intact. Generic sandbox base controls remain available for independently authorized custom executable plugins, not a second built-in confirmation flow.
 
 Serve owns sequential display revisions. Reuse the same request ID to update one surface. The conversation.ui slot is display-only: component/request rejects it before creating HIL or a binding. Native business decisions retain their original drafts, authorization and real receipts. Unsupported old generated forms show unavailable without deleting history or user data.
 
 New conversation surfaces must declare `root = Conversation(...)` before publication. If the declaration is missing, `component/display` returns `openui_root_required` without publishing or consuming the revision. The renderer still performs full OpenUI validation; historical documents are not rewritten.
 
-新对话卡片发布前必须声明 `root = Conversation(...)`。缺少声明时，`component/display` 返回 `openui_root_required`，不发布卡片，也不占用修订号。渲染端仍执行完整的 OpenUI 校验，历史文档不改写。
-
 The same registration produces conversation.json and drives the live preview. Native citation and artifact flows and independently authorized executable plugins remain unchanged. Removed generated components show unavailable without rewriting historical documents.
-
-同一注册表生成 conversation.json 并驱动实时预览。产品原有引用、产物流程和独立授权的可执行插件保持不变。包含已移除组件的历史生成文档显示不可用，不重写历史数据。
 
 ## Isolated executable plugin SDK
 
@@ -72,10 +43,6 @@ Display-only plugins can instead declare a fixed `openui` layout and business
 renderer binds literal values using the same registered conversation library for
 preview and live display. No plugin JavaScript, actions, draft or iframe is used.
 
-展示型插件也可声明固定的 `openui` 布局与业务 `input_schema`。安装后的 slot 只接收
-业务数据，Desktop 在预览与正式展示中用同一对话组件注册表绑定字面值并渲染；
-不加载插件 JavaScript，不提供动作、草稿或 iframe。
-
 For fixed OpenUI schema 3, authors write `layout.openui`: one explicit
 `root = Conversation(...)` and named assignments of registered component calls,
 arrays, references or literals. Bound names are literal placeholders, not
@@ -83,11 +50,6 @@ defaults; `component.json` maps them to required input fields. The bundled
 compiler rejects malformed statements, duplicate names, dynamic expressions
 and non-display constructs rather than accepting parser recovery. It checks
 the preview data with the same literal binding used for live display.
-
-固定 OpenUI schema 3 使用 `layout.openui`：显式声明
-`root = Conversation(...)`，命名赋值只允许注册组件调用、数组、引用或字面量。
-`component.json` 将字面量占位映射到必填数据字段，占位不是默认值。随包编译器拒绝坏语句、
-重复名称、动态表达式和非展示语法，不接受解析器的容错结果；预览数据和正式展示使用相同字面值绑定。
 
 The following 2.0 resource contract remains limited to executable sandboxed plugins;
 it does not grant host execution to a plugin or a resource with an official name.
@@ -134,18 +96,6 @@ remain disabled. No PNG/PDF export is introduced.
 The live browser gallery uses its own host-side File System Access save picker
 when supported; it does not grant this API to isolated components.
 
-中文：Plot 及全部图表变体在头部提供“导出 SVG”，点击直接打开原生保存窗口。
-沿用图表的 SVG 格式，不提供尺寸或格式设置。直接保留图面几何、样式、标题、单位、图例和当前缩放，
-不重新绘图。「数据」页导出上次可见的图形。备注、来源、脚本和版本不写入导出文件。
-SVG 画布为透明背景，界面内图表底色不变。
-「图形」页将同一图面复制为透明 PNG 图片，「数据」页仅复制原始表格文本。
-历史卡片保留发布时绑定的渲染器，使用旧导出请求的卡片仍沿用旧版导出排版。
-官方运行时为独立 Plot 卡片及具体图表提供受控导出端口；宿主仅接受经校验的静态 SVG，
-拒绝可执行内容、外部引用和路径，并检查当前 frame、有效租约、内容版本和真实点击。保存目的地仅
-由原生选择器授权，取消和失败不算成功；自定义宿主可传 `onExport` 或提供
-`PlotExportContext`，未接入时不显示无效入口。沙箱下载仍禁用，本次不增加 PNG/PDF。
-实时浏览器预览在支持 File System Access 时使用浏览器宿主的保存选择器，不向隔离组件授予此 API。
-
 ## Conversation presentation
 
 The isolated document is a transparent canvas, using the host design font, body size,
@@ -162,7 +112,6 @@ opaque frame has an established identity; failed runtime loading stops the entry
 The host owns spacing between display cards; each component owns only its internal layout.
 Do not add outer padding/margins to every component. Content is retired: use independent
 Plot, DataTable, Formula and Markdown entries, without a blocks wrapper.
-宿主负责卡片间距，组件只负责内部布局。Content 已移除，改用独立卡片，不再传 blocks。
 `Plot` exposes `framed=false` for an existing parent card, avoiding nested borders
 and padding. Standalone plots keep their own chart surface, reading-width bound,
 container-responsive height, original data toggle and keyboard/point selection.
@@ -271,8 +220,8 @@ removed exports disappear. The browser regression compares real exports with the
 directory and requires a usable data contract for every current card.
 
 The directory uses six ordered categories: body/rich content, charts,
-research results, citations/evidence, artifacts/workbench, and foundations
-(`基础组件`). Foundations collect shared building blocks rather than presenting
+research results, citations/evidence, artifacts/workbench, and foundations.
+Foundations collect shared building blocks rather than presenting
 them as independent answer requirements:
 
 - Data foundations: `DataTable` and generic `Plot`.
@@ -323,21 +272,12 @@ registered citations within each paragraph, even across intervening prose.
 Different source types and separate paragraphs never merge. Single registered
 document citations use the same filename capsule without a remaining-source
 count, including literature citations. Document identity includes its revision;
-each selected title is revalidated before navigation.
+each selected title is revalidated before navigation, and display metadata
+grants no file access.
 Source labels and grouping use the declared `source_kind`, never the file
 extension or the presence of bibliography metadata. Literature, resources,
 attachments, files, file selections and managed full texts remain distinct;
 unknown origins display an unknown-source label and are not automatically grouped.
-
-文件标记点击后展示简洁预览，点击标题时重新校验来源，再由宿主打开工作台页签。
-`CitationLink.references` 接收有序文件来源、逐项解析器、片段和引用次数；标记展示
-首个文件名与剩余文件数量，预览支持左右按钮、方向键、来源总数及原始引用次数。
-`Markdown` 通过宿主提供的 `citationGroupKeys` 和 `renderCitationGroup`，合并同一
-段落内同类型的已登记引用，中间可以有正文；不同来源类型、不同段落不合并。
-单条已登记的文档引用（包括文献引用）同样展示文件名胶囊，但不显示剩余来源数量。
-文件身份保留版本，标题打开前仍须重新校验，展示元数据不授予文件访问权限。
-标签与合并共用真实 `source_kind` 分类：文献、资料库、附件、文件、文件选区和
-受管全文分别处理，不按扩展名或书目信息猜测；未知类型显示“未知来源”，不自动合并。
 
 Document-based presets now include twelve file formats and four action/status
 variants, mixed file groups, eight ordinary Markdown examples, actual study
@@ -501,9 +441,6 @@ The compact `Results` receipt opens through its bound host operation; it does no
 guest-provided URLs or per-paper open controls. Missing or unsafe source addresses disable
 source navigation. A failed open retains the card and can be retried from the same control.
 
-`Results` 精简回执通过绑定的宿主操作打开，不暴露访客提供的 URL，也不提供逐篇打开入口。
-来源地址缺失或不安全时会禁用来源导航。打开失败时保留卡片，并可从原控件重试。
-
 `Markdown` consumes the original answer renderer's props, including `text`, `math`,
 citation mapping and evidence annotations. Its required `onOpenExternal` callback
 and optional `onOpenSessionFile` callback must use declared host operations.
@@ -656,11 +593,6 @@ MathML/HTML. Desktop supplies
 its existing rich clipboard writer; isolated consumers still need an authorized
 host port. No native clipboard permission is added by importing the component.
 
-有效公式的两种视图都会通过 `onCopy(source, html?)` 提供可编辑的 MathML/HTML；
-纯文本在公式视图带显示分隔符，在源码视图保留裸 LaTeX。解析失败仅提供原始源码，
-不附带 MathML/HTML。Desktop 使用既有富文本剪贴板；隔离消费者仍须提供授权宿主端口，
-导入组件不会增加原生剪贴板权限。
-
 Markdown fenced code displays source, language and a collapsible full-line view.
 Fences accept arbitrary language names, not only Python and plain text;
 the existing highlight.js renderer handles known languages and retains unknown
@@ -710,11 +642,7 @@ Code and Diagram are no longer independent official exports or preview entries.
 Use `Conversation.Markdown` with fenced code/Mermaid instead. Native renderers and historical frozen resources remain;
 `Conversation.Formula` remains available with its caption and explanatory notes.
 
-Code 和 Diagram 不再作为官方独立导出或预览入口；改用 Markdown 及其代码、mermaid
-围栏。Content 已移除。保留原生渲染和历史冻结资源；Formula 保留公式、
-标题与说明能力。
-
-### Script-generated request data / 脚本生成请求数据
+### Script-generated request data
 
 The `scholarseed-cli` CLI accepts an inline request with `--json`, a JSON file
 inside the session working directory with `--request-file`, or JSON via `--stdin`.
@@ -735,21 +663,14 @@ scholarseed-cli component display --request-file output/plot-request.json
 The file contains `{request_id,title,slot:"plot.view",data:{model:{kind,dataset,x,y}}}`.
 Use `table.view` for `{dataset}`, `formula.view` for `{source,caption?,notes?}` and
 `markdown.view` for `{text}`. Selection results use `{selected:[row IDs]}`.
-文件使用独立 plot.view/table.view/formula.view/markdown.view 契约，不再经过 Content。
+Files use the independent plot.view/table.view/formula.view/markdown.view
+contracts and no longer go through Content.
 Bridge reads the values directly without model transcription. The published card
 retains its data snapshot after the source file changes. Component display returns
 card identity and component metadata, not the complete dataset. Request, Dataset
 capacity and card-publication byte ceilings are removed; structural and mathematical
 validation, authorization and response-size policies remain. This does not promise
 unlimited browser memory or rendering performance.
-
-`scholarseed-cli` CLI 通过 `--json`、`--request-file` 或 `--stdin` 接收业务请求。文件需位于
-当前会话工作目录，包含完整业务请求，不是外层 capability/operation，也不只是 Dataset。
-相对路径以会话工作目录为基准；绝对路径也必须位于该目录。拒绝链接和非普通文件，读取后
-沿用相同操作校验和授权。Python/Bash 计算并序列化数值，只输出路径和简短摘要；Agent
-传递文件引用，不逐点转写数据，也不向脚本传入 Bridge 凭据。发布卡片保留当时的数据快照，
-修改源文件不改变旧卡片；显示调用仅返回卡片身份和组件信息。移除请求、Dataset 容量和卡片
-发布字节上限，保留结构、数学语义、授权及响应大小约束；不承诺浏览器内存或渲染性能无限。
 
 `Conversation.Canvas` now takes a task `document`, not children. Discover
 `component/catalog` with `{slot:"canvas.ui",include_ui:true,ui_mode:"canvas"}`.
@@ -759,19 +680,15 @@ and the existing theme. Ordinary `conversation.ui` remains display-only.
 Canvas data is `{format:"openui-lang"|"html",version:1,source,initial_state?,interaction?}`.
 Use display without interaction, or request with `{actions,output_schema}` to wait
 for a decision. Host-owned rollback/cancel/submit buttons are optional; rollback
-never resumes the Agent. Submission unwraps OpenUI field values and resumes only
+only changes local state and never resumes the Agent. Submission unwraps OpenUI field values and resumes only
 after backend validation and acknowledgement. Cancellation returns cancelled,
-without unsaved values. HTML uses an opaque sandbox and
+without unsaved values. OpenUI is preferred; special behavior uses HTML in an
+opaque sandbox with
 `canvas.register({onRestore,onRollback,onCancel,onSubmit})`; `canvas.save(json)`
 persists drafts. It has no network, filesystem, native or parent-DOM privileges.
 The native host moves one retained runtime between conversation and workbench;
 reopening restores saved JSON, not arbitrary JavaScript closures. Executable
 plugin frames do not gain nested-frame or Worker permissions from this export.
-
-Canvas 改为任务 document，不再接收 children。OpenUI 优先，特殊行为使用 HTML 沙箱。
-展示型不等待；声明 interaction 的请求才挂起 Agent，并按声明显示宿主按钮。撤销只改变
-本地状态；提交经输出校验及后端确认后继续，取消不提交未保存值。对话与工作台复用同一
-运行实例，重开恢复 JSON 草稿，不承诺恢复任意 JS 闭包。普通 conversation.ui 的只读边界不变。
 
 The standalone official `Lean` export is retired. Publish Lean files and open them
 through `Artifact`; Desktop opens `.lean` sources in its standard Monaco code editor,
