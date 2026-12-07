@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,7 @@ import time
 import zipfile
 from importlib import import_module
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 DESKTOP = ROOT / "apps/desktop"
@@ -124,6 +126,96 @@ def judge_prompt(evidence, criteria):
         if (evidence / key).is_file()
     }
     return criteria + json.dumps(packet)
+
+
+QUESTION_FILES = (
+    "identity.json",
+    "instance.json",
+    "start.json",
+    "terminal.json",
+    "after.png",
+    "judge.json",
+    "judge-input.txt",
+    "judge-launch.json",
+    "judge.log",
+)
+
+
+def question_digest(packet, case):
+    missing = [name for name in QUESTION_FILES if not (packet / name).is_file()]
+    if missing:
+        raise ValueError(f"Incomplete question evidence for {case}: {', '.join(missing)}")
+    checksum = hashlib.sha256()
+    for name in QUESTION_FILES:
+        checksum.update(hashlib.sha256((packet / name).read_bytes()).digest())
+    return checksum.hexdigest()
+
+
+def reuse_question(args, out, scenario, manifest):
+    root = args.question_evidence
+    prior = read(root, "identity.json")
+    build = {"sourceCommit": args.source, **args.build_pins}
+    frozen = read(ROOT / "tests/evaluation/project-question", "history.json").get(args.source, {})
+    original = root / "original-judge" if prior.get("reusedEvidence") else root
+    results = {}
+    for case in ["candidate", *(scenario.CONTROLS if args.controls else ())]:
+        source = root if case == "candidate" else root / case
+        target = out if case == "candidate" else out / case
+        packet = source / "original-judge" if prior.get("reusedEvidence") else source
+        checksum = question_digest(packet, case)
+        identity = read(packet, "identity.json")
+        if (
+            identity != read(original, "identity.json")
+            or read(source, "identity.json") != prior
+            or any(identity.get(k) != v or prior.get(k) != v for k, v in build.items())
+        ):
+            raise ValueError(f"Question evidence identity mismatch: {case}")
+        if identity.get("scenario"):
+            if (
+                identity["scenario"] != args.scenario
+                or identity.get("archiveSha256") != args.sha256
+            ):
+                raise ValueError(f"Question scenario or archive mismatch: {case}")
+            expected = read(packet, "integrity.json").get("sha256")
+        else:
+            expected = frozen.get(case)
+        if checksum != expected:
+            raise ValueError(f"Question evidence checksum mismatch: {case}")
+        logged = (packet / "judge.log").read_text().rstrip()
+        if not logged.endswith((packet / "judge.json").read_text().strip()):
+            raise ValueError(f"Stored judgment differs from Judge output: {case}")
+        instance = read(packet, "instance.json")
+        script = instance.get("relativeScript")
+        if (
+            not script
+            or not instance.get("scriptSha256")
+            or (
+                manifest.get("out/renderer/" + script) != instance["scriptSha256"]
+                or instance != read(root, "instance.json")
+            )
+        ):
+            raise ValueError(f"Unexpected question renderer: {case}")
+        if (packet / "judge-input.txt").read_text() != judge_prompt(
+            packet, scenario.JUDGE_CRITERIA
+        ):
+            raise ValueError(f"Historical Judge input mismatch: {case}")
+        history = target / "original-judge"
+        history.mkdir(parents=True)
+        for name in QUESTION_FILES:
+            shutil.copyfile(packet / name, history / name)
+        save(history, "integrity.json", {"sha256": checksum})
+        shutil.copyfile(packet / "identity.json", target / "original-identity.json")
+        for name in ("instance.json", "start.json", "terminal.json", "after.png", "judge.json"):
+            if packet != source and (
+                not (source / name).is_file()
+                or (source / name).read_bytes() != (packet / name).read_bytes()
+            ):
+                raise ValueError(f"Replayed evidence differs from Judge packet: {case}/{name}")
+            shutil.copyfile(packet / name, target / name)
+        if target != out:
+            shutil.copyfile(out / "identity.json", target / "identity.json")
+        results[case] = scenario.classify(target, read)
+    return results
 
 
 def judge_evidence(evidence, output, criteria, *, include_screenshots=True):
@@ -277,11 +369,14 @@ def execute(args, out, scenario):
                 str(args.product),
                 "--build-manifest",
                 str(args.build_manifest),
+                "--recipe",
+                str(args.recipe),
             ]
         )
     question = args.question_evidence if args.scenario == "project-question" else None
     if question:
         replay.extend(["--question-evidence", str(question)])
+    # The two frozen releases bracket the Desktop e2e directory migration.
     config = next(
         (
             path
@@ -303,7 +398,12 @@ def execute(args, out, scenario):
             and (args.controls or getattr(scenario, "SEMANTIC_JUDGE", False)),
             "scenario": args.scenario,
             "baselineSha256": hashlib.sha256(
-                (Path(__file__).parent / args.scenario / "baseline.md").read_bytes()
+                (
+                    (args.product if args.product and args.scenario == "pdf-switch" else ROOT)
+                    / "tests/evaluation"
+                    / args.scenario
+                    / "baseline.md"
+                ).read_bytes()
             ).hexdigest(),
             "assetCommit": subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
@@ -316,6 +416,7 @@ def execute(args, out, scenario):
                 else "frozen-build" if args.product else "caller-declared"
             ),
             "desktop": str(desktop),
+            **(args.build_pins if args.product else {}),
             "targetedConfig": config,
             "reusedEvidence": str(question) if question else None,
             **({"sourceCheckout": str(source_checkout)} if source_mode else {}),
@@ -327,37 +428,7 @@ def execute(args, out, scenario):
     if not config:
         raise ValueError(f"No targeted evaluation configuration in {desktop}")
     if question:
-        prior = read(question, "identity.json")
-        pins = read(ROOT / "tests/evaluation/project-search", "frozen.json")[args.source]
-        if prior.get("sourceCommit") != args.source or any(
-            prior.get(k) != v for k, v in pins.items()
-        ):
-            raise ValueError("Question evidence belongs to a different product build")
-        instance = read(question, "instance.json")
-        if manifest.get("out/renderer/" + instance["relativeScript"]) != instance["scriptSha256"]:
-            raise ValueError("Question renderer differs from the selected product")
-        results = {}
-        for case in ["candidate", *(scenario.CONTROLS if args.controls else ())]:
-            evidence = question if case == "candidate" else question / case
-            target = out if case == "candidate" else out / case
-            target.mkdir(exist_ok=True)
-            if (
-                read(evidence, "identity.json") != prior
-                or read(evidence, "instance.json") != instance
-            ):
-                raise ValueError(f"Question evidence identity mismatch: {case}")
-            history = target / "original-judge"
-            history.mkdir()
-            for name in ("judge-input.txt", "judge-launch.json", "judge.log"):
-                shutil.copyfile(evidence / name, history / name)
-            if (history / "judge-input.txt").read_text() != judge_prompt(
-                evidence, scenario.JUDGE_CRITERIA
-            ):
-                raise ValueError(f"Historical Judge input differs from question evidence: {case}")
-            shutil.copyfile(evidence / "identity.json", target / "original-identity.json")
-            for name in ("instance.json", "start.json", "terminal.json", "after.png", "judge.json"):
-                shutil.copyfile(evidence / name, target / name)
-            results[case] = scenario.classify(target, read)
+        results = reuse_question(args, out, scenario, manifest)
         save(out, "checks.json", results)
         if summarize(out)["status"] != "passed":
             raise ValueError(
@@ -432,6 +503,8 @@ def execute(args, out, scenario):
                 scenario.JUDGE_CRITERIA,
                 include_screenshots=not getattr(scenario, "SEMANTIC_JUDGE", False),
             )
+            if args.product and args.scenario == "project-question":
+                save(evidence, "integrity.json", {"sha256": question_digest(evidence, case)})
             if getattr(scenario, "SEMANTIC_JUDGE", False) and expected == "PASS":
                 final[case] = judgment
             elif judgment != expected:
@@ -581,6 +654,9 @@ def main():
     parser.add_argument("--product", type=Path, help="Frozen local macOS product checkout")
     parser.add_argument("--build-manifest", type=Path)
     parser.add_argument(
+        "--recipe", type=Path, default=ROOT / "tests/evaluation/project-search/frozen.json"
+    )
+    parser.add_argument(
         "--question-evidence", type=Path, help="Reuse an observed model turn and its judgments"
     )
     parser.add_argument("--source", required=True)
@@ -609,7 +685,8 @@ def main():
             parser.error("--product requires a local macOS archive")
         args.product = args.product.resolve(strict=True)
         args.build_manifest = args.build_manifest.resolve(strict=True)
-        pins = read(ROOT / "tests/evaluation/project-search", "frozen.json").get(args.source)
+        args.recipe = args.recipe.resolve(strict=True)
+        pins = json.loads(args.recipe.read_text()).get(args.source)
         revision = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=args.product, text=True
         ).strip()
@@ -619,12 +696,14 @@ def main():
         with args.build_manifest.open("rb") as stream:
             if digest(stream) != pins["manifestSha256"]:
                 parser.error("Unexpected frozen build manifest")
-        subprocess.run(
+        checked = subprocess.run(
             ["shasum", "-a", "256", "-c", str(args.build_manifest)],
             cwd=args.product,
             stdout=subprocess.DEVNULL,
-            check=True,
         )
+        if checked.returncode:
+            parser.error("Frozen build files differ from the verified manifest")
+        args.build_pins = {key: pins[key] for key in ("manifestSha256", "electronSha256")}
         executable = (
             args.product
             / "apps/desktop/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
@@ -666,6 +745,10 @@ def main():
 
 def run_scenario(args):
     scenario = import_module(f"{args.scenario}.checks")
+    if args.product and args.scenario == "pdf-switch":
+        scenario = SimpleNamespace(
+            **runpy.run_path(str(args.product / "tests/evaluation/pdf-switch/checks.py"))
+        )
     parent = ROOT / "tmp/evaluation" / args.scenario
     parent.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="qa-", dir=parent))

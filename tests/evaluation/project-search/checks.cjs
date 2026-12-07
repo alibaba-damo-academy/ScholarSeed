@@ -11,7 +11,10 @@ function classify(expected, observed) {
 
 // Exercise the classifier separately from the product observation.
 function controls(expected, observed) {
-  const field = Object.keys(expected)[0]
+  return Object.fromEntries(Object.keys(expected).map(field => [field, fieldControls(expected, observed, field)]))
+}
+
+function fieldControls(expected, observed, field) {
   const absent = { ...observed }
   delete absent[field]
   const results = {
@@ -21,6 +24,9 @@ function controls(expected, observed) {
     missing: classify(expected, absent),
   }
   assert.deepEqual(results, { contradiction: 'FAIL', missing: 'INSUFFICIENT' })
+  for (const other of Object.keys(expected).filter(key => key !== field)) {
+    assert.equal(classify(expected, { ...absent, [other]: 'contradictory-control' }), 'FAIL')
+  }
   return results
 }
 
