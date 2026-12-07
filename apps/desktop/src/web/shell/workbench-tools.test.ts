@@ -368,3 +368,138 @@ test('page tool registration changes preserve a running tool which remains avail
   registry.dispose()
   assert.equal(registrations.get('open_pdf')?.signal.aborted, true)
 })
+
+test('retained page callbacks are revoked across document generations and withdrawal', async () => {
+  const callbacks: PageTool[] = []
+  const frames = new Set<object>()
+  const registry = pageToolRegistry({
+    modelContext: { registerTool: () => assert.fail('Expected a document-owned registration') },
+    body: { append: (frame: object) => frames.add(frame) },
+    createElement: () => ({
+      contentDocument: { modelContext: { registerTool: async (tool: PageTool) => { callbacks.push(tool) } } },
+      remove() { assert.ok(frames.delete(this)) },
+    }),
+  } as unknown as Document)
+  const update = (binding: string, value: string) => registry.update([{
+    binding, name: 'go_to_pdf_page', description: '', inputSchema: { type: 'object', properties: {} },
+    execute: () => value,
+  }])
+  const unavailable = {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify({ status: 'failed', error: 'tool_unavailable' }) }],
+  }
+  update('A/1', 'A')
+  const [originalFrame] = frames
+  update('A/1', 'refreshed A')
+  assert.equal(callbacks.length, 1)
+  assert.equal(callbacks[0].execute({}), 'refreshed A')
+  assert.equal('binding' in callbacks[0], false)
+  update('B/2', 'B')
+  assert.equal(frames.has(originalFrame), false)
+  assert.equal(frames.size, 1)
+  assert.deepEqual(callbacks[0].execute({}), unavailable)
+  assert.equal(callbacks[1].execute({}), 'B')
+  update('A/3', 'new A')
+  assert.deepEqual(callbacks[0].execute({}), unavailable)
+  assert.deepEqual(callbacks[1].execute({}), unavailable)
+  registry.update([])
+  assert.deepEqual(callbacks[2].execute({}), unavailable)
+  update('B/4', 'new B')
+  registry.dispose()
+  assert.deepEqual(callbacks[3].execute({}), unavailable)
+  assert.equal(frames.size, 0)
+})
+
+for (const failure of ['create', 'append', 'context', 'sync', 'async'] as const) {
+  test(`a document tool can recover from a ${failure} failure without disrupting other tools`, async (t) => {
+    const error = new Error(failure)
+    const reported: unknown[] = []
+    const frames = new Set<object>()
+    const top = new Map<string, PageTool>()
+    const child = new Map<string, PageTool>()
+    const signals: AbortSignal[] = []
+    let fail = true
+    let frameCount = 0
+    Object.defineProperty(globalThis, 'reportError', {
+      configurable: true,
+      value: (reason: unknown) => reported.push(reason),
+    })
+    const registry = pageToolRegistry({
+      modelContext: {
+        registerTool: async (tool: PageTool) => {
+          top.set(tool.name, tool)
+        },
+      },
+      body: {
+        append(frame: { failing: boolean }) {
+          frames.add(frame)
+          if (frame.failing && failure === 'append') throw error
+        },
+      },
+      createElement() {
+        const failing = fail && ++frameCount === 1
+        if (failing && failure === 'create') throw error
+        return {
+          failing,
+          contentDocument:
+            failing && failure === 'context'
+              ? {}
+              : {
+                  modelContext: {
+                    registerTool(tool: PageTool, { signal }: { signal: AbortSignal }) {
+                      signals.push(signal)
+                      if (failing && failure === 'sync') throw error
+                      if (failing && failure === 'async') return Promise.reject(error)
+                      child.set(tool.name, tool)
+                      signal.addEventListener('abort', () => child.delete(tool.name), {
+                        once: true,
+                      })
+                      return Promise.resolve()
+                    },
+                  },
+                },
+          remove() {
+            frames.delete(this)
+          },
+        }
+      },
+    } as unknown as Document)
+    t.after(() => {
+      registry.dispose()
+      Reflect.deleteProperty(globalThis, 'reportError')
+    })
+    const tool = (name: string, binding?: string): PageTool => ({
+      name,
+      binding,
+      description: '',
+      inputSchema: { type: 'object', properties: {} },
+      execute: () => name,
+    })
+    const tools = [tool('open_pdf'), tool('go_to_pdf_page', 'A'), tool('read_pdf_page', 'A')]
+    registry.update(tools)
+    await Promise.resolve()
+    assert.equal(reported.length, 1)
+    if (failure === 'context') {
+      assert.match(String(reported[0]), /Missing document tool context/)
+    } else {
+      assert.equal(reported[0], error)
+    }
+    if (failure === 'sync' || failure === 'async') assert.equal(signals[0].aborted, true)
+    assert.deepEqual([...top.keys()], ['open_pdf'])
+    assert.deepEqual([...child.keys()], ['read_pdf_page'])
+    assert.equal(frames.size, 1)
+    const sibling = child.get('read_pdf_page')
+    assert.equal(top.get('open_pdf')?.execute({}), 'open_pdf')
+    assert.equal(sibling?.execute({}), 'read_pdf_page')
+
+    fail = false
+    registry.update(tools)
+    assert.equal(child.get('go_to_pdf_page')?.execute({}), 'go_to_pdf_page')
+    assert.equal(child.get('read_pdf_page'), sibling)
+    assert.deepEqual([...top.keys()], ['open_pdf'])
+    assert.equal(frames.size, 2)
+    registry.dispose()
+    assert.equal(child.size, 0)
+    assert.equal(frames.size, 0)
+  })
+}
