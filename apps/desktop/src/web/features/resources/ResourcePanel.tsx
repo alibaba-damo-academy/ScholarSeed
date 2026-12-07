@@ -918,7 +918,7 @@ export function ResourcePanel(): React.JSX.Element {
         {resource.treeRefreshFailed && (
           <Alert
             tone="error"
-            className="mx-2 mb-[var(--space-2)]"
+            className="mx-[var(--space-2)] mb-[var(--space-2)]"
             description={t('panel.loadFailed')}
             data-testid="resource-tree-refresh-failed"
           />
