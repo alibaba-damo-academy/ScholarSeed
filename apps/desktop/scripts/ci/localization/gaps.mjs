@@ -6,7 +6,7 @@ import { transformFileAsync } from '@babel/core'
 
 import localizationDom from './dom.mjs'
 
-const SOURCE_ROOT = fileURLToPath(new URL('../../../src/renderer/src/', import.meta.url))
+const SOURCE_ROOT = fileURLToPath(new URL('../../../src/web/', import.meta.url))
 const SOURCE_EXTENSION = /\.[jt]sx?$/
 const EXCLUDED_SOURCE = /\.(?:fixture|test)\.[jt]sx?$/
 const EXCLUDED_DIRECTORIES = new Set(['node_modules'])

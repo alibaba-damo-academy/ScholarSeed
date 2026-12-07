@@ -68,7 +68,7 @@ async function createPreview({ port }) {
           'react-dom': path.dirname(dependency.resolve('react-dom/package.json')),
           'react-i18next': path.dirname(dependency.resolve('react-i18next/package.json')),
           i18next: path.dirname(dependency.resolve('i18next/package.json')),
-          '/src': path.join(desktop, 'src/renderer/src'),
+          '/src': path.join(desktop, 'src/web'),
         }).map(([find, replacement]) => ({ find, replacement })),
       ],
       dedupe: ['react', 'react-dom', 'react-i18next', 'i18next'],

@@ -4,12 +4,11 @@ import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readGitBlobs } from './git.mjs'
+import { AUDITED_WEB_SOURCE_PREFIX, auditedWebPath, currentWebPath, readGitBlobs } from './git.mjs'
 import { VISUAL_BASE, visualCandidates, visualFindings, visualRulesFingerprint } from './visual.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
-const prefix = 'apps/desktop/src/renderer/src/'
-const raw = execFileSync('git', ['ls-tree', '-r', '-z', VISUAL_BASE, '--', prefix], { cwd: root, encoding: 'utf8' })
+const raw = execFileSync('git', ['ls-tree', '-r', '-z', VISUAL_BASE, '--', AUDITED_WEB_SOURCE_PREFIX], { cwd: root, encoding: 'utf8' })
 const objects = new Map(raw.split('\0').filter(Boolean).map((entry) => {
   const at = entry.indexOf('\t')
   const metadata = entry.slice(0, at).split(' ')
@@ -17,7 +16,7 @@ const objects = new Map(raw.split('\0').filter(Boolean).map((entry) => {
     throw new Error('audited visual Git tree is invalid')
   return [entry.slice(at + 1), metadata[2]]
 }))
-const paths = visualCandidates([...objects.keys()])
+const paths = visualCandidates([...objects.keys()].map(currentWebPath)).map(auditedWebPath)
 const blobs = readGitBlobs(paths.map(path => `${VISUAL_BASE}:${path}`), { root })
 const files = Object.fromEntries(paths.map((path) => [path, {
   blob: objects.get(path),

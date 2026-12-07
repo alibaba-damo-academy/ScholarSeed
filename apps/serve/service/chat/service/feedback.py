@@ -66,7 +66,7 @@ logger = logging.getLogger(__name__)
 
 # ── 对接配置 ──
 
-# 默认地址与 apps/desktop/resources/product.json 的 update_base_url 对齐。
+# 默认地址与 apps/desktop/distribution/resources/product.json 的 update_base_url 对齐。
 # 反馈仍允许通过环境变量和本地配置显式覆盖上游地址。
 CONFIG_BASE_URL_KEY = "damoclaw_server_url"
 BASE_URL_ENV = "SCHOLARSEED_DAMOCLAW_SERVER_URL"
@@ -143,13 +143,13 @@ DIAGNOSTIC_SOURCES: tuple[tuple[str, Path], ...] = (
 )
 SYSTEM_LOG_LABEL = "system"
 # Electron 主进程把 serve 子进程的 stdout/stderr 转写到这里 (见
-# apps/desktop/src/main/backend.ts)。体积可能很大，排在安装/更新诊断之后，
+# apps/desktop/src/electron/main/backend.ts)。体积可能很大，排在安装/更新诊断之后，
 # 避免预算耗尽时丢失无法从 backend 还原的跨进程交接原因。
 BACKEND_LOG: Path = LOGS_DIR / "backend.log"
 BACKEND_LOG_LABEL = "backend"
 WINDOW_LOG: Path = LOGS_DIR / "window.log"
 WINDOW_LOG_LABEL = "window"
-# Electron 主进程把更新链路的全部诊断落在这里 (见 apps/desktop/src/main/updater.ts 的
+# Electron 主进程把更新链路的全部诊断落在这里 (见 apps/desktop/src/electron/main/updater.ts 的
 # persistUpdateLog): Authenticode 的 STATUS/SUBJECT/LANGMODE、逐步计时、安装失败分类。
 # 自更新被拦截时, 这是唯一能区分失败类别的证据; 不收它, 这类工单在线上永远无法定论。
 UPDATE_LOG: Path = LOGS_DIR / "update.log"

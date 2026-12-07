@@ -8,7 +8,7 @@ const { compileNative } = require('../shared/native.cjs')
 const { timedAsync } = require('../../../../scripts/shared/timing.cjs')
 const windows = require('./windows-sign.cjs')
 const { applicationLayout } = require('./layout.cjs')
-const { LIBRARIES, BUNDLED_LIBRARIES } = require('../../native/libraries.cjs')
+const { LIBRARIES, BUNDLED_LIBRARIES } = require('../../distribution/native/libraries.cjs')
 
 const BUILD = 'build.json'
 const MANIFEST = 'native.json'

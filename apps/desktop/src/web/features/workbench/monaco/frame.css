@@ -1,0 +1,4 @@
+@import 'tailwindcss' source(none);
+
+@source '../../../monaco.html';
+@source './frame.ts';

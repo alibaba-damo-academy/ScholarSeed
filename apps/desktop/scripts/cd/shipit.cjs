@@ -6,12 +6,12 @@ const { execFileSync, spawnSync } = require('node:child_process')
 const { performance } = require('node:perf_hooks')
 const { setTimeout: delay } = require('node:timers/promises')
 const { sha256 } = require('../shared/digest.cjs')
-const { fingerprint } = require('../../native/shipit/fingerprint.cjs')
+const { fingerprint } = require('../../distribution/native/shipit/fingerprint.cjs')
 const { ensureArtifact } = require('../../../../scripts/shared/artifacts.cjs')
-const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA, stageNativeOverlays } = require('../../native/shipit/overlays.cjs')
-const { SUPPORT_UNITS } = require('../../native/shipit/compilation.cjs')
+const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, SHIPIT_RECEIPT_SCHEMA, stageNativeOverlays } = require('../../distribution/native/shipit/overlays.cjs')
+const { SUPPORT_UNITS } = require('../../distribution/native/shipit/compilation.cjs')
 
-const OWNER = path.resolve(__dirname, '../../native/shipit')
+const OWNER = path.resolve(__dirname, '../../distribution/native/shipit')
 const SOURCE_MANIFEST = path.join(OWNER, 'sources.json')
 const DOWNLOAD_TIMEOUT_MS = 30_000
 const DOWNLOAD_CONCURRENCY = 6

@@ -1,0 +1,18 @@
+@font-face {
+  font-family: 'iconfont';
+  src:
+    url('/components/primitive/Iconfont/download/iconfont.woff2') format('woff2'),
+    url('/components/primitive/Iconfont/download/iconfont.woff') format('woff'),
+    url('/components/primitive/Iconfont/download/iconfont.ttf') format('truetype');
+}
+
+:root {
+  --font-icon: 'iconfont';
+  --font-icon-size: 16px;
+  --type-caption-size: var(--font-caption);
+  --type-caption-line: var(--lh-caption);
+  --type-body-size: var(--font-body-lv2);
+  --type-body-line: var(--lh-body-lv2);
+  --type-title-size: var(--font-title);
+  --type-title-line: var(--lh-title);
+}

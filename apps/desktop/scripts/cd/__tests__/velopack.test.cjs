@@ -7,7 +7,7 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { developmentPython } = require('../../../../../scripts/shared/python.cjs')
 const { packVersion, compareVersions, envelope, packArguments, releaseManifest, packageKeys } = require('../velopack.cjs')
-const { libraries } = require('../../../native/libraries.cjs')
+const { libraries } = require('../../../distribution/native/libraries.cjs')
 const INVENTORY_TEST_TIMEOUT_MS = 30_000
 
 test('Velopack inventory rejects archive aliases and binds uncompressed bytes', () => {

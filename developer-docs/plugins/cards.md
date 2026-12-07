@@ -29,12 +29,12 @@ First choose what drives the card, then choose its UI. **A public slot is a busi
 
 | Slot | Displays | How it is used | Implementation |
 | --- | --- | --- | --- |
-| `interaction.question` | Choices and confirmation | ScholarSeed's native question flow displays it and collects answers. | [Choices](../../apps/desktop/src/renderer/src/features/literature/Choices.tsx) |
-| `display.literature-search` | Search summary and a button for full results | Shown in the literature-result flow with the current result set. | [Summary](../../apps/desktop/src/renderer/src/features/literature/Summary.tsx) |
-| `preview.literature-results` | Full results, filters, pagination, and sources | Open from the summary to select papers, inspect sources, or add to the library. | [Details](../../apps/desktop/src/renderer/src/features/literature/Details.tsx) |
-| `literature.selection` | A paper subset | Compatibility with existing literature flows; returns selected paper IDs. | [Choices](../../apps/desktop/src/renderer/src/features/literature/Choices.tsx) |
-| `literature.authorization` | Papers within a full-text authorization request | The literature authorization flow waits for confirmation before acquiring full text. | [Choices](../../apps/desktop/src/renderer/src/features/literature/Choices.tsx) |
-| `display.literature-references` | References and source actions | Shows cited literature, with source opening, import, and collection actions. | [References](../../apps/desktop/src/renderer/src/features/literature/References.tsx) |
+| `interaction.question` | Choices and confirmation | ScholarSeed's native question flow displays it and collects answers. | [Choices](../../apps/desktop/src/web/features/literature/Choices.tsx) |
+| `display.literature-search` | Search summary and a button for full results | Shown in the literature-result flow with the current result set. | [Summary](../../apps/desktop/src/web/features/literature/Summary.tsx) |
+| `preview.literature-results` | Full results, filters, pagination, and sources | Open from the summary to select papers, inspect sources, or add to the library. | [Details](../../apps/desktop/src/web/features/literature/Details.tsx) |
+| `literature.selection` | A paper subset | Compatibility with existing literature flows; returns selected paper IDs. | [Choices](../../apps/desktop/src/web/features/literature/Choices.tsx) |
+| `literature.authorization` | Papers within a full-text authorization request | The literature authorization flow waits for confirmation before acquiring full text. | [Choices](../../apps/desktop/src/web/features/literature/Choices.tsx) |
+| `display.literature-references` | References and source actions | Shows cited literature, with source opening, import, and collection actions. | [References](../../apps/desktop/src/web/features/literature/References.tsx) |
 
 To reference a public component, set `public: true`, specify the existing slot and scenario file, and omit `entry`. Follow the actual data and actions returned by the [component catalog](api.md#discover-components-and-slots).
 
@@ -47,9 +47,9 @@ ScholarSeed renders `literature.outline` and handles outline confirmation throug
 
 ### How a Slot Resolves to a Component
 
-The frontend routing lives in [Component.tsx](../../apps/desktop/src/renderer/src/features/literature/Component.tsx). Result cards receive `content` and business-operation `ports`; choice cards receive `data/status/slot/submit`. The `literature.selection` registration is marked `legacyOnly` for existing bindings and is not a general-purpose question entry for new plugins.
+The frontend routing lives in [Component.tsx](../../apps/desktop/src/web/features/literature/Component.tsx). Result cards receive `content` and business-operation `ports`; choice cards receive `data/status/slot/submit`. The `literature.selection` registration is marked `legacyOnly` for existing bindings and is not a general-purpose question entry for new plugins.
 
-Inspect all three boundaries before reuse: the public-slot list in [descriptor.py](../../apps/serve/service/capabilities/service/descriptor.py), action constraints in [ui.py](../../apps/serve/service/capabilities/service/ui.py), and frontend-to-domain mappings in [ports.ts](../../apps/desktop/src/renderer/src/features/literature/ports.ts). A visible button alone does not establish a working operation.
+Inspect all three boundaries before reuse: the public-slot list in [descriptor.py](../../apps/serve/service/capabilities/service/descriptor.py), action constraints in [ui.py](../../apps/serve/service/capabilities/service/ui.py), and frontend-to-domain mappings in [ports.ts](../../apps/desktop/src/web/features/literature/ports.ts). A visible button alone does not establish a working operation.
 
 Example public-card reference:
 
