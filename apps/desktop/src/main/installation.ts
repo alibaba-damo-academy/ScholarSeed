@@ -12,7 +12,7 @@ export interface InstallationDiagnostic {
   timeoutMs?: number
   application?: UpdateInstallation['application']
   cancelling?: boolean
-  result?: 'handoff' | 'manual' | 'cancelled' | 'failed'
+  result?: 'handoff' | 'manual' | 'awaiting-user' | 'cancelled' | 'failed'
 }
 
 /** One macOS preparation attempt. Only the renderer's clock ticks; main owns every transition. */
