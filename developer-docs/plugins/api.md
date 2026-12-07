@@ -63,13 +63,13 @@ Ordinary custom cards currently connect plugin-call only to `skills.list` and `n
 
 Register text after UI state updates. When copying a message, ScholarSeed merges turn prose and card content in order. Public cards generate this text from business data; do not register it again.
 
-Inside `mount()`, official `Conversation.Results`, `Details`, `References`, `Downloads`, `Delivery`, and `Review` automatically register text. Compositions merge content, including collapsed review sections, citations, checks, and questions. Artifacts retain titles and paths without reading file contents.
+Inside `mount()`, official `Conversation.Results`, `Details`, and `Review` automatically register text. Compositions merge content, including collapsed review sections, citations, checks, and questions.
 
-`Markdown`, `Code`, `Formula`, and `Artifact` also register automatically. Code retains its full collapsed source; formulas retain LaTeX, descriptions, and annotations. `Tabulation` requires `copyText` or `invalidSource`; it does not infer data from table DOM.
+`Markdown`, `Formula`, and `Artifact` also register automatically. Markdown retains the visible source including code blocks; formulas retain LaTeX, descriptions, and annotations; artifacts retain titles and paths without reading file contents. `Tabulation` requires `copyText` or `invalidSource`; it does not infer data from table DOM.
 
 User input, context, execution, plans, confirmation, clarification, next steps, failures, and empty answers use native ScholarSeed UI, not official package exports. `interaction.question` and `literature.authorization` remain native entry points; review iframes display content without duplicating outline approval. Shared image and menu components retain their own loading, copy, and rendering error handling.
 
-`Plot`, its ten concrete chart types, `DataTable`, and `Content` also register automatically. Charts and tables retain complete original rows and units through filtering, paging, and collapse, without replacing missing values with zero. Evidence retains full excerpts and locations; artifacts retain supplied previews without reading files. The three unified compositions register titles, content, and saved selections, not submit/cancel buttons.
+`Plot`, its ten concrete chart types, and `DataTable` also register automatically. Charts and tables retain complete original rows and units through filtering, paging, and collapse, without replacing missing values with zero. Composition cards register titles, content, and saved selections, not submit/cancel buttons.
 
 These texts feed the whole-turn copy action beneath the message; cards have no separate copy button. Layout, icons, and menus are not business text. Ordinary plugins retain their isolated bridge, with no direct `navigator.clipboard`, host DOM, or file access.
 
