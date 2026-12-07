@@ -46,7 +46,7 @@ Run `scholarseed-cli plugin verify-render --request-file ./work/render.json --ou
 
 For a layout with a narrow target, render the same ZIP and sample data at a typical width and at the target width. Omit `viewport` for the default 900×720, or set `viewport.width` to an integer from 1 to 4096 CSS px. For a docked Desktop Canvas, use the minimum component width in [DESIGN.md](DESIGN.md). Include the width of any previously observed layout failure when known. Check the actual `viewport` in each result and inspect the screenshots for clipped or overlapping content and for readable label-to-value associations, even when alignment checks pass.
 
-Record the input, ZIP digest, and observed result. The hidden component window does not exercise the conversation card's **Open** action or the workbench. Verify the installed behavior in the product flow separately.
+Record the input, ZIP digest, and observed result. Desktop does not provide pre-install interactive component preview; the hidden component window is read-only and does not exercise user clicks, submissions, the conversation card's **Open** action, or the workbench. Verify interactive behavior and host receipts after installation and enablement in the product flow separately.
 
 For workflows that match records across sources, exercise a valid match and a case where some fields agree while a required field differs. Verify that the workflow reports the latter as unmatched or unresolved and preserves the source locator.
 

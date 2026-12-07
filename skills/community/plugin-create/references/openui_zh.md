@@ -37,9 +37,9 @@ resultSummary = ""
 
 绑定键 `resultSummary` 是布局中的字面量占位，绑定值 `summary` 是 `input.schema.json` 的顶层必填字段，须声明具体的标量类型或字面值数组类型。占位不是默认值。类型不足以说明含义时，在 Schema 描述里补上单位和语义。表格的各列数组应来自同一份有序行记录，并在业务流程中检查对齐。
 
-## 预览和发布
+## 校验样例和发布
 
-新组件的预览样例命名为 `example.json`，通过 `preview` 引用。例如：`{"data":{"summary":"审阅期限从 7 天增加到 12 天（§2.1）。"},"responses":{}}`。再用一组能改变结果的数据，例如长标签、有效的空结果或变化后的排序。图表先写清预期显示的单位、系列和顺序。
+将组件的校验样例命名为 `example.json`，通过描述符的 `preview` 字段引用（仅用于打包静态校验，不提供安装前交互预览界面）。例如：`{"data":{"summary":"审阅期限从 7 天增加到 12 天（§2.1）。"},"responses":{}}`。再用一组能改变结果的数据，例如长标签、有效的空结果或变化后的排序。图表先写清预期显示的单位、系列和顺序。
 
 请求示例保存内层请求对象。运行时调用 `scholarseed-cli component display --json '<request JSON>'`，传入 `{request_id, slot, title, data}`。使用已安装的私有槽位，每个新结果用新 ID，`data` 只传符合输入 Schema 的业务 JSON。完整 OpenUI 文档走独立的 `conversation.ui` 槽位。
 
