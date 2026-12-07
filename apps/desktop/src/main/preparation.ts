@@ -71,6 +71,7 @@ export const PREPARATION_REASONS = Object.freeze({
   committed: 'installation-committed',
   running: 'running',
   ready: 'already-ready',
+  awaitingUser: 'awaiting-user',
   coalescing: 'coalescing',
   interval: 'success-interval',
   retry: 'failure-backoff',
@@ -136,7 +137,8 @@ export interface PreparationAttempt {
 }
 
 type PreparationFailure = 'retryable-download' | 'invalid-package'
-type PreparationOutcome = boolean | 'archive-limit' | PreparationFailure
+type PreparationOutcome =
+  boolean | 'archive-limit' | typeof PREPARATION_REASONS.awaitingUser | PreparationFailure
 
 export interface PreparationCheckpoint {
   generation: number
@@ -162,6 +164,8 @@ export class UpdatePreparation {
   private controller: AbortController | null = null
   private committed = false
   private completed: string | null = null
+  // Recheck local writability after relaunch, when the installation may have moved.
+  private awaitingUser: LatestVersionMeta | null = null
   private stopped = false
   private paused = false
   private loaded = false
@@ -394,6 +398,8 @@ export class UpdatePreparation {
     if (this.worker) return { reason: PREPARATION_REASONS.running }
     if (!candidate) return { reason: PREPARATION_REASONS.absent }
     if (this.isArchiveLimited(candidate)) return { reason: PREPARATION_REASONS.archiveLimit }
+    if (this.awaitingUser && samePreviewArtifact(this.awaitingUser, candidate))
+      return { reason: PREPARATION_REASONS.awaitingUser }
     if (
       this.completed === candidate.id &&
       this.desired &&
@@ -514,6 +520,8 @@ export class UpdatePreparation {
     generation: number
   ): void {
     const ready = outcome === true
+    const awaitingUser = outcome === PREPARATION_REASONS.awaitingUser
+    this.awaitingUser = awaitingUser ? candidate : null
     this.failure =
       outcome === 'retryable-download' || outcome === 'invalid-package'
         ? { generation, outcome }
@@ -545,7 +553,11 @@ export class UpdatePreparation {
                 archiveLimitArtifact: archiveLimitKey(candidate),
                 retry: { failures: 0, at: 0 },
               }
-            : { retry: { failures, at: this.now() + this.delay(failures) } }),
+            : {
+                retry: awaitingUser
+                  ? { at: 0, failures: 0 }
+                  : { failures, at: this.now() + this.delay(failures) },
+              }),
       }
     }
     this.terminal = {
@@ -629,6 +641,8 @@ export class UpdatePreparation {
     if (!this.checkpoint(candidate, this.generation, candidate.id)) return
     this.desired = candidate
     this.completed = candidate.id
+    if (this.awaitingUser && samePreviewArtifact(this.awaitingUser, candidate))
+      this.awaitingUser = null
   }
 
   async pause(): Promise<void> {
@@ -695,6 +709,7 @@ export class UpdatePreparation {
     this.desired = null
     this.observed = null
     this.completed = null
+    this.awaitingUser = null
     this.terminal = null
     this.pendingObservation = null
     this.sourceCheckpointRetry = undefined
