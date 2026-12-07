@@ -154,6 +154,10 @@ def question_digest(packet, case):
 def reuse_question(args, out, scenario, manifest):
     root = args.question_evidence
     prior = read(root, "identity.json")
+    if prior.get("scenario") and (
+        prior["scenario"] != args.scenario or prior.get("archiveSha256") != args.sha256
+    ):
+        raise ValueError("Question replay identity differs from the selected scenario or archive")
     build = {"sourceCommit": args.source, **args.build_pins}
     frozen = read(ROOT / "tests/evaluation/project-question", "history.json").get(args.source, {})
     original = root / "original-judge" if prior.get("reusedEvidence") else root

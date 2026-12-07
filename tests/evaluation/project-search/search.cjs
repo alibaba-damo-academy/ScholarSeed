@@ -33,6 +33,7 @@ const electronDigest = createHash('sha256').update(readFileSync(executablePath))
 assert.equal(electronDigest, electronSha256)
 writeFileSync(join(evidence, 'recipe.json'), recipeBytes)
 writeFileSync(join(evidence, 'identity.json'), JSON.stringify({
+  sourceCommit: revision, manifestSha256, electronSha256,
   revision, buildManifest: manifestSha256, electronDigest, recipeSha256: createHash('sha256').update(recipeBytes).digest('hex'), assetCommit: git(assetRoot, 'rev-parse', 'HEAD'),
   dirty: Boolean(git(assetRoot, 'status', '--porcelain')), isolation, replay: process.argv.slice(2),
 }))
