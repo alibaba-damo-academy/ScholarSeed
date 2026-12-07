@@ -1,16 +1,16 @@
-<a id="本地插件作者契约"></a>
+<a id="local-plugin-authoring-contract"></a>
 # Local Plugin Authoring Contract
 
 The Skill Center provides an “Add Skill” upload entry and a “Create with ScholarSeed” task entry, and displays the system-bundled `plugin-create`. The creation entry reuses existing project selection, requirement input, and Skill enablement confirmation; it does not bypass task admission or directly run a model. Enabled plugins, checked candidates, and installation cards can all preview conversation components. Preview does not grant business permissions; installation still requires explicit inspection and confirmation.
 
-<a id="当前范围"></a>
+<a id="current-scope"></a>
 ## Current Scope
 
 The current source provides an author CLI, the product `plugin-create` Skill, candidate checks, conversation-component previews, explicit installation confirmation, enabled-component registration, and a generic interaction entry. After installation, the workflow is still driven by Skill instructions and tools; custom JavaScript is rendered in the conversation and does not create a standalone plugin page. Component availability depends on its enabled state in Settings, not on the user first entering `/技能` (the “/Skills” command); enabling does not render it immediately or automatically execute the entire Skill. This document describes implementation mechanics; it does not mean that real-product, four research workflows, or cross-platform acceptance has passed.
 
 Plugins continue to use the existing Skill ZIP and `.scholarseed-package.json` integrity manifest. The new `.scholarseed-plugin.json` describes the plugin only; it cannot replace the package manifest or use `.scholarseed.json` to masquerade as a bundled Skill's permissions. The current protocol uses a root `SKILL.md` as its entry point.
 
-<a id="离线-cli"></a>
+<a id="offline-cli"></a>
 ## Offline CLI
 
 Run in a Python environment with the product backend installed:
@@ -32,7 +32,7 @@ All output is JSON. `describe` returns the actual Pydantic JSON Schema; `pack` r
 
 A running Agent can call `component/preflight` through `scholarseed-cli`, passing `{"slots":["research.my-selection"]}`. The result reports whether each slot is available and any occupied/reserved reason. It includes occupied slots that are not currently visible, without exposing other plugin contents. If the registry is unavailable, the call fails explicitly; unknown is not treated as free. The check does not reserve resources, so installation and enablement must check for races again.
 
-<a id="创建方式"></a>
+<a id="creation-workflow"></a>
 ## Creation Workflow
 
 When using the product `plugin-create`, first state the research objective, input sources, user decision points, deliverables, and prohibited side effects. After the AI clarifies necessary gaps, it generates source code, preview scenarios, and a ZIP. The user inspects and previews it from the installation card, then explicitly installs it. Successful creation does not mean the generated Skill is actually usable; verify card callbacks and subsequent workflow with real materials.
@@ -47,10 +47,10 @@ The product Skill's [scaffold.py](../../../../skills/community/plugin-create/scr
 
 Component authors should use the [Interaction Guide](../../../../skills/community/plugin-create/references/interaction.md) and [Test Template](../../../../skills/community/plugin-create/references/testing.md); scientific analysis workflows must also follow the [Evidence Standard](../../../../skills/community/plugin-create/references/evidence.md). Preview uses the same component and bridge, replacing only the execution side with sample business responses. Standalone HTML can carry a sample experience, but cannot replace acceptance of host isolation, permissions, or the real waiting workflow.
 
-`pack` accepts directories only, and output must be outside the source directory. Dependency declarations in an existing `.scholarseed-package.json` are retained by default; they may also be specified explicitly with `--dependencies <JSON文件>` (`JSON文件` means a JSON file). The dependency format reuses the existing reviewed-dependency declaration rules, but the tool does not install dependencies, run probes, or claim that the declared dependencies are actually usable. If the source has no dependency manifest, it is treated as an empty declaration; authors must explicitly add any required dependencies.
+`pack` accepts directories only, and output must be outside the source directory. Dependency declarations in an existing `.scholarseed-package.json` are retained by default; they may also be specified explicitly with `--dependencies <JSON-file>`. The dependency format reuses the existing reviewed-dependency declaration rules, but the tool does not install dependencies, run probes, or claim that the declared dependencies are actually usable. If the source has no dependency manifest, it is treated as an empty declaration; authors must explicitly add any required dependencies.
 
-<a id="最小声明"></a>
-## Fixed OpenUI packages / 固定 OpenUI 包契约
+<a id="minimal-descriptor"></a>
+## Fixed OpenUI packages
 
 New fixed display plugins use schema 3. The root `.scholarseed-plugin.json` lists
 `components/<id>/component.json` references. Each registration points to its
@@ -65,16 +65,7 @@ package members. The pinned parser and production registry ship in official
 on-disk format; `descriptor` is the resolved runtime view, not a file in the ZIP.
 Display calls take business JSON only.
 
-新固定展示插件使用 schema 3：根描述文件引用组件目录中的 `component.json`，组件登记
-本目录内的 `layout.openui`、`input.schema.json`、预览和可选请求示例，并通过 `bindings`
-将 Lang 字面量占位绑定到 Schema 必填字段。源码与 ZIP 保留同一结构；新宿主可读取旧的
-schema 2 包，旧宿主不支持 schema 3。
-
-打包、检查、请求校验和安装共用解析入口，只读取包成员。锁定版解析器与生产注册表随官方
-`ui.zip` 分发，编译器不可用时返回错误。`package_schema` 表示包格式，`descriptor` 是解析后的
-运行时视图，不是 ZIP 中的文件；展示调用只提交业务 JSON。
-
-## Minimal Descriptor (schema 2) / 最小内联声明
+## Minimal Descriptor (schema 2)
 
 ```json
 {
@@ -107,13 +98,13 @@ The plugin ID and version must match the Skill in the final package. `components
 
 `input_schema`, `output_schema`, and an action's `input_schema` default to `object`. The host-published restricted JSON Schema may be used; external references and unsupported keywords are prohibited. The host validates input when creating a custom interaction, and validates action input and results when an action is returned. See [descriptor.py](service/descriptor.py) for the exact supported scope; generic JSON validation is not literature authorization or project-access validation.
 
-An action consists of `id` and `capability`; capability names use the `能力.操作` form (capability.operation) and must also appear in `capabilities`. This describes a request only; it cannot add arbitrary HTTP routes, host imports, or launch commands. The offline CLI has no trusted runtime capability registry, so it always explicitly returns `capabilities_verified: false`; the existence of an operation in Agent Bridge does not mean the UI can call it.
+An action consists of `id` and `capability`; capability names use the `capability.operation` form and must also appear in `capabilities`. This describes a request only; it cannot add arbitrary HTTP routes, host imports, or launch commands. The offline CLI has no trusted runtime capability registry, so it always explicitly returns `capabilities_verified: false`; the existence of an operation in Agent Bridge does not mean the UI can call it.
 
 Configuration fields include `key`, `type`, `label`, and optional `required` and `default`. Currently only string/integer/boolean are supported, and defaults must match their types exactly. Manifests cannot carry credentials or a secret type. Defining configuration does not mean it has been saved or injected into the runtime environment.
 
 Type checking does not automatically detect secrets in ordinary strings. Developers must still review configuration and resources; rejecting a secret field type is not comprehensive credential-leak detection.
 
-<a id="报告语义"></a>
+<a id="report-semantics"></a>
 ## Report Semantics
 
 - `valid`: no errors were found in this offline structural check; warnings are not suppressed.
@@ -126,7 +117,7 @@ Type checking does not automatically detect secrets in ordinary strings. Develop
 
 Resource paths reject absolute paths, parent directories, drive letters, backslashes, ambiguous separators, Windows reserved names, and encoded paths. Descriptor and preview JSON reject duplicate keys, non-finite numbers, and oversized data. Checks do not fetch dependencies, write to the user's installation directory, or create runtime state.
 
-<a id="桌面使用与授权"></a>
+<a id="desktop-use-and-authorization"></a>
 ## Desktop Use and Authorization
 
 In Skill settings, add a local ZIP and select “Check Plugin.” The report shows package identity, SHA-256, requested capabilities, and diagnostics. Preview uses sample data in the native conversation-card container and does not submit a business request. Only installation confirmation in the trusted main window consumes a candidate and installs its original bytes. Candidates expire after 15 minutes, with a maximum of 4; identical content reuses a candidate, and exceeding the limit evicts the oldest candidate. Old reports must be checked again. The regular Skill upload entry rejects plugin packages, and an existing plugin cannot bypass authorization through a regular overwrite installation.
@@ -135,7 +126,7 @@ For a first installation, the user may install without enabling; on a slot confl
 
 Public components are loaded according to their registration source: UI 1.0's `literature.selection` comes from a separate official resource package; the host still implements the other public components. Custom components load from a validated research-plugin package. A tool or business event creates a persistent interaction, and the host resolves its slot; code is not selected using a version or fingerprint supplied by the model. The literature gate still owns paper-scope and authorization rules. The component only proposes a selection; after validation, the original tool receives the result and continues the workflow. The Skill descriptor version identifies its task, while the UI content digest binds the component; neither substitutes for the other.
 
-<a id="官方-ui-20-系统依赖"></a>
+<a id="official-ui-20-system-dependency"></a>
 ### Official UI 2.0 System Dependency
 
 Desktop independently builds `ui.zip` from the [UI resource Owner](../../../../packages/ui/README.md), distributes it with Desktop, and verifies it at startup while coordinating the system dependency. It is not a Skill and has no regular disable, uninstall, or manual-update entry; regular plugin upload and confirmation reject UI resource packages. Component resources are not thereby recompiled into the host renderer. Manifest integrity does not authenticate publisher identity; an arbitrary local ZIP claiming to be official is not a trusted source.
@@ -146,7 +137,7 @@ Each new binding pins the research package and UI byte digest; resources load wi
 
 Preview also pins resources and reuses the same components, bridge, and action validation, with sample business responses. If dependencies of a checked research candidate have changed, installation is rejected and a new check is required. A UI update within the same compatible major version must not remove existing exports or change the public action contract; breaking changes require a new major version and updated consumers. A static manifest cannot prove JavaScript semantic compatibility; package-level regression and actual preview validation are still required.
 
-<a id="对话槽位与数据"></a>
+<a id="conversation-slots-and-data"></a>
 ### Conversation Slots and Data
 
 | Public slot | Complete interaction and boundary |
@@ -164,7 +155,7 @@ These eight slots are retained in the [host contract](service/descriptor.py). An
 
 Real metadata for `agentic-search` uses `literature result` with `checkpoint: metadata`, passing both `run` (a session-relative directory) and `skill` (the package name). It reuses existing metadata validation, artifact publication, and result projection; it does not enter full-text authorization. The standalone search page continues to consume results through its original caller and does not fabricate conversation confirmation.
 
-<a id="固定绑定与恢复"></a>
+<a id="pinned-bindings-and-recovery"></a>
 ### Pinned Bindings and Recovery
 
 [The component registry](service/components.py) separates slot registration from interaction instances. A new instance pins the plugin, component, content digest, session, and turn identity, and saves its initial data, draft state/revision, and status. Subsequent loads obtain the original UI resources from the binding snapshot instead of looking up the latest slot owner. Regular closure affects only new bindings; old interactions continue after current permission checks pass. Updates apply only to new interactions and do not replace old cards with a new version or another plugin; the original selection is restored from the draft confirmed by the host.
@@ -175,7 +166,7 @@ Persistent data uses the paths Owner's `SERVICE_COMPONENTS_DATABASE`; capabiliti
 
 The [installation journal](service/install.py) records candidate and old-directory identities, publication stage, and previous enabled state. Staging is placed beside, not under, the Skill root, so `candidate` or `previous` is not exposed to recursive discovery from the Skill root. Recovery first validates the complete record against actual contents. If anything is missing or inconsistent, it preserves the state and reports an error; “staging not found” is not grounds to delete an existing package. After rollback reaches `rolled_back`, an idempotent callback restores the old state. If the callback fails, the journal is retained for retry. Startup recovery then reconciles registration again; no new custom bindings are accepted before recovery. The registration database transaction and file rename are not one database transaction; cross-process exclusion and crash recovery on both platforms still require verification.
 
-<a id="通用调用和预览"></a>
+<a id="general-calls-and-preview"></a>
 ### General Calls and Preview
 
 Use `component.catalog` through `scholarseed-cli` to query available contracts, `component.request` to initiate a custom interaction that waits for the user, and `component.display` to publish a custom card that does not wait for an answer. See [bridge.py](../platform/bridge.py) for call structure. `request`/`display` carry `request_id`, slot, data, title, and optional prompt; retries with the same `request_id` in the same turn must use identical parameters. Adding a custom slot does not require a new core type branch; new host permissions still require formal implementation and are not automatically granted by a plugin declaration.
@@ -184,7 +175,7 @@ Public domain cards must be published through their corresponding domain entry p
 
 Preview and runtime reuse the public implementation or package entry point, selection state, and interaction mechanism; only the execution side is replaced with explicit sample responses. A scenario may declare initial data and state transitions, as well as success, failure, retry, and cancellation cases. A component without a real action must not gain a demo confirmation button. Preview must not perform business writes and cannot prove that the model will call tools correctly according to the Skill. Real runtime data and receipts must still come from actual domain artifacts and persistent requests.
 
-In sample responses, `{"$input":"字段路径"}` references a field path in the current action parameters, `{"$state":"字段路径"}` references a field path in sample state, and `{"$data":"字段路径"}` references a field path in the current component's data. Paths read only their own fields; prototype-chain access and script execution are unsupported. `data.target` opens details for a declared component in the current sample, passing the current result data; returning leaves the user on the original component page. This differs from switching component samples at the top. `data.view` displays closable sample content through `title`, `body`, and an optional `identifier`; closing it retains the original component's selection and search state and does not access real papers, files, or directories. These define preview business responses only and add no runtime permissions or host-navigation capabilities.
+In sample responses, `{"$input":"field-path"}` references a field path in the current action parameters, `{"$state":"field-path"}` references a field path in sample state, and `{"$data":"field-path"}` references a field path in the current component's data. Paths read only their own fields; prototype-chain access and script execution are unsupported. `data.target` opens details for a declared component in the current sample, passing the current result data; returning leaves the user on the original component page. This differs from switching component samples at the top. `data.view` displays closable sample content through `title`, `body`, and an optional `identifier`; closing it retains the original component's selection and search state and does not access real papers, files, or directories. These define preview business responses only and add no runtime permissions or host-navigation capabilities.
 
 Custom components load package-local JS in a sandbox iframe with `allow-scripts` only, without `allow-same-origin`, Node, or host preload. A random instance lease is bound to the main window, and resources are provided only from a pinned snapshot. The host checks `contentWindow`, lease, action, and message size, then revalidates the instance before accepting it. Regular closure does not revoke a valid old interaction or skip per-operation permission checks. CSP, request interception, and the guest Connection-Allowlist restrict resources, fetch, navigation, and WebRTC; native network policy and cross-platform boundaries still require separate security verification.
 
@@ -192,10 +183,10 @@ Custom components load package-local JS in a sandbox iframe with `allow-scripts`
 
 Configuration persistence, complete snapshots of task-execution code, automatic upgrades, and immediate revocation for external clients are outside this component contract. Paper-subset and authorization-scope checks remain owned by literature; a generic schema does not replace them. The Skill still runs within the Agent's own permission boundary; the UI sandbox must not be treated as a Skill-script sandbox. Dependencies are not installed automatically; package installation on disk and successful enablement are reported separately. A schema 1 standalone-page package is incompatible with schema 2 and must be regenerated, checked, and explicitly installed.
 
-<a id="分层验证"></a>
+<a id="layered-verification"></a>
 ## Layered Verification
 
-<a id="原生能力发现与调用"></a>
+<a id="native-capability-discovery-and-calls"></a>
 ### Native Capability Discovery and Calls
 
 Use `scholarseed-cli --help` and `scholarseed-cli <capability> --help` to find operations. For the request schema, prerequisites, confirmation and example, use the operation's help, such as `scholarseed-cli literature read --help`. Execute it in the current Agent turn and inspect its receipt. Serve derives the execution and turn from the live host-issued grant and checks the requested operation and resources. Keep session credentials out of plugin packages and use the CLI for product calls.
