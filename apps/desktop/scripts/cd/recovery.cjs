@@ -3,10 +3,10 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { spawnSync } = require('node:child_process')
 const { compileNative, nativeSourceFiles } = require('../shared/native.cjs')
-const { libraries } = require('../../native/libraries.cjs')
-const { SUPPORT_UNITS, REPAIR_FLAGS } = require('../../native/shipit/compilation.cjs')
+const { libraries } = require('../../distribution/native/libraries.cjs')
+const { SUPPORT_UNITS, REPAIR_FLAGS } = require('../../distribution/native/shipit/compilation.cjs')
 
-const SOURCE_ROOT = path.resolve(__dirname, '../../native')
+const SOURCE_ROOT = path.resolve(__dirname, '../../distribution/native')
 const COMPILE_UNITS = [
   'shipit/preflight.m',
   ...SUPPORT_UNITS.map(name => `shipit/${name}`),

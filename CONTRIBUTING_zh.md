@@ -229,7 +229,7 @@ $env:ELECTRON_MIRROR = 'https://npmmirror.com/mirrors/electron/'
 保存本地工作后，在干净的克隆中执行 `git pull --ff-only` 更新，再检查：
 
 ```powershell
-git ls-files --eol -- apps/desktop/native/security.json apps/desktop/native/security.outputs.json apps/desktop/native/security.h apps/desktop/updater/internal/security/evaluate.go apps/serve/service/platform/security.py packages/adapters/codex/scholarseed_codex/permissions.py scripts/shared/security.cjs
+git ls-files --eol -- apps/desktop/distribution/native/security.json apps/desktop/distribution/native/security.outputs.json apps/desktop/distribution/native/security.h apps/desktop/distribution/updater/internal/security/evaluate.go apps/serve/service/platform/security.py packages/adapters/codex/scholarseed_codex/permissions.py scripts/shared/security.cjs
 node apps/desktop/scripts/pre/security.cjs --check
 ```
 

@@ -90,12 +90,12 @@ fs.appendFileSync(log, JSON.stringify({operation, options, input: JSON.parse(fs.
   // A local-only archive with different bytes must also stop before any v3 publication.
   cache.publish(root, f.inputs, f.archive, f.measured, {}, {})
   assert.throws(() => cache.lookup(root, f.inputs, f.python, environment), /unreviewed component bytes/)
-  const published = require('../../../runtime/versions.json').components.python
+  const published = require('../../../distribution/runtime/versions.json').components.python
   const original = {...published}
   t.after(() => Object.assign(published, original))
   Object.assign(published, {contentId: f.measured.treeSha256, archiveSha256: f.measured.archiveSha256})
   cache.publish(root, f.inputs, f.archive, f.measured, {}, environment)
-  const version = require('../../../runtime/versions.json').components.python.version
+  const version = require('../../../distribution/runtime/versions.json').components.python.version
   environment.SCHOLARSEED_CI_CACHE_VERSION_WIN32_X86_64_PYTHON = '3.14.10-r8'
   assert.ok(cache.lookup(root, f.inputs, f.python, environment))
   assert.equal(cache.key(f.inputs), originalKey)
@@ -124,7 +124,7 @@ test('Windows vendor cache recipes track content processing independently of sta
   fs.writeFileSync(path.join(pe, 'index.js'), 'module.exports = require("./writer")')
   const writer = path.join(pe, 'writer.js')
   fs.writeFileSync(writer, 'module.exports = 1')
-  const runtimeScripts = ['texlive', 'powershell'].map(kind => 'apps/desktop/runtime/' + kind + '.cjs')
+  const runtimeScripts = ['texlive', 'powershell'].map(kind => 'apps/desktop/distribution/runtime/' + kind + '.cjs')
   for (const file of runtimeScripts) {
     const staged = path.join(repo, file)
     fs.mkdirSync(path.dirname(staged), {recursive: true})

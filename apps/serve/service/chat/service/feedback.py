@@ -52,6 +52,7 @@ from service.chat.service.sandbox import collect_sandbox_diagnostics
 from service.chat.service.streams import DIAGNOSTIC_EVENT, StreamEnd
 from service.chat.service.update import BUDGET as UPDATE_DIAGNOSTICS_BUDGET
 from service.chat.service.update import collect_update_diagnostics
+from service.chat.service.update import redact as redact_update_text
 from service.paths import (
     CODEX_RUNTIME_HOME,
     CONFIG_PATH,
@@ -65,7 +66,7 @@ logger = logging.getLogger(__name__)
 
 # ── 对接配置 ──
 
-# 默认地址与 apps/desktop/resources/product.json 的 update_base_url 对齐。
+# 默认地址与 apps/desktop/distribution/resources/product.json 的 update_base_url 对齐。
 # 反馈仍允许通过环境变量和本地配置显式覆盖上游地址。
 CONFIG_BASE_URL_KEY = "damoclaw_server_url"
 BASE_URL_ENV = "SCHOLARSEED_DAMOCLAW_SERVER_URL"
@@ -84,10 +85,12 @@ MAX_IMAGES_TOTAL_SIZE = 40 * 1024 * 1024
 # 传到一半被拒更好 —— 被拒时用户白等一次上传。
 MAX_BUNDLE_SIZE = 40 * 1024 * 1024
 MAX_RECORDING_REPORT_SIZE = 2 * 1024 * 1024
+MAX_HOST_DIAGNOSTICS_SIZE = 256 * 1024
 DESCRIPTION_MAX = 5000
 BUNDLE_MEDIA_TYPE = "application/zip"
 RECORDING_REPORT_ARCNAME = "feedback/recording-report.json"
 RENDERER_DIAGNOSTICS_ARCNAME = "feedback/renderer-diagnostics.json"
+HOST_DIAGNOSTICS_ARCNAME = "host/desktop.log"
 SESSION_ERROR_SUMMARY_ARCNAME = "feedback/session-error-summary.json"
 BUNDLED_SKILL_LOCK_ENV = "SCHOLARSEED_BUNDLED_SKILL_LOCK"
 BUNDLED_SKILL_LOCK_ARCNAME = f"backend/{LOCK_FILENAME}"
@@ -140,13 +143,13 @@ DIAGNOSTIC_SOURCES: tuple[tuple[str, Path], ...] = (
 )
 SYSTEM_LOG_LABEL = "system"
 # Electron 主进程把 serve 子进程的 stdout/stderr 转写到这里 (见
-# apps/desktop/src/main/backend.ts)。体积可能很大，排在安装/更新诊断之后，
+# apps/desktop/src/electron/main/backend.ts)。体积可能很大，排在安装/更新诊断之后，
 # 避免预算耗尽时丢失无法从 backend 还原的跨进程交接原因。
 BACKEND_LOG: Path = LOGS_DIR / "backend.log"
 BACKEND_LOG_LABEL = "backend"
 WINDOW_LOG: Path = LOGS_DIR / "window.log"
 WINDOW_LOG_LABEL = "window"
-# Electron 主进程把更新链路的全部诊断落在这里 (见 apps/desktop/src/main/updater.ts 的
+# Electron 主进程把更新链路的全部诊断落在这里 (见 apps/desktop/src/electron/main/updater.ts 的
 # persistUpdateLog): Authenticode 的 STATUS/SUBJECT/LANGMODE、逐步计时、安装失败分类。
 # 自更新被拦截时, 这是唯一能区分失败类别的证据; 不收它, 这类工单在线上永远无法定论。
 UPDATE_LOG: Path = LOGS_DIR / "update.log"
@@ -239,6 +242,7 @@ class FeedbackSubmission:
     images: Sequence[FeedbackImage] = field(default_factory=tuple)
     recording_report: bytes = b""
     renderer_diagnostics: bytes = b""
+    host_diagnostics: bytes = b""
 
 
 @dataclass
@@ -548,6 +552,7 @@ def build_log_bundle(
     thread_history: FeedbackThreadHistory | None = None,
     recording_report: bytes = b"",
     renderer_diagnostics: bytes = b"",
+    host_diagnostics: bytes = b"",
     include_diagnostics: bool = True,
     budget: int = MAX_BUNDLE_SIZE,
 ) -> bytes:
@@ -562,6 +567,7 @@ def build_log_bundle(
         thread_history=thread_history,
         recording_report=recording_report,
         renderer_diagnostics=renderer_diagnostics,
+        host_diagnostics=host_diagnostics,
         include_diagnostics=include_diagnostics,
         budget=budget,
     )
@@ -729,6 +735,7 @@ def _build_log_bundle_contents(
     thread_history: FeedbackThreadHistory | None = None,
     recording_report: bytes = b"",
     renderer_diagnostics: bytes = b"",
+    host_diagnostics: bytes = b"",
     include_diagnostics: bool = True,
     budget: int = MAX_BUNDLE_SIZE,
 ) -> bytes:
@@ -796,6 +803,18 @@ def _build_log_bundle_contents(
                 archive,
                 renderer_diagnostics,
                 RENDERER_DIAGNOSTICS_ARCNAME,
+                buffer,
+                budget,
+            ):
+                return _finish(archive, buffer)
+        if include_diagnostics and host_diagnostics:
+            redacted_host = redact_update_text(
+                host_diagnostics.decode("utf-8", errors="replace")
+            ).encode("utf-8")[-MAX_HOST_DIAGNOSTICS_SIZE:]
+            if redacted_host and not _append_bytes_bounded(
+                archive,
+                redacted_host,
+                HOST_DIAGNOSTICS_ARCNAME,
                 buffer,
                 budget,
             ):
@@ -1023,6 +1042,10 @@ class FeedbackService:
         if len(renderer_diagnostics) > MAX_RECORDING_REPORT_SIZE:
             raise FeedbackValidationError("renderer diagnostics exceed 2MB")
 
+        host_diagnostics = bytes(submission.host_diagnostics)
+        if len(host_diagnostics) > MAX_HOST_DIAGNOSTICS_SIZE:
+            raise FeedbackValidationError("host diagnostics exceed 256KB")
+
         data = {"description": description}
         version = client_version(self._environ)
         platform_name = client_platform()
@@ -1082,6 +1105,9 @@ class FeedbackService:
         )
 
     def build_bundle(self, submission: FeedbackSubmission) -> bytes:
+        extra: dict[str, Any] = {}
+        if submission.host_diagnostics:
+            extra["host_diagnostics"] = submission.host_diagnostics
         return self._bundle_builder(
             include_trace=submission.include_trace and submission.include_logs,
             session_id=submission.session_id,
@@ -1092,6 +1118,7 @@ class FeedbackService:
             recording_report=submission.recording_report,
             renderer_diagnostics=submission.renderer_diagnostics,
             include_diagnostics=submission.include_logs,
+            **extra,
         )
 
     def close(self) -> None:
@@ -1120,7 +1147,9 @@ def _error_detail(response: httpx.Response) -> str:
 
 
 __all__ = [
+    "HOST_DIAGNOSTICS_ARCNAME",
     "MAX_BUNDLE_SIZE",
+    "MAX_HOST_DIAGNOSTICS_SIZE",
     "MAX_IMAGES",
     "MAX_IMAGES_TOTAL_SIZE",
     "MAX_IMAGE_SIZE",

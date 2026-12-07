@@ -210,7 +210,12 @@ from service.platform.activity import (
     MaintenanceActive,
     MaintenanceStale,
 )
-from service.platform.bridge import ComponentInvocation, PlanEnable, PluginInstallation
+from service.platform.bridge import (
+    COMPONENT_REQUEST_MARKER,
+    ComponentInvocation,
+    PlanEnable,
+    PluginInstallation,
+)
 from service.platform.citations import CITATION_SCHEME
 from service.platform.content import ArtifactScopeKind, RootKind
 from service.platform.download import download_client_key
@@ -6309,6 +6314,56 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
                 if self.live.current_task is not None:
                     self.live.current_task.cancel()
                     await asyncio.gather(self.live.current_task, return_exceptions=True)
+
+    async def test_completed_turn_queues_only_late_component_answers_once(self) -> None:
+        turn_id = "review-turn"
+        self.live.active_product_turn_id = "review-client"
+        self.live.last_submission_id = "review-client"
+        for request_id in ("early", "confirmed", "cancelled", "unrelated"):
+            question = {"id": request_id, "header": request_id}
+            if request_id != "unrelated":
+                question[COMPONENT_REQUEST_MARKER] = "component-fingerprint"
+            self.live.interactions.prepare_product_input(question, turn_id=turn_id)
+        self.catalog.resolve_hil(
+            "early", {"answers": {"early": '{"action":"submit","values":{"coding":"early"}}'}}
+        )
+        await self.emit(
+            RuntimeEventKind.TURN_COMPLETED,
+            sequence=1,
+            payload={"status": "completed"},
+            turn_id=turn_id,
+        )
+        self.catalog.resolve_hil(
+            "confirmed",
+            {"answers": {"confirmed": '{"action":"submit","values":{"coding":"confirmed-value"}}'}},
+        )
+        self.catalog.resolve_hil("cancelled", {"cancelled": True})
+        self.catalog.resolve_hil("unrelated", {"answers": {"unrelated": "not-a-component"}})
+        turns = TurnService({PRODUCT_SESSION_ID: self.live}, self.logger, activities=Activities())
+        finish = self.live.finish_turn_settlement
+        attempts = 0
+
+        async def delayed_finish(*args: Any) -> None:
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise OSError("settlement temporarily unavailable")
+            await finish(*args)
+
+        with (
+            patch.object(self.live, "finish_turn_settlement", side_effect=delayed_finish),
+            patch.object(turns, "_drain_next", new_callable=AsyncMock),
+            patch.object(turn_module, "TURN_SETTLEMENT_POLL_SECONDS", 0.01),
+        ):
+            await asyncio.wait_for(turns._recover_pending_settlement(self.live, None), 3)
+        queued = self.catalog.queued_messages(PRODUCT_SESSION_ID)
+        self.assertEqual(len(queued), 1)
+        message = queued[0].body["input"][0]["text"]
+        self.assertIn("confirmed-value", message)
+        self.assertNotIn('"coding":"early"', message)
+        self.assertNotIn("not-a-component", message)
+        self.assertEqual(attempts, 2)
+        self.assertIsNone(self.catalog.pending_turn_settlement(PRODUCT_SESSION_ID))
 
     async def test_online_settlement_accepts_queue_without_starting_next_turn(self) -> None:
         inspected = asyncio.Event()

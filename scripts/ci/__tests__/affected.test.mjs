@@ -33,14 +33,14 @@ test('CLI only treats explicit user paths as targets', () => {
 })
 
 test('CLI returns the adjacent fast test without a spurious full-CI fallback', () => {
-  const result = invoke(['--json', 'apps/desktop/src/main/handoff.ts'])
+  const result = invoke(['--json', 'apps/desktop/src/electron/main/handoff.ts'])
   assert.equal(result.status, 0, result.stderr)
   const report = JSON.parse(result.stdout)
-  assert.deepEqual(report.targets, ['apps/desktop/src/main/handoff.ts'])
+  assert.deepEqual(report.targets, ['apps/desktop/src/electron/main/handoff.ts'])
   assert.deepEqual(report.unmatched, [])
   assert.equal(report.fallback, null)
   assert.ok(report.commands.some(item => item.cwd === 'apps/desktop' &&
-    item.command.includes('src/main/handoff.test.ts')))
+    item.command.includes('src/electron/main/handoff.test.ts')))
 })
 
 test('CLI reads dirty changes without treating HEAD or its own script as files', () => {
@@ -69,8 +69,8 @@ test('CLI rejects incomplete and unknown options instead of guessing paths', () 
 })
 
 test('adjacentTest resolves sibling tests against the repository root', () => {
-  assert.equal(adjacentTest('apps/desktop/src/main/handoff.ts'), 'apps/desktop/src/main/handoff.test.ts')
-  assert.equal(adjacentTest('apps/desktop/src/main/no-such-module-xyz.ts'), null)
+  assert.equal(adjacentTest('apps/desktop/src/electron/main/handoff.ts'), 'apps/desktop/src/electron/main/handoff.test.ts')
+  assert.equal(adjacentTest('apps/desktop/src/electron/main/no-such-module-xyz.ts'), null)
 })
 
 test('suiteForSource matches bare and dotted suite names by stem', () => {
@@ -102,11 +102,11 @@ function selectedNodeTests(result) {
 test('SDK shared sources retain the complete existing resource test closure', () => {
   for (const file of [
     'packages/ui/ui.css',
-    'apps/desktop/src/renderer/src/components/primitive/utils.ts',
-    'apps/desktop/src/renderer/src/components/primitive/Gallery.tsx',
-    'apps/desktop/src/renderer/src/components/primitive/Images.tsx',
-    'apps/desktop/src/renderer/src/features/literature/Matches.tsx',
-    'apps/desktop/src/renderer/src/features/literature/export.ts',
+    'apps/desktop/src/web/components/primitive/utils.ts',
+    'apps/desktop/src/web/components/primitive/Gallery.tsx',
+    'apps/desktop/src/web/components/primitive/Images.tsx',
+    'apps/desktop/src/web/features/literature/Matches.tsx',
+    'apps/desktop/src/web/features/literature/export.ts',
   ]) {
     const result = plan([file])
     const selected = selectedNodeTests(result)
@@ -118,14 +118,14 @@ test('SDK shared sources retain the complete existing resource test closure', ()
 
 test('SDK supplements remain additive when adjacent or consumer tests already match', () => {
   const result = plan([
-    'apps/desktop/src/renderer/src/components/primitive/utils.ts',
-    'apps/desktop/src/renderer/src/features/literature/export.ts',
+    'apps/desktop/src/web/components/primitive/utils.ts',
+    'apps/desktop/src/web/features/literature/export.ts',
   ])
   const selected = selectedNodeTests(result)
   for (const file of [
     ...SDK_TESTS,
-    'apps/desktop/src/renderer/src/features/assistant/Outputs.render.test.ts',
-    'apps/desktop/src/renderer/src/features/literature/export.test.ts',
+    'apps/desktop/src/web/features/assistant/tests/Outputs.render.test.ts',
+    'apps/desktop/src/web/features/literature/tests/export.test.ts',
   ]) assert.ok(selected.includes(file), file)
 })
 
@@ -144,7 +144,7 @@ test('SDK test inputs deduplicate into one serial Node command and preserve unkn
 })
 
 test('SDK routing normalizes Windows input paths without handing root paths to the Desktop cwd', () => {
-  const files = ['packages/ui/ui.css', 'apps/desktop/src/renderer/src/features/literature/export.ts']
+  const files = ['packages/ui/ui.css', 'apps/desktop/src/web/features/literature/export.ts']
   const result = plan(files)
   assert.deepEqual(plan(files.map(file => file.replaceAll('/', '\\'))), result)
   assert.equal(result.commands[0].cwd, 'apps/desktop')
@@ -153,13 +153,13 @@ test('SDK routing normalizes Windows input paths without handing root paths to t
 })
 
 for (const [file, consumers] of [
-  ['apps/desktop/src/renderer/src/components/primitive/utils.ts', [
-    'apps/desktop/src/renderer/src/components/markdown.render.test.ts',
+  ['apps/desktop/src/web/components/primitive/utils.ts', [
+    'apps/desktop/src/web/components/markdown.render.test.ts',
   ]],
   ...['Gallery.tsx', 'Images.tsx'].map(name => [
-    `apps/desktop/src/renderer/src/components/primitive/${name}`, [
-      'apps/desktop/src/renderer/src/features/assistant/Images.render.test.ts',
-      'apps/desktop/src/renderer/src/components/primitive/images.render.test.cjs',
+    `apps/desktop/src/web/components/primitive/${name}`, [
+      'apps/desktop/src/web/features/assistant/tests/Images.render.test.ts',
+      'apps/desktop/src/web/components/primitive/images.render.test.cjs',
     ],
   ]),
 ]) {

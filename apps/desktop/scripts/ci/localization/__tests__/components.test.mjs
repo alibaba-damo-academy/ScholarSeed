@@ -14,12 +14,12 @@ test('provider language selects defaults while explicit labels and null overlays
       import React from 'react';
       import { renderToStaticMarkup } from 'react-dom/server';
       import { I18nextProvider } from 'react-i18next';
-      import { createLocalization } from './src/localization/engine';
-      import { resources } from './src/localization/resources';
-      import { CopyButton } from './src/renderer/src/components/ui/CopyButton';
-      import { Spinner } from './src/renderer/src/components/ui/Spinner';
-      import { LoadingOverlay } from './src/renderer/src/components/ui/LoadingOverlay';
-      import { Pagination } from './src/renderer/src/components/ui/Pagination';
+      import { createLocalization } from './src/common/localization/engine';
+      import { resources } from './src/web/localization/resources';
+      import { CopyButton } from './src/web/components/ui/CopyButton';
+      import { Spinner } from './src/web/components/ui/Spinner';
+      import { LoadingOverlay } from './src/web/components/ui/LoadingOverlay';
+      import { Pagination } from './src/web/components/ui/Pagination';
       export const engine = createLocalization('zh',resources);
       export function render(custom=false) {
         return renderToStaticMarkup(React.createElement(I18nextProvider,{i18n:engine},

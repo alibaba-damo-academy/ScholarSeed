@@ -13,9 +13,9 @@ const manifest = require('./manifest.json')
 const exampleManifest = require('./example/plugin.json')
 
 const DESKTOP = path.resolve(__dirname, '../../apps/desktop')
-const HOST_CLIPBOARD = path.join(DESKTOP, 'src/renderer/src/components/primitive/clipboard.ts')
+const HOST_CLIPBOARD = path.join(DESKTOP, 'src/web/components/primitive/clipboard.ts')
 const SDK_CLIPBOARD = path.join(__dirname, 'clipboard.ts')
-const HOST_BIBLIOGRAPHY_EXPORT = path.join(DESKTOP, 'src/renderer/src/features/literature/export.ts')
+const HOST_BIBLIOGRAPHY_EXPORT = path.join(DESKTOP, 'src/web/features/literature/export.ts')
 const SDK_BIBLIOGRAPHY_EXPORT = path.join(__dirname, 'saving.ts')
 const PACKAGE_MANIFEST = '.scholarseed-package.json'
 const UI_MANIFEST = '.scholarseed-ui.json'
@@ -128,7 +128,7 @@ async function buildOfficialUI(output) {
           return { path: SDK_CLIPBOARD }
         return undefined
       })
-      builder.onResolve({ filter: /^\/src\// }, args => ({ path: path.resolve(DESKTOP, 'src/renderer', args.path.slice(1)) }))
+      builder.onResolve({ filter: /^\/components\// }, args => ({ path: path.resolve(DESKTOP, 'src/web', args.path.slice(1)) }))
       builder.onLoad({ filter: /ui\.css$/ }, async args => {
         const source = (await fs.readFile(args.path, 'utf8')).replace(TAILWIND_IMPORT, JSON.stringify(TAILWIND_STYLESHEET))
         const compiled = await postcss([tailwind({ base: DESKTOP })]).process(source, { from: args.path })

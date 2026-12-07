@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,7 @@ import time
 import zipfile
 from importlib import import_module
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 DESKTOP = ROOT / "apps/desktop"
@@ -36,11 +38,11 @@ def digest(stream):
     return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def verify_candidate(archive, expected, remote=False):
+def verify_candidate(archive, expected, remote=False, desktop=DESKTOP):
     with archive.open("rb") as stream:
         if digest(stream) != expected:
             raise ValueError("Candidate archive hash mismatch")
-    installed = DESKTOP / "out"
+    installed = desktop / "out"
     manifest = {}
     with tarfile.open(archive) as bundle:
         for member in bundle:
@@ -52,14 +54,14 @@ def verify_candidate(archive, expected, remote=False):
             with bundle.extractfile(member) as source:
                 checksum = digest(source)
                 if not remote:
-                    with (DESKTOP / name).open("rb") as target:
+                    with (desktop / name).open("rb") as target:
                         if digest(target) != checksum:
                             raise ValueError(f"Candidate file differs: {name}")
                 manifest[member.name] = checksum
     if remote and manifest:
         return manifest
     files = {
-        path.relative_to(DESKTOP).as_posix() for path in installed.rglob("*") if path.is_file()
+        path.relative_to(desktop).as_posix() for path in installed.rglob("*") if path.is_file()
     }
     if not files or files != set(manifest):
         raise ValueError("Candidate inventory differs")
@@ -110,7 +112,7 @@ def verify_startup(snapshot, workspace):
     return matched
 
 
-def judge_evidence(evidence, output, criteria, *, include_screenshots=True):
+def judge_prompt(evidence, criteria):
     packet = {
         key: read(evidence, key)
         for key in (
@@ -123,7 +125,105 @@ def judge_evidence(evidence, output, criteria, *, include_screenshots=True):
         )
         if (evidence / key).is_file()
     }
-    prompt = criteria + json.dumps(packet)
+    return criteria + json.dumps(packet)
+
+
+QUESTION_FILES = (
+    "identity.json",
+    "instance.json",
+    "start.json",
+    "terminal.json",
+    "after.png",
+    "judge.json",
+    "judge-input.txt",
+    "judge-launch.json",
+    "judge.log",
+)
+
+
+def question_digest(packet, case):
+    missing = [name for name in QUESTION_FILES if not (packet / name).is_file()]
+    if missing:
+        raise ValueError(f"Incomplete question evidence for {case}: {', '.join(missing)}")
+    checksum = hashlib.sha256()
+    for name in QUESTION_FILES:
+        checksum.update(hashlib.sha256((packet / name).read_bytes()).digest())
+    return checksum.hexdigest()
+
+
+def reuse_question(args, out, scenario, manifest):
+    root = args.question_evidence
+    prior = read(root, "identity.json")
+    if prior.get("scenario") and (
+        prior["scenario"] != args.scenario or prior.get("archiveSha256") != args.sha256
+    ):
+        raise ValueError("Question replay identity differs from the selected scenario or archive")
+    build = {"sourceCommit": args.source, **args.build_pins}
+    frozen = read(ROOT / "tests/evaluation/project-question", "history.json").get(args.source, {})
+    original = root / "original-judge" if prior.get("reusedEvidence") else root
+    results = {}
+    for case in ["candidate", *(scenario.CONTROLS if args.controls else ())]:
+        source = root if case == "candidate" else root / case
+        target = out if case == "candidate" else out / case
+        packet = source / "original-judge" if prior.get("reusedEvidence") else source
+        checksum = question_digest(packet, case)
+        identity = read(packet, "identity.json")
+        if (
+            identity != read(original, "identity.json")
+            or read(source, "identity.json") != prior
+            or any(identity.get(k) != v or prior.get(k) != v for k, v in build.items())
+        ):
+            raise ValueError(f"Question evidence identity mismatch: {case}")
+        if identity.get("scenario"):
+            if (
+                identity["scenario"] != args.scenario
+                or identity.get("archiveSha256") != args.sha256
+            ):
+                raise ValueError(f"Question scenario or archive mismatch: {case}")
+            expected = read(packet, "integrity.json").get("sha256")
+        else:
+            expected = frozen.get(case)
+        if checksum != expected:
+            raise ValueError(f"Question evidence checksum mismatch: {case}")
+        logged = (packet / "judge.log").read_text().rstrip()
+        if not logged.endswith((packet / "judge.json").read_text().strip()):
+            raise ValueError(f"Stored judgment differs from Judge output: {case}")
+        instance = read(packet, "instance.json")
+        script = instance.get("relativeScript")
+        if (
+            not script
+            or not instance.get("scriptSha256")
+            or (
+                manifest.get("out/renderer/" + script) != instance["scriptSha256"]
+                or instance != read(root, "instance.json")
+            )
+        ):
+            raise ValueError(f"Unexpected question renderer: {case}")
+        if (packet / "judge-input.txt").read_text() != judge_prompt(
+            packet, scenario.JUDGE_CRITERIA
+        ):
+            raise ValueError(f"Historical Judge input mismatch: {case}")
+        history = target / "original-judge"
+        history.mkdir(parents=True)
+        for name in QUESTION_FILES:
+            shutil.copyfile(packet / name, history / name)
+        save(history, "integrity.json", {"sha256": checksum})
+        shutil.copyfile(packet / "identity.json", target / "original-identity.json")
+        for name in ("instance.json", "start.json", "terminal.json", "after.png", "judge.json"):
+            if packet != source and (
+                not (source / name).is_file()
+                or (source / name).read_bytes() != (packet / name).read_bytes()
+            ):
+                raise ValueError(f"Replayed evidence differs from Judge packet: {case}/{name}")
+            shutil.copyfile(packet / name, target / name)
+        if target != out:
+            shutil.copyfile(out / "identity.json", target / "identity.json")
+        results[case] = scenario.classify(target, read)
+    return results
+
+
+def judge_evidence(evidence, output, criteria, *, include_screenshots=True):
+    prompt = judge_prompt(evidence, criteria)
     (output / "judge-input.txt").write_text(prompt)
     with tempfile.TemporaryDirectory() as cwd, (output / "judge.log").open("w") as log:
         attachments = []
@@ -167,6 +267,7 @@ def judge_evidence(evidence, output, criteria, *, include_screenshots=True):
 
 
 def execute(args, out, scenario):
+    desktop = args.product / "apps/desktop" if args.product else DESKTOP
     bindings = {key: os.environ.get(f"SCHOLARSEED_{key}_CDP") for key in ("AUTOMATED", "TARGETED")}
     source_mode = bool(args.source_snapshot)
     provider = os.environ.get("SCHOLARSEED_BINDING_COMMAND")
@@ -224,7 +325,7 @@ def execute(args, out, scenario):
                     raise ValueError(f"Workspace differs from source snapshot: {name}")
         manifest = {}
     else:
-        manifest = verify_candidate(args.archive, args.sha256, args.remote)
+        manifest = verify_candidate(args.archive, args.sha256, args.remote, desktop)
     # Unadopted baseline drafts do not participate in a scenario replay.
     dirty = bool(
         subprocess.check_output(["git", "diff", "--name-only", "HEAD"], cwd=ROOT)
@@ -265,6 +366,29 @@ def execute(args, out, scenario):
     ]
     if args.source_checkout:
         replay.extend(["--source-checkout", str(args.source_checkout.resolve())])
+    if args.product:
+        replay.extend(
+            [
+                "--product",
+                str(args.product),
+                "--build-manifest",
+                str(args.build_manifest),
+                "--recipe",
+                str(args.recipe),
+            ]
+        )
+    question = args.question_evidence if args.scenario == "project-question" else None
+    if question:
+        replay.extend(["--question-evidence", str(question)])
+    # The two frozen releases bracket the Desktop e2e directory migration.
+    config = next(
+        (
+            path
+            for path in ("tests/e2e/evaluation.config.ts", "e2e/evaluation.config.ts")
+            if (desktop / path).is_file()
+        ),
+        None,
+    )
     save(
         out,
         "identity.json",
@@ -278,20 +402,43 @@ def execute(args, out, scenario):
             and (args.controls or getattr(scenario, "SEMANTIC_JUDGE", False)),
             "scenario": args.scenario,
             "baselineSha256": hashlib.sha256(
-                (Path(__file__).parent / args.scenario / "baseline.md").read_bytes()
+                (
+                    (args.product if args.product and args.scenario == "pdf-switch" else ROOT)
+                    / "tests/evaluation"
+                    / args.scenario
+                    / "baseline.md"
+                ).read_bytes()
             ).hexdigest(),
             "assetCommit": subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
             ).strip(),
-            "sourceCommit": revision if source_mode else None,
+            "sourceCommit": revision if source_mode else args.source if args.product else None,
             "declaredSourceCommit": args.source,
-            "sourceCommitBasis": "snapshot-manifest" if source_mode else "caller-declared",
+            "sourceCommitBasis": (
+                "snapshot-manifest"
+                if source_mode
+                else "frozen-build" if args.product else "caller-declared"
+            ),
+            "desktop": str(desktop),
+            **(args.build_pins if args.product else {}),
+            "targetedConfig": config,
+            "reusedEvidence": str(question) if question else None,
             **({"sourceCheckout": str(source_checkout)} if source_mode else {}),
             "archiveSha256": args.sha256,
             "candidateKind": "source-snapshot" if source_mode else "archive",
             "files": len(files) if source_mode else len(manifest),
         },
     )
+    if not config:
+        raise ValueError(f"No targeted evaluation configuration in {desktop}")
+    if question:
+        results = reuse_question(args, out, scenario, manifest)
+        save(out, "checks.json", results)
+        if summarize(out)["status"] != "passed":
+            raise ValueError(
+                "Reused question observations or judgments did not satisfy the baseline"
+            )
+        return
     command = ["node", "node_modules/@playwright/test/cli.js", "test"]
     env = dict(
         os.environ,
@@ -315,11 +462,12 @@ def execute(args, out, scenario):
         )
         env["SCHOLARSEED_RENDERER_MANIFEST"] = str(out / "renderer-manifest.json")
     # Each stage owns a separate fresh renderer.
-    for label, options in (reversed(scenario.STAGES) if source_mode else scenario.STAGES):
+    for label, options in reversed(scenario.STAGES) if source_mode else scenario.STAGES:
+        options = [config if option == "e2e/evaluation.config.ts" else option for option in options]
         with (out / f"{label}.log").open("w") as log:
             subprocess.run(
                 command + options + ["--output", str(out / (label + "-artifacts"))],
-                cwd=DESKTOP,
+                cwd=desktop,
                 env={
                     **env,
                     **(
@@ -359,6 +507,8 @@ def execute(args, out, scenario):
                 scenario.JUDGE_CRITERIA,
                 include_screenshots=not getattr(scenario, "SEMANTIC_JUDGE", False),
             )
+            if args.product and args.scenario == "project-question":
+                save(evidence, "integrity.json", {"sha256": question_digest(evidence, case)})
             if getattr(scenario, "SEMANTIC_JUDGE", False) and expected == "PASS":
                 final[case] = judgment
             elif judgment != expected:
@@ -447,6 +597,10 @@ def summarize(directory):
             "deterministic": checks.get(case),
             "judge": read(packet, "judge.json").get("verdict"),
         }
+        if identity.get("reusedEvidence"):
+            cases[case]["judgeSource"] = "reused"
+            if (packet / "original-judge").is_dir():
+                cases[case]["originalJudgeDirectory"] = "original-judge"
     complete = all(
         row["deterministic"]
         == ("PASS" if getattr(contract, "SEMANTIC_JUDGE", False) else row["expected"])
@@ -467,6 +621,27 @@ def summarize(directory):
 
 
 def main():
+    if sys.argv[1:2] == ["frozen-desktop"]:
+        frozen = argparse.ArgumentParser(description="Replay frozen macOS Desktop business checks.")
+        frozen.add_argument("--source-checkout", required=True, type=Path)
+        frozen.add_argument("--source", required=True)
+        frozen.add_argument("--build-manifest", required=True, type=Path)
+        frozen.add_argument(
+            "--recipe", type=Path, default=ROOT / "tests/evaluation/project-search/frozen.json"
+        )
+        frozen.add_argument("--scope", choices=("functional", "tool-acceptance"), required=True)
+        args = frozen.parse_args(sys.argv[2:])
+        return subprocess.call(
+            [
+                "node",
+                ROOT / "tests/evaluation/project-search/search.cjs",
+                args.source_checkout,
+                args.source,
+                args.build_manifest,
+                args.scope,
+                args.recipe,
+            ]
+        )
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--scenario", choices=SCENARIOS)
@@ -480,6 +655,14 @@ def main():
         help="Local product checkout to compare with the launched source snapshot (defaults to this checkout)",
     )
     parser.add_argument("--sha256", required=True)
+    parser.add_argument("--product", type=Path, help="Frozen local macOS product checkout")
+    parser.add_argument("--build-manifest", type=Path)
+    parser.add_argument(
+        "--recipe", type=Path, default=ROOT / "tests/evaluation/project-search/frozen.json"
+    )
+    parser.add_argument(
+        "--question-evidence", type=Path, help="Reuse an observed model turn and its judgments"
+    )
     parser.add_argument("--source", required=True)
     parser.add_argument("--remote", action="store_true")
     parser.add_argument("--controls", action="store_true")
@@ -495,6 +678,45 @@ def main():
     if args.controls and args.scope == "functional":
         parser.error("--controls conflicts with --scope functional")
     args.remote = args.remote or args.device not in (None, "local")
+    if bool(args.product) != bool(args.build_manifest):
+        parser.error("--product and --build-manifest must be supplied together")
+    if args.question_evidence and (
+        not args.product or args.scenario not in (None, "project-question")
+    ):
+        parser.error("--question-evidence requires a frozen product and a question scenario")
+    if args.product:
+        if args.remote or not args.archive or sys.platform != "darwin":
+            parser.error("--product requires a local macOS archive")
+        args.product = args.product.resolve(strict=True)
+        args.build_manifest = args.build_manifest.resolve(strict=True)
+        args.recipe = args.recipe.resolve(strict=True)
+        pins = json.loads(args.recipe.read_text()).get(args.source)
+        revision = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=args.product, text=True
+        ).strip()
+        dirty = subprocess.check_output(["git", "status", "--porcelain", "-uno"], cwd=args.product)
+        if not pins or dirty or revision != args.source:
+            parser.error("Expected the clean product checkout at the requested frozen revision")
+        with args.build_manifest.open("rb") as stream:
+            if digest(stream) != pins["manifestSha256"]:
+                parser.error("Unexpected frozen build manifest")
+        checked = subprocess.run(
+            ["shasum", "-a", "256", "-c", str(args.build_manifest)],
+            cwd=args.product,
+            stdout=subprocess.DEVNULL,
+        )
+        if checked.returncode:
+            parser.error("Frozen build files differ from the verified manifest")
+        args.build_pins = {key: pins[key] for key in ("manifestSha256", "electronSha256")}
+        executable = (
+            args.product
+            / "apps/desktop/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
+        )
+        with executable.open("rb") as stream:
+            if digest(stream) != pins["electronSha256"]:
+                parser.error("Unexpected frozen Electron executable")
+        if args.question_evidence:
+            args.question_evidence = args.question_evidence.resolve(strict=True)
     args.scope = args.scope or ("tool-acceptance" if args.controls else "functional")
     args.controls = args.scope == "tool-acceptance"
     if args.scenario:
@@ -527,6 +749,10 @@ def main():
 
 def run_scenario(args):
     scenario = import_module(f"{args.scenario}.checks")
+    if args.product and args.scenario == "pdf-switch":
+        scenario = SimpleNamespace(
+            **runpy.run_path(str(args.product / "tests/evaluation/pdf-switch/checks.py"))
+        )
     parent = ROOT / "tmp/evaluation" / args.scenario
     parent.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="qa-", dir=parent))

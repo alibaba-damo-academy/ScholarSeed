@@ -2,6 +2,7 @@ import { resolve } from 'path'
 import { defineConfig, type UserConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import { nativeLease } from './scripts/shared/lease.mjs'
+import { pdfCallbackValidation } from './scripts/cd/pdf.mjs'
 import { velopackLoader } from './scripts/cd/velopack.mjs'
 import { build as buildPreload } from 'esbuild'
 import { developmentLocalization } from './scripts/ci/localization/dom.mjs'
@@ -9,15 +10,15 @@ import {
   RENDERER_OPTIMIZE_DEPS,
   RENDERER_SHARED_DEPENDENCIES,
   supportedFontSources,
-} from './renderer'
-import { buildProtected, protectedWatchPolicy, PROTECTED_DEFINE } from './protected'
-import { PROTECTED_ASSETS } from './src/main/vaultipc'
+} from './scripts/shared/renderer'
+import { buildProtected, protectedWatchPolicy, PROTECTED_DEFINE } from './scripts/cd/protected'
+import { PROTECTED_ASSETS } from './src/electron/main/vaultipc'
 import {
   RENDERER_DEV_CACHE_DIRECTORY,
   RENDERER_DEV_HOST,
   RENDERER_DEV_PORT,
   RENDERER_DEV_STRICT_PORT,
-} from './endpoints'
+} from './src/common/config/endpoints'
 
 const WEBSOCKET_NATIVE_ADDON_DISABLED = JSON.stringify('1')
 const WEBSOCKET_NON_NATIVE_DEFINE = {
@@ -58,6 +59,7 @@ export async function desktopConfiguration({
         ),
       },
       plugins: [
+        pdfCallbackValidation(),
         velopackLoader(),
         nativeLease({ command }),
         protectedWatchPolicy(),
@@ -68,9 +70,9 @@ export async function desktopConfiguration({
         rolldownOptions: {
           external: ['original-fs'],
           input: {
-            index: resolve(__dirname, 'src/main/index.ts'),
-            persistor: resolve(__dirname, 'src/main/persistor.ts'),
-            'data-inspection': resolve(__dirname, 'src/main/data-inspection.ts'),
+            index: resolve(__dirname, 'src/electron/main/index.ts'),
+            persistor: resolve(__dirname, 'src/electron/main/persistor.ts'),
+            'data-inspection': resolve(__dirname, 'src/electron/main/data-inspection.ts'),
           },
           output: { strictExecutionOrder: true, chunkFileNames: '[name]-[hash].js' },
         },
@@ -83,7 +85,7 @@ export async function desktopConfiguration({
           name: 'standalone-overlay-preload',
           async generateBundle() {
             for (const name of ['overlay', 'menu', 'portal']) {
-              const entry = resolve(__dirname, `src/preload/${name}.ts`)
+              const entry = resolve(__dirname, `src/electron/preload/${name}.ts`)
               const result = await buildPreload({
                 entryPoints: [entry],
                 bundle: true,
@@ -107,20 +109,20 @@ export async function desktopConfiguration({
       ],
       build: {
         outDir: 'out/preload',
-        rolldownOptions: { input: { index: resolve(__dirname, 'src/preload/index.ts') } },
+        rolldownOptions: { input: { index: resolve(__dirname, 'src/electron/preload/index.ts') } },
       },
     },
     renderer: {
-      root: 'src/renderer',
+      root: 'src/web',
       base: './',
       build: {
         outDir: 'out/renderer',
         rolldownOptions: {
           input: {
-            index: resolve(__dirname, 'src/renderer/index.html'),
-            overlay: resolve(__dirname, 'src/renderer/overlay.html'),
-            menu: resolve(__dirname, 'src/renderer/menu.html'),
-            monaco: resolve(__dirname, 'src/renderer/monaco.html'),
+            index: resolve(__dirname, 'src/web/index.html'),
+            overlay: resolve(__dirname, 'src/web/overlay.html'),
+            menu: resolve(__dirname, 'src/web/menu.html'),
+            monaco: resolve(__dirname, 'src/web/monaco.html'),
           },
           output: {
             manualChunks(id: string) {

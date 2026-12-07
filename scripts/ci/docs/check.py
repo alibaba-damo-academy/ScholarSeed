@@ -65,8 +65,8 @@ REQUIRED = (
 )
 NAMED = (
     "apps/desktop/DESIGN.md",
-    "apps/desktop/native/README.md",
-    "apps/desktop/updater/README.md",
+    "apps/desktop/distribution/native/README.md",
+    "apps/desktop/distribution/updater/README.md",
     "docs/runbooks/build.md",
 )
 

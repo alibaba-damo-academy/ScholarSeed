@@ -125,19 +125,21 @@ def _service(
         thread_history: fb.FeedbackThreadHistory | None = None,
         recording_report: bytes = b"",
         renderer_diagnostics: bytes = b"",
+        host_diagnostics: bytes = b"",
         include_diagnostics: bool = True,
     ) -> bytes:
         del execution_threads, execution_tree_status, thread_history
-        calls.append(
-            {
-                "include_trace": include_trace,
-                "session_id": session_id,
-                "vendor_thread_id": vendor_thread_id,
-                "recording_report": recording_report,
-                "renderer_diagnostics": renderer_diagnostics,
-                "include_diagnostics": include_diagnostics,
-            }
-        )
+        entry: dict[str, Any] = {
+            "include_trace": include_trace,
+            "session_id": session_id,
+            "vendor_thread_id": vendor_thread_id,
+            "recording_report": recording_report,
+            "renderer_diagnostics": renderer_diagnostics,
+            "include_diagnostics": include_diagnostics,
+        }
+        if host_diagnostics:
+            entry["host_diagnostics"] = host_diagnostics
+        calls.append(entry)
         return bundle
 
     service = fb.FeedbackService(
@@ -375,6 +377,121 @@ def test_renderer_diagnostics_bundle() -> None:
             "renderer diagnostics contents are preserved",
             archive.read(fb.RENDERER_DIAGNOSTICS_ARCNAME) == diagnostics,
         )
+
+
+def test_host_diagnostics_bundle_and_route() -> None:
+    raw_host = (
+        b'[renderer] level=warning [plugin-frame] {"stage":"failed"} '
+        b"Authorization: Bearer host-secret /Users/alice/work/entry.js\n"
+    )
+    with tempfile.TemporaryDirectory() as directory:
+        empty = Path(directory)
+        with (
+            patch.object(fb, "WINDOW_LOG", empty / "window.log"),
+            patch.object(fb, "BACKEND_LOG", empty / "backend.log"),
+            patch.object(fb, "SYSTEM_LOG", empty / "system.log"),
+            patch.object(fb, "UPDATE_LOG", empty / "update.log"),
+            patch.object(fb, "CODEX_RUNTIME_HOME", empty / "codex"),
+            patch.object(fb, "_bundle_candidates", lambda: ()),
+        ):
+            bundled = fb.build_log_bundle(
+                include_trace=False,
+                include_diagnostics=True,
+                host_diagnostics=raw_host,
+            )
+            with zipfile.ZipFile(io.BytesIO(bundled)) as archive:
+                host_text = archive.read(fb.HOST_DIAGNOSTICS_ARCNAME).decode("utf-8")
+                check(
+                    "host diagnostics are bundled and redacted under diagnostic consent",
+                    "[plugin-frame]" in host_text
+                    and "host-secret" not in host_text
+                    and "alice" not in host_text,
+                    host_text,
+                )
+            omitted = fb.build_log_bundle(
+                include_trace=False,
+                include_diagnostics=False,
+                host_diagnostics=raw_host,
+            )
+            with zipfile.ZipFile(io.BytesIO(omitted)) as archive:
+                check(
+                    "host diagnostics require diagnostic consent",
+                    fb.HOST_DIAGNOSTICS_ARCNAME not in archive.namelist(),
+                    str(archive.namelist()),
+                )
+
+    class _Feedback:
+        def build_bundle(self, submission: fb.FeedbackSubmission) -> bytes:
+            return fb.build_log_bundle(
+                include_trace=False,
+                include_diagnostics=submission.include_logs,
+                host_diagnostics=submission.host_diagnostics,
+            )
+
+        def submit(self, submission: fb.FeedbackSubmission) -> fb.FeedbackResult:
+            del submission
+            return fb.FeedbackResult(ok=True, feedback_id="host-diag-1")
+
+    class _Catalog:
+        def get(self, session_id: str) -> None:
+            del session_id
+            return None
+
+    class _Credentials:
+        async def ensure(self, user_id: str, token: str) -> dict[str, str]:
+            del user_id, token
+            return {}
+
+    app = FastAPI()
+    app.state.auth_enabled = False
+    mount_feedback_routes(
+        app,
+        activities=Activities(),
+        feedback=_Feedback(),  # type: ignore[arg-type]
+        catalog=_Catalog(),  # type: ignore[arg-type]
+        credentials=_Credentials(),  # type: ignore[arg-type]
+    )
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        patch.object(fb, "WINDOW_LOG", Path(directory) / "window.log"),
+        patch.object(fb, "BACKEND_LOG", Path(directory) / "backend.log"),
+        patch.object(fb, "SYSTEM_LOG", Path(directory) / "system.log"),
+        patch.object(fb, "UPDATE_LOG", Path(directory) / "update.log"),
+        patch.object(fb, "CODEX_RUNTIME_HOME", Path(directory) / "codex"),
+        patch.object(fb, "_bundle_candidates", lambda: ()),
+        TestClient(app) as client,
+    ):
+        ok_resp = client.post(
+            "/api/serve/feedback/bundle",
+            data={"description": "host log test", "include_logs": "true"},
+            files={"host_diagnostics": ("desktop.log", raw_host, "text/plain")},
+        )
+        check("bundle route accepts valid text/plain host diagnostics", ok_resp.status_code == 200)
+        with zipfile.ZipFile(io.BytesIO(ok_resp.content)) as archive:
+            bundled_text = archive.read(fb.HOST_DIAGNOSTICS_ARCNAME).decode("utf-8")
+            check(
+                "bundle route writes redacted host/desktop.log",
+                "[plugin-frame]" in bundled_text and "host-secret" not in bundled_text,
+                bundled_text,
+            )
+        wrong_mime = client.post(
+            "/api/serve/feedback/bundle",
+            data={"description": "bad mime", "include_logs": "true"},
+            files={"host_diagnostics": ("desktop.log", raw_host, "application/octet-stream")},
+        )
+        check("bundle route rejects non-text host diagnostics", wrong_mime.status_code == 422)
+        too_large = client.post(
+            "/api/serve/feedback/bundle",
+            data={"description": "too big", "include_logs": "true"},
+            files={
+                "host_diagnostics": (
+                    "desktop.log",
+                    b"a" * (fb.MAX_HOST_DIAGNOSTICS_SIZE + 1),
+                    "text/plain",
+                )
+            },
+        )
+        check("bundle route rejects oversized host diagnostics", too_large.status_code == 422)
 
 
 def test_recording_report_route() -> None:
@@ -2062,6 +2179,7 @@ def main() -> int:
     test_multipart_shape()
     test_recording_report_bundle()
     test_renderer_diagnostics_bundle()
+    test_host_diagnostics_bundle_and_route()
     test_recording_report_route()
     test_feedback_route_scopes_execution_tree_to_owned_session()
     test_conversation_feedback_bridge()

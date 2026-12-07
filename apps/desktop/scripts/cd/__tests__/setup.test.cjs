@@ -79,7 +79,7 @@ test('Windows CRLF checkout preserves both reviewed migration inventories', cont
   const expected = require('../legacy.json').inventorySha256
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'scholarseed-inventory-checkout-'))
   context.after(() => fs.rmSync(temporary, {recursive: true, force: true}))
-  for (const filename of ['legacy-files.json', '../../updater/cmd/setup/legacy-files.json']) {
+  for (const filename of ['legacy-files.json', '../../distribution/updater/cmd/setup/legacy-files.json']) {
     const contents = fs.readFileSync(path.join(sourceDirectory, filename))
     if (filename === 'legacy-files.json') assert.equal(crypto.createHash('sha256').update(contents).digest('hex'), expected)
     else assert.deepEqual(contents, Buffer.from('[]\n'))
@@ -112,7 +112,7 @@ test('installer staging preserves module layout and exact embedded input', conte
   const payload = Buffer.from('test payload')
   const source = stageSetup(temporary, goRoot, payload)
   assert.ok(fs.existsSync(path.join(source, 'handoff/admission_windows.go')))
-  assert.deepEqual(fs.readFileSync(path.join(source, 'handoff/retirement.ps1')), fs.readFileSync(path.join(sourceDirectory, '../../updater/handoff/retirement.ps1')))
+  assert.deepEqual(fs.readFileSync(path.join(source, 'handoff/retirement.ps1')), fs.readFileSync(path.join(sourceDirectory, '../../distribution/updater/handoff/retirement.ps1')))
   assert.ok(fs.existsSync(path.join(source, 'internal/security/evaluate.go')))
   assert.ok(fs.existsSync(path.join(source, 'cmd/setup/permission_windows.go')))
   assert.deepEqual(fs.readFileSync(path.join(source, 'cmd/setup/payload.bin')), payload)
@@ -135,7 +135,7 @@ test('isolated Windows installer compiles and verifies its embedded payload', {
     GOPATH: path.join(temporary, 'path'), GOMODCACHE: path.join(temporary, 'modules'), GOCACHE: path.join(os.tmpdir(), 'scholarseed-setup-test-go-cache')}
   const version = spawnSync(go, ['version'], {env: environment, encoding: 'utf8', windowsHide: true})
   assert.equal(version.status, 0, version.stderr)
-  assert.equal(version.stdout.trim(), `go version ${require('../../../updater/toolchain.json').version} windows/amd64`)
+  assert.equal(version.stdout.trim(), `go version ${require('../../../distribution/updater/toolchain.json').version} windows/amd64`)
   const payload = Buffer.from('isolated compiler payload probe')
   const source = stageSetup(temporary, goRoot, payload)
   const policy = {appId: 'scholarseed', packVersion: '0.3.2-build.202611091617', maxRootUnits: 120, messages: messages(), legacy: legacyPolicy(),

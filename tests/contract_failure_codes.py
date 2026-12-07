@@ -10,7 +10,7 @@ from scholarseed_codex.failure import CODEX_PROVIDER_FAILED, provider_codes
 from service.chat.service.rejections import QUOTA_FAILURE_CODES
 
 ROOT = Path(__file__).resolve().parents[1]
-RENDERER_FAILURES = ROOT / "apps/desktop/src/renderer/src/failures.ts"
+RENDERER_FAILURES = ROOT / "apps/desktop/src/web/failures.ts"
 KIND_TABLE = re.compile(r"FAILURE_KIND_BY_CODE[^=]*=\s*\{(.*?)\n\}", re.DOTALL)
 KIND_ENTRY = re.compile(r"^\s*'?([A-Za-z0-9_.-]+)'?\s*:\s*'", re.MULTILINE)
 COMPUTED_ENTRY = re.compile(r"^\s*\[([A-Za-z_][A-Za-z0-9_]*)\]\s*:\s*'", re.MULTILINE)

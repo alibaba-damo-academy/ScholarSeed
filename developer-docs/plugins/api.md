@@ -172,7 +172,7 @@ Use a source revision matching the target ScholarSeed version. These repository-
 - [Descriptor and schema](../../apps/serve/service/capabilities/service/descriptor.py), [offline tools](../../apps/serve/service/capabilities/README.md).
 - [Official UI exports](../../packages/ui/manifest.json), [component catalog](../../packages/ui/catalog.ts).
 - [SDK types](../../packages/ui/contract.ts), [Conversation exports](../../packages/ui/conversation.ts).
-- [Action handlers](../../apps/serve/service/capabilities/api/routes.py), [research-card ports](../../apps/desktop/src/renderer/src/features/literature/ports.ts).
+- [Action handlers](../../apps/serve/service/capabilities/api/routes.py), [research-card ports](../../apps/desktop/src/web/features/literature/ports.ts).
 - [CLI commands](../../apps/serve/service/cli/bridge.py), [backend operation registry and effects](../../apps/serve/service/platform/bridge.py).
 
 When an upgrade is incompatible, update the plugin and rerun checks. Do not merely widen the `host` range or skip validation.

@@ -1,4 +1,4 @@
-const policy = require('../../apps/desktop/native/toolchain.json')
+const policy = require('../../apps/desktop/distribution/native/toolchain.json')
 
 const DARWIN_PLATFORMS = Object.freeze({arm64: 'aarch64-apple-darwin', x64: 'x86_64-apple-darwin', x86_64: 'x86_64-apple-darwin'})
 const DEPLOYMENT_ENV = 'MACOSX_DEPLOYMENT_TARGET'

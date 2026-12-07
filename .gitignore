@@ -111,8 +111,8 @@ scripts/vendor/texlive/*.sha256
 scripts/vendor/ripgrep/*/*.sha256
 scripts/vendor/ripgrep/*/rg
 scripts/vendor/ripgrep/*/rg.exe
-apps/desktop/src/renderer/public/office/**/soffice.wasm
-apps/desktop/src/renderer/public/office/**/soffice.data
+apps/desktop/src/web/public/office/**/soffice.wasm
+apps/desktop/src/web/public/office/**/soffice.data
 # Product skill archives are the reproducible source of the DMG's ScholarSeed skill pack.
 !scholarseed_skills/*.tar.gz
 
