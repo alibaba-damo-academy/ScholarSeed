@@ -100,7 +100,7 @@ function Notes({ state }) {
 mount(state => React.createElement(Notes, { state }));
 ```
 
-`text` is required. Include headings, body, current choices, and citations or links that should be preserved, but not action buttons such as Submit or Expand. Optional `markdown` may retain source; copying currently uses `text`, and HTML is not accepted. Registration is limited to 64 KiB and also subject to the total message-size limit.
+`text` is required. Include headings, body, current choices, and citations or links that should be preserved, but not action buttons such as Submit or Expand. Optional `markdown` may retain source; copying currently uses `text`, and HTML is not accepted. Registration is not byte-capped: the host stores the full `text` and `markdown` without truncation. The 64 KiB bound applies to display-card text fields and to bridge responses, not to copy registration.
 
 Wait for `save()` to finish, then register text using the new state delivered through `onState`. Draft updates invalidate old text; registrations against an old revision are rejected. Registered text persists with the card's session binding, so copying historical cards does not rerun their iframe. Cards without text explicitly indicate the omission. Registration neither advances the AI nor grants clipboard read/write permission.
 
