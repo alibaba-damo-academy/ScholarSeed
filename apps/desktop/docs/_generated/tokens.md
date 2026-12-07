@@ -998,6 +998,7 @@ Sources: `src/web/design/*.css` and the compatibility entry `src/web/styles.css`
 | `--link-disabled` | `src/web/design/tokens.css` · `:root`<br>`src/web/design/tokens.css` · `:root[data-theme='dark']`<br>`src/web/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--link-hover` | `src/web/design/tokens.css` · `:root`<br>`src/web/design/tokens.css` · `:root[data-theme='dark']`<br>`src/web/design/tokens.css` · `:root:not([data-theme]):not(.light)` | variants (3) |
 | `--literature-author-tooltip-max-height` | `src/web/design/layout.css` · `:root` | single |
+| `--literature-panel-scrollbar-thumb-width` | `src/web/design/layout.css` · `:root` | single |
 | `--literature-receipt-preview-height` | `src/web/design/layout.css` · `:root` | single |
 | `--literature-results-detail-width` | `src/web/design/layout.css` · `:root` | single |
 | `--literature-review-text-line-height` | `src/web/design/layout.css` · `:root` | single |

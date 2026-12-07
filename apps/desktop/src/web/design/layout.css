@@ -648,6 +648,8 @@
   --assistant-stream-empty-description-size: var(--font-body-lv1);
   --literature-author-tooltip-max-height: 240px;
   --literature-search-query-max-width: 350px;
+  /* Thumb stays narrower than the --space-2 overlay track to keep the hover hit area. */
+  --literature-panel-scrollbar-thumb-width: 5px;
   /* Keeps optional metadata from displacing the primary status in compact rows. */
   --layout-inline-metadata-max-width: min(180px, 28vw);
   --layout-reading-width: 720px;
