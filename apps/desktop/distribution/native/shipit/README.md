@@ -59,12 +59,18 @@ If initial preparation or a rebuild fails before the journal rename, ShipIt
 removes its newly created empty directory after checking its identity. Once the
 rename succeeds, the journal owns the directory even if its subsequent sync fails.
 
-新候选副本保存在 Application Support 下 `CandidatePreparation` 的私有子目录中。
-即使用户隔夜才点击重启，副本也位于系统临时目录清理范围之外。接手旧临时目录中的就绪副本时，
-助手会先核对身份，再从本次更新绑定的来源重新准备。替换应用前仍会再次验签。
-候选副本和安装位置在不同卷上时，ShipIt 会核对刚提交的移动记录和已安装应用的身份，再清除准备记录。
-首次准备或重建在日志重命名前失败时，ShipIt 核对身份并删除本次新建的空目录。
-重命名成功后，即使随后的目录同步失败，也会保留日志引用的目录。
+New candidate copies are kept in a private child directory of `CandidatePreparation`
+under Application Support. Even if the user clicks restart only the next morning,
+the copy lies outside the system temporary-directory cleanup scope. When taking
+over a ready copy in the former temporary directory, the helper first checks its
+identity, then prepares again from the source bound to this update. The signature
+is still verified again before replacing the application. When the candidate copy
+and the installation are on different volumes, ShipIt checks the just-committed
+move record and the installed application's identity before clearing the
+preparation record. If initial preparation or a rebuild fails before the journal
+rename, ShipIt checks the identity and removes the empty directory it newly
+created. Once the rename succeeds, the directory referenced by the journal is
+retained even if the subsequent directory sync fails.
 
 Ready reuse validates identities and never substitutes for final signature checks.
 Three preparation attempts are independent of the original installation counter.
@@ -77,10 +83,6 @@ through quarantine handling, ownership checks and full signature verification
 against the installed app's designated requirement. A successful check continues
 the same installation. A failed rebuild or verification enters the existing
 recovery path, which reopens the restored app under the user's restart grant.
-
-用户点击重启后，如果 macOS 验签发现私有候选副本缺少签名资源，ShipIt 会先在本次请求中记下重建次数，
-再从原请求绑定的来源复制一次。新副本通过完整验签后继续本次安装。复制或再次验签失败时，
-助手沿用原有恢复流程，确认旧版已恢复后自动打开旧版。
 
 ### Checking for newer releases while a restart is pending
 
@@ -99,10 +101,15 @@ in place. It can be installed while it remains eligible. Restart claims the sele
 authorization and shutdown. Only its ShipIt receives installation authorization.
 The selected helper performs the usual final signature check and recovery.
 
-等待重启期间，桌面端继续检查当前渠道。开启自动下载后，新版本在另一套 ShipIt
-目录和助手中静默准备。两个版本各自保留绑定来源、准备记录和私有副本。新版本取得
-原生就绪凭据后，客户端才在交接锁内切换。后台下载、复制或校验失败，以及准备需要管理员权限时，
-客户端保留原候选。它仍有资格时可确认重启安装。点击确认会先锁定对应安装包，再执行在线授权、退出和最终验签。
+While a restart is pending, Desktop continues checking the current channel. With
+automatic downloads enabled, the newer release is prepared silently in a separate
+ShipIt directory and helper. Each version keeps its own bound source, preparation
+record and private copy. The client switches under the handoff lock only after the
+newer release obtains its native readiness receipt. If a background download, copy
+or check fails, or preparation requires administrator privileges, the client keeps
+the original candidate. While it remains eligible, the user can confirm restart to
+install it. Clicking confirm first locks the corresponding installation package,
+then performs online authorization, exit and the final signature check.
 
 After a retained candidate is withdrawn, an explicit replacement action can use
 the interactive successor factory on the other slot. This factory sets the same
@@ -191,8 +198,6 @@ new native journal, notification or gate.
 The macOS build mounts a temporary writable disk image for the cross-volume
 preparation contract. The build fails if the second volume cannot be mounted.
 
-macOS 构建会挂载临时可写磁盘镜像来运行跨卷准备测试。无法挂载第二个卷时，构建会报错。
-
 Preparation, cleanup, timing, admission and binding contracts preserve stdout/stderr in their test logs and write a
 schema-1 `*-test.result.json` receipt with child PID, exit status, termination signal and
 spawn error (PID is null when unavailable). Failures include those fields even when stderr is empty. A signal,
@@ -257,8 +262,11 @@ Recovery uses the install request re-read after the old process exits, once its
 binding and controls match the prepared request. An ordinary quit leaves the
 initial preparation unauthorized and the application closed.
 
-用户点击重启后，ShipIt 在旧进程退出时重新读取并核对本次安装授权。安装失败且确认旧版已恢复时，
-ShipIt 先持久化失败结果，再请求 macOS 打开旧版。用户正常退出应用时，后台准备不会触发重开。
+After the user clicks restart, ShipIt re-reads and checks this installation's
+authorization when the old process exits. When installation fails and the old
+version is confirmed restored, ShipIt first persists the failure result, then asks
+macOS to open the old version. When the user quits the application normally,
+background preparation does not trigger a reopen.
 
 `relaunch.test.m` drives ShipIt's two request reads with an isolated journal
 and an injected installation error. It observes dispatch to the old bundle's
@@ -327,13 +335,6 @@ match the frozen old target, the unchanged target parent and the live bound sour
 ordinary source recovery still requires the old target itself. Replaced source
 identities, missing acknowledgements and legacy unbound requests still refuse.
 
-启动准入核验成功后，Desktop 先把交接凭据写入匹配的启动上下文，再清理原交接记录。
-首次启动中断时，应用重新核验凭据并恢复原存储位置，工作台就绪后清除启动上下文。
-旧版本已经清理交接记录时，必须核验当前安装的签名、应用与存储身份，
-且没有当前用户或 root 的 ShipIt 进程。若原生请求仍存在，必须匹配候选版本、
-安装目标及原生清理日志里的启动记录。精确目标构建可离线恢复，较新构建则须通过
-更新服务核对原候选版本和构建号，再按发布版本顺序判定能否恢复。
-
 A durable native terminal publication proves historical restoration and lets an
 independent new request advance after application replacement under the same parent.
 It never replays the failed source or bypasses the new candidate's signature and
@@ -382,11 +383,6 @@ can then replace the old handoff with a new request. Squirrel preserves the sour
 directory referenced by the native request during retry cleanup, so ShipIt can
 still verify the old failure acknowledgement. Installing the newly prepared
 update still requires an explicit restart.
-
-安装失败并恢复旧版后，桌面端的交接记录可能仍显示 `installing`。用户点击“重试准备”时，
-桌面端会核对原生安装请求、失败回执和恢复后的应用，并在持有交接锁时复核文件身份及更新助手的退出状态。
-取得新的更新授权后，桌面端才用新请求替换旧记录。重试时，Squirrel 清理缓存会保留原生请求指向的目录，
-以便 ShipIt 复核其中的失败回执。新副本准备好后，仍由用户点击重启来安装。
 
 `binding.test.m` checks actual NSData digests, real request serialization, immutable
 controls, private journal binding and bound terminal recovery. `grant.test.m` loads
@@ -629,9 +625,6 @@ records whose launch is recorded and whose cleanup list is empty. An unconfirmed
 launch or pending cleanup blocks recovery. The complete Cleanup journal remains
 part of the proof, and its committed records continue to guard against replay.
 
-自动接管和独立修复都允许已确认启动且待清理列表为空的历史记录。尚未确认启动或仍有待清理项时，
-恢复流程会停止。完整的 Cleanup 日志仍参与核验，已提交记录继续防止旧请求被重放。
-
 The successor must use a different request ID and source under the same update cache,
 and the same target path. Its live native request must exactly match the frozen
 request, remain unauthorized for installation, and have no pending rollback preference.
@@ -727,13 +720,25 @@ publishing its replacement. An interruption between those writes can resume
 under the same checks. Older journals with a changed device number
 require the separate signed retirement flow. Windows continues to use Velopack.
 
-若已下载或已记为 `installing` 的交接保留了原始未授权请求，且用户和系统 launchd 域都没有对应任务，私有应用副本缺失时也可依据就绪日志取消。
-取消会核对原缓存应用、已安装应用和私有目录的父目录，并保留这两个应用。新日志记录这些目录所在卷的
-UUID、inode 和创建时间。仅在整个私有目录都已消失且这些持久身份仍匹配时，才能接管设备号变化后的记录。
-若在 Desktop 记录 `installing` 后、原生授权发布前中断，重试时须验证绑定的取消回执并重新取得原生资格。
-取消后卷再次挂载时，日志先记录上一张取消回执的摘要，再发布当前回执。两次写入之间中断时，可在相同校验下重试。
-Desktop 执行检查时会核对可执行文件路径、进程启动时间和父子关系，以识别当前实例及其包内同用户子进程。
-另一实例、ShipIt 或归属无法确认的进程仍会阻止取消。缺少持久身份且设备号已变化的旧日志需要使用独立签名修复流程。Windows 继续使用 Velopack。
+If a downloaded or `installing` handoff retains the original ungranted request and
+neither the user nor the system launchd domain has a matching job, cancellation can
+also proceed from the ready journal when the private application copy is absent.
+Cancellation checks the original cached application, the installed application and
+the private directory's parent, and keeps both applications. New journals record
+the volume UUID, inode and creation time of these directories. A record whose
+device number changed can be taken over only when the entire private directory has
+disappeared and those persistent identities still match. If an interruption occurs
+after Desktop records `installing` but before the native grant is published, retry
+must verify the bound cancellation receipt and re-obtain native qualification. When
+the volume remounts after a cancellation, the journal first records a digest of the
+previous cancellation receipt, then publishes the current receipt. An interruption
+between the two writes can be retried under the same checks. When Desktop performs
+its check, it verifies executable paths, process start times and parent-child
+relationships to identify the current instance and its same-user child processes
+inside that bundle. Another instance, ShipIt, or a process whose ownership cannot
+be confirmed still blocks cancellation. Old journals lacking persistent identities
+and with a changed device number require the independent signed repair flow.
+Windows continues to use Velopack.
 
 After a pre-grant timeout or error, ordinary update checks and preparation
 retries may observe terminal state again in the current Desktop process. Once
@@ -746,10 +751,6 @@ next download. A live matching request shows a wait status. An unresolved reques
 pauses preparation and offers a prefilled feedback form in the update panel and
 About settings. Subsequent checks observe the request again. Replacing a proven
 failed request requires a fresh check under the handoff lock at publication.
-
-手动准备和后台准备都会在下载前核对旧请求。已确认仍在进行的请求显示等待状态。
-结果不明时会暂停准备，更新面板和“关于书深”提供预填好的反馈表单。后续更新检查会再次核对原生状态。
-替换已确认失败的旧请求之前，程序会在交接记录锁内重新核验。
 
 The signed maintenance entry accepts an explicit target. Opening the app on the official
 installer image automatically checks the matching installation in `/Applications`.
@@ -770,12 +771,21 @@ the failure receipt and request remain intact. The durable repair intent lets
 a later attempt finish consuming the same context after interruption. It also
 preserves the original Home, profile and workspace for relaunch.
 
-从官方安装映像在访达中打开书深时，应用会检查 `/Applications` 下同名安装的启动上下文和修复记录。
-修复程序会自动核对签名、原存储目录、两个 ShipIt 槽和请求的实际结果。确认旧请求可安全恢复时，会直接修复并打开原工作区。
-如果检测到之前手动发起的旧更新记录清理中断，界面会询问是否继续该次清理。
-仅剩 `context.json` 时，程序从原生记录读取请求。安装已授权、失败且旧版已恢复时，会保留原生请求和失败回执。
-修复中断后可以从已记录的步骤继续，并用原来的数据目录、用户配置和工作区重新打开应用。
-仍无法确认结果时，用户可在安装映像内发送修复报告，发送成功后会显示反馈编号。
+When opening 书深 in Finder from the official installer image, the application
+checks the launch context and repair records of the same-named installation under
+`/Applications`. The repair program automatically checks the signature, the
+original storage directory, both ShipIt slots and the request's actual outcome.
+When the old request is confirmed safely recoverable, it repairs directly and opens
+the original workspace. If an interrupted cleanup of old update records previously
+initiated manually is detected, the interface asks whether to continue that
+cleanup. When only `context.json` remains, the program reads the request from the
+native records. When the installation was authorized, failed, and the old version
+has been restored, the native request and failure receipt are retained. After an
+interrupted repair, it can continue from the recorded steps and reopen the
+application with the original data directory, user configuration and workspace.
+When the outcome still cannot be confirmed, the user can send a repair report from
+within the installer image; after a successful submission, the feedback reference
+number is displayed.
 
 The source UI reports non-modal preparation, saving/exit and handoff, never a
 premature restart. Cancellation disappears once handoff begins. A context-bound
@@ -1034,10 +1044,6 @@ architecture:
 ```sh
 node apps/desktop/scripts/shared/native.cjs --output /absolute/path/to/new-directory --shipit-mappings-integration
 ```
-
-macOS 默认原生契约检查运行 7 个 ShipIt 修复用例。其余 4 个真实内核映射集成用例
-使用上面的命令单独执行。请在仓库根目录运行，指定一个尚未创建的输出目录，并使用与
-宿主架构一致的原生 Node 进程。
 
 Missing/partial vnode evidence, other anonymous executable mappings, permission errors,
 mapping drift, limit/deadline exhaustion and other path errors still refuse.
