@@ -18,7 +18,7 @@ Established on 2026-10-20. User goal: provide product managers, designers, and f
 with a shared Web + mock scenario workbench that displays every page and includes simulated
 conversations, tool calls, and approvals; real Electron reuses the complete UI, styles, and data
 consumption logic with real business data. The three user workflows are described in
-[Architecture positioning](../../architecture/preview.md#使用者与协作闭环). Architecture and decisions
+[Architecture positioning](../../architecture/preview.md#users-and-collaboration-loop). Architecture and decisions
 are maintained only in [Preview architecture](../../architecture/preview.md); this plan does not
 establish a separate proposal.
 
@@ -62,7 +62,7 @@ P1 bridge/service work may proceed in parallel after the P0 contract is frozen; 
 proceed in parallel after P2 validates the shared protocol. Shared entry points and documentation
 retain a single writer.
 
-<a id="开发里程碑"></a>
+<a id="development-milestones"></a>
 ## Development milestones
 
 This round continues to address the P2 real-session gap: cancel an actively appended long stream
@@ -131,7 +131,7 @@ verify that real Electron runs at every phase. Mark backend contracts as support
 adaptation; after adaptation, compare visuals and interactions using the same scenario instead of
 creating a separate real-data page.
 
-<a id="p0首次实施交付清单"></a>
+<a id="p0-first-implementation-delivery-checklist"></a>
 ### P0: First implementation delivery checklist
 
 - Cross-check the inventory across registry, navigation, settings, viewers, standalone entry points,
@@ -147,7 +147,7 @@ creating a separate real-data page.
 - Submit domain-based task lists and effort estimates, then freeze the P1 write scope; do not promise
   an uninspected page count.
 
-<a id="p2首条演示场景及分支"></a>
+<a id="p2-first-demo-scenario-and-branches"></a>
 ### P2: First demo scenario and branches
 
 | Action | Observable result | Counterexample that must be asserted |
@@ -159,7 +159,7 @@ creating a separate real-data page.
 | Re-enter after switching away | History, pending requests, and terminal state agree; resumed stream has no duplicates | Old connections and responses from before reset must not contaminate the current scenario |
 | View simulated delivery file | Viewer in the same workspace reads the sample bytes | A preview in the UI does not mean disk write/model delivery succeeded |
 
-<a id="交付拆分与依赖"></a>
+<a id="delivery-breakdown-and-dependencies"></a>
 ### Delivery breakdown and dependencies
 
 **required (archive closure)**: Current consumer regression exposed background-refresh read starvation
@@ -195,7 +195,7 @@ commands, screenshots, and coverage records from that run.
 Each P3 domain package can proceed without waiting for other domains to finish, but the final
 all-pages requirement must not be reduced.
 
-<a id="正反例"></a>
+<a id="examples-and-anti-patterns"></a>
 ## Examples and anti-patterns
 
 Example: P1 first verifies the real home-page components and security isolation, P2 then verifies all

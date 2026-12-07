@@ -1,10 +1,10 @@
-<a id="文献侧栏名称顺序与筛选"></a>
+<a id="literature-sidebar-names-order-and-filtering"></a>
 
 # Literature Sidebar Names, Order, and Filtering
 
 Status: current, 2026-09-18, branch `guide_subu`.
 
-<a id="最终范围"></a>
+<a id="final-scope"></a>
 ## Final Scope
 
 Restore the sidebar layout from before the changes, within the scope last confirmed by the user. Keep only the name, order, and related filtering changes.
@@ -17,14 +17,14 @@ Restore the sidebar layout from before the changes, within the scope last confir
 - `sidebarState.ts` stores the collapsed state of groups and nodes separately.
 - Use consistent terminology such as “未整理” and “分类” across the related UI. In the add-to-library menu, collections appear before projects. Sidebar collection creation uses the existing single-name dialog, with the destination determined by the clicked entry; the add-to-library menu keeps its parent-selection dialog. See `join-library.md`.
 
-<a id="未整理口径"></a>
+<a id="definition-of-unorganized"></a>
 ## Definition of Unorganized
 
 In the all-library view, Unorganized excludes items linked to any collection or any project. The list API passes `without_project`, and the repository and counts use the same condition. Preserve the existing semantics when other callers use `without_collection` alone.
 
 Within a project, follow the definition shown in the project screenshot provided by the user: “not placed in a collection in this project.” The literature item remains part of the project. Deleting a collection removes only the collection link; the toast explains that the item remains in the library.
 
-<a id="验证与边界"></a>
+<a id="verification-and-boundaries"></a>
 ## Verification and Boundaries
 
 - After restoring the original layout, the build and Electron sidebar acceptance passed (24.1 seconds). Reviewed screenshots of both the all-library and project windows; coverage included the no-project state, collapsed groups, and the Unorganized filter and count. Screenshots are in `tmp/test_snapshot/desktop/literature-sidebar/` as ignored local artifacts.
