@@ -6,9 +6,11 @@ import logging
 import re
 import time
 from dataclasses import dataclass, field
+from typing import Any, Mapping
 
 import httpx
 
+from scholarseed_runtime.contract.input import InputKind
 from service.chat.prompts.skills import manual_skill_instructions
 from service.identity.service.account_token import CONV_MESSAGE_ID_HEADER, CONV_TURN_ID_HEADER
 from service.inference.guides import GUIDES, documents
@@ -19,6 +21,10 @@ GUIDE_CONFIDENCE = 0.8
 GUIDE_REJECTION = 0.2
 EVEN_ODDS = 0.5
 ROUTED_SKILLS = frozenset(guide.skill for guide in GUIDES.values())
+SKILL_BLOCK_NAME_PATTERN = re.compile(
+    r"^\s*<skill>\s*<name>\s*([^\n<]+?)\s*</name>",
+    re.DOTALL,
+)
 GUIDE_PAIRS = {
     "library": ("resources", "imports"),
     "workspace": ("history", "plans"),
@@ -226,6 +232,62 @@ def message_text(body):
     return "\n".join(str(i.get("text") or "") for i in body["input"] if i.get("type") == "text")
 
 
+def selected_external_skills(turn_input, body: Mapping[str, Any] | None = None) -> tuple[str, ...]:
+    names: list[str] = []
+    seen: set[str] = set()
+    for item in getattr(turn_input, "items", ()) or ():
+        kind = getattr(item, "kind", None)
+        if kind not in (InputKind.SKILL, InputKind.SKILL.value):
+            continue
+        name = str(getattr(item, "name", "") or "").strip()
+        if name and name not in ROUTED_SKILLS and name not in seen:
+            seen.add(name)
+            names.append(name)
+    if isinstance(body, Mapping):
+        for entry in body.get("input") or ():
+            if not isinstance(entry, Mapping) or entry.get("type") != InputKind.SKILL.value:
+                continue
+            name = str(entry.get("name") or "").strip()
+            if name and name not in ROUTED_SKILLS and name not in seen:
+                seen.add(name)
+                names.append(name)
+    return tuple(names)
+
+
+def payload_has_external_skill(items: Any) -> bool:
+    if not isinstance(items, list):
+        return False
+    for item in items:
+        if not isinstance(item, Mapping) or item.get("role") in ("system", "developer"):
+            continue
+        content = item.get("content")
+        texts: list[str] = []
+        if isinstance(content, str):
+            texts.append(content)
+        elif isinstance(content, list):
+            for part in content:
+                if isinstance(part, Mapping) and isinstance(part.get("text"), str):
+                    texts.append(part["text"])
+        for text in texts:
+            match = SKILL_BLOCK_NAME_PATTERN.match(text)
+            if match and match.group(1) not in ROUTED_SKILLS:
+                return True
+    return False
+
+
+def projected_hidden_skills(
+    payload: Mapping[str, Any], route: GuideDecision | None
+) -> frozenset[str]:
+    if route is None or route.discover_skills:
+        return frozenset()
+    source = payload.get("input")
+    if isinstance(source, str):
+        source = [{"role": "user", "content": source}]
+    if payload_has_external_skill(source):
+        return frozenset()
+    return ROUTED_SKILLS - route.candidate_skills
+
+
 async def decide(live, turn_input, accounts, *, auto=True, body=None, pending=None):
     token = accounts.current(live.user_id)
     if not auto and not token:
@@ -286,6 +348,17 @@ async def decide(live, turn_input, accounts, *, auto=True, body=None, pending=No
             elif probability > EVEN_ODDS:
                 candidate_skills.add(GUIDES[key].skill)
     docs = await documents(labels, live.skill_identity_by_name)
+    external_skills = selected_external_skills(turn_input, body)
+    if not external_skills and query.state.get("follow_up") == "continue" and live.auto_history:
+        inherited = live.auto_history[-1].get("external_skills")
+        if isinstance(inherited, list):
+            external_skills = tuple(
+                str(name)
+                for name in inherited
+                if isinstance(name, str) and name not in ROUTED_SKILLS
+            )
+    if external_skills:
+        candidate_skills.update(ROUTED_SKILLS)
     unavailable = any(value is True and key not in docs for key, value in labels.items())
     use_discovery = unavailable or (not docs and None in labels.values())
     if use_discovery:
@@ -300,6 +373,7 @@ async def decide(live, turn_input, accounts, *, auto=True, body=None, pending=No
         "user": bounded_task(text, 1000),
         "effective_task": bounded_task(query.state["latest_user"], 2400),
         "attachments": attachments,
+        **({"external_skills": list(external_skills)} if external_skills else {}),
         "route": {
             **({"model": model, "effort": effort} if auto else {}),
             "selected_guides": [key for key in GUIDES if key in docs],
@@ -384,7 +458,7 @@ def project_guidance(payload, route: GuideDecision | None):
     manual = manual_skill_instructions()
     guidance = route.guidance if route else ""
     discover = route is None or route.discover_skills
-    hidden_skills = ROUTED_SKILLS - route.candidate_skills if route else frozenset()
+    hidden_skills = projected_hidden_skills(payload, route)
     has_manual = False
 
     def project_text(text):

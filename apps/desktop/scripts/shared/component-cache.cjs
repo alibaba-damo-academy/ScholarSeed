@@ -12,6 +12,11 @@ const SCHEMA = 2
 const ARCHIVE = 'component.zip'
 const RECEIPT = 'receipt.json'
 const MAX_RECEIPT_BYTES = 128 * 1024
+// A recipe change can require a new private receipt for the same reviewed ZIP.
+const WINDOWS_CACHE_VERSIONS = {
+  python: { '3.14.10-r2': '3.14.10-r4', '3.14.10-r3': '3.14.10-r5' },
+  electron: { '44.3.0-r2': '44.3.0-r3' }
+}
 const RECIPE_FILES = {
   python: ['apps/desktop/scripts/cd/assembly.cjs', 'apps/desktop/scripts/cd/bytecode.py',
     'apps/desktop/scripts/cd/normalize.py', 'apps/desktop/scripts/cd/payload.py', 'scripts/shared/dependencies.py',
@@ -44,8 +49,9 @@ function registryVersion(inputs, environment, inventory) {
   if (!environment?.SCHOLARSEED_COMPONENT_REGISTRY_COMMAND) return
   if (inputs.target !== reviewed.target) throw new Error('invalid Windows component registry target')
   const binding = reviewed.components[inputs.kind]
-  const version = ciCacheVersion(inputs.target, inputs.kind, binding?.version, environment)
-  if (inventory && version === binding?.version &&
+  const defaultVersion = WINDOWS_CACHE_VERSIONS[inputs.kind]?.[binding?.version] ?? binding?.version
+  const version = ciCacheVersion(inputs.target, inputs.kind, defaultVersion, environment)
+  if (inventory && (version === defaultVersion || version === binding?.version) &&
       (inventory.treeSha256 !== binding.contentId || inventory.archiveSha256 !== binding.archiveSha256))
     throw new Error(`cannot populate reviewed cache version ${inputs.kind}/${version} from unreviewed component bytes`)
   return version
