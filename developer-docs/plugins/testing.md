@@ -84,7 +84,7 @@ Keep historical regression separate from new-version acceptance. Old cards retai
 
 | Symptom | Check first |
 | --- | --- |
-| Cannot find a creation or preview button | Pre-install interactive preview is disabled in Desktop. Validate packages offline or with `plugin verify-render`, and verify real interactions after installing and enabling the plugin. To create a plugin, ask for `plugin-create` in a conversation. |
+| Cannot find a plugin creation entry | Ask for `plugin-create` in a conversation to create a plugin. |
 | Cannot use `plugin-create` | Whether this version includes and enables the Skill, and whether the skill catalog initialized correctly. |
 | Incompatible host | Backend distribution version, descriptor range, and actual contract. |
 | Installed but no card | Enabled status, `component/catalog`, slot, and actual tool request. |

@@ -39,7 +39,7 @@ resultSummary = ""
 
 ## 校验样例和发布
 
-将组件的校验样例命名为 `example.json`，通过描述符的 `preview` 字段引用（仅用于打包静态校验，不提供安装前交互预览界面）。例如：`{"data":{"summary":"审阅期限从 7 天增加到 12 天（§2.1）。"},"responses":{}}`。再用一组能改变结果的数据，例如长标签、有效的空结果或变化后的排序。图表先写清预期显示的单位、系列和顺序。
+将组件的校验样例命名为 `example.json`，通过描述符的 `preview` 字段引用以进行打包静态校验。例如：`{"data":{"summary":"审阅期限从 7 天增加到 12 天（§2.1）。"},"responses":{}}`。再用一组能改变结果的数据，例如长标签、有效的空结果或变化后的排序。图表先写清预期显示的单位、系列和顺序。
 
 请求示例保存内层请求对象。运行时调用 `scholarseed-cli component display --json '<request JSON>'`，传入 `{request_id, slot, title, data}`。使用已安装的私有槽位，每个新结果用新 ID，`data` 只传符合输入 Schema 的业务 JSON。完整 OpenUI 文档走独立的 `conversation.ui` 槽位。
 
