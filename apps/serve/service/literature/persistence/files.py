@@ -37,7 +37,7 @@ READING_FILE_MODE = 0o600
 READING_TARGET_INVALID = "review_reading_target_invalid"
 READING_TEMP_PREFIX = ".reading-"
 READING_TEMP_SUFFIX = ".tmp"
-# 修订号词法的唯一属主: 附件行、CAS 的 If-Match 与全文索引缓存的键都用它。
+# Single owner of the revision-token grammar: attachment rows, CAS If-Match and full-text index cache keys all use it.
 REVISION_PREFIX = "sha256:"
 MAX_OWNER_TOKEN_CHARS = 64
 OWNER_TOKEN = re.compile(rf"[A-Za-z0-9_-]{{1,{MAX_OWNER_TOKEN_CHARS}}}")
@@ -77,8 +77,8 @@ def managed_object(literature_id: str, payload: bytes, suffix: str) -> ManagedOb
     必须把它写进附件行, 因为删除那一刻文件已经 unlink, 再也没有别的地方能反推出
     该忘掉哪一份索引。``suffix`` 是调用方已校验过的扩展名, 展示名留在附件行里。
     """
-    # 托管目录只接受扁平文件名 (read_attachment 就守在这条边界上), 而 literature_id
-    # 来自调用方, 不能假设它一定是干净的 uuid。
+    # The managed directory accepts only flat filenames (read_attachment guards this boundary), while literature_id
+    # comes from the caller, so do not assume it is a clean uuid.
     if (
         not literature_id
         or literature_id in {".", ".."}
@@ -390,8 +390,8 @@ class LiteratureFileBatch:
         created: list[Path] = []
         try:
             for staged, destination in self._staged:
-                # 名字里带 uuid, 目标不可能已被别的副本占着: 直接搬, 不再用
-                # "已存在就说明发布过了"这套内容寻址时代的推断。
+                # The name carries a uuid, so the target cannot be occupied by another copy: move directly and drop the
+                # content-addressing-era assumption that "existing means already published".
                 shutil.move(staged, filesystem_path(destination))
                 created.append(destination)
             return operation()

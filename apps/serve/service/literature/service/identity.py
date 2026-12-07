@@ -9,7 +9,7 @@ from service.literature.service.fulltext import normalize_doi
 SOURCE_ARXIV = "arxiv"
 SOURCE_DOI = "doi"
 VERSION_SUFFIX = re.compile(r"v\d+$", re.IGNORECASE)
-#: 能参与身份链的维度。其他值 (例如标题) 不是标识符, 不进链。
+#: Dimensions that can participate in the identity chain. Other values (such as titles) are not identifiers and stay out.
 CHAIN_SOURCES = (SOURCE_DOI, SOURCE_ARXIV)
 
 

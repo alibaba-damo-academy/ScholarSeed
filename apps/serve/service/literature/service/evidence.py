@@ -199,8 +199,8 @@ class LiteratureEvidenceService:
         return item
 
     def _payload(self, item) -> bytes:
-        # 附件是文献自己的独占副本, 读它不再需要"这条文献属于当前项目"这层授权:
-        # 项目归属管的是项目文件, 不是文献库托管目录里的文件。
+        # Attachments are the paper's own exclusive copies, so reading one no longer needs "this paper belongs to the current project":
+        # project ownership governs project files, not files in the literature library's managed directory.
         return self._pdf.read(item)[0]
 
     @staticmethod
