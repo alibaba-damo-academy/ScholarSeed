@@ -109,7 +109,7 @@ Record the final three-run measurements, preparation/cache and host-load notes, 
 | `generate-office-corpus.cjs` | Generates the fixed DOC / DOCX / XLS corpus and digest manifest for maintainers | Generation requires LibreOffice, but CI uses the corpus in the repository and does not require LibreOffice on every machine |
 | `*.test.cjs` | Verifies orchestration, decisions, model-data preparation, SkillHub, and package-validation rules | CI itself can falsely report green; maintain rule regressions separately from product cases |
 
-This directory reuses existing entry points such as `apps/serve/tests/run_all.py`, Desktop unit tests, and Playwright; it does not duplicate test implementations. Package startup and operations are owned by `apps/desktop/e2e/package.spec.ts` and its fixtures.
+This directory reuses existing entry points such as `apps/serve/tests/run_all.py`, Desktop unit tests, and Playwright; it does not duplicate test implementations. Package startup and operations are owned by `apps/desktop/tests/e2e/package.spec.ts` and its fixtures.
 
 <a id="执行链路与平台边界"></a>
 ## Execution Flow and Platform Boundaries
@@ -173,7 +173,7 @@ Even if default quarantine mode returns `pass`, it means only that the `determin
 ## Test Data and Credentials
 
 - **Test workspace / user state:** Desktop fixtures create an isolated home, workspace, userData, sessions, and artifact directories for each case. Initialize them through public configuration; do not change production path precedence for tests. Repository test user state is not real-model authorization.
-- **Office:** By default, use the [fixed corpus](../../apps/desktop/e2e/fixtures/office-corpus/) and verify its version manifest and file digests. For a custom corpus, set both `SCHOLARSEED_OFFICE_CORPUS` and `SCHOLARSEED_OFFICE_CORPUS_MANIFEST`. To maintain the corpus only, run `node scripts/ci/generate-office-corpus.cjs`, review the generated files and manifest, then commit them together; do not regenerate it on every CI run.
+- **Office:** By default, use the [fixed corpus](../../apps/desktop/tests/e2e/fixtures/office-corpus/) and verify its version manifest and file digests. For a custom corpus, set both `SCHOLARSEED_OFFICE_CORPUS` and `SCHOLARSEED_OFFICE_CORPUS_MANIFEST`. To maintain the corpus only, run `node scripts/ci/generate-office-corpus.cjs`, review the generated files and manifest, then commit them together; do not regenerate it on every CI run.
 - **Local full mode:** Requires `config.json` and `model_profiles.json` under `SCHOLARSEED_REAL_HOME`, plus `SCHOLARSEED_ACTION_MODEL` and a different `SCHOLARSEED_ALTERNATE_MODEL`. Real tests use isolated runtime state, but the configuration source must still be valid.
 - **Full CI mode:** `CI_PROJECT_DIR` enables CI configuration preparation; requires `SCHOLARSEED_CI_MODEL_CONFIG_FILE` and `SCHOLARSEED_CI_MODEL_PROFILES_FILE`. The script copies only model and connection configuration into a temporary model home, then removes copies it created at the end; it does not delete a real home provided locally. Native Codex credentials are not required; model configuration must provide a usable, explicit remote connection. Copying only these two JSON files does not migrate ChatGPT OAuth login state; subscription acceptance requires product login in the test instance.
 - **SkillHub:** Current macOS full mode requires `SCHOLARSEED_CI_SKILLHUB_CONFIG`, `SCHOLARSEED_CI_SKILLHUB_MANIFEST`, `SCHOLARSEED_CI_SKILLHUB_PACKAGES`, `SCHOLARSEED_CI_SKILLHUB_NAMESPACE`, `SCHOLARSEED_CI_SKILLHUB_URL`, and distinct `SCHOLARSEED_CI_SKILLHUB_READ_TOKEN_FILE` / `SCHOLARSEED_CI_SKILLHUB_PUBLISH_TOKEN_FILE`. Token files must be ordinary files readable/writable only by their owner; use a dedicated test namespace.
@@ -189,7 +189,7 @@ Run the directory-rule regressions from the repository root:
 
 ```sh
 node --test scripts/ci/__tests__/test.test.cjs scripts/ci/__tests__/smoke.test.cjs scripts/ci/__tests__/verdict.test.cjs scripts/cd/__tests__/package.test.cjs scripts/ci/__tests__/model.test.cjs scripts/ci/__tests__/skillhub.test.cjs
-node --experimental-transform-types --test apps/desktop/e2e/fixtures/runtime.test.ts apps/desktop/e2e/fixtures/installer.test.ts
+node --experimental-transform-types --test apps/desktop/tests/e2e/fixtures/runtime.test.ts apps/desktop/tests/e2e/fixtures/installer.test.ts
 ```
 
 These are deterministic checks of orchestration and isolation; they do not replace `pnpm ops ci test --profile quality`, real Desktop workflows, or acceptance of a newly installed package.

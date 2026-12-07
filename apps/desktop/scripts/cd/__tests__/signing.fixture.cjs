@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 
-const entitlements = path.join(__dirname, '../../../resources/entitlements.mac.plist')
+const entitlements = path.join(__dirname, '../../../distribution/resources/entitlements.mac.plist')
 
 function temporary(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sign-policy-'))

@@ -6,7 +6,7 @@
 
 Open Literature Center and view **All** under **My literature**. Start with no papers selected, apply a filter and select all. The proposed invariant is that every selected paper belongs to the filtered set. Product must confirm the scope of “all”: matching rows in the current viewport or all matches across API pages. Also confirm whether changing the filter clears the previous selection before adding a separate case with preselected items. This example starts clean to keep those decisions independent.
 
-The [list implementation](../../../apps/desktop/src/renderer/src/features/literature/LiteratureList.tsx) passes the current items' IDs to the selection action. This documents observed implementation intent. The product decision determines the expected set. The [functional evaluation index](../README.md) lists adopted scenarios separately.
+The [list implementation](../../../apps/desktop/src/web/features/literature/LiteratureList.tsx) passes the current items' IDs to the selection action. This documents observed implementation intent. The product decision determines the expected set. The [functional evaluation index](../README.md) lists adopted scenarios separately.
 
 ## Reproducible input and expected sets
 

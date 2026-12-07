@@ -130,42 +130,90 @@ class PluginAdmissionContract(unittest.IsolatedAsyncioTestCase):
     def state(self):
         return load_skill_state(self.state_file)
 
-    def publish_delivery(self, payload):
+    def publish_delivery(self, payload, *, request="delivery-request", session="delivery-session"):
         records = SessionCatalogStore(self.root / "sessions.sqlite3")
-        records.allocate(
-            "delivery-session",
-            SessionPrincipal(user_id="owner"),
-            runtime_id="test",
-            runtime_workdir=str(self.root),
-            project_path=str(self.root),
-            output_root=str(self.root / "outputs"),
-            model_id="test",
-            required_capabilities=(),
-        )
+        if records.get(session) is None:
+            records.allocate(
+                session,
+                SessionPrincipal(user_id="owner"),
+                runtime_id="test",
+                runtime_workdir=str(self.root),
+                project_path=str(self.root),
+                output_root=str(self.root / "outputs"),
+                model_id="test",
+                required_capabilities=(),
+            )
         self.app.state.session_catalog = records
-        (self.root / "delivery.zip").write_bytes(payload)
+        filename = "delivery.zip" if request == "delivery-request" else f"{request}.zip"
+        (self.root / filename).write_bytes(payload)
         report = self.catalog.installation_report(
-            self.root, "delivery.zip", __import__("hashlib").sha256(payload).hexdigest()
+            self.root,
+            filename,
+            __import__("hashlib").sha256(payload).hexdigest(),
+            request_id=request,
         )
         records.record_hil(
-            product_request_id="delivery-request",
-            session_id="delivery-session",
-            vendor_request_id="vendor",
+            product_request_id=request,
+            session_id=session,
+            vendor_request_id=request,
             vendor_turn_id="turn",
             vendor_item_id=None,
             method="user_input",
             payload={
                 "questions": [
                     {
-                        "id": "delivery-request",
+                        "id": request,
                         "plugin_installation": report,
-                        "installation_path": "delivery.zip",
+                        "installation_path": filename,
                     }
                 ]
             },
         )
-        scope = {"session": "delivery-session", "request": "delivery-request"}
+        scope = {"session": session, "request": request}
         return records, scope, report
+
+    async def test_latest_delivery_owns_review_after_reopen_and_across_versions(self):
+        prefix = "/api/capabilities/skills/plugins"
+        package = self.package("meeting", "research.meeting", "0.2.1")
+        _, first, _ = self.publish_delivery(package)
+        with patch("service.capabilities.api.routes.request_owner_id", return_value="owner"):
+
+            async def check(scope):
+                return (
+                    await self.client.post(prefix + "/delivery", json={**scope, "action": "check"})
+                ).json()
+
+            _, interim, _ = self.publish_delivery(
+                self.package("meeting", "research.meeting", "0.2.2"), request="interim"
+            )
+            reviewed = (await check(interim))["report"]
+            records, latest, _ = self.publish_delivery(package, request="final")
+            records.resolve_hil("final", {"cancelled": True})
+            self.app.state.session_catalog = SessionCatalogStore(self.root / "sessions.sqlite3")
+            for old in (first, interim):
+                self.assertEqual(
+                    await check(old), {"status": "blocked", "error": "plugin_delivery_superseded"}
+                )
+            response = await self.client.post(
+                prefix + "/confirm",
+                json={
+                    "confirmed": True,
+                    "candidate": reviewed["candidate"],
+                    "sha256": reviewed["sha256"],
+                    "grants": [],
+                },
+            )
+            self.assertEqual(response.status_code, 409, response.text)
+            self.assertEqual(response.json()["detail"], "plugin_delivery_superseded")
+            self.assertFalse((self.user_root / "meeting").exists())
+            _, other, _ = self.publish_delivery(
+                self.package("another", "research.another"), request="other"
+            )
+            _, parallel, _ = self.publish_delivery(
+                package, request="parallel", session="parallel-session"
+            )
+            for available in (latest, other, parallel):
+                self.assertIn("report", await check(available))
 
     async def test_delivery_survives_skip_candidate_loss_and_restart(self):
         payload = self.package("delivered-late", "research.delivery")
@@ -897,7 +945,7 @@ class PluginAdmissionContract(unittest.IsolatedAsyncioTestCase):
                 }
             )
         )
-        archive = source.with_suffix(".zip")
+        archive = source.parent / f"{source.name}.zip"
         pack_skill(source, archive, expected_name=name, version=version, dependencies={})
         return archive.read_bytes()
 

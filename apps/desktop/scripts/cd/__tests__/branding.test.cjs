@@ -16,7 +16,7 @@ function fixture(t) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
   const filename = path.join(root, 'ScholarSeed.exe')
   fs.writeFileSync(filename, Buffer.from(PE.NtExecutable.createEmpty(false).generate()))
-  const options = { icon: path.resolve(sourceDirectory, '../../resources/windows.ico'),
+  const options = { icon: path.resolve(sourceDirectory, '../../distribution/resources/windows.ico'),
     version: '0.2.0', productName: 'ScholarSeed', companyName: 'ScholarSeed' }
   return { filename, options }
 }

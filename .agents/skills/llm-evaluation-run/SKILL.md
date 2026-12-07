@@ -5,6 +5,8 @@ description: Execute adopted ScholarSeed Desktop smoke, change, full, or targete
 
 # Execute an Evaluation
 
+For the frozen macOS comparison, use the [replay and coverage ledger](../../../tests/evaluation/project-search/baseline.md) from the checked-out asset commit. Run the two products serially. Read each row from its own evidence directory, examine the actual renderer and native window, and keep the original outcome when a retry supplies new evidence. A search result without the selected file and its project-specific heading leaves the destination unverified.
+
 Read the [evaluation architecture](../../../apps/desktop/docs/architecture/evaluation.md) and the adopted baseline from [llm-evaluation-build-baseline](../llm-evaluation-build-baseline/SKILL.md). Freeze the target artifact, environment, cases, inputs, and criteria before execution.
 
 Before starting a run, check for a shared report covering the same candidate, environment, baseline revision, input data and scope. Development or QA can perform the run. At handoff, QA reviews per-check evidence and coverage in the shared report. Reuse sufficient results. QA may add missing cases, data or automated tests. Run only affected scenarios when conditions change, evidence is insufficient, or a finding needs investigation. Link follow-up evidence to the original report.

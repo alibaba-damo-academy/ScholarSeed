@@ -93,7 +93,7 @@ Codex's [file observation](../../packages/adapters/codex/scholarseed_codex/files
 cached, and temporary paths, as well as work-state directories prefixed with `_`. This directory rule lets Skills store logs and intermediate artifacts without changing the Adapter allowlist. Deliverables must not be placed in such work-state directories. A filename beginning with `_` alone
 (for example, `_notes.md`) does not trigger the directory rule; actual filtering is defined by the Owner's constants and functions.
 File observation, product registration, and UI presentation are separate boundaries. The role filter in current
-[session activity presentation](../../apps/desktop/src/renderer/src/activity.ts) must not be generalized to mean every artifact list uses the same filter, nor does the directory rule grant authorization to access files.
+[session activity presentation](../../apps/desktop/src/web/activity.ts) must not be generalized to mean every artifact list uses the same filter, nor does the directory rule grant authorization to access files.
 
 Read the Codex README for official session recovery and authentication synchronization rules: do not read/copy private databases or rollouts, and do not modify official binaries. The Adapter owns compatibility scope; Desktop owns the exact packaged version/hash and updates.
 Do not duplicate fixed-version or old implementation-stage statements here. Verify supported and unsupported capabilities separately; do not hide differences behind stub implementations or a lowest common denominator. A reserved DSH boundary does not mean session capabilities are provided.
@@ -149,7 +149,7 @@ Runtime Gateway is this repository's Provider discovery and command/event-driven
 The external enterprise repository owns the enterprise LLM Gateway implementation, data migrations, and deployment assets. This repository maintains only product configuration, authentication, and model-protocol consumption. Similar names do not justify importing the enterprise implementation.
 
 Product enablement and connection policy are declared in the actual [product manifest](../../product.json) and
-[Desktop resource manifest](../../apps/desktop/resources/product.json); do not duplicate
+[Desktop resource manifest](../../apps/desktop/distribution/resources/product.json); do not duplicate
 endpoints, deployment topology, or credentials here. Serve's [upstream call boundary](../../apps/serve/service/chat/service/completions.py)
 owns product-side connections and credentials used at call time, while Adapters own vendor execution protocols. The presence of a manifest does not prove model authorization or connectivity, and branch names or commands in old deployment documents are not current operational authorization.
 

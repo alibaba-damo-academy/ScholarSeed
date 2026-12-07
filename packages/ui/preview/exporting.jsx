@@ -1,6 +1,6 @@
 import React from "react";
-import { PlotCopyContext, PlotExportContext } from "../../../apps/desktop/src/renderer/src/components/primitive/Plot";
-import { prepareChartExport, rasterizeChartSVG } from "../../../apps/desktop/src/renderer/src/components/ui";
+import { PlotCopyContext, PlotExportContext } from "../../../apps/desktop/src/web/components/primitive/Plot";
+import { prepareChartExport, rasterizeChartSVG } from "../../../apps/desktop/src/web/components/ui";
 
 async function copyPlot(request) {
   const svg = prepareChartExport(request);

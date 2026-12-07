@@ -6,7 +6,7 @@ import {
   RENDERER_DEV_HOST,
   RENDERER_DEV_PORT,
   RENDERER_DEV_STRICT_PORT
-} from './endpoints.ts'
+} from './src/common/config/endpoints.ts'
 
 test('renderer keeps its preferred port but retries when that port is occupied', () => {
   assert.equal(RENDERER_DEV_HOST, '127.0.0.1')

@@ -1,7 +1,7 @@
 import fixtures from "./fixtures.json";
 import NARRATIVE from "./narrative.json";
 import INTERPRETATION from "./interpretation.json";
-import { createPreviewSession } from "../../../apps/desktop/src/renderer/src/components/business/preview.ts";
+import { createPreviewSession } from "../../../apps/desktop/src/web/components/business/preview.ts";
 
 const UI = window.scholarseedUI;
 const { React, Conversation: C } = UI;

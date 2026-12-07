@@ -300,6 +300,7 @@ from service.persistence.preview import (
 )
 from service.persistence.project import transaction
 from service.persistence.rows import rows_digest
+from service.platform.access import DirectoryKind
 from service.platform.activation import WorkbenchAdmission
 from service.platform.activity import Activities, ActivityDomain, MaintenanceIncomplete
 from service.platform.bridge import (
@@ -3801,7 +3802,11 @@ def _compose_app(
             runtime_discovery,
             sandbox_resources=runtime_discovery.sandbox_resources.with_workspace(
                 workspace,
-                metadata_directories=(SCHOLARSEED_HOME, SERVICE_DIR, SESSION_RUNTIME_DIR),
+                metadata_directories=(
+                    (SCHOLARSEED_HOME, DirectoryKind.PRODUCT_HOME),
+                    (SERVICE_DIR, DirectoryKind.SERVICE_STATE),
+                    (SESSION_RUNTIME_DIR, DirectoryKind.SESSION_RUNTIME),
+                ),
                 bridge_directory=bridge_context_directory(),
             ),
         )

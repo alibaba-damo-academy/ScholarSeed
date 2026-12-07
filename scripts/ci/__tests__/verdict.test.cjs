@@ -34,9 +34,9 @@ test('pytest quarantine is exact and cannot pass strict or full verdicts', () =>
 })
 
 test('Node scheduler omissions require explicit quarantine and exact reviewed identity', () => {
-  const caseResult = { id: 'desktop-unit:quarantine:src/renderer/src/store.test.ts:selectors return the home fallback and null scopes instead of undefined',
+  const caseResult = { id: 'desktop-unit:quarantine:src/web/store.test.ts:selectors return the home fallback and null scopes instead of undefined',
     status: 'skipped', reason: 'merged_store_selector_source_contract', retries: 0,
-    file: 'src/renderer/src/store.test.ts', title: 'selectors return the home fallback and null scopes instead of undefined',
+    file: 'src/web/store.test.ts', title: 'selectors return the home fallback and null scopes instead of undefined',
     omissionMethod: 'node-test-skip-pattern' }
   const stage = { id: 'desktop-unit', platform: 'darwin', commit: COMMIT,
     exitCode: 0, timedOut: false, report: 'raw/node.json', cases: [caseResult] }

@@ -1,5 +1,5 @@
 import { LIMITS, validate } from './schema.mjs'
-import zh from '../../../apps/desktop/src/localization/locales/zh/official.json' with { type: 'json' }
+import zh from '../../../apps/desktop/src/common/localization/locales/zh/official.json' with { type: 'json' }
 
 const PROPERTY_KEYS = new Set(['type', 'properties', 'required', 'additionalProperties', 'items', 'minItems', 'maxItems',
   'minLength', 'maxLength', 'minimum', 'maximum', 'oneOf', 'anyOf', 'const', 'enum', 'default', 'description'])

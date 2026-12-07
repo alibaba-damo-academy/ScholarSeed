@@ -1,4 +1,4 @@
-# Generated from native/security.json; DO NOT EDIT.
+# Generated from distribution/native/security.json; DO NOT EDIT.
 import hashlib
 import json
 import logging

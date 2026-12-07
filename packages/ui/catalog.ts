@@ -1,4 +1,4 @@
-import { UI_REGISTRY } from '../../apps/desktop/src/renderer/src/components/ui/registry'
+import { UI_REGISTRY } from '../../apps/desktop/src/web/components/ui/registry'
 import manifest from './manifest.json'
 import { schemaCatalog } from './schemas'
 import type * as Conversation from './conversation'

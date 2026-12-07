@@ -9,7 +9,7 @@ import { DESKTOP } from '../resources.mjs'
 
 const directory = mkdtempSync(join(tmpdir(), 'scholarseed-i18n-format-'))
 const output = join(directory, 'format.mjs')
-await build({ entryPoints: [join(DESKTOP, 'src/localization/format.ts')], outfile: output, bundle: true, platform: 'node', format: 'esm' })
+await build({ entryPoints: [join(DESKTOP, 'src/web/localization/format.ts')], outfile: output, bundle: true, platform: 'node', format: 'esm' })
 const { createFormatters } = await import(pathToFileURL(output).href)
 rmSync(directory, { recursive: true })
 

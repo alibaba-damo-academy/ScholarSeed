@@ -5,12 +5,12 @@ const os = require('node:os')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const { execFileSync, spawnSync } = require('node:child_process')
-const { readMachArchitectures } = require('../../src/main/macho.ts')
-const { notarizationHash } = require('../../src/main/notarization.ts')
+const { readMachArchitectures } = require('../../src/electron/main/macho.ts')
+const { notarizationHash } = require('../../src/electron/main/notarization.ts')
 const {
   archiveApplicationArguments, assertSquirrelArchiveSize, MACOS_ARCHIVE_TIMEOUT_MS,
   MACOS_DITTO, preflightApplicationArchive, verifyApplicationArchive,
-} = require('../../src/main/archive.ts')
+} = require('../../src/electron/main/archive.ts')
 
 const { removeTemporary, TIMEOUT_MS: TEMP_CLEANUP_TIMEOUT_MS } = require('../shared/temporary-cleanup.cjs')
 const { target } = require('../shared/target.cjs')
@@ -28,7 +28,7 @@ const { verifyAsarClosure, verifyDirectoryClosure } = require('./closure.cjs')
 const { APPLICATION_LAYOUT, applicationLayout, assertBridgeApplication } = require('./layout.cjs')
 const { verifyNotices } = require('./notices.cjs')
 const { readNative } = require('./seal.cjs')
-const shipit = require('../../native/shipit/artifact.cjs')
+const shipit = require('../../distribution/native/shipit/artifact.cjs')
 const { REQUIREMENTS_FILENAME, INVENTORY_FILENAME, VERIFIER_FILENAME } = require('./bundle.cjs')
 const { inspectBytecode } = require('./assembly.cjs')
 const {
@@ -37,12 +37,12 @@ const {
   readRuntimeManifest,
   bundledWindowsRuntime,
   WINDOWS_BUNDLED_RUNTIME_DIRS,
-} = require('../../runtime/components.cjs')
+} = require('../../distribution/runtime/components.cjs')
 const { verifyPython } = require('../../../../scripts/shared/python.cjs')
-const { skillPythonLauncherPath } = require('../../runtime/python.cjs')
-const { cliExecutablePath } = require('../../runtime/cli.cjs')
-const { probe: probeTexlive, stagedEngines } = require('../../runtime/texlive.cjs')
-const { probe: probePowerShell } = require('../../runtime/powershell.cjs')
+const { skillPythonLauncherPath } = require('../../distribution/runtime/python.cjs')
+const { cliExecutablePath } = require('../../distribution/runtime/cli.cjs')
+const { probe: probeTexlive, stagedEngines } = require('../../distribution/runtime/texlive.cjs')
+const { probe: probePowerShell } = require('../../distribution/runtime/powershell.cjs')
 const buildState = require('../shared/build-state.cjs')
 const { readHandoff, readLauncher } = require('./handoff.cjs')
 const COMPONENT_RECEIPT = '.scholarseed-component.json'

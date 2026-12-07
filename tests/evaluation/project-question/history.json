@@ -1,0 +1,10 @@
+{
+  "16d6dc40b71dd55a89e58f8661f4a89bc4d5ed9d": {
+    "candidate": "7a10dd15d52d0f546c4b6084affd566fcb5f3d18b190838c69cbd9b4e1faca56",
+    "wrong-facts": "dada6d92c29e6f5ded23dbac6be432e65a3d92489d2418c29cbecd6a30958813"
+  },
+  "8e6ec00688f86d54a5b6f14d7f46badbfdf9bb24": {
+    "candidate": "74c253b03c3ad71b08d3f6f69bdac758bc7d0c6593bb3ddbda74dd2e41d383c7",
+    "wrong-facts": "7db243c2f8c899e1416b357867c7b5b13056256d385b30eb0874fca1d27b96f4"
+  }
+}

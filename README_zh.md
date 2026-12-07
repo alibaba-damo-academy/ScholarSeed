@@ -483,5 +483,5 @@ AI 按 Skill 调用这些操作，书深检查当前项目范围和权限。卡�
 
 第三方软件、资源和捆绑的运行环境仍适用各自的许可证，不因本项目采用 Apache-2.0 而改变。相关声明包括：
 
-- [桌面端依赖及对应源码声明](apps/desktop/resources/notices/README.md)
+- [桌面端依赖及对应源码声明](apps/desktop/distribution/resources/notices/README.md)
 - [`paper-fulltext-dl` 第三方声明](skills/community/precise-literature-search/vendor/THIRD_PARTY_NOTICES.md)

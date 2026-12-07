@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseRecoveryArguments, runRecoveryCommand, recoveryProbeArguments } from './recovery.ts'
-import { TerminalRestorationError } from '../src/main/restoration.ts'
-import { RecoveryInspectionError } from '../src/main/terminal.ts'
+import { TerminalRestorationError } from '../src/electron/main/restoration.ts'
+import { RecoveryInspectionError } from '../src/electron/main/terminal.ts'
 
 const INSPECTION_SCOPE = [
   '--application',

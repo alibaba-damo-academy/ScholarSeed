@@ -4,7 +4,7 @@ const crypto = require('node:crypto')
 
 const NOTICES_DIRECTORY = 'notices'
 const MANIFEST_FILENAME = 'manifest.json'
-const SOURCE_DIRECTORY = path.join('apps', 'desktop', 'resources', NOTICES_DIRECTORY)
+const SOURCE_DIRECTORY = path.join('apps', 'desktop', 'distribution', 'resources', NOTICES_DIRECTORY)
 const UV_PACKAGE_SEPARATOR = '[[package]]'
 const UV_NAME = /^name = "([^"]+)"\r?$/m
 const UV_VERSION = /^version = "([^"]+)"\r?$/m

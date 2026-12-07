@@ -7,7 +7,7 @@ This gate constrains new fixed spacing, fonts, corner radii, shadows, dimensions
 
 ## Source of truth
 
-`src/renderer/src/design/*.css` is the token source of truth; `scripts/ci/visual.mjs` is the AST rule source of truth. The audit starts at the Git revision recorded in the proposal. CI must obtain that object and must not treat the post-commit HEAD as a new baseline.
+`src/web/design/*.css` is the token source of truth; `scripts/ci/visual.mjs` is the AST rule source of truth. The audit starts at the Git revision recorded in the proposal. CI must obtain that object and must not treat the post-commit HEAD as a new baseline.
 
 ## Current / Required / Gap / Advisory
 

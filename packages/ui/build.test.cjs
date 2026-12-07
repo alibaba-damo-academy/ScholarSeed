@@ -188,7 +188,7 @@ test('official UI has a complete independent resource manifest; consumers do not
       const emitted = Object.entries(bundle.metafile.outputs).find(([name]) => name.endsWith(entry))[1].inputs
       assert.ok(Object.entries(emitted).every(([name, input]) => !input.bytesInOutput || !/node_modules|components\/ui/.test(name)))
     }
-    const hostRegistry = await fs.readFile(path.resolve(__dirname, '../../apps/desktop/src/renderer/src/features/literature/Component.tsx'), 'utf8')
+    const hostRegistry = await fs.readFile(path.resolve(__dirname, '../../apps/desktop/src/web/features/literature/Component.tsx'), 'utf8')
     assert.match(hostRegistry, /slot:\s*LEGACY_SELECTION,\s*legacyOnly:\s*true/)
   } finally {
     await fs.rm(temporary, { recursive: true, force: true })

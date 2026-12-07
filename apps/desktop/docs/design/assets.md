@@ -9,8 +9,8 @@ For backend engineers contributing to Desktop pages: find components by intent, 
 ## Source of truth
 
 - **[Full component catalog](../_generated/components.md)**: generated from the UI registry and actual business/primitive exports; includes purpose, constraints, source, and direct dependencies.
-- [Unified import barrel](../../src/renderer/src/components/ui/index.ts): available UI exports and their implementation files.
-- [Runnable example source](../../src/renderer/src/components/examples/ComponentsPage.tsx): component compositions, props, and state examples.
+- [Unified import barrel](../../src/web/components/ui/index.ts): available UI exports and their implementation files.
+- [Runnable example source](../../src/web/components/examples/ComponentsPage.tsx): component compositions, props, and state examples.
 - [Token list](../_generated/tokens.md): theme, typography, spacing, and layer variables.
 
 ## Current / Required / Gap / Advisory

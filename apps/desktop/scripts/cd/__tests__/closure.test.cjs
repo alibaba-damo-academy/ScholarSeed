@@ -8,10 +8,12 @@ const crypto = require('node:crypto')
 const { finished } = require('node:stream/promises')
 const { spawnSync } = require('node:child_process')
 const asar = require('@electron/asar')
+const { build } = require('vite')
 const { verifyClosure, verifyAsarClosure, verifyBuiltClosure, verifyDirectoryClosure } = require('../closure.cjs')
 const closureOwner = require('../closure.cjs')
-const { BUNDLED_LIBRARIES } = require('../../../native/libraries.cjs')
-const { createProductAppRoot } = require('../../../e2e/fixtures/application.cjs')
+const { pdfCallbackValidation } = require('../pdf.mjs')
+const { BUNDLED_LIBRARIES } = require('../../../distribution/native/libraries.cjs')
+const { createProductAppRoot } = require('../../../tests/e2e/fixtures/application.cjs')
 const { noLinks } = require('../../shared/build-state.cjs')
 
 const DESKTOP_MANIFEST_PATH = path.resolve(sourceDirectory, '../../package.json')
@@ -21,20 +23,20 @@ test('E2E application cache has physical ancestors without copying build depende
   try {
     const desktop = path.join(root, 'source', 'apps', 'desktop')
     fs.mkdirSync(path.join(root, 'source', 'scripts'), { recursive: true })
-    for (const entry of ['out', 'resources', 'runtime', 'node_modules']) {
+    for (const entry of ['out', path.join('distribution', 'resources'), path.join('distribution', 'runtime'), 'node_modules']) {
       fs.mkdirSync(path.join(desktop, entry), { recursive: true })
     }
     fs.writeFileSync(path.join(desktop, 'node_modules', 'build-only'), 'must not be copied')
     fs.writeFileSync(path.join(desktop, 'package.json'), '{}')
-    fs.writeFileSync(path.join(desktop, 'resources', 'product.json'), JSON.stringify({ features: { browser: false, other: true } }))
+    fs.writeFileSync(path.join(desktop, 'distribution', 'resources', 'product.json'), JSON.stringify({ features: { browser: false, other: true } }))
     const application = createProductAppRoot(path.join(root, 'artifacts'), desktop, true)
     const cache = path.join(application, 'node_modules', '.cache', 'scholarseed', 'codex')
     fs.mkdirSync(cache, { recursive: true })
     assert.doesNotThrow(() => noLinks(cache))
     assert.equal(fs.existsSync(path.join(application, 'node_modules', 'build-only')), false)
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(application, 'resources', 'product.json'))).features,
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(application, 'distribution', 'resources', 'product.json'))).features,
       { browser: true, other: true })
-    assert.equal(JSON.parse(fs.readFileSync(path.join(desktop, 'resources', 'product.json'))).features.browser, false)
+    assert.equal(JSON.parse(fs.readFileSync(path.join(desktop, 'distribution', 'resources', 'product.json'))).features.browser, false)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -348,6 +350,47 @@ test('native ASAR inventory rejects packed, altered, linked and additional loose
 test('compiled update cleanup resolves the Electron physical filesystem host module', () => {
   const evidence = verifyClosure(entries('require("original-fs").promises.rm("candidate", { recursive: true, force: true })'))
   assert.ok(evidence.host_modules.includes('original-fs'))
+})
+
+test('pdf-lib bundles with callback validation and round-trips a PDF form', async () => {
+  const result = await build({
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [pdfCallbackValidation()],
+    build: {
+      write: false,
+      minify: false,
+      lib: { entry: require.resolve('pdf-lib/es/index.js'), formats: ['es'] },
+    },
+  })
+  const [{ output: [{ code }] }] = result
+  assert.doesNotThrow(() => verifyClosure(entries(code)))
+
+  const { PDFDocument, StandardFonts } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
+  const pdf = await PDFDocument.create()
+  const page = pdf.addPage([400, 600])
+  const font = await pdf.embedFont(StandardFonts.Helvetica)
+  const field = pdf.getForm().createTextField('title')
+  field.addToPage(page)
+  field.setText('PDF closure')
+  assert.throws(() => field.updateAppearances(font, 42), /provider.*function/)
+  let calls = 0
+  field.updateAppearances(font, () => {
+    calls++
+    return []
+  })
+  assert.equal(calls, 1)
+  field.updateAppearances(font)
+
+  const reopened = await PDFDocument.load(await pdf.save())
+  assert.deepEqual(reopened.getPage(0).getSize(), { width: 400, height: 600 })
+  assert.equal(reopened.getForm().getTextField('title').getText(), 'PDF closure')
+})
+
+test('compiled entry closure rejects dynamic code constructors and aliases', () => {
+  for (const code of ['Function("return 0")', 'new Function("return 0")', 'const compile = Function', 'eval("0")']) {
+    assert.throws(() => verifyClosure(entries(code)), /dynamic code or module loader/)
+  }
 })
 
 test('compiled entry closure fails on external, non-literal and missing dependencies', () => {
