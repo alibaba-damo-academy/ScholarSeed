@@ -16,11 +16,45 @@ from fastapi.testclient import TestClient
 from service.invocation.service.skills import InvocationSkillRuntimeError
 from service.literature.api.search import register_literature_search_routes
 from service.literature.persistence.search import LiteratureSearchError, LiteratureSearchService
+from service.literature.service import discovery
 from service.paths import LITERATURE_SEARCH_DELETE_FLAG_FILENAME
 from service.platform.activity import Activities, MaintenanceActive
+from service.platform.inference import ModelInvocationResult, ModelInvocationStatus
 
 OWNER_ID = "owner-1"
 USER_ID = "user-1"
+
+
+def fake_discovery() -> discovery.DiscoverySearch:
+    model = mock.Mock()
+    model.invoke = mock.AsyncMock(
+        side_effect=[
+            ModelInvocationResult(
+                "web", ModelInvocationStatus.COMPLETED, output_text='{"query":"cardiology"}'
+            ),
+            ModelInvocationResult(
+                "plan",
+                ModelInvocationStatus.COMPLETED,
+                output_text=json.dumps(
+                    {
+                        "keywords": ["cardiology"],
+                        "concepts": ["cardiology"],
+                        "titles": [],
+                        "lookup": "topic",
+                        "target": None,
+                        "date_start": None,
+                        "date_end": None,
+                    }
+                ),
+            ),
+        ]
+    )
+    credentials = mock.Mock()
+    credentials.admission_environment = mock.AsyncMock(
+        return_value={"SCHOLARSEED_API_KEY": "test-only"}
+    )
+    search = mock.AsyncMock(return_value={"status": "empty", "candidates": []})
+    return discovery.DiscoverySearch(model, mock.AsyncMock(), credentials, search)
 
 
 class FakeInvocations:
@@ -150,7 +184,7 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events[-1]["type"], "invocation.failed")
         self.assertEqual(events[-1]["data"]["error"], "literature_search_result_missing")
         restarted = LiteratureSearchService(
-            self.invocations, root=self.root, activities=self.activities
+            self.invocations, discovery=fake_discovery(), root=self.root, activities=self.activities
         )
         self.assertEqual(restarted.list(owner_id=OWNER_ID)[0]["status"], "failed")
 
@@ -237,7 +271,7 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
         self.activities = Activities()
         self.invocations = FakeInvocations()
         self.service = LiteratureSearchService(
-            self.invocations, root=self.root, activities=self.activities
+            self.invocations, discovery=fake_discovery(), root=self.root, activities=self.activities
         )
 
     async def asyncTearDown(self) -> None:
@@ -262,10 +296,7 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.activities.seal(generation))
 
     async def test_create_persists_stream_and_strict_result(self) -> None:
-        task = await self.service.create(
-            " agent systems ", owner_id=OWNER_ID, user_id=USER_ID, origin="discovery"
-        )
-        self.assertEqual(task["origin"], "discovery")
+        task = await self.service.create(" agent systems ", owner_id=OWNER_ID, user_id=USER_ID)
         await asyncio.wait_for(self.service._live[task["id"]].task, timeout=2)
 
         workspace = self.root / task["id"]
@@ -279,7 +310,6 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(command.prompt.endswith("**Search Keywords:** `agent systems`\n"))
         restored = self.service.list(owner_id=OWNER_ID)
         self.assertEqual(restored[0]["status"], "completed")
-        self.assertEqual(restored[0]["origin"], "discovery")
         self.assertGreaterEqual(restored[0]["completed_at"], restored[0]["created_at"])
         self.assertEqual(restored[0]["output"], "searching")
         self.assertEqual(restored[0]["result_status"], "ready")
@@ -294,10 +324,82 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
         )
         persisted = json.loads((workspace / "search.json").read_text("utf-8"))
         self.assertEqual(persisted["status"], "completed")
-        self.assertEqual(persisted["origin"], "discovery")
         self.assertEqual(persisted["invocation_id"], "invocation-1")
         await self.service.delete(task["id"], owner_id=OWNER_ID)
         self.assertFalse(workspace.exists())
+
+    async def test_discovery_plans_without_tools_and_waits_for_host_cli(self) -> None:
+        runner = fake_discovery()
+        service = LiteratureSearchService(
+            self.invocations, discovery=runner, root=self.root, activities=self.activities
+        )
+
+        async def write_result(workspace, plan, key):
+            self.assertEqual(key, "test-only")
+            self.assertEqual(plan["query"], "心内科")
+            self.assertEqual(plan["queries"], [{"mode": "keyword", "query": "cardiology"}])
+            self.assertEqual(service.get(workspace.name, owner_id=OWNER_ID)["status"], "running")
+            directory = workspace / discovery.RESULT_DIR
+            directory.mkdir()
+            (directory / "metadata.json").write_text('{"search_summary": {}, "papers": []}')
+
+        with mock.patch.object(discovery, "run_cli", side_effect=write_result):
+            task = await service.create(
+                "心内科", owner_id=OWNER_ID, user_id=USER_ID, origin="discovery"
+            )
+            await service._live[task["id"]].task
+        state = service.get(task["id"], owner_id=OWNER_ID)
+        self.assertEqual(
+            (state["origin"], state["status"], state["result_status"]),
+            ("discovery", "completed", "ready"),
+        )
+        self.assertEqual(self.invocations.prepared, [])
+        runner.search.assert_awaited_once_with("cardiology", discovery.SEARCH_LIMIT, USER_ID)
+        calls = [call.args[0] for call in runner.model.invoke.await_args_list]
+        self.assertEqual(calls[0].invocation_id, state["invocation_id"])
+        self.assertTrue(all(call.require_tool_free and call.user_id == USER_ID for call in calls))
+
+    async def test_discovery_reports_web_failure_before_cli(self) -> None:
+        runner = fake_discovery()
+        runner.search.return_value = {"status": "failed", "error": {"code": "official_api_timeout"}}
+        service = LiteratureSearchService(
+            self.invocations, discovery=runner, root=self.root, activities=self.activities
+        )
+        with mock.patch.object(discovery, "run_cli") as cli:
+            task = await service.create(
+                "test", owner_id=OWNER_ID, user_id=USER_ID, origin="discovery"
+            )
+            await service._live[task["id"]].task
+            cli.assert_not_called()
+        state = service.get(task["id"], owner_id=OWNER_ID)
+        self.assertEqual((state["status"], state["error"]), ("failed", "official_api_timeout"))
+
+    async def test_cli_uses_only_the_bundled_script_and_the_admitted_key(self) -> None:
+        process = mock.Mock(returncode=0)
+        process.wait = mock.AsyncMock(return_value=0)
+        plan = {"query": "user-supplied text", "inspect_concepts": ["test"]}
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            mock.patch.dict(
+                discovery.os.environ,
+                {
+                    "SCHOLARSEED_API_KEY": "another-user",
+                    "PYTHONPATH": "/untrusted",
+                    "PAPERHUB_URL": "http://untrusted.invalid",
+                },
+            ),
+            mock.patch.object(asyncio, "create_subprocess_exec", return_value=process) as spawn,
+        ):
+            workspace = Path(temporary)
+            await discovery.run_cli(workspace, plan, "scoped-test-key")
+            args, options = spawn.await_args
+            self.assertIn(str(discovery.CLI), args)
+            self.assertNotIn(plan["query"], args)
+            self.assertNotIn("scoped-test-key", args)
+            self.assertEqual(options["env"]["SCHOLARSEED_API_KEY"], "scoped-test-key")
+            self.assertNotIn("PAPERHUB_URL", options["env"])
+            self.assertNotIn("PYTHONPATH", options["env"])
+            self.assertEqual(json.loads((workspace / discovery.PLAN_NAME).read_text("utf-8")), plan)
 
     def test_fast_search_keeps_heuristics_out_of_display_scores(self) -> None:
         task_id, workspace = self.service._create_workspace()
@@ -335,7 +437,10 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
 
     async def test_output_keeps_only_user_visible_deltas(self) -> None:
         service = LiteratureSearchService(
-            TranscriptInvocations(), root=self.root, activities=Activities()
+            TranscriptInvocations(),
+            discovery=fake_discovery(),
+            root=self.root,
+            activities=Activities(),
         )
         task = await service.create("agent systems", owner_id=OWNER_ID, user_id=USER_ID)
         await asyncio.wait_for(service._live[task["id"]].task, timeout=2)
@@ -361,7 +466,10 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
 
     async def test_runtime_unavailable_removes_unstarted_task(self) -> None:
         service = LiteratureSearchService(
-            UnavailableInvocations(), root=self.root, activities=Activities()
+            UnavailableInvocations(),
+            discovery=fake_discovery(),
+            root=self.root,
+            activities=Activities(),
         )
         with self.assertRaises(InvocationSkillRuntimeError):
             await service.create("query", owner_id=OWNER_ID, user_id=USER_ID)
@@ -369,7 +477,10 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
 
     async def test_failed_run_stays_in_memory_and_restarts_as_interrupted(self) -> None:
         service = LiteratureSearchService(
-            FailingInvocations(), root=self.root, activities=Activities()
+            FailingInvocations(),
+            discovery=fake_discovery(),
+            root=self.root,
+            activities=Activities(),
         )
         task = await service.create("agent systems", owner_id=OWNER_ID, user_id=USER_ID)
         await asyncio.wait_for(service._live[task["id"]].task, timeout=2)
@@ -392,7 +503,10 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
 
         # 重启后由新进程投影：状态是 search_interrupted，query 等已知信息仍可恢复。
         restarted = LiteratureSearchService(
-            FailingInvocations(), root=self.root, activities=Activities()
+            FailingInvocations(),
+            discovery=fake_discovery(),
+            root=self.root,
+            activities=Activities(),
         )
         restored = restarted.list(owner_id=OWNER_ID)[0]
         self.assertEqual(restored["status"], "search_interrupted")
@@ -409,7 +523,7 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
 
     async def test_transient_state_write_failure_is_retried(self) -> None:
         service = LiteratureSearchService(
-            FakeInvocations(), root=self.root, activities=Activities()
+            FakeInvocations(), discovery=fake_discovery(), root=self.root, activities=Activities()
         )
         original = service._write_state
         attempts = {"count": 0}
@@ -432,7 +546,7 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
 
     async def test_unwritable_state_fails_create_without_leaving_workspace(self) -> None:
         service = LiteratureSearchService(
-            FakeInvocations(), root=self.root, activities=Activities()
+            FakeInvocations(), discovery=fake_discovery(), root=self.root, activities=Activities()
         )
 
         def always_fail(workspace: Path, state: dict) -> None:
@@ -472,7 +586,7 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
         (self.root / doomed["id"] / LITERATURE_SEARCH_DELETE_FLAG_FILENAME).touch()
 
         restarted = LiteratureSearchService(
-            FakeInvocations(), root=self.root, activities=Activities()
+            FakeInvocations(), discovery=fake_discovery(), root=self.root, activities=Activities()
         )
 
         self.assertFalse((self.root / doomed["id"]).exists())
@@ -492,7 +606,12 @@ class LiteratureSearchContract(unittest.IsolatedAsyncioTestCase):
             raise PermissionError(13, "used by another process")
 
         with mock.patch("shutil.rmtree", side_effect=partially_delete):
-            LiteratureSearchService(FakeInvocations(), root=self.root, activities=Activities())
+            LiteratureSearchService(
+                FakeInvocations(),
+                discovery=fake_discovery(),
+                root=self.root,
+                activities=Activities(),
+            )
 
         self.assertTrue(workspace.is_dir())
         self.assertTrue(flag.is_file())
@@ -504,7 +623,7 @@ class LiteratureSearchRouteContract(unittest.TestCase):
             root = Path(temporary) / "aisearch"
             app = FastAPI()
             app.state.literature_searches = LiteratureSearchService(
-                FakeInvocations(), root=root, activities=Activities()
+                FakeInvocations(), discovery=fake_discovery(), root=root, activities=Activities()
             )
             register_literature_search_routes(app)
             response = TestClient(app).post(
@@ -519,7 +638,10 @@ class LiteratureSearchRouteContract(unittest.TestCase):
             root = Path(temporary) / "aisearch"
             app = FastAPI()
             app.state.literature_searches = LiteratureSearchService(
-                UnavailableInvocations(), root=root, activities=Activities()
+                UnavailableInvocations(),
+                discovery=fake_discovery(),
+                root=root,
+                activities=Activities(),
             )
             register_literature_search_routes(app)
 
@@ -540,7 +662,9 @@ class LiteratureSearchRouteContract(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "aisearch"
             app = FastAPI()
-            service = LiteratureSearchService(FakeInvocations(), root=root, activities=Activities())
+            service = LiteratureSearchService(
+                FakeInvocations(), discovery=fake_discovery(), root=root, activities=Activities()
+            )
             app.state.literature_searches = service
             register_literature_search_routes(app)
 
@@ -549,6 +673,7 @@ class LiteratureSearchRouteContract(unittest.TestCase):
                 request.state.user_id = USER_ID
                 return await call_next(request)
 
+            self.enterContext(mock.patch.object(discovery, "run_cli", new_callable=mock.AsyncMock))
             client = TestClient(app)
             created = client.post(
                 "/api/literature/searches", json={"query": "agent systems", "origin": "discovery"}
