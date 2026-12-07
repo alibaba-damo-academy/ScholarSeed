@@ -7,11 +7,11 @@
       "columns": [
         {
           "key": "method",
-          "label": "Sample method"
+          "label": "示例方法 / Sample method"
         },
         {
           "key": "score",
-          "label": "Sample score",
+          "label": "示例得分 / Sample score",
           "unit": "%"
         }
       ],
