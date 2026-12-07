@@ -1,4 +1,4 @@
-<a id="renderer-架构规范"></a>
+<a id="renderer-architecture"></a>
 # Renderer Architecture
 
 ## Scope / Non-goals
@@ -15,7 +15,6 @@ Covers the React renderer composition root, feature contributions, shell, and sh
 
 - **current (named native subtasks)**: Named subagents participate in the existing execution process and activity batch. The batch's persistent summary slot owns each task's single name, status, attempt clock, and activity disclosure; ordinary tool details remain independently collapsible. A process containing named tasks keeps its batches visible after completion, while ordinary processes retain the outer disclosure. Retry grouping preserves one current task per scoped identity and nests earlier attempts. Each attempt uses its own child-event start/end timestamps; a stopped attempt without a confirmed terminal event shows only its observed interval and never inherits a parent wait or turn duration. Unit and browser render regressions cover grouping, disclosure, replay, retries, and frozen clocks; real Desktop screenshot acceptance remains separate.
 
-- **当前（具名原生子任务）**：具名子代理归入现有执行过程和工具批次。批次常显概要槽承载任务唯一的名称、状态、该次执行计时与活动展开入口；普通工具明细独立折叠。包含具名任务的执行过程在完成后保留批次概要，普通执行过程维持外层折叠。重试按作用域内任务标识归并为一个当前任务，较早执行嵌套保留。每次执行仅使用子代理事件自身的起止时间；停止但终态尚未确认时只展示已观测区间，不继承父级等待或轮次耗时。单元与浏览器渲染回归覆盖分组、折叠、回放、重试与计时冻结；真实 Desktop 截图验收单独完成。
 - **current (conversation title actions)**: The assistant passes its existing title actions through the first `conversation-title` contribution's `actions` prop. Later title wrappers receive the already composed content, so actions render once. The schedule owner places Copy before Edit and reveals both on title hover or keyboard focus; ordinary titles retain their actions. Schedule overview headings accept a title node and include the existing Timer icon in expanded and collapsed states.
 
 - **current (input preparation)**: When task cards or reading content populate a draft, `revealConversation` restores conversation visibility while preserving the workspace's open/closed state, side, and width. Explicitly opening a document or the workspace still uses its respective explicit action. / When task cards or reading actions prepare a draft, `revealConversation` restores the conversation while preserving workspace visibility, side and width. Opening a document or the workspace remains an explicit action.
@@ -30,7 +29,7 @@ Covers the React renderer composition root, feature contributions, shell, and sh
 - **current (context refresh)**: Initial assistant loading and a background refresh of the same conversation use `loading` and `refreshing`, respectively. Both retain send-readiness validation, but neither inserts loading copy into the input. A same-conversation refresh preserves references and drafts; an older response cannot overwrite newer references, and readiness is restored when the read finishes. A load failure retains an explicit error, and save-in-progress feedback does not replace existing references. The message area retains task-execution feedback; the input does not duplicate foreground-running status, and interjection messages no longer receive an added text marker. The interjection protocol and history remain unchanged.
 - **required (directory refresh)**: Metadata entry points share one in-flight request and a coalesced dirty follow-up. A background refresh must not downgrade a ready workspace to its startup loading or error screen; on refresh failure, retain content and an explicit recovery prompt. Evaluate queued status updates against the current state at execution time; do not let a ref that has not yet been updated by React commit overwrite `ready` in the same batch. Initial loading and error recovery must still preserve their actual loading, failure, and retry states.
 - **current**: The shell reads the composed registry; viewers, module panels, document panels, commands, toolbars, and assistant sources are composed through contributions. A document panel receives only stable document identity; the owning feature matches and renders it, and Workbench owns the sole host for contributed side panels. Viewer contributions are split into on-demand chunks by kind. The composition root applies loading and error boundaries once during assembly; shell consumption sites do not each wrap themselves in Suspense. A load or render failure in one viewer shows an error for that document only and preserves other documents; changing document identity recreates the boundary.
-- **current**: The stable navigation pointer defined in `src/common/contracts/navigation.ts` saves the last page to the existing `RendererPreferences`; page, settings subpage, project, conversation, and active-document changes reuse `PreferenceWriter` for persistence. `src/web/navigation.ts` validates directory identity. After Store and the project and conversation directories are ready, it restores navigation and then permits saving the current navigation; writing preferences back does not navigate again. Workspace documents are genuinely reloaded; bytes, unsaved edits, drafts, and transient popovers are not saved. When the workspace is ready but the saved location cannot be restored, Desktop opens and persists the home page, clearing settings and assistant context from the recovery location. First run opens home. / 工作区就绪后，如果无法恢复上次的位置，桌面端会打开首页并保存首页位置，同时清除恢复位置里的设置页和助手上下文。首次启动进入首页。 The document's project and the docked assistant conversation's project are saved separately and cannot substitute for each other.
+- **current**: The stable navigation pointer defined in `src/common/contracts/navigation.ts` saves the last page to the existing `RendererPreferences`; page, settings subpage, project, conversation, and active-document changes reuse `PreferenceWriter` for persistence. `src/web/navigation.ts` validates directory identity. After Store and the project and conversation directories are ready, it restores navigation and then permits saving the current navigation; writing preferences back does not navigate again. Workspace documents are genuinely reloaded; bytes, unsaved edits, drafts, and transient popovers are not saved. When the workspace is ready but the saved location cannot be restored, Desktop opens and persists the home page, clearing settings and assistant context from the recovery location. First run opens home. The document's project and the docked assistant conversation's project are saved separately and cannot substitute for each other.
 - **current (recovery fallback)**: Store binds `returnHome` to the recovery context in `contracts/navigation.ts`; loading/error screens and render-error screens share the same action to return home. The action synchronously invalidates the recovery generation, preserves the actual directory-loading state, and saves home through the original preference writer. Async results, failure handlers, and queued submissions for recovered conversations, documents, and tabs all check the generation and effect lifecycle, so they cannot navigate again or overwrite the home preference after returning. Network and permission errors are not treated as deleted targets; home still retains directory-failure details and retry. If Store's outer layer crashes, the composition root recreates the boundary and explicitly replaces this run's startup recovery location with home; it does not modify user assets or add another persistence store.
 - **current**: Project workspace layouts are isolated by server project ID through `src/common/contracts/layout.ts`. `RendererPreferences.projectLayouts` and `PreferenceWriter` persist panel visibility, width, left/right swap, and full-screen state; a project without a saved layout shows only the conversation. Both project switching and startup recovery read that project's layout during Store state transitions and do not reuse the previous project's split. Width is saved when dragging ends. A change to the active tab caused by switching projects does not automatically reopen a closed workspace; a user explicitly opening a document still opens the workspace. Layout is a local UX preference and is not written to project business assets or directories.
 - **current (width ownership)**: `ProjectLayout.conversationWidth` stores the conversation area's width in pixels, defaulting to 360; tabs consume the remaining space. Collapsing navigation, widening the window, and swapping sides do not assign the added space to the conversation area. After a manual resize, width is saved per project, while both sides continue to honor their minimum widths in constrained space. The legacy `width` means tab width and must not be interpreted directly as conversation width; if the new field is absent, use the new default, while other layout fields retain their own semantics. See the [public design contract](../design/foundations.md) for real Web verification; it does not constitute native Desktop or Windows acceptance.
@@ -52,7 +51,7 @@ between New Task and Project Files. The ordinary top bar renders the `topbar-act
 the panel toggle and omits it in overview headers. The workbench-scoped search surface owns the
 project shortcut listener and removes it on unmount.
 
-<a id="translation-configuration--翻译配置"></a>
+<a id="translation-configuration"></a>
 ### Translation configuration
 
 **current**: The host-only translation settings API projects saved non-secret
@@ -67,7 +66,7 @@ Bridge operation is introduced.
 
 **current**: The host-only translation settings API projects saved non-secret fields through each provider's explicitly declared `public_fields` allowlist. The renderer accepts application IDs and regions only for known providers; API keys and secrets remain in Serve's private credential store. Both loading settings and successful verification refresh this projection. The form overlays its draft on saved public fields and clears the draft after success, so reopening settings still lets users verify the application ID without echoing the secret. Editing continues through the existing invalidation and full-credential verification path; no storage migration or public Bridge operation is added.
 
-<a id="task-archive-confirmation--任务归档确认"></a>
+<a id="task-archive-confirmation"></a>
 ### Task archive confirmation
 
 The shared archive dialog reads status for the selected target, not the open
@@ -86,7 +85,7 @@ In-conversation search results use `literatureResultNavigation` to open a result
 Ordinary search results in conversations use a shared receipt. The preview is expanded by default, no taller than 170 px, and shows at most five complete entries in the initial viewport. When there are more than five, all titles can be viewed by scrolling within the card, and the card menu can collapse or expand the preview. Clicking the receipt title or “Open” activates the bound workbench tab; citation cards retain a compact entry point. If a historical search receipt contains only partial bibliographic records, the literature-card host reads the existing full-results API using conversation and card identity, and verifies the search run, turn, and metadata identity. After request cancellation or a snapshot change, stale data is not filled back in; on read failure, existing records remain and an explicit retry is available.
 Paper-web links in the card and results page use the shared WebNavigationContext, opening in the workspace while retaining the current conversation and project. Denial of full-text authorization does not hide bibliographic records or automatically grant full-text permission. The compatible Details side-window capability is not duplicated as a separate conversation-preview entry point.
 
-<a id="回答格式兜底"></a>
+<a id="answer-format-fallbacks"></a>
 ### Answer-format fallbacks
 
 - **current (source)**: Markdown only classifies and displays the original answer; it does not write failure explanations back into the model response. Unknown languages use the original language name and plain text; incomplete tables retain the original text and show an explanation below the container; strict KaTeX and Mermaid each retain their failed source. Streaming turns communicate lifecycle through `pending`; incomplete fragments are not prematurely declared format failures.
@@ -98,12 +97,12 @@ Paper-web links in the card and results page use the shared WebNavigationContext
 - **required**: A local formatting failure is not a model-service error. Do not automatically call the model to repair prose, modify original research data, or widen file permissions. A neutral empty result uses `Alert`'s `neutral` semantics; do not rely on a custom property competing with the default tone to override colors.
 - **gap**: Source inspection and deterministic failure regressions do not prove acceptance across all native windows, themes, or platforms. Keep actual records and coverage limits in this round's acceptance plan; branches without evidence are not marked as passed.
 
-<a id="澄清交互"></a>
+<a id="clarification-interactions"></a>
 ### Clarification interactions
 
 - **current (PRD-aligned)**: General clarification shows “Clarify research requirements,” the question number, choice type, a separate recommendation label, and a supplementary prompt. The last question offers confirmation. Skipped questions are marked “Unanswered” with a small gray Tag in the historical receipt. Authorization and plugin-specific receipts retain their own policies. PDFE's UI assets → conversation component → clarification card provide three states and existing error examples; simulated states are not real-model acceptance.
 - **current (source)**: Ordinary unanswered cards in `Stream` cannot be collapsed and show one question per page. Recommendations only initialize the selection; a selection and supplementary text can coexist. Next preserves the current answer; Skip leaves only the current question blank. Both advance to the next question, and handling the last question submits all answered content. Only the question area scrolls; the header and action bar remain reachable.
-- **current (source)**: Users select, supplement, or skip through the pending clarification card. The ordinary conversation continues to show its input; the card takes over the floating input entry in tabs. Confirmation and skipping both rely on the Serve receipt. History preserves unanswered status, original free-text replies, and timeout reasons; unknown outcomes are not retried automatically. See [conversation input-slot takeover](../design/interaction.md#会话输入位接管).
+- **current (source)**: Users select, supplement, or skip through the pending clarification card. The ordinary conversation continues to show its input; the card takes over the floating input entry in tabs. Confirmation and skipping both rely on the Serve receipt. History preserves unanswered status, original free-text replies, and timeout reasons; unknown outcomes are not retried automatically. See [conversation input-slot takeover](../design/interaction.md#session-input-slot-takeover).
 - **current (source)**: Historical receipts for ordinary clarification and built-in Q&A replay single-select, multi-select, and copyable read-only text boxes in the original option order. In addition to the original `answers`, a receipt records the submitted option positions and supplementary text; positions refer only to the option list saved for that request and are not sent to Runtime. If historical data lacks structured values and cannot be reliably matched using the original encoding, retain the original text and do not guess the selected options. Authorization and custom-plugin receipt policies remain unchanged.
 - **required**: Only the literature-review outline's `timeout_auto` declaration permits cancellable timeouts. After the user starts entering a nonempty revision in the card's supplementary field, submit an edit notification through the original HIL interface. Serve persists the cancellation flag under the same request lock but does not end the wait. Clearing the text does not restore the countdown; submission and timeout are settled only once. Ordinary clarification and full-text authorization do not inherit this policy.
 - **gap**: Deterministic tests and source checks do not prove acceptance in real Desktop conversations, themes, narrow windows, or on both platforms; obtain evidence against the final revision separately.
@@ -115,7 +114,7 @@ This initial-read gate does not replace the existing semantics for later refresh
 
 **current**: `app/policy.ts` builds this run's product availability from the synchronously preloaded `browserEnabled`; composition filters browser contributions, and the Store's generic navigation patches, actions, recovery pointers, pinned tabs, visible tabs, settings list, and legacy approval cards consume the same policy. This pure policy does not import Store or the feature registry, avoiding a composition/feature/Store cycle. A missing bridge field and the Web fallback both disable the capability; user preferences cannot enable a product capability.
 
-<a id="文献笔记编辑会话"></a>
+<a id="literature-note-editing-sessions"></a>
 ### Literature-note editing sessions
 
 - **current (source)**: `features/literature/catalog.ts` holds note-editing sessions by literature ID. `editor.ts` is the sole Owner of title, body, save status, and in-flight writes; `autosave.ts` projects the same session into the reader and detail-note view, rather than creating a separate write chain for each mounted component.
@@ -127,7 +126,7 @@ This initial-read gate does not replace the existing semantics for later refresh
 - **required**: Strictly validate source-protocol versions, fields, and identity. Each group may contain at most 100 entries, and each text snapshot may contain at most 16384 characters. Source links must not trigger model generation; source linking provides only a local end-to-end flow. Runtime acceptance is still needed for source location in the real reader, narrow windows/themes/keyboard, and final-revision screenshots; deterministic tests do not replace it.
 - **gap**: This mechanism does not recover unsaved drafts after a cross-process crash or forced quit. Deterministic tests do not replace real-reader acceptance for switching, failure feedback, and final screenshots.
 
-<a id="文献信息共享编辑"></a>
+<a id="shared-literature-information-editing"></a>
 ### Shared literature-information editing
 
 - **current (source)**: `features/literature/Information.tsx` provides the fields, groups, and editing view shared by the reader and list details; `LiteratureDetail.tsx` retains the sole serial save chain. Fields are submitted on blur or Enter; editing ends only after a successful save, while failures preserve the current input and allow retry.
@@ -135,7 +134,7 @@ This initial-read gate does not replace the existing semantics for later refresh
 - **required**: The document panel is ordered through the contribution contract's optional icon and `railPlacement`; the PDF host must not branch on business IDs. Keep basic information always open, the abstract expanded by default, and other groups collapsed by default. Online sync, translation, and download are not part of the information entry point.
 - **gap**: Field drafts persist only for the lifetime of the current information view; there is no cross-panel draft recovery like the note-editing session. Deterministic cases do not replace acceptance in the real reader, light/dark themes, and narrow windows.
 
-<a id="设置保存与退出屏障"></a>
+<a id="settings-persistence-and-quit-barrier"></a>
 ### Settings persistence and quit barrier
 
 - **current**: `src/web/app/persistence.ts` serializes preference submissions. `[preferences]` logs record `writerId`, `submissionSources`, `changedFields`, `submittedRevision`, and `acknowledgedRevision`. A revision is an in-memory sequence for this writer run, not a configuration-file format version; across renderer recreation, correlate it together with `writerId`. Fields record only top-level names, not setting values, document paths, model identifiers, or credentials.
@@ -145,14 +144,14 @@ This initial-read gate does not replace the existing semantics for later refresh
 - **current**: A save failure or quit-barrier timeout cancels quit, restores interaction, and prompts the user to retry unsaved settings first. Successful reconciliation is not treated as a successful save; there is no unlimited automatic retry or silent dropping of failed intent. Drain is not guaranteed for forced quit, process crashes, or OS termination.
 - **required**: macOS menu quit and Windows confirmation/tray quit both cover save-and-restart recovery; ordinarily hiding the window does not trigger draining. macOS results do not substitute for native Windows acceptance. Deterministic tests for delayed writes, save failures, stale receipts, and retry after cancellation supplement real interaction but do not replace real quit.
 
-<a id="导航观测"></a>
+<a id="navigation-telemetry"></a>
 ### Navigation telemetry
 
 Navigation commits also generate a single non-persistent telemetry marker in `src/web/navigation.ts`. Store emits `[navigation]` from an effect after React commits, reusing the existing bounded console ring and main-process exact-prefix rotating log; it adds no history ledger, upload, or navigation decision. The field allowlist contains only source/action enums, an in-page sequence number, starting/current generation, before/after view/tab kinds, and boolean changes. It records no project/conversation/file identity, path, title, body, or stack.
 `action` indicates only that a public action ran; it does not prove a DOM user click. Unattributed entry points remain `unattributed`. A batch records only its last actual commit; `evaluatedUpdates` indicates the number of coalesced candidate updates, while source and change booleans belong to the final candidate, so one log line cannot reconstruct all intermediate actions. Generations are for correlation only and do not add or change existing async fences.
 This allowlist constrains only the new navigation records; it does not claim that all existing renderer diagnostics or logs are free of sensitive information.
 
-<a id="导览与用户导航"></a>
+<a id="tours-and-user-navigation"></a>
 ### Tours and user navigation
 
 **required**: Tour-step preparation and cross-page navigation must be separate. An automatic first-time prompt or a step skipped because its anchor is missing must not switch the user's current page. Only an explicit user Next/Replay authorizes navigation for the current step entered; recursive handling of later missing steps does not inherit that authorization. Group-level `force` bypasses only the already-seen requirement; it does not grant per-step navigation authorization.
@@ -169,7 +168,7 @@ An explicit skip remembers that the Get Started/project tour was handled, preven
 Enter the new project and continue the five-step tour only after the user explicitly submits the creation form successfully; existing projects and data are not deleted.
 
 
-<a id="对话模型选择"></a>
+<a id="conversation-model-selection"></a>
 ### Conversation model selection
 
 - **current**: When the user explicitly selects a model from the conversation model menu, the conversation-model command carries `remember_default`; an admitted service command persists the default before switching the Host at startup. The client verifies `default_model_id` in the conversation-model snapshot and no longer appends a default-value write during draining. With no bound conversation, the Store's target-preparation controller starts a preparation command bound to actor/model/UUID/service instance and saves the default. New conversations reuse this selection; browsing history shows only the model for that conversation and does not overwrite the default. Calls such as changing reasoning effort do not implicitly change the default model.
@@ -183,7 +182,7 @@ Enter the new project and continue the five-step tour only after the user explic
 - **current**: If a shared Host rejects preparation because it is busy, the input tells the user to retry explicitly after the task ends, preserves the original draft, and shows no generic connection error. A busy shared host leaves the draft intact and asks the user to retry after the active task finishes; it never resends the message automatically.
 - **current**: After startup navigation recovery is determined, lock one preparation intent to the service instance, wait for that instance's model catalog and conversation-recovery snapshot, then reuse the original preparation controller. Catalog responses carry their source service instance; reject missing or old-instance responses instead of relabeling them with the instance current when the response arrives. A restored conversation uses its persisted model; a new draft uses the current default without saving or rewriting the default. Invalid navigation produces no late preparation, and catalog refreshes and ordinary history browsing no longer create startup preparation. Give explicit feedback for a missing or disabled conversation model; do not substitute the default to warm up. Admission must still be checked again before sending.
 
-<a id="会话事件恢复与诊断"></a>
+<a id="conversation-event-recovery-and-diagnostics"></a>
 ### Conversation event recovery and diagnostics
 
 -- **current**: `api.ts:streamEvents` resumes from successfully projected sequence numbers, deduplicates, and ignores callbacks from old connections; when idle, the server sends a named `heartbeat` event. After 60 consecutive seconds without a business frame or heartbeat, a sequence gap, or a synchronous projection error, request recovery for the owning conversation. When the window becomes visible or focused again, request recovery only if the current connection has exceeded the same activity window; keep recently active connections and already scheduled transport retries unchanged.
@@ -198,14 +197,14 @@ Enter the new project and continue the five-step tour only after the user explic
 
 The dependency direction is `app composition → feature public entry → contracts/shared primitives`; the shell consumes the registry and does not read private feature state in reverse. A feature MAY use shared business/primitive/UI; `components/ui` MUST NOT depend on a feature.
 
-<a id="正反例"></a>
+<a id="examples-and-anti-patterns"></a>
 ## Examples and anti-patterns
 
 ```tsx
-// 正例：领域声明贡献，composition 只登记模块
+// Good: the domain declares contributions; composition only registers modules
 export const literatureFeature = (): FeatureModule => ({ id: 'literature', panels: [...] })
 
-// 反例：在 Shell 中认识领域
+// Bad: the Shell knows about domains
 if (route === 'literature') return <LiteraturePanel />
 ```
 
@@ -235,7 +234,7 @@ Update when `FeatureModule` contribution types, the composition root, shell regi
 
 After locating the owning feature, public contract, and adjacent tests, stop reading this document and inspect the actual source; do not infer current props or behavior from the specification.
 
-<a id="从输入框管理技能"></a>
+<a id="managing-skills-from-the-input"></a>
 ### Managing skills from the input
 
 Skill management from the input (including unavailable-skill notices) shares `openSkillCenter` with the skill marketplace. After closing the menu,
@@ -243,7 +242,7 @@ open the standalone skills page through `openWorkbenchView('skills', { preserveP
 When project context is explicitly preserved, the conversation, unsent text, and skill references remain unchanged, and the existing return-to-conversation button
 returns to that project. Global skills navigation in the sidebar does not pass this option and continues to perform the existing scope reset.
 
-<a id="文献本地阅读导航"></a>
+<a id="local-literature-reading-navigation"></a>
 ### Local literature-reading navigation
 
 The left navigation in `workbench/PdfDocument` provides outline, thumbnails, annotations, and search, in that order; non-literature PDFs continue to use outline, thumbnails, and search. Collapsible nodes at every outline level are closed by default, showing only top-level headings initially.
@@ -254,7 +253,7 @@ Thumbnails in `pdf/Page` use the same-source `projectVisibleMarks` coordinates a
 underlines, strikethroughs, and comment indicators. The thumbnail annotation layer is read-only and receives no pointer events; it creates no body selection layer,
 editing popover, or button. Record updates and deletions refresh through the same props projection. Local navigation does not call a model or external API.
 
-<a id="标注评论与任务上下文"></a>
+<a id="annotation-comments-and-task-context"></a>
 ### Annotation comments and task context
 
 The annotation list's comment and edit entries reuse `PdfAnnotation` with the document body to modify style/color directly and add comments,
@@ -283,7 +282,7 @@ See the [persistence contract](../../../../docs/architecture/persistence.md#inde
 Current source and deterministic tests do not represent real Desktop acceptance for themes, narrow windows, keyboard, persistence across reopen, or export;
 final-revision screenshots and actual macOS/Windows flows still require integration acceptance.
 
-<a id="markdown-参考文献浮框"></a>
+<a id="markdown-reference-popovers"></a>
 ### Markdown reference popovers
 
 - **current (source)**: Workbench's `bibliography` parser and `ReferencePreview` own document-reference popovers, reusing the UI `Popover`, `Button`, `Spinner`, and existing citation-card visuals. Hover or keyboard focus shows title, author, year, and journal. A title's original HTTP/HTTPS URL or explicit DOI link, like an ordinary Markdown web link, opens the built-in browser through `WebNavigationContext`; failures are reported by the existing navigation flow, without falling back to the system browser. Clicking a citation in the same document or receipt still uses the original source-location flow; cross-volume references add only bibliographic-record reading and no cross-file navigation.
@@ -294,7 +293,7 @@ final-revision screenshots and actual macOS/Windows flows still require integrat
 - **gap**: Deterministic tests, local producer/receipt checks, and real Content/API snapshot tests do not prove completion of real Desktop hover, light/dark themes, narrow-window/keyboard behavior, edit/reopen, or the new Skill discovery/publishing lifecycle; final integration acceptance must cover these flows. macOS tests do not establish Windows native product or junction/reparse acceptance.
 
 
-<a id="pdf-划词工具条与结果浮窗"></a>
+<a id="pdf-text-selection-toolbar-and-result-windows"></a>
 ### PDF text-selection toolbar and result windows
 
 - **current (source, aligned with user screenshots from 2026-10-29)**: The PDF selection menu uses borderless annotation icons, one pending color, comment, explain/translate/add-to-task actions, and an icon-only copy action. The document component owns the pending color and preserves it across selections; selecting a color alone does not write an annotation or change the per-type colors at the top. The remembered color for a type is updated and applied only after clicking that type. The selection menu measures its natural content width and is constrained by the viewport; it does not lock content to an initial estimated width. Actions may wrap in extremely narrow space. Blank areas of the ordinary toolbar can be dragged; after keyboard focus is placed on the toolbar itself, arrow keys move it without taking over button or color-palette interaction.

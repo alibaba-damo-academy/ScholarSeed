@@ -1,4 +1,4 @@
-<a id="ui-组件规范"></a>
+<a id="ui-component-guidelines"></a>
 # UI Component Guidelines
 
 ## Scope / Non-goals
@@ -45,12 +45,12 @@ labels; hover or focus shows only the pixel size (for example, `36px`).
 ## Current / Required / Gap / Advisory
 
 - **current**: The registry, barrel, preview, and reuse gate now form a component discovery and coverage chain.
-- **required**: Before writing a page, MUST search with `npm run ui-find Q="<意图>"` or the `ui-component-reuse` skill. Consumer domains MUST import from the `components/ui` barrel.
+- **required**: Before writing a page, MUST search with `npm run ui-find Q="<intent>"` or the `ui-component-reuse` skill. Consumer domains MUST import from the `components/ui` barrel.
 - **required**: Do not add native `button/input/select/textarea/table` elements, hand-written SVG icons, or feature-level look-alikes. If a foundational design-system component is genuinely missing, MUST implement it in `components/ui/` and update the barrel, `components/ui/registry.ts`, `components/examples/ComponentsPage.tsx`, and tests. Both registry and preview registration are enforced by the gate.
 - **gap**: Existing native controls remain managed by the ratchet. See the generated debt inventory; available budget does not authorize adding more.
 - **required**: A single-domain business view belongs in its `features/<domain>/` owner. Cross-domain reusable business components MUST live in `components/business/`; reusable primitives outside the design system MUST live in `components/primitive/`. Business ownership does not justify imitating a design-system component inside a feature, nor moving a business component into the UI layer.
 
-<a id="resizable-独立拖拽"></a>
+<a id="resizable-independent-dragging"></a>
 ## Resizable Independent Dragging
 
 The divider handle's hover/focus pill consumes `--bg-gray-default`,
@@ -64,7 +64,7 @@ An explicit `onOffsetChange` on `ResizableHandle` selects independent pixel-offs
 
 An explicit `ResizableHandle.onOffsetChange` selects independent pixel offsets, even inside a panel group. It does not resize the ancestor group and still respects its disabled state. Without that callback, the handle resizes its group. Consumers own geometry; pointer capture, cancellation cleanup and arrow keys remain shared.
 
-<a id="label-与字段间距"></a>
+<a id="label-and-field-spacing"></a>
 ## Label and Field Spacing
 
 `Checkbox size="small"` uses a 12px box and proportionally scaled check/mixed
@@ -150,14 +150,14 @@ construction because the audited renderer has no product consumer for those
 families outside UI implementations, examples and test fixtures. A runnable
 example alone does not count as a product integration.
 
-<a id="alert-图标关闭与会话提示"></a>
+<a id="alert-icons-dismissal-and-session-notices"></a>
 ## Alert Icons, Dismissal, and Persistent Session Notices
 
 For persistent in-session notices, choose `layout="stacked"`. Use `warning` for recoverable or non-blocking issues and `error` for blocking errors.
 Business logic determines whether dismissal is allowed, the recovery action, and submission state; the shared component handles presentation.
 Use `actionLayout="responsive"` to place actions below the notice text at the same container breakpoint as `ConfirmationCard`. In narrow cards, each action occupies its own row. Pass multiple actions as sibling elements or as a fragment.
 
-<a id="link-语义链接"></a>
+<a id="link-semantics"></a>
 ## Link Semantics
 
 `Link` is exported from `components/ui`. It requires `href`, accepts optional `icon` / `disabled` and native anchor attributes, and supports refs and standard events. By default it uses the theme link color and its hover, pressed, and disabled states; it has no underline and retains keyboard focus styling. Long URLs may wrap.
@@ -166,21 +166,21 @@ Links that open a new window preserve other caller-provided `rel` values, add `n
 
 Registration, preview, and render regressions are in place. Light/dark themes and keyboard focus were inspected in the real component preview, as was a real macOS messaging-consumer screenshot. Native Windows acceptance was not performed in this round.
 
-<a id="文件确认与恢复"></a>
+<a id="file-confirmation-and-recovery"></a>
 ## File Confirmation and Recovery
 
 E09 file-read failures, E10 insufficient save permissions, and E11 native file approvals use custom content composed within `ConfirmationCard`. They retain the shared white shell, two right-side actions, and warning icon; do not redraw the old HTML's red authorization skin or gray file-notice strip. Recovery requests for E09/E10 and native decisions for E11 are still provided by the business owner; the component does not grant permissions or recreate requests. E11 `details` show the native path, actual change type, and scope of this change. `multiline` allows long paths and wrapped patches; scrolling the details area does not move the top actions. Ordinary command approvals do not infer file authorization scope from command strings.
 
 Command approvals reuse the custom confirmation card's compact configuration and orange triangular warning icon. The title, pause explanation, and details field all use the component's default single-line truncation and overflow hint; do not enable `multiline` or add forced-wrapping styles. “命令详情” (“Command details”) directly displays the native command without a collapse control; when it overflows, use the shared hint to view the full content. Show a path only when the request includes a structured path; do not parse shell text to create a file-access promise. Allow-once, deny, and other native authorization options follow the original request decision.
 
-<a id="alert-中性结果"></a>
+<a id="alert-neutral-results"></a>
 ## Alert Neutral Results
 
 `Alert`'s `tone="neutral"` is for empty results that do not indicate an error, and retains the information icon and `status` semantics. The background, border, text, and icon respectively use the existing neutral surface, border, and text tokens, following the theme. Other tones retain their existing semantics; do not map a neutral state to warning or error.
 
 The answer-empty state reuses this variant and the existing action slot. Consumers must not redeclare a CSS custom property with the same name and compete with the info tone in the cascade. The registry and preview cover neutral; actual regressions must still check computed styles and real consumers. A passing preview does not prove acceptance across all product themes or native platforms.
 
-<a id="导航标签分隔间距"></a>
+<a id="navigation-tab-separator-spacing"></a>
 ## Navigation Tab Separator Spacing
 
 **required**: Keep equal spacing between the `NavigationTabs` hover background and the separators on both sides, defined by design's
@@ -199,12 +199,12 @@ Align the curved selected state's visual spacing with the tab body's side and th
 
 **required**: When tabs overflow, the entire row, including the gaps between tabs, is part of the horizontal scrolling interaction area and must not swallow input as a native-window drag region. Both the mouse wheel and trackpad can scroll it. Blank areas without overflow retain window-drag semantics; tab clicking, closing, context menus, and document dragging do not change because of scrolling.
 
-<a id="dialog-标题头"></a>
+<a id="dialog-header"></a>
 ## Dialog Header
 
 `DialogContent` can use `headerLayout="aligned"` to select a header matching the detail dialog: it reuses the subhead font size, regular weight, md control height, and existing padding tokens so a single-line title and close button share a horizontal centerline, with safe spacing for the close action. This option does not change default dialogs or dangerous-action confirmations. Long titles may wrap; form content and dismissal/focus behavior retain their original semantics.
 
-<a id="tooltip-边界定位"></a>
+<a id="tooltip-boundary-positioning"></a>
 ## Tooltip Boundary Positioning
 
 Caller width utilities on Tooltip replace its default content width. EllipsisText
@@ -228,7 +228,7 @@ Domain views remain with their existing owners and provide references and artifa
 
 The dependency direction is `feature/shell/business → components/ui → design`; UI MAY depend on primitives without business semantics. UI MUST NOT depend on app, shell, feature, business, API, or store.
 
-<a id="引用详情触发范围"></a>
+<a id="reference-detail-trigger-area"></a>
 ## Reference Detail Trigger Area
 
 **current**: In the outer `HoverCard`, the primitive `ReferenceAttachment`'s `previewTrigger` makes the entire reference card the hover trigger for details, uses a pointer cursor, and allows the count button to receive keyboard focus.
@@ -239,7 +239,7 @@ Open, edit, and remove actions in the details remain the responsibility of each 
 **required**: The sole scroll container for long annotation details is constrained by both the design maximum and `--floating-available-height`, published by shared overlay geometry. An explicit side does not flip, and viewport clamping must not obscure reference-card actions.
 This variable is measured against the current anchor and viewport, with the overlay's own vertical padding and border deducted; it represents the content-area budget and is not a new fixed visual token. Without an overlay context, retain the design maximum and do not add a second scroll container.
 
-<a id="原生控件复用棘轮"></a>
+<a id="native-control-reuse-ratchet"></a>
 ## Native Control Reuse Ratchet
 
 **current**: `scripts/ci/reuse.policy.json` defines scan roots, extensions, prohibited tags, and exact exemptions. `scripts/ci/reuse.mjs` compares each file with `scripts/ci/reuse.baseline.json`; files not listed have a budget of zero.
@@ -248,7 +248,7 @@ This variable is measured against the current anchor and viewport, with the over
 **required**: Per-file counts may only decrease. Do not broaden the policy or increase budgets to pass; do not hand-edit the baseline to turn the gate green or move page code into an exempt directory to evade checks.
 After debt actually decreases, tighten the baseline with the existing tool only in a separate, explicitly reviewed change; the tool's write prompt does not constitute authorization for that change. A green ratchet proves only its actual scan scope and does not replace acceptance of component behavior, themes, keyboard use, or real Desktop consumer flows.
 
-<a id="resizable-禁用边界"></a>
+<a id="resizable-disabled-boundary"></a>
 ## Resizable Disabled Boundary
 
 `ResizableHandle` can receive horizontal pixel movement, measured from the current press position, through `onOffsetChange` when outside a panel group; consumers constrain the edge and width. `onResizeStart` / `onResizeEnd` provide size snapshots and a cleanup point.
@@ -258,14 +258,14 @@ Independent mode supports left/right arrow keys and retains pointer capture, blu
 The group marks this state with `data-resize-disabled`. Do not set `aria-disabled` on an ancestor where it would be inherited by all descendants; the drag handle retains its own `aria-disabled`, keyboard focus, and interaction guard.
 Real navigation regressions must show both that dragging is disabled when archive is closed and that task and project entry points remain operable.
 
-<a id="resizable-交换契约"></a>
+<a id="resizable-swap-contract"></a>
 ## Resizable Swap Contract
 
 - **current**: For a two-panel `ResizablePanel`, `reversed` controls both horizontal order and drag-offset direction. `leftPanel` / `rightPanel` and their widths continue to refer to logical panels; they are not renamed or reset based on screen position. This property does not affect the vertical mobile layout.
 - **required**: Consumers MUST pass `reversed` when swapping two panels; they MUST NOT flip only the visual order with `flex-row-reverse`. The divider always follows the pointer within the boundary; width constraints and write-back at drag end still belong to the original logical panel.
 - **required**: For a horizontal two-panel layout with no explicit right-panel width, the right panel fills the remaining space beyond the left panel's actual constrained width and the divider using flex; do not subtract from an unconstrained requested width. Explicit right-panel widths and the vertical mobile layout retain their respective existing size contracts.
 
-<a id="scrollarea-高度契约"></a>
+<a id="scrollarea-height-contract"></a>
 ## ScrollArea Height Contract
 
 `ScrollAreaScrollbar` reuses the overlay track, thumb, dragging and keyboard behavior
@@ -296,15 +296,15 @@ Do not change ScrollArea's global layout or clipping defaults, to preserve compa
 
 `shadow="auto"` uses the viewport, content size, and scroll position to show a gradient only on sides where content remains above or below. It fades at the boundary and switches immediately when reduced motion is preferred. The gradient uses semantic surface colors: white in light mode and the overlay surface in dark mode. The mask does not receive pointer events. `shadow=true` retains the existing two-sided mask semantics.
 
-<a id="正反例"></a>
+<a id="examples-and-counterexamples"></a>
 ## Examples and anti-patterns
 
 ```tsx
-// 正例
+// Good example
 import { Button, ToggleGroup } from '../../components/ui'
-// 反例：深导入和自造控件
+// Bad example: deep imports and hand-rolled controls
 import { Button } from '../../components/ui/Button'
-const Save = () => <button>保存</button>
+const Save = () => <button>Save</button>
 ```
 
 ## Enforced by
@@ -386,7 +386,7 @@ Conversation loading examples directly reuse the message stream's `Working`
 component, including its animated image, copy, dimensions and spacing.
 LoadingOverlay is a Loading composition rather than a separate atomic directory item.
 
-<a id="mastergo-组件对齐入口"></a>
+<a id="mastergo-component-alignment-entry-point"></a>
 ## MasterGo Component Alignment Entry Point
 
 **required**: Read the [public design contract](foundations.md) to confirm the specific page, state, and real integration, then search registry intents and read component props. A `ui-component` name in a design file is not this project's component API. Menus, empty states, and model settings with the same name may represent different states; verify by layer ID.
@@ -395,7 +395,7 @@ LoadingOverlay is a Loading composition rather than a separate atomic directory 
 
 **advisory**: For repeated menus, project cards, trees, tables, and editor toolbars, prefer compositions of existing families or business owners. List supporting assets and their states separately in the [design entry point](mastergo.md); do not copy the full component inventory into page documentation.
 
-<a id="表单尺寸兼容"></a>
+<a id="form-size-compatibility"></a>
 ## Form Size Compatibility
 
 `SelectTrigger variant="toolbar"` reuses the outline Button background and border states for selectors placed beside toolbar buttons. The project-file category selector uses this variant beside the literature group filter. The default form variant remains unchanged; the language selector in ComponentsPage demonstrates the toolbar variant.
@@ -411,7 +411,7 @@ Selected Select items have no persistent background. Selected and unselected ite
 
 Evidence, implementation, and runtime status for the 19 foundational component families in this round are in the [design alignment matrix](alignment.md). Do not infer that pending items are complete just because assets are registered.
 
-<a id="iconbutton几何与状态"></a>
+<a id="iconbutton-geometry-and-states"></a>
 ## IconButton Geometry and States
 
 **required (user-confirmed, 2026-11-10)**: Disabled and loading `danger` / `destructive` variants of `Button` continue to use the `--static-white` foreground and retain the existing disabled danger background. Generic disabled text colors must not override danger buttons; other variants retain their existing disabled rules.
@@ -421,19 +421,19 @@ Evidence, implementation, and runtime status for the 19 foundational component f
 IconButton supports the mini/xs/sm/md/lg API, with actual square side lengths of 26/24/28/32/40px and icon sizes of 12/12/14/16/16px. mini corresponds to the user's supplemental Tertiary/Mini screenshot (12px icon, 7px padding on each side). Do not add text Button padding on top of these sizes. Explicitly override the icon font's unlayered vendor default size and retain normal weight so it does not inherit the text button's weight and thicken the strokes. md/sm/xs match the M/S/XS button contract at content-action node 5:027657; the 40px ghost still corresponds to node 5:81200. Use an 8px radius. In light mode, hover/selected use surface-hover/active (#F4F1EB/#EAE6DD); derive dark mode from the same semantics. Loading replaces the icon instead of squeezing in two pieces of content at once.
 
 
-<a id="emptystate面板变体"></a>
+<a id="emptystate-panel-variant"></a>
 ## EmptyState Panel Variant
 
 `EmptyState variant="panel"` uses a rounded-square icon background, primary-color title, and secondary-color description, and suits empty states in file and other panels.
 Callers provide the icon, title, and description; styling reuses component defaults.
 This is based on the user's “Open File” screenshot provided on 2026-10-26. The attached MasterGo node currently returns “暂无技能 / 系统预置” (“No skills / Built-in”) and is not the source of exact properties for that screenshot. Dark mode is derived from existing theme semantics; do not claim that a corresponding dark-mode design exists.
 
-<a id="copybutton反馈"></a>
+<a id="copybutton-feedback"></a>
 ## CopyButton Feedback
 
 CopyButton's `copiedIcon` applies in both text and `iconOnly` modes; consumers can use `feedbackDuration` to configure how long success/failure feedback remains visible. Replace the icon with the success icon only after an actual successful copy; on failure or reset, return to the original icon, preserving the existing hit area and accessible feedback.
 
-<a id="card按设计组合"></a>
+<a id="card-composition-by-design"></a>
 ## Card Composition by Design
 
 **current**: Card's default 8px radius remains for compatibility. The existing API can express the container geometry of 25:58306: use `padding="md"` with `className="grid gap-[var(--space-3)] [--card-radius:var(--radius-6)]"`, which yields 16px padding, 12px gap, and a 12px radius. ComponentsPage's “Design Container” provides a copyable example; light and dark checks at 480px showed no horizontal overflow.

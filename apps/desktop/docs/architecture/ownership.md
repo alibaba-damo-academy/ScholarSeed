@@ -1,4 +1,4 @@
-<a id="desktop-所有权与依赖规范"></a>
+<a id="desktop-ownership-and-dependencies"></a>
 # Desktop Ownership and Dependency Rules
 
 ## Scope / Non-goals
@@ -38,7 +38,7 @@ describes the staged inputs and installed layout. On macOS, the
 [ShipIt and Squirrel sources](../../distribution/native/shipit/README.md) stay in
 `distribution/native/shipit/` and are built and verified with the Desktop app.
 
-<a id="对话卡片的绑定校验"></a>
+<a id="conversation-card-binding-validation"></a>
 ## Conversation Card Binding Validation
 
 **current (source)**: main's `skills.ts` owns the response lifecycle for binding-validation requests. Validation accesses the existing binding endpoint through the window Session and returns a status only after reading and discarding the response body in chunks; both successful and error statuses must be fully drained. If reading fails or the independent validation budget expires, abort the original request: cancelling only the Response body is insufficient, and receiving an HTTP status does not mean the network resources have been released. The owning code constants define a validation budget shorter than the card RPC budget.
@@ -47,7 +47,7 @@ The main-window origin, local backend, Host-Key, user/reference, and revision ch
 
 **required**: In addition to regressions for complete bodies, error statuses, stream breaks, and deadlines, exercise cards repeatedly in the real product while a task/SSE stream is active, and verify that the Skills page and conversation requests remain available; macOS results do not substitute for Windows.
 
-<a id="feature-贡献与工作台能力"></a>
+<a id="feature-contributions-and-workbench-capabilities"></a>
 ## Feature Contributions and Workbench Capabilities
 
 For the development workflow, test placement and the runnable assembly exercise, see
@@ -77,11 +77,7 @@ annotation permissions are not granted to artifacts.
 
 **current (source; runtime acceptance separate)**: Workbench Markdown resolves relative images for published file artifacts through the Artifact Owner's revision-bound `/image` route. It supplies the current document-session revision, fetches with credentials, deduplicates requests per resource/revision, and aborts requests and revokes blob URLs when the editor is disposed. The original Markdown image source is retained. It does not call the session file-browser helper or register native authorized roots. The server reads only a unique same-turn published image snapshot, with format/MIME, size and integrity checks. Directory-member Markdown images remain unsupported; they must not resolve against the parent artifact as a file.
 
-**当前（源码；真实运行验收单独进行）**：工作台 Markdown 通过 Artifact Owner 的 revision 约束 `/image` 接口解析已发布文件产物的相对图片。调用使用当前文档会话 revision、携带凭证，按资源与 revision 合并重复请求，并在编辑器释放时取消请求、回收 blob URL；持久化 Markdown 的图片源保持不变。该链路不调用会话文件浏览 helper，也不注册原生授权根。服务端仅读取同一 turn 中路径唯一的已发布图片快照，并检查格式/MIME、大小及完整性。目录成员 Markdown 的相对图片仍不支持，不能误按父产物文件解析。
-
 **current (source; runtime acceptance separate)**: Normal `session-file` previews also resolve images when their source path and current revision uniquely identify a published artifact. The `/files/image` route resolves paths under the session's saved execution cwd through the existing Artifact Owner resolver, then reuses the published-image checks. Missing, unpublished, ambiguous or changed sources fail without filesystem fallback. The renderer passes the existing relative path, never derives an absolute path, and preserves the original document source and editing authority. Citation-bound session files are excluded from this route.
-
-**当前（源码；真实运行验收单独进行）**：普通 `session-file` 预览在源路径与当前 revision 能唯一定位已发布产物时，也支持相对图片。`/files/image` 接口通过 Artifact Owner 现有解析器，按会话已保存的执行 cwd 定位源产物，再复用已发布图片检查；缺失、未发布、歧义或源版本变化都显式失败，不回退文件系统。Renderer 仅传递既有相对路径，不推导绝对路径，并保留原文档 source 与编辑权限。带 citation 约束的会话文件不使用此接口。
 
 **Current (source)**: Artifact selection follows the format projection's `can_select`,
 independently of editing and annotation permissions. PDF explanation and translation
@@ -91,7 +87,7 @@ uses stable artifact document identity and frozen text, not a fabricated project
 
 When changing the contribution protocol, check all registrants/consumers and disabled-module paths. Type and registry tests do not replace the actual entry point, document opening, theme/language switching, or real task interaction. Keep the dynamic contribution inventory in source rather than duplicating its counts here.
 
-<a id="会话提醒与原生通知"></a>
+<a id="session-reminders-and-native-notifications"></a>
 ## Session Reminders and Native Notifications
 
 - **current (source)**: main includes the accepted `epoch` / `after_revision` in the existing reminder snapshot GET. Only newly completed reminders within the same ownership epoch carry transient original `markdown`; it is bound to the reminder's turn/item/source sequence. No content endpoint or persisted copy is added. Cold starts and epoch mismatches carry no original text and do not replay historical notifications. Serialized UTF-8 originals are limited to 1 MiB per item and 4 MiB per batch; missing or oversized values return `null`, never truncated Markdown. main and the answer renderer share the pure parsing rules in `src/common/markdown/`: extract visible text, redact it, and truncate at grapheme boundaries. If original text is unavailable, log an error and use localized fallback text. The attached original is not retained in the main snapshot or forwarded through renderer IPC.
@@ -105,7 +101,7 @@ When changing the contribution protocol, check all registrants/consumers and dis
 - **current (source)**: macOS uses system notifications and the Dock count. Windows reuses the existing native Toast and taskbar numeric overlay icon; no visible badge is promised when the app is hidden to the tray or has no taskbar button. The system-settings entry opens the macOS Notifications home or Windows Notifications page, respectively. The sound toggle only controls whether the notification requests silence; system permissions, mute, and focus settings remain authoritative.
 - **required / gap**: Source code and deterministic tests do not prove native popup, sound, badge, or historical-notification activation. Each platform needs independent real-product evidence. A system delivery refusal or cleanup failure does not roll back read state or trigger repeated automatic redelivery.
 
-<a id="工作台驻留与资源释放"></a>
+<a id="workbench-residency-and-resource-release"></a>
 ## Workbench Residency and Resource Release
 
 **current (source)**: When Serve prepares a session and encounters a known shared Host configuration conflict, it automatically initiates a controlled background switch. The triggering request exits first; the background operation then waits for real tasks and resources to drain. The Composer business `Reconfigure` reads current/UUID state and displays a non-blocking Alert; it no longer provides a confirmation dialog, mutation IPC, or a client-side switch POST. Unmounting the component does not cancel the background operation. Unknown submissions do not trigger a switch; unknown queries perform only a bounded readback; restoring the page creates no operation, and the original message is not resent automatically.
@@ -116,8 +112,6 @@ Error classification, backoff policy, and business error codes for state observa
 Office documents use the existing local DOCX/PPTX/XLSX readers and CSV editor. Desktop no longer prepares an Office WASM host, system font cache, or child-frame editor. Legacy DOC/XLS/PPT documents offer external opening and copy export. Historical comparisons pass immutable version bytes to the corresponding reader or export action. The Workbench capability projection disables Office editing and XLSX artifact-copy editing. Office previews have no exclusive runtime group or cross-project eviction and support ordinary split/move operations. Native CSV editors do not evict or block other files; each CSV keeps one non-relocatable, non-duplicable view because its mutable worker remains view-owned.
 
 Task-overview memory files open as read-only Markdown documents in Workbench tabs. The memory Owner resolves the `memory` source against the authenticated memory-library response and supplies the actual file text; it does not treat memory paths as session attachments or grant arbitrary local-file access. The file path identifies the document so repeated clicks reuse its tab. Memory settings retain their existing document-preview dialog.
-
-Office 预览不再存在独占运行时组或跨项目淘汰，支持通用分栏和移动。原生 CSV 编辑器不再淘汰或阻塞其他文件；由于可变 Worker 仍归单个视图持有，同一 CSV 保留不可搬移、不可复制的单视图边界。
 
 In historical materials, LFS means Least Frequently Selected, not Git Large File Storage. The current residency policy closes eligible LRU Tabs; it does not use the old budget design that retained Tabs while marking Sessions `suspended/restoring`. Reopening an evicted document goes through the normal Loader; do not imply that the old state machine still exists. Do not restore selection counts or byte-budget mechanisms based on historical `implemented` labels.
 
@@ -130,7 +124,7 @@ In historical materials, LFS means Least Frequently Selected, not Git Large File
 
 - **required**: After a renderer crash, a live window object does not guarantee that its WebContents can receive messages; check the lifecycle of both before sending to the main window. `aliveMainWindow` / `sendToMainWindow` in `src/electron/main/index.ts` are existing integration points, not proof that every send site is covered, and they do not authorize automatic restart or conceal the risk of unsaved data.
 
-<a id="正反例"></a>
+<a id="examples-and-anti-patterns"></a>
 ## Examples and anti-patterns
 
 ```ts
@@ -151,13 +145,13 @@ Current boundary for model-subscription sign-in: `src/common/contracts/subscript
 
 Update this document when adding IPC/OS capabilities, changing top-level directory responsibilities, or changing cross-domain contracts or dependency directions.
 
-<a id="文献检索结果与授权读取"></a>
+<a id="literature-search-results-and-authorized-reads"></a>
 ### Literature Search Results and Authorized Reads
 
 - Research results support adding items to the literature library, adding metadata only, and BibTeX export. Bulk library import offers “metadata and full text” only from an exact search-result card when the selected paper's download is already complete, reusing the downloaded bytes as the primary attachment. There is no standalone full-text download card, folder-delivery card, or PDF save action, and import does not download full text again.
 - Serve continues to provide authorized hosted full-text reads and historical citation resolution; internal retrieval is not recorded as a user library import or successful save. Serve also owns the determination and mounting of already downloaded full text. The renderer only returns the reusable item count and uses it to decide whether to display that option.
 
-<a id="登录窗口尺寸"></a>
+<a id="sign-in-window-size"></a>
 ### Sign-in Window Size
 
 The sign-in window size is defined in `src/common/contracts/window.ts`. The renderer only reports whether the sign-in page is visible, and preload forwards that state to main. Main validates the sending window and boolean parameter and manages the size; browser mode does not resize its host. On leaving the sign-in page, restore the Workbench's previous position, size, and maximized state. Duplicate notifications must not reset user adjustments.
@@ -167,7 +161,7 @@ The sign-in window size is defined in `src/common/contracts/window.ts`. The rend
 | macOS | Native window frame 900×600; lower the minimum size first | Restore the Workbench window | Real Desktop screenshot and size check |
 | Windows | Same Electron `setSize` frame-size semantics; system scaling uses DIP | Same restoration logic | Real Windows Desktop verification still required |
 
-<a id="前后端并行启动"></a>
+<a id="parallel-frontend-and-backend-startup"></a>
 ## Parallel Frontend and Backend Startup
 
 **current**: Main's `assets.ts` independently hosts read-only frontend artifacts on loopback, so the main window no longer waits for a Python health check before loading. The static server does not proxy APIs; Serve retains the business APIs. The first navigation still installs CSP, COOP/COEP, and permission controls, and both sides use the trusted account address from the same startup configuration.
@@ -186,15 +180,13 @@ The TeX receipt and AI execution gate remain independent. The probe is a startup
 
 **gap**: So far, only isolated startup, reload, and exit of the macOS source Electron build have real validation. First install/upgrade, abnormal recovery, Office, and the complete account flow in packaged builds on both platforms still need separate acceptance; the first screen is not a substitute.
 
-### Startup Task Recovery / 启动任务恢复
+### Startup Task Recovery
 
 Main owns the task recovery marker in the selected Desktop profile. While loading the approved main window's startup preferences, it durably prepares the saved task before the renderer can accept actions. The renderer claims its one automatic attempt through preload before reading the task. An interruption before or after that claim opens Home on the next launch. Skipping suppresses automatic reopening for that task until a successful manual open. The renderer owns the foreground deadline, cancellation, and the readiness of the visible conversation.
 
 On macOS and Windows, main can offer a native action to reopen Home when Electron reports the renderer unresponsive or exited with a prepared or claimed task. The main-process watchdog starts on claim and also offers the action if the attempt remains pending after the 15-second renderer deadline and a one-second acknowledgment window. After the user confirms, main suppresses the old task and reloads the renderer in the same window, retaining the Serve process. Real Desktop acceptance covers the native dialog and the replacement renderer on each platform.
 
 On an interrupted launch, when the saved task is already suppressed, or when the user confirms the native recovery action, the Workbench opens Home without the automatic guest welcome screen. Users can still sign in through the account entry, and a terminal sign-in handoff failure can reopen its feedback screen.
-
-主进程在已选定的桌面配置目录中管理任务恢复标记。受信任的主窗口读取启动偏好时，主进程在渲染进程可接受操作前持久记录待恢复任务。渲染进程通过 preload 申请一次自动恢复后才读取任务。申请前后发生中断，下次启动都进入首页。跳过后，成功手动打开该任务即可恢复其自动打开资格。渲染进程负责前台期限、取消操作和会话正文的可用状态。
 
 Manual reopening makes the transcript interactive as soon as history is ready. Queue hydration uses the independent session status snapshot. The queue tracks its snapshot sequence separately from transcript replay and rejects responses overtaken by a local queue edit.
 
@@ -204,13 +196,9 @@ The first main-window document has a separate 45-second deadline for loading and
 
 Project creation, adoption, and metadata edits allow 15 seconds for the write receipt. An accepted creation with an operation ID keeps the existing 90-second status polling budget. Personal model discovery and connection validation each have a 40-second upstream deadline. The renderer allows 50 seconds per personal model settings request, including the response body.
 
-手动重开时，历史读完即可操作正文。队列通过独立的会话状态请求补齐，单独记录快照序号。请求发出后若用户修改了队列，渲染器会丢弃旧快照并重新读取。
+On manual reopening, the transcript becomes interactive as soon as history has been read. The queue is hydrated through an independent session status request and records its snapshot sequence separately. If the user modifies the queue after a request is sent, the renderer discards the stale snapshot and reads again.
 
-在 macOS 和 Windows 上，若 Electron 报告渲染进程无响应或退出，主进程可为已记录或已申请恢复的任务提供重新打开到首页的系统入口。主进程在渲染进程申请恢复后开始监测，渲染进程的 15 秒预算和额外 1 秒确认时间结束后，也会为仍未完成的恢复提供此入口。用户确认后，主进程跳过旧任务，在同一个窗口中重载渲染进程，Serve 进程继续运行。两个平台均需在真实桌面验证系统对话框和重载后的窗口。
-
-恢复中断后启动、已保存的旧任务正被跳过，或用户确认系统恢复操作时，工作台直接进入首页，跳过自动访客欢迎层。用户仍可通过账号入口登录，终结型登录交接失败仍可重新打开反馈层。
-
-<a id="基础健康与-ai-就绪"></a>
+<a id="baseline-health-and-ai-readiness"></a>
 ### Baseline Health and AI Readiness
 
 The main process uses one monotonic startup health budget for probe attempts, response bodies, and retry delays. A managed Serve exit cancels the outstanding probe.
@@ -223,7 +211,7 @@ Development-mode Codex hot-cache resolution now checks the complete inventory, n
 
 Python identity checks use an asynchronous child process; version, SQLite, platform/architecture, source, and venv validation remain unchanged. TeX uses a separate preparation task, and the base backend does not wait for it. Freeze the full PATH and font/cache environment before spawn; AI execution waits for preparation through a private control receipt. Failure closes only execution admission and must not be presented as full readiness. On exit, cancel provisioning and wait for actual downloads, extraction, and probes to finish; do not abandon tasks still writing to staging. Windows legacy-component provisioning may defer TeX; native-resident provisioning of all components before Electron starts is outside this optimization.
 
-<a id="主窗口-csp-生命周期"></a>
+<a id="main-window-csp-lifecycle"></a>
 ## Main-Window CSP Lifecycle
 
 - **current (source)**: `src/electron/main/loading.ts` owns the combined commit/load/ready-to-show terminal state for the main window's first navigation. On failure, cancellation, or deadline, it cleans up listeners and timers for that attempt and prevents late completion from continuing startup; successful navigation clears the deadline, while the backend keeps its own startup budget. `index.ts` continues to guard renderer-crash terminal states until the first Workbench handoff. Failure uses the existing startup-failure surface and does not automatically refresh an existing session.
@@ -233,7 +221,7 @@ Python identity checks use an asynchronous child process; version, SQLite, platf
 - **required**: From the repository root, run the focused regression with `node --experimental-transform-types --test apps/desktop/src/electron/main/csp.test.ts apps/desktop/src/electron/main/index.test.ts`. For real-product regression, first run `pnpm ops cd build local --stage app`, then `pnpm ops ci test e2e --scope desktop -- --project=smoke e2e/csp.spec.ts`. Electron-injected CSP may not appear in Playwright's response-header view; real policy acceptance should trigger a restricted request and assert the directive and originalPolicy in `securitypolicyviolation`. Verify the build's success JSON separately from normal process exit; a command in documentation does not itself authorize launching the product.
 - **required**: macOS / Windows use the same Electron Session callback and stable content ID, but macOS real-device results do not replace Windows real-device and packaged-build acceptance. This knowledge migration changes no process, path, permission, or termination semantics on either platform. Source wiring and deterministic contracts also do not establish that real platform acceptance is complete.
 
-<a id="浏览器原生浮层"></a>
+<a id="native-overlays-over-embedded-web-content"></a>
 ## Native Overlays over Embedded Web Content
 
 - **current (source)**: Installation/restart overlays project the original React content through a dedicated update Portal, reusing settings' modal lifecycle and paint confirmation. The native `blocking` layer sits above settings, conversation panels, and menus; lower modals cannot reclaim focus. The update owner retains update state, cancellation, and progress; web pages are not hidden or resized. Native presentation failures are explicitly logged and surfaced; a DOM fallback does not count as successful coverage. Independent real update-lifecycle evidence is still required on both platforms.
@@ -252,9 +240,9 @@ Python identity checks use an asynchronous child process; version, SQLite, platf
 - **required**: Account requests and navigation remain in the original business host, while ordinary/native presentations share the pure `AccountMenuPanel`. Business or theme updates before paint ACK must be serialized and coalesced for projection after ACK for that same lease; after replacement or identity change, old updates must not be replayed. A renderer epoch is not a credential-security guarantee for Main/Serve; validate those independently.
 - **current (source)**: `src/electron/main/portal.ts` owns native presentation for ordinary settings and browser conversation overlays, using modal full-window and bounded non-modal strategies respectively, without changing the original React tree or business owner. `shell/Settings.tsx` and `shell/Floating.tsx` project only into script-free child-document Portals; `components/ui/Portal.tsx` provides document-scoped ownership. Do not copy Stores or widen business-IPC sender permissions. See the browser boundary below for lifecycle details and acceptance gaps.
 
-For root causes, tradeoffs, and follow-up development checks, see [Native Browser Pages and Product Overlays](../browser.md#原生网页与产品浮层开发设计约束).
+For root causes, tradeoffs, and follow-up development checks, see [Native Browser Pages and Product Overlays](../browser.md#native-webpages-and-product-overlays-design-constraints).
 
-<a id="窗口关闭确认与后台菜单"></a>
+<a id="window-close-confirmation-and-background-menu"></a>
 ## Window-Close Confirmation and Background Menu
 
 - **current**: `src/electron/main/tray.ts` manages Windows close requests and preferences, and owns the native menus for the macOS menu bar / Windows system tray. `src/common/contracts/window.ts` defines close IPC; `src/common/contracts/tray.ts` defines bounded background-menu snapshots and navigation actions. Main accepts only valid replies to the current menu request from the owning main window's main frame; the rendering layer does not own system-window lifecycle.
@@ -271,7 +259,7 @@ For root causes, tradeoffs, and follow-up development checks, see [Native Browse
 | macOS | Preserve the existing hide-window behavior; do not show the Windows confirmation | Quit from the app menu or menu-bar icon | Background-menu acceptance must exercise real menu-bar opening, hide/activate, and quit; deterministic tests do not replace native acceptance |
 | Windows | Show the shared confirmation by default; cancel does not change preferences; tray actions keep background work alive; the remembered preference retains the existing behavior of hiding directly next time | Confirmed or tray-initiated exit calls `app.quit()` | Deterministic tests cover requests and actions; real Windows theme, DPI, and interaction acceptance remains a **gap** |
 
-<a id="反馈录制的探针所有权与停止快照"></a>
+<a id="feedback-recording-probe-ownership-and-stop-snapshot"></a>
 ## Feedback Recording Probe Ownership and Stop Snapshot
 
 - **current**: The recording button in the issue-feedback dialog is available to all users and enters the same Recorder through a shared start event. Close the dialog and wait for the render commit before capturing the initial page. The bottom-right question-mark entry is visible to all users and shows “问题反馈” and the shortcut on hover. Clicks and the idle-state shortcut use the same identity policy: when the internal switch is enabled and the user is signed in, start recording; external or signed-out users open the existing feedback form. macOS uses `⌘+⌥+F`; Windows uses `Ctrl+Alt+F`. The shortcut still captures a screenshot while recording or paused; in other recording stages it does not start a new flow. Do not add a second set of recording or feedback-form state.
@@ -289,7 +277,7 @@ For root causes, tradeoffs, and follow-up development checks, see [Native Browse
 
 After identifying the capability owner, cross-boundary contract, and coverage tests, read the corresponding source files; do not treat preload as a business layer.
 
-<a id="preview-更新范围"></a>
+<a id="preview-update-scope"></a>
 ## Preview Update Scope
 
 **current (source; packaged-build acceptance pending)**: Desktop main's `preview.ts` defines the scope and fixed-candidate rules used only by preview; `updater.ts` stores `preview.json` in the existing update-state directory. The default `current-line` accepts fixes for the current major.minor only; `current-version` accepts builds of the current full version only. Explicit cross-line selection is bound to a specific artifact that has been queried and allowed by the server. Cancellation returns to the original scope; a successful update consumes the one-time selection while retaining the scope preference. Release neither reads this state nor displays the entry point.
@@ -300,7 +288,7 @@ After identifying the capability owner, cross-boundary contract, and coverage te
 
 **gap**: Installation authorization without source context in old clients retains the existing published-state and artifact-identity checks. The new server can default to the same line only when handling an old check request; it cannot reliably revoke a cross-line package already cached by an old client. Component tests cannot replace upgrade, cancellation, and restart acceptance with real signed macOS / Windows packages and the corresponding release service.
 
-<a id="macos-启动交接记录续接"></a>
+<a id="macos-resuming-startup-handoff-records"></a>
 ## Resuming macOS Startup-Handoff Records
 
 **current (source)**: The macOS packaged app separates unresolved updates from general startup failures. For either of the two update-admission rejections, a handoff-observation failure, or a directory-restoration/final-verification failure in an observed transaction, `admission.ts` attempts a non-blocking system notification and exits with a nonzero code. It does not display a recovery dialog that would keep the target app occupied, and it does not restart automatically. It creates no business BrowserWindow/Session, starts no backend, publishes no storage selection, and does not consume or rewrite update records. General storage failures with no update transaction still use a separate native OS recovery dialog. Copy comes from bundled resources; if the main-process locale is not initialized, use the default language and do not read preferences from an unadmitted directory.
@@ -334,7 +322,7 @@ For a cancelled or terminally failed subsequent handoff, compare the current rec
 
 **required / gap**: Filesystem contracts cover retries, directory replacement, and delayed cleanup. Updates, resumption after interruption, restoration of the original version, and final runtime screenshots for the officially signed app still require acceptance using CI artifacts; contract tests do not prove these flows.
 
-<a id="macos-终态恢复只读预检"></a>
+<a id="macos-terminal-state-recovery-read-only-preflight"></a>
 ## macOS Terminal-State Recovery Read-Only Preflight
 
 **current (source)**: When a newer build takes over an old startup context, `squirrelstartup.ts` determines ShipIt ownership using the normalized helper path for the current installation and bound candidate; a same-named helper belonging to another app does not block it. A retained native request must match the bundle, binding, and source/target paths, and include a nonzero error code and failure ack bound to the original directory identity. Recheck the process, request bytes, and file identity both before and after. Repeat admission before completing takeover, then consume the handoff along its original path; logs distinguish takeover from successful installation. Do not delete native credentials or user data.
@@ -404,7 +392,7 @@ An independently opened newer App cannot consume a handoff for another installat
 The UI distinguishes non-blocking preparation, save/exit, and handoff; after handoff it no longer shows a fake cancel button. Do not report “Restarting” before the source app exits. The new build bound to startup context reports “Starting the new version”; report “Update completed and verified” only after actual backend and main Workbench health confirmation. Windows remains owned by Velopack and rejects the macOS repair entry point; only change the source-side final display to handoff rather than prematurely saying restart.
 **required / gap**: After merge, formally signed macOS acceptance is still required for recovery from the original fault, normal update, another update, and real screenshots. Windows native product acceptance is separate; local compilation and contract tests do not qualify either product flow.
 
-<a id="更新候选授权冲突恢复"></a>
+<a id="recovery-from-update-candidate-authorization-conflicts"></a>
 ## Recovery from Update-Candidate Authorization Conflicts
 
 HTTP 409 for the selected preview artifact invalidates its eligibility at initial validation, download metadata lookup and signed URL renewal. Activation authorization also records a 409. Each preview policy write stores a new generation in the shared record. Desktop rechecks that generation before displaying a validation error, accepting an online response, recording a 409, rolling back a failed selection or using a grant. Conflict recovery also invalidates outstanding checks within the same policy generation. Only the current check can cancel a download. Before deleting preparation records, Desktop rechecks the shared policy generation while holding the update directory’s writer lock. Under the shared rejection lock, cancelling a fixed target preserves the latest base scope, and selecting a target requires a listing from the current generation. Desktop keeps a 409 as a refusal if reading the shared policy fails. Only a confirmed change of policy generation lets Desktop discard the old response and reevaluate the current selection. Native installation submission uses the same lock on macOS and Windows. Desktop saves the rejected release ID and SHA-512 under the rejection lock before changing preparation state. A fresh listing of the same artifact must pass online authorization to clear its rejection. Revalidating a legacy ID-only rejection admits the checked digest for that release alone. When the list exceeds 32 entries or 16 KiB, Desktop requires online revalidation by default and retains up to 32 verified ID and digest pairs. Installation always obtains its own grant.
@@ -415,25 +403,13 @@ A rejected release may still own an ungranted ShipIt request. Its archive is ret
 
 Ordinary preparations capture the private app, its parent and its `Contents` directory. For an explicit preparation that needs administrator access, Desktop pins the root-owned readiness receipt and original native request, then asks the running ShipIt helper to recheck its own private copy. A restarted helper can reuse that receipt only for the same private preparation. Both paths require fresh evidence before reporting readiness, retrying and final handoff. Before shutdown, a temporary failure reading the private copy, the privileged helper’s readiness, or the retained candidate’s preview policy leaves the same candidate available for a manual or scheduled recheck. A bound denial prompts a normal quit and reopen. For an absent private copy, the helper can record cancellation for the original ungranted request after checking its parent, source, target and rollback state. A substituted copy continues to require native recovery. A successful recheck restores the restart action only with validation from the current preview policy generation. Restart requires fresh user confirmation. If the bound candidate has become ineligible, Desktop resumes candidate selection. After a terminal probe setup failure, ShipIt can publish a root-owned denial bound to the original ungranted request and restored directories. Desktop rechecks that evidence and helper exit before admitting a new preparation. For either macOS slot, Squirrel coordinates access to the selected ShipIt state file and checks the original ungranted request and its readiness. Under both Desktop locks, Desktop verifies the grant, records `installing` and rechecks the grant immediately before Squirrel writes installation authorization. If the grant expires at that check, Desktop restores `downloaded` for one renewal. A successful native write precedes closing the app's windows.
 
-已选预发候选在资格查询、获取下载元数据或续签下载链接时遇到 HTTP 409，客户端按发布 ID 和包摘要记录拒绝。安装授权返回 409 时也记录拒绝。每次写入预发策略都会更新共享文件中的版本标识。客户端显示复验错误、接纳在线响应、记录 409、回滚失败的选择或使用安装授权前，均复核该标识。即使预发策略未变，冲突恢复也会使先前发出的检查失效。只有当前检查可以取消下载。删除准备记录前，客户端还会在更新目录的写锁内复核共享策略版本。取消固定目标会在共享拒绝锁内保留最新范围，选择目标也须匹配当前策略版本的候选列表。收到 409 后，若读取共享策略失败，客户端保留该拒绝。只有确认策略版本已变更，才忽略旧响应并重新检查当前选择。macOS 和 Windows 提交原生安装授权时使用同一把锁。再次列出同一制品时须在线复验。对于只有发布 ID 的旧拒绝记录，复验只放行该发布下本次核验的摘要。拒绝列表超过 32 条或 16 KiB 时，默认要求在线复验，最多保留 32 个已通过的 ID 与摘要组合。正式安装仍需重新授权。
-
-手动选择和列表复验共用拒绝历史。复验再遇 409 时会生成新的拒绝版本，较早返回的成功响应无法清除这次拒绝。新版在共用锁内将本次撤销暂存到 `rejections.pending.json`，向旧客户端的 `rejected.json` 发布拒绝，再将完整历史提交到 `rejections.json` 并移除暂存文件。恢复时先保留暂存记录和正式历史中的撤回，再核对旧客户端的当前标记。即使上次恢复在删除暂存文件前中断，已经导入的拒绝也会保留。旧标记缺失时会补回。在线授权成功时，先提交历史，再放宽旧标记。历史损坏、旧文件超过原写入上限或含有空数组时，每个制品都须重新在线授权。
-
-如果旧候选持有尚未授权安装的 ShipIt 请求，客户端保留它占用的归档。确认原请求已下载，且原制品被拒绝或已超出所选范围后，用户可取消固定目标或重选版本线。其他实例在线复验通过旧制品时，当前选择仍然生效。替代包须符合所选范围且比已安装版本新，同一发布的 ZIP 和 DMG 可在不同缓存路径交接。macOS 安装目录需要管理员权限时，须由用户手动启动已独立校验的替代包，备用槽才能申请提权。重启确认同时绑定发布 ID 和 SHA-512。重启后，原生层确认临时副本缺失且已安全取消旧请求时，可以重新准备。已被在线拒绝的候选仍需重新确认资格。原生任务仍在运行或归属无法确认时，继续阻止替换。如果记录中的父目录也已消失，副本可能随之移动，因此继续阻止取消。
-
-普通准备记录私有应用、父目录和 `Contents` 的身份。用户手动准备且需要管理员权限时，Desktop 固定 root 写入的就绪回执和原始请求，由正在等待的 ShipIt 实时重验自己的私有副本。助手重启后，只有同一份私有准备才能复用原回执。进入就绪、重试和最终交接时均须复核。后端退出前，如果暂时无法读取私有副本、助手就绪状态或原候选的预发策略，客户端保留该候选，由手动或定时检查重新验证。若助手明确否决，客户端会提示正常退出并重开。确认私有副本已消失时，助手复核父目录、源应用、目标应用及回滚状态后，可为原始未授权请求出具取消回执。同名替换仍需原生恢复。复查通过且预发候选已在当前策略版本下通过验证后，才重新显示重启操作，须由用户再次确认。已失去资格的候选返回候选选择流程。探测端点创建失败后，ShipIt 可出具 root 持有的失败回执。Desktop 核对原始未授权请求、已恢复目录以及助手退出后，才允许重新准备。macOS 两个槽均由 Squirrel 协调访问所选 ShipIt 状态文件，核对原始未授权请求及就绪凭据。Desktop 同时持有交接锁与拒绝锁，检查授权、记录 `installing`，并在 Squirrel 写入原生授权前再次检查。此时过期会恢复 `downloaded` 并尝试一次续签。原生写入成功后才开始关闭应用窗口。
-
 Preview policy changes and native grant submission hold an exclusive writer slot on the updates directory. Earlier Desktop versions using the same lock registry take this slot in shared mode when writing the policy. A running 0.3.1 instance uses a separate registry and can change the shared file concurrently. See the [storage coordination contract](../../../../docs/architecture/persistence.md).
-
-写入预发策略或提交原生授权时，客户端独占更新目录的写入锁。使用同一锁注册表的旧版 Desktop 写策略时会申请这把锁的共享模式。运行中的 0.3.1 使用另一套注册表，仍可能同时改写共享策略文件。
 
 If a final observation is temporarily unavailable after the macOS backend exits and before ShipIt publishes installation authorization, Desktop offers a retry only after confirming that the same eligible request is still downloaded. Confirming the retry obtains a new online grant. A final HTTP 409 keeps installation blocked if Desktop cannot persist the refusal, including when the rejection lock stays busy. If the user retries a transient failure and the original downloaded request still has a valid native receipt but the preview policy now excludes it, Desktop prompts the user to quit and reopen.
 
-macOS 后端退出后，如果最终复核暂时失败且 ShipIt 尚未发布安装授权，客户端须再次确认原候选仍有资格、原请求仍为已下载状态，才允许重试。用户再次确认时会取得新的在线授权。若最终授权返回 HTTP 409，拒绝记录未能持久化（包括拒绝锁持续占用）时，安装保持阻断。若用户在暂时性故障后重试，原下载请求的原生回执仍有效、预发范围却已排除该候选，客户端会提示正常退出并重新打开。
-
 **required / gap**: macOS Squirrel and Windows Velopack share candidate-recovery semantics. Disk and state-machine contract tests do not replace authorization-conflict, exit/reopen, and successful-upgrade acceptance with formally signed packages on both platforms. Signing, notarization, native handoff, and runtime-exit boundaries are unchanged.
 
-<a id="启动控制通道与-tex-缓存"></a>
+<a id="startup-control-channel-and-tex-cache"></a>
 ## Startup Control Channel and TeX Cache
 
 **current**: Startup exit diagnostics join the child `close` pipe barrier before
@@ -473,7 +449,7 @@ Start, success, cancellation, and exceptions during TeX resource resolution; suc
 **current (cache scope)**: TeX initialization is currently the only writer to product `runtime/cache`; its `fontconfig`, `texmf-var`, `texmf-config`, and `fonts.conf` all live under the same `texlive/<version>` root. Serve's `TEXLIVE_CACHE_DIR` is a legacy-shaped path declaration with no current read/write consumer; do not treat it as the installed-build cache-resolution entry point. The Codex development-artifact cache is managed by `distribution/runtime/codex.cjs`, and packaged builds do not call the development resolver. Download archives are cached by `scripts/shared/artifacts.cjs`. Neither depends on the old product `runtime/cache`. TeX caches used by Serve tools are in the authorized session working directory at `.tool-cache/texlive`; keep them isolated per session to preserve the sandbox write boundary rather than promoting them to writes in a shared installation directory.
 
 
-<a id="开发运行的源码身份"></a>
+<a id="source-identity-in-development-runs"></a>
 ## Source Identity in Development Runs
 
 Before starting the backend in a development build, main uses `source.ts` to collect the repository URL, branch, full commit, tracked/untracked change state, and startup time from the actual program source directory. Credentials are removed from the URL. On collection failure, record unavailable; do not reuse the previous startup record. This is independent of the user session's cwd and leaves session-directory and permission semantics unchanged.

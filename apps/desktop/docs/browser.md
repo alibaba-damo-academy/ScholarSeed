@@ -1,7 +1,7 @@
-<a id="内置浏览器"></a>
+<a id="built-in-browser"></a>
 # Built-in Browser
 
-<a id="工作区页签"></a>
+<a id="workbench-tabs"></a>
 
 ## Workbench Tabs
 
@@ -16,7 +16,7 @@ The favicon result is checked against the webContents identity, URL, and current
 
 **gap**: Deterministic regression does not replace real acceptance of native-page tab switching, closing, titles, and icons. macOS evidence does not establish Windows acceptance.
 
-<a id="产品开关"></a>
+<a id="product-switch"></a>
 
 ## Product Switch
 
@@ -32,7 +32,7 @@ Web fallback does not provide the built-in browser. Desktop and managed Serve va
 
 **current (build policy)**: Main uses the official ws compile-time truthy flags `WS_NO_BUFFER_UTIL` / `WS_NO_UTF_8_VALIDATE` to eliminate optional native-addon detection while retaining JavaScript masking/unmasking, UTF-8 validation, and Node `buffer.isUtf8` when available. It does not depend on the user's environment, install an addon, or disable WebSocket/CDP features. Optional native acceleration is no longer used; performance parity is not claimed. macOS arm64/x64 and Windows x64 use the same non-native algorithm and host-validation selection, with no new addon ABI, signing, or unpacked dependency. **required**: Actual Main/preload must still pass the original complete module-closure checks and must not reference an npm addon externally; disabling the product switch does not replace compiled-closure verification. **gap**: Real builds/asar and binary/text CDP, plus normal password-vault UI/restart/screenshot acceptance, are separate for each target. Compilation and Node round trips alone are not product acceptance.
 
-<a id="产品搜索-fallback"></a>
+<a id="product-search-fallback"></a>
 
 ## Product Search Fallback
 
@@ -62,7 +62,7 @@ Reading uses a fixed isolated-world script and is limited to titles, links, and 
 
 **current (when advanced capabilities are explicitly enabled)**: The initial general Agent Browser Use configuration retains the two existing exact-source Bing presets. Other sources default to asking, and ordinary page submissions still ask each time. Existing v1/v2 policies are not overridden; corrupted or unsafe-to-read policy fails closed. These rules constrain general Agent browsing only, not product search.
 
-<a id="打开和浏览"></a>
+<a id="open-and-browse"></a>
 
 ## Open and Browse
 
@@ -82,7 +82,7 @@ Web popups do not open separate system windows. Allowed destinations opened by p
 
 Closing or replacing the source page cancels pending popups only. A popup promoted to an independent tab remains open and keeps its quota slot until that tab closes.
 
-<a id="开发者工具"></a>
+<a id="developer-tools"></a>
 
 ## Developer Tools
 
@@ -98,12 +98,12 @@ This section describes behavior when advanced capabilities are explicitly enable
 import { chromium } from '@playwright/test'
 
 const endpoint = process.env.SCHOLARSEED_BROWSER_CDP_ENDPOINT
-if (!endpoint) throw new Error('先在 Desktop 复制 CDP 地址并设置环境变量')
+if (!endpoint) throw new Error('Copy the CDP address in Desktop and set the environment variable first')
 const browser = await chromium.connectOverCDP(endpoint)
 try {
   const pages = browser.contexts()[0].pages()
   const page = pages.find(candidate => candidate.url() === 'https://httpbingo.org/forms/post')
-  if (!page) throw new Error('先在内置浏览器中打开目标网页')
+  if (!page) throw new Error('Open the target webpage in the built-in browser first')
   console.log(await page.locator('form').textContent())
   await page.getByLabel('Customer name:').fill('ScholarSeed CDP')
   await page.getByLabel('Medium', { exact: true }).check()
@@ -115,7 +115,7 @@ try {
 
 CDP exposes only manually browsed tabs in the product's built-in browser. Agent-isolated tabs do not appear in the target list. When a manual tab switches to Agent context, its existing external CDP session is invalidated immediately. The connector does not expose the ScholarSeed main interface, global Electron targets, or other application windows. It implements a restricted browser-level CDP subset and verifies only the capabilities needed by the currently pinned Playwright `chromium.connectOverCDP()`; it cannot create arbitrary targets, download files, change permissions, or access unregistered targets. The webpage remains subject to the browser's address, network, permission, and download policies.
 
-<a id="浏览器设置与数据"></a>
+<a id="browser-settings-and-data"></a>
 ## Browser Settings and Data
 
 The publisher download profile keeps its sign-in across leases and does not share cookies with ordinary browser tabs. Turning off Agent Browser Use revokes automatic publisher downloads, including an existing download lease; it does not disable manual downloads. Clearing all browser data also clears this profile, including when there is no live lease. Clearing only selected data or a site retains its manual-profile scope.
@@ -157,10 +157,10 @@ the [Serve client](../../serve/service/chat/service/browserhost.py) removes both
 It does not reuse the Main→Serve host key and is not a CDP endpoint for external Playwright.
 Changes to this boundary must check source authentication, session/turn, replay, and revocation together; a loopback address alone is not authorization.
 
-<a id="浏览历史展示"></a>
+<a id="browsing-history-ui"></a>
 ## Browsing History UI
 
-<a id="下载偏好"></a>
+<a id="download-preferences"></a>
 ### Download Preferences
 
 - **current (source)**: The browser settings download card shows the actual directory and “Change”; “Restore default” appears only for a custom directory. “Ask where to save before downloading” defaults to off for a new configuration without a preference file. Existing explicit choices and legacy missing-preference semantics are preserved; a damaged or unreadable preference keeps prompting.
@@ -174,7 +174,7 @@ Changes to this boundary must check source authentication, session/turn, replay,
 - **current (source)**: Bulk removal runs the existing single-entry deletion contract serially and shares its mutation lease. It stops on failure or an unknown result and does not replay automatically, then refreshes the authoritative list and displays the error. Changing pages, searching, or refreshing clears the selection; late results remain guarded by the surface epoch and request generation.
 - **gap**: This round checked the entry points, breadcrumb, groups, row menu, empty search state, and reopening in the built-in browser on macOS. Existing user history was not deleted; real deletion and native Windows acceptance remain outstanding.
 
-<a id="主密码库源码接线与验收边界"></a>
+<a id="primary-password-vault-source-integration-and-acceptance"></a>
 ## Primary Password Vault: Source Integration and Acceptance Boundary
 
 This section describes behavior when advanced capabilities are explicitly enabled. By default, the product does not initialize the password vault or its fixed-storage helper.
@@ -187,7 +187,7 @@ This section describes behavior when advanced capabilities are explicitly enable
 - **required**: The vault may be used only through the normal entry point without global, Node, or product debugging. Recheck actual Node inspector and product/protected DevTools/debugger state before operations and after every wait; restricted CDP for ordinary webpages remains available. Window blur/hide/minimize, screen lock/suspend/resign, renderer crash/navigation, backend/window revocation, and before-quit (including an early return blocked by update) all synchronously lock it. Reliable erasure of JS/IPC/OpenSSL copies cannot be guaranteed; detection of malicious native injection by the same user is not promised.
 - **gap (acceptance)**: Deterministic crypto tests, the real isolated file helper, IPC admission, and the standalone builder are not product acceptance. Real UI flows on macOS and Windows for a normal non-debugging user—Settings → create → lock → wrong password → restart/unlock → delete—along with focus/screen-lock behavior, packaging/native-file recovery, and final screenshots remain to be verified. T9 credential Sessions, T10 import/management/fill, and T11 system-dialog integration are not implemented; no placeholder actions are shown.
 
-<a id="平台语义"></a>
+<a id="platform-semantics"></a>
 ### Platform Semantics
 
 | Behavior | macOS | Windows |
@@ -197,10 +197,10 @@ This section describes behavior when advanced capabilities are explicitly enable
 | Protected assets/packaging | Same-generation local closure; product package remains to be verified | Same-generation closure and platform paths; NSIS/device verification remains outstanding |
 | Automatic lock and real UI | Actual BrowserWindow and powerMonitor events; product screenshots remain to be verified | Real window, system lock, and DPI/focus flows remain to be verified |
 
-<a id="原生网页与产品浮层开发设计约束"></a>
+<a id="native-webpages-and-product-overlays-design-constraints"></a>
 ## Native Webpages and Product Overlays: Development Design Constraints
 
-<a id="工作台布局"></a>
+<a id="workbench-layout"></a>
 ### Workbench Layout
 
 - **current**: The browser reuses the sole workbench tab and can be closed by hovering, like other ordinary tabs. Selecting “内置浏览器” (Built-in Browser) again from a new tab reopens or activates that tab. The browser view shares tab visibility with the project workspace; ordinary new tabs created with the top “＋” and open documents are not filtered out. No internal browser tab bar is added.
@@ -209,19 +209,19 @@ This section describes behavior when advanced capabilities are explicitly enable
 - **current**: Occlusion protection for native webpage modals, menus, and interactive overlays is unchanged. Do not simulate overlay coverage by ignoring `aside` or shrinking the native webpage.
 - **gap**: Record macOS native-composition acceptance and Windows acceptance separately this round; neither substitutes for the other.
 
-<a id="网页标题与搜索入口"></a>
+<a id="webpage-titles-and-search-entry"></a>
 ### Webpage Titles and Search Entry
 
 - **current (source)**: The browser workbench tab follows the active webpage title, shows the submitted URL when there is no title, and falls back to “浏览器” (Browser) on a blank page; an asynchronous initial snapshot cannot overwrite a newer event. When the browser is available, webpage results from resource search open inside it through the existing typed dispatch, preserving project and conversation. Failure shows an error, without automatic external opening or replay. When the browser is disabled, the original external-open behavior remains.
 
-<a id="静态-html-浏览"></a>
+<a id="static-html-browsing"></a>
 ### Static HTML Browsing
 
 - **current (source)**: HTML/XHTML documents render by default in their existing workbench document tabs and share the webpage navigation toolbar component. The address bar shows the original file location. Refresh rereads through the document workspace; on failure, current content remains and the reason plus reopen/authorization guidance are shown. Refresh is disabled when there are unsaved changes. The more menu can switch between the original file's source editor and rendered page and copy the file path.
 - **current (security boundary)**: Phase one supports static HTML, using a Chromium sandbox iframe without scripts or same-origin privileges. DOMPurify removes active content; a separate CSP blocks scripts, network access, form submission, nested frames, and arbitrary local resources. Inline styles and embedded data images are supported; access to the file's parent directory is not granted automatically. Files over 5 MiB show a limit notice, but source remains viewable.
 - **gap**: This static-document view is not a native webpage `WebContentsView`; HTML find-in-page, system printing, stepped webpage zoom, and authorization for adjacent-file resources are not yet integrated. Real Windows acceptance and the full lifecycle of real Agent opening and searching must be accepted separately; static fixtures and macOS results do not replace them.
 
-<a id="设置首页"></a>
+<a id="settings-home"></a>
 ### Settings Home
 
 - **current (source)**: The default home provides only browser-history management and download settings; “高级设置” (Advanced Settings) appears only when product advanced capabilities are explicitly enabled. The full history list mounts only on the browser-history subpage; closing settings still returns to the original workbench. Download settings use a synchronous ref and Main mutation slot to prevent duplicate submissions. A late selector result cannot write to a retired settings surface; returning home rereads the actual preference.
@@ -229,14 +229,14 @@ This section describes behavior when advanced capabilities are explicitly enable
 - **current (macOS observation, 2026-10-29)**: A real development instance was restarted with its Home/profile preserved, then an existing conversation's HTML report was opened; rendering, source, back, and refresh were observed. Opening an associated HTML file showed its local absolute path in the address bar. After HTTPS was added to a manually entered domain, the webpage title synced to the workbench tab. Full view showed the conversation entry; selecting it restored the original conversation and webpage to split view. The account menu and webpage more menu both opened the Browser home in Settings Center, where “管理” (Manage) read back the grouped history from before restart.
 - **gap (scope and acceptance)**: The user-provided interactive prototype is a React page with script-generated DOM and is outside phase-one static rendering. Conversation artifacts show only their logical file path; external opening and absolute-path resolution for that source are not available yet. No model was called in this round, so real lifecycles for search and Agent-opened pages have not been accepted. No Windows host is available, so cross-platform completion cannot be claimed. Static source/regression checks and the partial macOS flow do not replace these acceptance steps.
 
-<a id="外部打开文件权限"></a>
+<a id="open-externally-file-permissions"></a>
 ### Open Externally (File Permissions)
 
 - **current**: The webpage navigation toolbar provides an external-open icon with the tooltip “用外部浏览器打开” (Open in external browser). It opens the active webpage's submitted URL, not unsubmitted text in the address bar; it is disabled on blank pages. Failure shows an error without replaying, closing the workbench tab, or switching conversations.
 - **current**: Project HTML/XHTML document toolbars reuse the document save, reveal, and system-file-open paths. The associated file is located as the original local file through the backend and receives exact-file authorization; its parent directory is not authorized. The system opens it using the local HTML file association. If the user associates HTML with an editor, the open target follows that system setting.
 - **gap**: Verified on macOS with a real webpage and user-selected associated HTML; real-machine acceptance for Windows and the default association for non-browser HTML is incomplete.
 
-<a id="普通历史管理"></a>
+<a id="standard-history-management"></a>
 ### Standard History Management
 
 - **current (source)**: The more menu's fixed, parameterless “历史记录” (History) action reuses Main's `MenuActionRegistry` and close-before mechanism. The management page remains accessible without an active webpage; when the product browser toggle is off, neither the action nor restoration entry is registered. When a regular user opens Settings, the existing business-modal occlusion policy remains in effect; the webpage overlay viewport fence is unchanged.
@@ -251,21 +251,21 @@ This section describes behavior when advanced capabilities are explicitly enable
 | query / mutation / surface retirement | Same Promise and ref/epoch contract; real close-focus behavior pending | Same contract; real close-focus behavior pending |
 | History persistence and reopen | Existing SQLite / typed bridge unchanged; real restart pending | Existing owner unchanged; real restart pending |
 
-<a id="验证入口分类"></a>
+<a id="verification-entry-point-classification"></a>
 ### Verification Entry-Point Classification
 
 `node --test` does not imply a pure Node test. `src/electron/preload/menu.test.ts` / `src/electron/preload/menureact.test.ts` and some `src/electron/main/browser.test.ts` cases start real Electron/native windows. Before running them, inspect the tests and import chain and confirm the native flow is authorized. They are not source-only development checks allowed while the screen is locked; a temporary profile or `show:false` does not waive authorization for native startup.
 
 The permitted development layer for standard history consists of navigation/policy, pure Node contracts in `src/common/contracts/menu.test.ts`, `src/electron/main/menuhost.test.ts`, `src/electron/main/history.test.ts`, and `src/electron/main/browseripc.test.ts`, plus the actual React consumer for history/browser rendering under headless Chromium + Vite. A mock bridge controls Promise races in the development layer only; it is not Electron product acceptance. Tests must release servers/sockets/timers they own; do not hide a hang with `--test-force-exit` and claim the full suite passed.
 
-<a id="为什么不能只调-css"></a>
+<a id="why-css-alone-is-not-enough"></a>
 ### Why CSS Alone Is Not Enough
 
 The browser webpage is hosted in main's `WebContentsView`, not in the main renderer's DOM. `z-index`, React portals, and absolute positioning can change only the main renderer's paint order; they cannot cross native child-view layers. When product overlays such as address suggestions or Tooltips intersect the webpage, they need a trusted native view at a higher layer in the same window. Do not simulate coverage by hiding, shrinking, moving, or replacing the webpage with a screenshot.
 
 The real defect on 2026-10-08 illustrates this boundary: the bottom of the left-side “文献全览” (Literature Overview) tooltip was at 155 CSS px, while the webpage began at 152 CSS px, an overlap of only 3 px. `viewport.ts` treated an intersecting Tooltip as full occlusion and sent `visible: false`, so main hid the entire webpage. The site loaded successfully and its content was not itself broken. Moving the tooltip, adding an overlap threshold, or ignoring all Tooltips would not solve this composition problem.
 
-<a id="所有权与不变量"></a>
+<a id="ownership-and-invariants"></a>
 ### Ownership and Invariants
 
 - **required**: The shared presentation model is validated by the Desktop contract. Main's overlay owner handles sender/frame identity, isolated Session, local-resource allowlist, native layering, zoom clipping, and destruction. Renderer handles tooltip text, theme, language, and anchor measurement; it does not pass HTML, scripts, arbitrary URLs, or system operations.
@@ -274,7 +274,7 @@ The real defect on 2026-10-08 illustrates this boundary: the bottom of the left-
 - **required**: Distinguish the tooltip content rectangle from its painted rectangle, which includes the theme shadow: the native view covers the painted rectangle, while internal content stays positioned in its original content rectangle. Do not use a transparent full-window overlay. Both the native background and the tooltip renderer's page background must be transparent, or rectangular color will show around rounded corners and shadows. Electron `WebContentsView` does not support the mouse pass-through behavior of `BrowserWindow.setIgnoreMouseEvents`; even a small shadow boundary may receive mouse input. Do not claim `pointer-events: none` passes input through to another native view, and do not replay clicks to the underlying webpage to compensate, since that could trigger unintended actions.
 - **required**: Dismiss the corresponding tooltip when the pointer leaves its trigger, the module/tab changes, the window loses focus or is hidden, or the view is destroyed. Late load or IPC callbacks must not revive a stale tooltip. Preserve the main renderer's accessibility description relationship, reuse the product Tooltip theme semantics, and do not inject product UI into webpages.
 
-<a id="新增浮层时的检查路径"></a>
+<a id="review-path-for-new-overlays"></a>
 ### Review Path for New Overlays
 
 **current (source)**: Citation previews and source lists explicitly opt into
@@ -311,7 +311,7 @@ When reusing the Tooltip visual component, main has already set the native view'
 
 `getBoundingClientRect()` excludes `box-shadow`. Creating a native view sized only to the tooltip's 68×30 px content clips the theme shadow, making its lower edge appear covered by the webpage. Any added paint bounds must come from the actual theme shadow; do not add webpage padding or change the content anchor. Acceptance must check not only complete text but also rounded corners on all sides, shadow, transparent regions, and clipping at the window edge. If the window loses focus or the native owner is revoked during a screenshot, mark the screenshot invalid; a `visible` assertion made before capture cannot substitute for the state during capture. Evidence from a real focused window and ordinary behavior regression are distinct evidence types.
 
-<a id="可交互菜单单业务源与绘制确认"></a>
+<a id="interactive-menus-single-business-source-and-paint-ack"></a>
 ### Interactive Menus: Single Business Source and Paint Acknowledgement
 
 **Current (source)**: With the browser enabled, an isolated container preloads without a menu model. Normal dismissal of a loaded browser menu hides the container and clears its model. Reopening reuses the container, but issues a fresh session/revision and requires a new paint/focus acknowledgement. Cached rendering grants no action authority. Navigation, identity/target invalidation, crashes, timeouts and window disposal release it. Loading failures retain resource restrictions and permit a later retry. The `resources-ready`, `renderer-created`, `loaded`, and `renderer-acquired.warm` logs distinguish initialization cost from reuse; opening before preload finishes can still wait for loading.
@@ -332,7 +332,7 @@ Deterministic regression must cover deferred seed, business updates before the i
 
 Boundary index: [ownership rules](architecture/ownership.md); real verification requirements: [testing and acceptance rules](quality/testing.md). Targets and probes from historical proposals do not prove current product acceptance; the migration boundaries below still need to be closed independently.
 
-<a id="原生呈现与凭据能力的未完成边界"></a>
+<a id="outstanding-boundaries-native-presentation-and-credentials"></a>
 ### Outstanding Boundaries for Native Presentation and Credential Capabilities
 
 - **required**: Native overlays must cover a live webpage without changing its bounds, scroll, forms, or runtime state. CSS stacking cannot cross a WebContentsView; hiding the webpage, static screenshots, removing the overlay, or waiting for a timeout cannot substitute for correct presentation and final input state. Ordinary popups without an eligible native host retain the occlusion safety fence; do not disable the check globally.
@@ -341,7 +341,7 @@ Boundary index: [ownership rules](architecture/ownership.md); real verification 
 - **required / gap**: Future credential webpages must be separate from ordinary, Agent, and product Sessions from creation, and must never appear as external CDP/Agent/DevTools targets. They cannot switch Sessions in place or migrate back to an ordinary session after completion. The current password-vault integration does not mean credential tabs, cookie import, or autofill are implemented; see the password-vault section for implementation and acceptance gaps. The webpage itself can still read filled values; protection against malicious sites or native processes running as the same user is not promised.
 - **required**: Restricted external CDP, Agent action approval, and manual browsing are distinct actors and must not reuse tokens, site-allow rules, or debug leases. An independent Chromium probe does not prove that the same tab in the current product has full CDP. Historical probes must not be used to connect a sidecar or global debugging, or to relabel the restricted protocol as a full protocol.
 
-<a id="页面动作目标身份查找与缩放精度"></a>
+<a id="page-actions-target-identity-find-and-zoom-precision"></a>
 ### Page Actions: Target Identity, Find, and Zoom Precision
 
 The page controller in `src/electron/main/page.ts` attaches to the existing BrowserEntry; BrowserRegistry remains the sole source of tab and WebContents identity. Actions capture `tabId/instanceId/navigationId` and the active generation, which are rechecked during execution, asynchronous callbacks, and projection. A→B→A must not revive an old request. Same-URL navigation, staged replacement, and crashes must also invalidate it; comparing only the URL or current tabId is insufficient.
@@ -358,7 +358,7 @@ After system printing is submitted, it uses a separate page operation and does n
 
 These design constraints are in source and have received focused review; they are not proof of product acceptance. Find IME/focus, keep-open during horizontal zoom, full-step readback across two real same-origin pages, printing, and DevTools/CDP mutual exclusion must be exercised in final macOS/Windows Desktop builds and checked in native-composition screenshots. Component or pure-port tests are not substitutes. Device-toolbar support and safe screenshot publication remain separate capabilities to close.
 
-<a id="固定浏览器存储权限与恢复边界"></a>
+<a id="fixed-browser-storage-authorization-and-recovery"></a>
 ### Fixed Browser Storage: Authorization and Recovery Boundaries
 
 Fixed product files and user-selected external files represent different authorizations and cannot share an IPC that writes to arbitrary paths. `service.paths` declares the user-level browser directory and adds it to the Agent file-access denial scope; `service.cli.browser` accepts only the `vault` and `downloads` kinds. Main's `vaultstorage` starts a binary-pipe helper using the actual backend's Python, cwd, environment, and profile projection. It does not go through Serve HTTP or return ciphertext or paths to the ordinary renderer. When the browser is disabled, configuration blocks all storage side effects before the factory runs; old data is neither read nor deleted. Attach is explicitly unavailable if the trusted local projection is missing.
@@ -371,7 +371,7 @@ macOS uses pinned directories, no-follow, private permissions, and directory syn
 
 The source and focused contracts above have been reviewed independently. Windows native behavior, post-build product off/on/off, attach/restart, and final screenshots remain to be accepted. External publication of screenshots and downloads is a separate boundary; passing fixed-Store tests cannot substitute for it or establish delivery of complete browser-storage functionality.
 
-<a id="受保护输入的资源-custody"></a>
+<a id="protected-input-resource-custody"></a>
 ### Resource Custody for Protected Input
 
 Within one owner, `main/vaultipc.ts` distinguishes an available presentation capability from a view/session that remains under its custody. Revocation first clears prompts, permission requests, and timers, then independently attempts listener removal, hiding, detachment, closing, network denial, permission denial, connection cleanup, and storage cleanup. Calling `close()`, hiding the view, or setting `current=null` is not evidence of destruction; residual resources remain quarantined until actual destruction and all cleanup succeed. Main takes over retired owners before replacing a window, and the complete inventory continues to participate in debug checks and admission for new secret operations. A legitimate active prompt does not block its own input.
@@ -380,7 +380,7 @@ The fixed cleanup report contains only owner, random revoke ID, revision, status
 
 This describes T9a source and deterministic contracts, not product acceptance. It introduces no credential webpages, address copying, import, downloads, or device-host policy, and changes no KDF, AEAD, or fixed Store behavior. macOS and Windows use the same Electron lifecycle and fail-closed rules. Real product cleanup, focus/recovery, and screenshots are still required on both platforms; Node mocks or results from one platform cannot substitute.
 
-<a id="平台状态"></a>
+<a id="platform-status"></a>
 ## Platform Status
 
 | Behavior | macOS | Windows |

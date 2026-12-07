@@ -1,4 +1,4 @@
-<a id="appsdesktop-工作约定"></a>
+<a id="appsdesktop-working-rules"></a>
 # apps/desktop Working Rules
 
 This file is the navigation entry point for the Desktop subsystem. The sole authority for detailed
@@ -6,18 +6,18 @@ specifications is [`docs/`](docs/README.md); dynamic component, token, and debt 
 by source code and generated inventories. Edit only the actual `AGENTS.md`; do not maintain a duplicate
 copy of these rules.
 
-<a id="开始前必读"></a>
+<a id="read-before-starting"></a>
 ## Read Before Starting
 
-- Before changing a renderer feature, shell, state, or composition, read the [Feature development guide](docs/architecture/feature.md), [`docs/architecture/renderer.md`](docs/architecture/renderer.md) and [`docs/architecture/ownership.md`](docs/architecture/ownership.md). For pages, panels, components, or interaction visuals, also read the [component reuse, ownership, and ratchet contract](docs/design/components.md), and use the `ui-component-reuse` skill / `npm run ui-find Q="<意图>"`.
-- Before changing styles, tokens, or UI components, read [`docs/design/foundations.md`](docs/design/foundations.md), [`docs/design/components.md`](docs/design/components.md), and [`docs/design/interaction.md`](docs/design/interaction.md), and first use the `ui-component-reuse` skill / `npm run ui-find Q="<意图>"`.
+- Before changing a renderer feature, shell, state, or composition, read the [Feature development guide](docs/architecture/feature.md), [`docs/architecture/renderer.md`](docs/architecture/renderer.md) and [`docs/architecture/ownership.md`](docs/architecture/ownership.md). For pages, panels, components, or interaction visuals, also read the [component reuse, ownership, and ratchet contract](docs/design/components.md), and use the `ui-component-reuse` skill / `npm run ui-find Q="<intent>"`.
+- Before changing styles, tokens, or UI components, read [`docs/design/foundations.md`](docs/design/foundations.md), [`docs/design/components.md`](docs/design/components.md), and [`docs/design/interaction.md`](docs/design/interaction.md), and first use the `ui-component-reuse` skill / `npm run ui-find Q="<intent>"`.
 - Before changing main, preload, IPC, tests, or acceptance, read [`docs/quality/testing.md`](docs/quality/testing.md); when boundaries are involved, also read the renderer/ownership specifications.
-- Before changing package scripts, lifecycle, or TypeScript configuration, first read the [engineering script interfaces](docs/quality/testing.md#工程脚本接口) and [check ownership](docs/quality/testing.md#typescript-检查归属), then verify the actual recipes, canonical inventory, and consumers.
-- Before changing the main-window CSP, Session response callbacks, or quit races, you must read the [main-window CSP lifecycle](docs/architecture/ownership.md#主窗口-csp-生命周期); do not bypass the problem by removing the policy or swallowing exceptions.
+- Before changing package scripts, lifecycle, or TypeScript configuration, first read the [engineering script interfaces](docs/quality/testing.md#engineering-script-interfaces) and [check ownership](docs/quality/testing.md#typescript-check-ownership), then verify the actual recipes, canonical inventory, and consumers.
+- Before changing the main-window CSP, Session response callbacks, or quit races, you must read the [main-window CSP lifecycle](docs/architecture/ownership.md#main-window-csp-lifecycle); do not bypass the problem by removing the policy or swallowing exceptions.
 
 - For internationalization, copy resources, language preferences, or editor-language integration, first read [`docs/architecture/i18n.md`](docs/architecture/i18n.md) and the [integration specification](docs/architecture/localization.md), and follow the locked i18next / react-i18next approach. Check this task's acceptance according to the [verification specification](docs/quality/testing.md); do not use historical plans or checked boxes as proof of current implementation or acceptance.
 
-<a id="高频硬约束"></a>
+<a id="frequent-hard-constraints"></a>
 ## Frequent Hard Constraints
 
 - When changing dependencies, `overrides`, or installation configuration in `package.json`, use the Node/pnpm versions specified by the repository by default, update `pnpm-lock.yaml` in sync, and retain `package-lock.json` for npm compatibility. Do not rely only on test results from an existing `node_modules`. Follow the [testing and acceptance specification](docs/quality/testing.md) to check lockfiles through both installation paths, and deliver only after confirming a clean checkout can install.
@@ -38,7 +38,7 @@ copy of these rules.
 - The renderer must not receive Node/Electron capabilities; expose capabilities through main → preload → typed renderer contract.
 - Document status terms must distinguish `current`, `required`, `gap`, and `advisory`; do not describe a target state as a current capability.
 
-<a id="跨平台构建硬约束"></a>
+<a id="cross-platform-build-hard-constraints"></a>
 ## Cross-Platform Build Hard Constraints
 
 When changing main, packaging scripts, Runtime assembly, the filesystem, or subprocess startup, check both macOS and Windows:
@@ -52,14 +52,14 @@ When changing main, packaging scripts, Runtime assembly, the filesystem, or subp
 - Pin the exact `electron-builder` version; do not use a `^` range. Newer dmg-builder versions download dmgbuild at runtime by default; this repository pins `dmgbuild==1.6.7` as a macOS build-time dependency. The DMG entry point must verify the local executable and set `CUSTOM_DMGBUILD_PATH`; if it is missing, refuse to build instead of falling back to a network download. Do not claim that forced unmount for `hdiutil` error code `16` works based only on an upstream source branch; verify it with a real failure.
 - `scripts/cd/image.py` owns DMG capacity and copy failures. Before changing that path, read the [build guide](../../docs/runbooks/build.md), run `node --test apps/desktop/scripts/cd/__tests__/dmg.test.cjs` (its DMG adapter case invokes the Python `image_test.py`), and verify a real image; a valid DMG checksum does not prove that its contents are complete.
 
-<a id="设计对齐"></a>
+<a id="design-alignment"></a>
 ## Design Alignment
 
 - Public design requirements and mappings live in `docs/architecture/design-map.md`; read the relevant states and constraints before changing UI.
 - Use [design tooling](docs/design/tooling.md) and the public `ui-component-reuse` skill. A private design service is optional, never a prerequisite.
 - Distinguish current behavior, confirmed requirements, gaps and advisory guidance. Design evidence and static checks do not prove real product acceptance.
 
-<a id="windows-更新权限维护"></a>
+<a id="windows-update-privilege-maintenance"></a>
 ## Windows Update Privilege Maintenance
 
 - Windows installation and updates are managed by a pinned Velopack version. Deliver only the per-user Setup EXE; system-wide installation is not currently supported, and do not build or distribute MSI. macOS retains Squirrel.Mac. Before changing this boundary, read the [Windows update contract](distribution/updater/README.md#windows-velopack).
@@ -70,13 +70,13 @@ When changing main, packaging scripts, Runtime assembly, the filesystem, or subp
 - Only CI performs official signing and upload. Local unsigned installations, unit tests, or framework probes cannot count as acceptance of officially signed updates/UAC.
 - Real machines must cover per-user installation, delta/full updates, Runtime exit recovery, uninstall, and path/signature rejection. Source inspection cannot replace launching the installed product and capturing screenshots.
 
-<a id="windows-公司元数据"></a>
+<a id="windows-company-metadata"></a>
 ## Windows Company Metadata
 
 - Control Panel Publisher and EXE CompanyName use `author.name` from `package.json`: `Alibaba Damo (Hangzhou) Technology Co., Ltd.`; do not change the certificate Subject or automatic-update signature verification.
 - electron-builder's author normalization treats parentheses as a URL and truncates the name, even when author is an object; `build.cjs` must pass through the original object via normalized `extraMetadata.author`.
 
-<a id="完成前"></a>
+<a id="before-completion"></a>
 ## Before Completion
 
 - Updated CDP arguments are validated centrally by `src/electron/main/debuglaunch.ts`; retain only explicitly valid local ports, do not enable debugging when no argument is supplied, and do not pass through arbitrary argv. On Windows, pass them with user-data-dir in `receipt.update.lock`; on macOS, save them in one-time context through `relaunch.ts` and restore them in `index.ts` before the app is ready, with an explicitly supplied new port/pipe taking priority. Focused tests: `node --experimental-transform-types --test src/electron/main/debuglaunch.test.ts src/electron/main/relaunch.test.ts`. A real Squirrel upgrade requires both source and target versions to include this protocol; Windows requires native hardware verification. Unit tests and Electron probes do not replace acceptance of the installed build.

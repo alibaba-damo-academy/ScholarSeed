@@ -1,4 +1,4 @@
-<a id="pdfe-弹窗应用接入范围"></a>
+<a id="pdfe-dialog-integration-scope"></a>
 
 # PDFE Dialog Integration Scope
 

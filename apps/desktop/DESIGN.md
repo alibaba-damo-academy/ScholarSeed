@@ -1,4 +1,4 @@
-<a id="scholarseed-desktop-设计开发指南"></a>
+<a id="scholarseed-desktop-design-and-development-guide"></a>
 # ScholarSeed Desktop Design and Development Guide
 
 ## Scope / Non-goals
@@ -28,7 +28,7 @@ specific design parameters, component APIs, and implementation gaps.
 | Keyboard, focus, overlays, and feedback | [Interaction specification](docs/design/interaction.md) |
 | Gaps between current implementation and design | [Public design contract](docs/design/foundations.md); reread source during implementation |
 | Actual component and token inventories | [Component inventory](docs/_generated/components.md), [token inventory](docs/_generated/tokens.md) |
-| Page structure without a product design | [Vibe Coding page contract](docs/design/vibe-coding.md#业务无关的页面类型) |
+| Page structure without a product design | [Vibe Coding page contract](docs/design/vibe-coding.md#business-agnostic-page-types) |
 
 Design links can be re-evidenced; screenshot paths on the collection machine are not guaranteed to be
 accessible to other developers. Historical source mappings are dated evidence and must not be treated
@@ -41,13 +41,13 @@ as facts about the current version without verification.
 - **gap**: Evidence is still missing for candidate-version decisions, some internal component parameters, dark mode, and narrow-window states. Completing design analysis does not mean visual reconstruction is complete.
 - **advisory**: Distinguish work areas with backgrounds and surfaces, and emphasize primary actions with the brand color. Organize headings, body copy, and supporting information using the existing text hierarchy; confirm use cases against evidence for each design.
 
-<a id="视觉与布局要点"></a>
+<a id="visual-and-layout-considerations"></a>
 ### Visual and Layout Considerations
 
 - Check font family, size, and line height separately; a design font appearing in the fallback list does not prove that actual rendering matches.
 - Compose the workbench from the design's navigation, materials, editing, and AI areas; a fixed artboard size does not directly define responsive behavior for every window.
 - In login scenarios, distinguish the operating system's display background, the actual Desktop window, and the external authentication webpage.
-- Desktop layout acceptance follows the [window-size boundaries](docs/design/vibe-coding.md#desktop-窗口布局边界), using the default and minimum window contract in `src/common/contracts/window.ts`; do not require phone-like viewports below the native minimum.
+- Desktop layout acceptance follows the [window-size boundaries](docs/design/vibe-coding.md#desktop-window-layout-boundaries), using the default and minimum window contract in `src/common/contracts/window.ts`; do not require phone-like viewports below the native minimum.
 - The same name may refer to different onboarding steps, menu states, or candidate versions; locate them by layer ID.
 - Corner radii, shadows, masks, and control sizes vary between designs; do not infer that every parameter matches just because components share a name.
 
@@ -77,11 +77,11 @@ declare that every existing consumer has passed visual or interaction acceptance
   Keep labels and icons in their respective semantic roles instead of making every foreground
   identical. See [component contracts](docs/design/components.md) and [foundations](docs/design/foundations.md).
 
-<a id="页面定位"></a>
+<a id="locating-a-page"></a>
 ### Locating a Page
 
 For a new page without a corresponding product design, first select a page type using the
-[Vibe Coding page contract](docs/design/vibe-coding.md#业务无关的页面类型), then adjust its slots
+[Vibe Coding page contract](docs/design/vibe-coding.md#business-agnostic-page-types), then adjust its slots
 based on real design evidence. Page types provide extensible default structures and do not replace
 design-by-design reconstruction. Keep unknown states, dark-mode behavior, and narrow-window behavior
 marked as `gap` and add evidence in the acceptance record.
@@ -99,22 +99,22 @@ Consult the [Public design contract](docs/design/foundations.md) for the source 
 candidates, and gaps associated with each report. Read the supporting components and reference-image
 categories only when you need to inspect component examples or image sources.
 
-<a id="codex-默认对齐清单"></a>
+<a id="codex-default-alignment-checklist"></a>
 ### Codex Default Alignment Checklist
 
 When a development request does not include a complete product design, Codex establishes an auditable
 default plan in the following order:
 
 1. **Inventory evidence**: Read the current page source, host scroll boundaries, `design-map`, and available MasterGo layers; mark sizes, states, dark mode, or narrow-window behavior without real evidence as `gap` or “inferred.”
-2. **Choose a skeleton**: Select a composition type from the [Vibe Coding page contract](docs/design/vibe-coding.md#业务无关的页面类型), prefer `Page`, `PageHeader`, `PageBody`, and `PageSection`, and do not create product-bound page templates.
-3. **Find components**: First run `npm run ui-find Q="<意图>"` or use `ui-component-reuse`; reuse components through the `components/ui` barrel. If a capability is missing, extend it under its owner and update the registry, examples, and tests.
+2. **Choose a skeleton**: Select a composition type from the [Vibe Coding page contract](docs/design/vibe-coding.md#business-agnostic-page-types), prefer `Page`, `PageHeader`, `PageBody`, and `PageSection`, and do not create product-bound page templates.
+3. **Find components**: First run `npm run ui-find Q="<intent>"` or use `ui-component-reuse`; reuse components through the `components/ui` barrel. If a capability is missing, extend it under its owner and update the registry, examples, and tests.
 4. **Implement the visual design**: Use `--*` tokens or component props for spacing, fonts, colors, corner radii, shadows, and stacking. Choose stacking from semantic tokens in `design/zindex.css`; change gates verify that tokens actually exist. Pages must not add theme aliases, bare numeric z-index values, fixed visual values, or a second scroll container.
 5. **Verify and record**: Run applicable `docs:check`, `npm test`, and `typecheck` checks, and verify screenshots and interactions through the real Desktop/dev:web flow. Update the design-map and MasterGo ledger, recording passes, baseline failures, and unresolved gaps separately.
 
 This checklist is a development entry point and does not replace domain specifications; parameters,
 component behavior, and acceptance boundaries remain governed by their respective sources of truth.
 
-<a id="页面迁移状态"></a>
+<a id="page-migration-status"></a>
 ### Page Migration Status
 
 Settings no longer provides a standalone MCP server page; server management is available under
@@ -146,18 +146,18 @@ source owners. This page does not maintain a second list of values. Renderer com
 dependency boundaries are described in [renderer](docs/architecture/renderer.md) and
 [ownership](docs/architecture/ownership.md).
 
-<a id="开发顺序"></a>
+<a id="development-sequence"></a>
 ### Development Sequence
 
 1. Locate layers and states in the page index and design-map; if the target version is missing, retain the candidates and identify the open decision.
 2. Read the corresponding screenshots, node properties, and per-design analysis. To collect fresh data, read the [MasterGo tooling guide](docs/design/tooling.md) and its skill entry point.
-3. Use `ui-component-reuse` / `npm run ui-find Q="<意图>"` and read the existing component APIs and semantic tokens.
+3. Use `ui-component-reuse` / `npm run ui-find Q="<intent>"` and read the existing component APIs and semantic tokens.
 4. Re-read the current source and actual integration points; identify what is implemented, required, a gap, or advisory.
 5. Implement according to existing component and product ownership; when a general capability is missing, identify its owner first and avoid copying components or themes into a page.
 6. Use Tailwind and semantic tokens for new pages. For existing pages, fix only the related UI added or modified in this task; do not rewrite the whole page or expand into other owners. If a base component lacks a capability, extend it generally at the base layer; do not copy a replacement component.
 7. Run the applicable deterministic checks and real product flow, inspect product screenshots, and update affected mappings and ledgers.
 
-<a id="正反例"></a>
+<a id="examples-and-anti-patterns"></a>
 ## Examples and anti-patterns
 
 Good example: To align the Desktop login page, locate the client layer, reuse buttons and themes, and verify browser login and deep-link return; handle an external CAPTCHA webpage according to its owning system.
