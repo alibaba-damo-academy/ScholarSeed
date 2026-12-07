@@ -93,6 +93,7 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
     }
     const ids: Record<string, string> = {}
     let oldTool
+    let restoreFrameContext: JSHandle<() => { errors: string[]; connected: number }> | undefined
     for (const [key, source, number, digest] of [
       ['a', 'pdf-multipage/files/multipage.pdf', 8, '255322ad540ce1297af7252a4a807eb8f56c7a847e29347cc76229d4066a672d'],
       ['b', 'evaluation/files/sample.pdf', 2, 'ebcb3b918e0367e4d5715efe7628ff5a9e6701fc89a163776270d49700d74a36'],
@@ -118,6 +119,40 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
         await projectOption(page, name).click()
         await expect.poll(tools).toContain('open_literature_item')
         if (lifecycle) expect(await tools()).not.toContain('go_to_pdf_page')
+      }
+      if (key === 'b' && lifecycle && !remote) {
+        restoreFrameContext = await page.evaluateHandle(() => {
+          const createElement = document.createElement
+          const reportError = window.reportError
+          const readDocument = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentDocument')!.get!
+          const frames = new Set<HTMLIFrameElement>()
+          const errors: string[] = []
+          Reflect.set(document, 'createElement', (tag: string, options?: ElementCreationOptions) => {
+            const element = Reflect.apply(createElement, document, [tag, options]) as HTMLElement
+            if (element instanceof HTMLIFrameElement) {
+              Object.defineProperty(element, 'contentDocument', {
+                get() {
+                  if (!element.hidden) return readDocument.call(element)
+                  frames.add(element)
+                  return null
+                },
+              })
+            }
+            return element
+          })
+          window.reportError = (error: unknown) => {
+            if (error instanceof Error && error.message === 'Missing document tool context') {
+              errors.push(error.message)
+            } else {
+              reportError.call(window, error)
+            }
+          }
+          return () => {
+            document.createElement = createElement
+            window.reportError = reportError
+            return { errors, connected: [...frames].filter(frame => frame.isConnected).length }
+          }
+        })
       }
       const raw = await model.evaluate(async (ctx, input) => {
         const tool = (await ctx.getTools()).find(t => t.name === 'open_literature_item')
@@ -165,6 +200,16 @@ test('switch two bound PDF readers and withdraw their page tools', async ({}, in
       }
       await expectRejected('stale.json', oldTool)
       await observeBody('b-after-stale', 'b', 2)
+      if (restoreFrameContext) {
+        const inventory = await tools()
+        const fault = await restoreFrameContext.evaluate(restore => restore())
+        await restoreFrameContext.dispose()
+        save('frame-context-failure.json', { ...fault, inventory })
+        expect(fault.errors).toContain('Missing document tool context')
+        expect(fault.connected).toBe(0)
+        expect(inventory).toContain('open_literature_item')
+        expect(inventory).not.toContain('go_to_pdf_page')
+      }
       await tabA.click()
       await observeBody('a-after-stale', 'a', 8)
       const invokeAfter = async (step: string, prompt: string, transition: () => Promise<void>) => {
