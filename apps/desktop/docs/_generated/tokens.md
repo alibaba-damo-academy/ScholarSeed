@@ -665,6 +665,7 @@ Sources: `src/web/design/*.css` and the compatibility entry `src/web/styles.css`
 | `--fill-7` | `src/web/design/tokens.css` · `:root` | single |
 | `--fill-8` | `src/web/design/tokens.css` · `:root` | single |
 | `--fill-9` | `src/web/design/tokens.css` · `:root` | single |
+| `--floating-available-height-default` | `src/web/design/layout.css` · `:root` | single |
 | `--floating-composer-height` | `src/web/design/tokens.css` · `:root` | single |
 | `--floating-conversation-entry-size` | `src/web/design/tokens.css` · `:root` | single |
 | `--floating-conversation-width` | `src/web/design/tokens.css` · `:root` | single |
@@ -1359,6 +1360,7 @@ Sources: `src/web/design/*.css` and the compatibility entry `src/web/styles.css`
 :root[data-theme='light']` | single |
 | `--scroll-area-shadow-size` | `src/web/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
+| `--scroll-area-vertical-control-inset-default` | `src/web/design/layout.css` · `:root` | single |
 | `--scrollbar-radius` | `src/web/design/theme.css` · `:root,
 :root[data-theme='light']` | single |
 | `--scrollbar-size` | `src/web/design/theme.css` · `:root,
