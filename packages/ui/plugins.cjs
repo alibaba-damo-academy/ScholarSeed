@@ -62,7 +62,7 @@ async function buildPlugins(hostVersion) {
   const components = [];
   for (const definition of DEFINITIONS) {
     const componentDirectory = `components/${definition.category}`;
-    const referenceDirectory = `references/${definition.category}`;
+    const referenceDirectory = `references/scholarseed-chat-ui/guides/${definition.category}`;
     await fs.mkdir(path.join(directory, componentDirectory), {
       recursive: true,
     });
@@ -136,8 +136,8 @@ async function buildPlugins(hostVersion) {
     for (const relative of [
       `components/${category}/cards.js`,
       `components/${category}/preview.json`,
-      `references/${category}/compose.json`,
-      `references/${category}/schema.json`,
+      `references/scholarseed-chat-ui/guides/${category}/compose.json`,
+      `references/scholarseed-chat-ui/guides/${category}/schema.json`,
     ]) {
       await fs.rm(path.join(directory, relative), { force: true });
     }
