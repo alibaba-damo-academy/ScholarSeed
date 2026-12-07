@@ -3,7 +3,7 @@ name: plugin-create
 display_name_zh: 创建插件
 description: Create or revise a local ScholarSeed workflow plugin with editable source and an inspected installation ZIP. Use to build plugins, author fixed OpenUI layouts or custom OpenUI components, and revise existing workflows.
 description_zh: 创建或迭代书深本地工作流插件，交付可编辑源码和经检查的安装包。适用于新建插件、编写固定 OpenUI 布局或自定义 OpenUI 组件，以及修改已有工作流。
-version: "2026.11.25+2"
+version: "2026.12.07+1"
 ---
 
 # Create a ScholarSeed workflow plugin
@@ -151,6 +151,7 @@ Use to deliver a locally installable workflow. A document comparison can use a f
 
 ## Best practices
 
+- Write required host CLI commands, evidence rules, and interaction contracts directly into the generated Skill. Do not instruct a generated plugin to require loading host-managed meta-skills (`academic-research-guidance` or `scholarseed-product-operations`) as a blocking prerequisite at runtime.
 - Do not modify the host, credentials or an installed plugin. Resolve identity conflicts instead of overwriting or silently renaming a package.
 - Do not depend on `components/ui` or its shared plugin UI SDK. Never present a static substitute as working interaction.
 - Keep secrets, caches and dependency environments out of the ZIP.

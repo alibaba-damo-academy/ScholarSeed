@@ -73,7 +73,12 @@ from service.chat.service.transport import (
     transport_diagnostics,
 )
 from service.identity.service.account_token import CONV_TURN_ID_HEADER
-from service.inference.auto import AutoRoute, GuideDecision, project_guidance
+from service.inference.auto import (
+    AutoRoute,
+    GuideDecision,
+    project_guidance,
+    projected_hidden_skills,
+)
 from service.inference.reasoning import (
     ThinkingParameters,
     apply_thinking,
@@ -1520,7 +1525,20 @@ class CompletionBridge:
             self._manual_skill_turn
             and self._manual_skill_turn(upstream.session_id, call.diagnostic.turn_id)
         ):
+            hidden_skills = projected_hidden_skills(payload, route)
+            selected_guides = (
+                list((route.context.get("route") or {}).get("selected_guides") or ())
+                if route is not None and isinstance(route.context, Mapping)
+                else []
+            )
             payload = project_guidance(payload, route)
+            call.diagnostic.observe_guide_projection(
+                applied=True,
+                discover_skills=route is None or route.discover_skills,
+                selected_guides=selected_guides,
+                candidate_skills=route.candidate_skills if route is not None else (),
+                hidden_skills=hidden_skills,
+            )
         call.diagnostic.converted_input_items = converted_items
         if not upstream.allow_tools:
             # Native runtimes can still advertise interactive tools after their
