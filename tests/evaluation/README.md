@@ -39,6 +39,16 @@ For frozen PDF runs, the selected clean product revision supplies the driver,
 classifier and baseline together. To evaluate a separately built fix, pass
 `--recipe PATH` with its own full source revision, manifest and Electron
 digests. Keep the two historical recipe entries and reports intact.
+The default recipe also pins the repaired PDF build at `3e71bf89`. Its
+manifest lists regular files under `apps/desktop/out` in sorted path order,
+excluding `.DS_Store`, with SHA-256 and repository-relative paths. Run
+both PDF scopes separately. Historical question evidence belongs to its
+original build and cannot qualify the repaired candidate.
+
+To exercise the question regression, run
+`python3 tests/evaluation/project-question/replay.py TOOL_ACCEPTANCE_IDENTITY`
+from the asset checkout. It replays the recorded command, replays that
+output, then checks that a modified or missing historical decision is rejected.
 
 ```sh
 python3 tests/evaluation/run.py --suite pilot-five --scope functional --device local \
