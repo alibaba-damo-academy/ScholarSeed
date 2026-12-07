@@ -6,7 +6,7 @@ const { createRequire } = require('node:module')
 const { runInNewContext } = require('node:vm')
 const { execFileSync, spawnSync } = require('node:child_process')
 const { test } = require('node:test')
-const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, stageNativeOverlays } = require('../../../native/shipit/overlays.cjs')
+const { SHIPIT_OVERLAYS, SHIPIT_PATCH_ORDER, stageNativeOverlays } = require('../../../distribution/native/shipit/overlays.cjs')
 const { validateTarget, verifyAdmission, command } = require('../shipit.cjs')
 
 function fixtureModules(originalRequire, spawn, volumeCalls, faults = {}) {
@@ -92,7 +92,7 @@ test('ShipIt applies the timing patch first and every frozen patch in manifest o
   `, {
     module: loaded, __dirname: path.dirname(filename), process: { platform: 'darwin', arch: 'arm64', env: {} },
     require(name) {
-      if (name === '../../native/shipit/overlays.cjs') return {
+      if (name === '../../distribution/native/shipit/overlays.cjs') return {
         SHIPIT_OVERLAYS: overlays, SHIPIT_PATCH_ORDER: ['timing.patch', extra, ...expected], stageNativeOverlays,
       }
       if (name === 'node:child_process') return {
@@ -108,7 +108,7 @@ test('ShipIt applies the timing patch first and every frozen patch in manifest o
       return scopedRequire(name)
     },
   })
-  const { electronVersion } = require('../../../native/shipit/sources.json')
+  const { electronVersion } = require('../../../distribution/native/shipit/sources.json')
   fs.writeFileSync(path.join(directory, 'version'), electronVersion)
   await assert.rejects(build({ directory, electronDist: directory, arch: 'arm64' }), error => error === compiled)
   assert.deepEqual(patches, ['timing.patch', extra, ...expected])
@@ -347,7 +347,7 @@ test('real ReactiveObjC timing preserves termination, disposal and per-subscript
   fs.mkdirSync(output, { recursive: true })
   const executable = path.join(output, 'timing-test')
   const frameworks = path.join(electron, 'Electron.app', 'Contents', 'Frameworks')
-  const owner = path.resolve(__dirname, '../../../native/shipit')
+  const owner = path.resolve(__dirname, '../../../distribution/native/shipit')
   const compile = spawnSync('/usr/bin/xcrun', [
     'clang', '-fobjc-arc', '-fobjc-weak', '-Wno-deprecated-declarations',
     `-I${path.join(build, 'headers')}`, `-I${owner}`, `-F${frameworks}`,

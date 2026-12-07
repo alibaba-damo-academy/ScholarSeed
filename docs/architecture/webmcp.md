@@ -8,14 +8,14 @@ keywords: [desktop-app, mcp, permission, test-gate]
 summary: Defines in-task product guidance, assistant-driven workbench actions, feature tool registration, and pilot acceptance.
 date: 2026-11-18
 code_refs:
-  - apps/desktop/src/renderer/src/shell/webmcp.ts
-  - apps/desktop/src/renderer/src/shell/tools.ts
-  - apps/desktop/src/renderer/src/contracts/features.ts
-  - apps/desktop/src/renderer/src/app/composition.tsx
-  - apps/desktop/src/renderer/src/store.tsx
-  - apps/desktop/src/persistence.ts
-  - apps/desktop/src/main/agenttransport.ts
-  - apps/desktop/e2e/webmcp.spec.ts
+  - apps/desktop/src/web/shell/webmcp.ts
+  - apps/desktop/src/web/shell/tools.ts
+  - apps/desktop/src/web/contracts/features.ts
+  - apps/desktop/src/web/app/composition.tsx
+  - apps/desktop/src/web/store.tsx
+  - apps/desktop/src/web/app/persistence.ts
+  - apps/desktop/src/electron/main/agenttransport.ts
+  - apps/desktop/tests/e2e/webmcp.spec.ts
   - apps/serve/service/chat/runtime/tools.py
 ---
 
@@ -33,7 +33,7 @@ Users should be able to learn and operate ScholarSeed from the conversation in t
 
 The pilot uses the built-in assistant to open the current project's Literature Center and turn on automatic saving for workbench files. It also verifies that the assistant can explain how to open the Literature Center and act on a follow-up request in the same task.
 
-The experiment at commit `74cc0ae8` separates [page registration](../../apps/desktop/src/renderer/src/shell/webmcp.ts) from the two [navigation tools](../../apps/desktop/src/renderer/src/shell/tools.ts). Scripted tests on macOS Electron discovered and called `open_literature` and `open_prompt_settings` with WebMCP explicitly enabled, then checked the resulting views. The built-in assistant now uses authenticated session-to-window dispatch. The historical experiment measured page navigation. The second-batch acceptance matrix covers model tool selection and platform verification.
+The experiment at commit `74cc0ae8` separates [page registration](../../apps/desktop/src/web/shell/webmcp.ts) from the two [navigation tools](../../apps/desktop/src/web/shell/tools.ts). Scripted tests on macOS Electron discovered and called `open_literature` and `open_prompt_settings` with WebMCP explicitly enabled, then checked the resulting views. The built-in assistant now uses authenticated session-to-window dispatch. The historical experiment measured page navigation. The second-batch acceptance matrix covers model tool selection and platform verification.
 
 ## 2. Architecture and ownership
 
@@ -57,7 +57,7 @@ flowchart LR
 | Layer | Responsibility |
 |---|---|
 | Feature owner | Declare the tool name, intent, input schema, availability conditions, and required permissions. Execute through the existing navigation, reading, editing, or resource action. The Shell owns cross-feature navigation, such as opening the project center. |
-| Renderer composition and WebMCP adapter | Assemble page tools through the existing [feature contribution contract](../../apps/desktop/src/renderer/src/contracts/features.ts) and composition root. Register tools according to workbench state and clean up registrations. The WebMCP adapter and trusted host invocation share tool definitions and execution logic. |
+| Renderer composition and WebMCP adapter | Assemble page tools through the existing [feature contribution contract](../../apps/desktop/src/web/contracts/features.ts) and composition root. Register tools according to workbench state and clean up registrations. The WebMCP adapter and trusted host invocation share tool definitions and execution logic. |
 | Desktop main process and preload | Extend the existing authenticated Desktop and Serve callback pattern with a narrow workbench operation. Resolve the authorized session and target window in main, check the window generation, and dispatch through typed preload. Accept a registered tool name and structured input only. |
 | Serve and model client | Expose `workbench/list_tools` and `workbench/invoke_tool` operations through the existing [product bridge](../../apps/serve/service/chat/runtime/tools.py). Keep the existing contracts for literature, resources, conversations, and other service-side capabilities. |
 | Product help and assistant | Feature owners maintain the supported instructions and link them to the corresponding product intents. The assistant uses version-appropriate guidance for how-to questions and discovers live tools when the user requests an action. The pilot needs guidance for the two pilot intents. |
@@ -82,7 +82,7 @@ Keep experimental API differences in the adapter. During implementation, check t
 | Tool | Input and scope | Completion condition |
 |---|---|---|
 | `open_literature` | Empty object. The host supplies the project for the current turn. Reject extra fields. | The renderer opens the Literature Center through the existing project-preserving navigation and confirms that the visible view belongs to the bound project. |
-| `set_file_autosave` | Object with a required boolean `enabled` field. Reject extra fields. Applies to the current desktop preference profile across projects. | The [file settings toggle](../../apps/desktop/src/renderer/src/components/business/AccountPanel.tsx) reflects the requested value and the [single preference writer](../../apps/desktop/src/persistence.ts) confirms the saved `autoSave` value. Reuse `setAutoSave` and the existing preference flow. Extend the settings owner to expose the confirmed write outcome to the tool. |
+| `set_file_autosave` | Object with a required boolean `enabled` field. Reject extra fields. Applies to the current desktop preference profile across projects. | The [file settings toggle](../../apps/desktop/src/web/components/business/AccountPanel.tsx) reflects the requested value and the [single preference writer](../../apps/desktop/src/web/app/persistence.ts) confirms the saved `autoSave` value. Reuse `setAutoSave` and the existing preference flow. Extend the settings owner to expose the confirmed write outcome to the tool. |
 
 ### Tool results returned to the conversation
 

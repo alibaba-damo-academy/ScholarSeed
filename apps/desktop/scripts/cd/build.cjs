@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const { prepareTexliveEnvironment, texliveTreeDigest } = require('../../runtime/texlive.cjs')
+const { prepareTexliveEnvironment, texliveTreeDigest } = require('../../distribution/runtime/texlive.cjs')
 const { timed, timedAsync, startStage } = require('../../../../scripts/shared/timing.cjs')
 const { sourceSnapshot, sourceUnchanged } = require('../../../../scripts/shared/source.cjs')
 const { budget: smokeBudget } = require('../../../../scripts/ci/smoke.json')
@@ -27,7 +27,7 @@ const { ensureRipgrep } = require('../../../../scripts/shared/ripgrep.cjs')
 const { checkToolchain, ensureNodeDependencies } = require('../../../../scripts/pre/toolchain.cjs')
 const { stageNotices } = require('./notices.cjs')
 const { prepareNative, readNative, productSigning } = require('./seal.cjs')
-const { LIBRARIES, libraries } = require('../../native/libraries.cjs')
+const { LIBRARIES, libraries } = require('../../distribution/native/libraries.cjs')
 const velopack = require('./velopack.cjs')
 const { finalResult } = require('./acceptance.cjs')
 const { freezeRuntimeProduct, runtimeArtifacts, publishRuntime } = require('./windows-runtime.cjs')
@@ -44,8 +44,9 @@ const REPO = path.resolve(DESKTOP, '../..')
 const SMOKE = path.join(REPO, 'scripts', 'ci', 'smoke.cjs')
 const UI_BUILD_SCRIPT = path.join(REPO, 'packages/ui/build.cjs')
 const PACKAGE = JSON.parse(fs.readFileSync(path.join(DESKTOP, 'package.json')))
-const { PYLIBS_DIRNAME, WINDOWS_BUNDLED_RUNTIME_DIRS } = require('../../runtime/components.cjs')
-const PRODUCT_SOURCE = path.join(DESKTOP, 'resources', 'product.json')
+const { PYLIBS_DIRNAME, WINDOWS_BUNDLED_RUNTIME_DIRS } = require('../../distribution/runtime/components.cjs')
+const PRODUCT_SOURCE = path.join(DESKTOP, 'distribution', 'resources', 'product.json')
+const STAGED_RESOURCE_DESTINATIONS = new Set(['backend', 'defaults', 'product.json', 'notices'])
 const CONTEXT_ENV = 'SCHOLARSEED_BUILD_CONTEXT'
 const APPLE_TEAM_ID = /^[A-Z0-9]{10}$/
 const STAGES = new Set(['backend', 'dir', 'installer'])
@@ -139,7 +140,7 @@ function loadDependencies() {
     targets: require('../shared/target.cjs'),
     prepareBrowser: require('./browser.cjs').prepareBrowser,
     verifyBuiltClosure: require('./closure.cjs').verifyBuiltClosure,
-    resolveVendoredCodex: require('../../runtime/codex.cjs').resolveVendoredCodex,
+    resolveVendoredCodex: require('../../distribution/runtime/codex.cjs').resolveVendoredCodex,
   }
   return dependencies
 }
@@ -563,7 +564,7 @@ function frozenProductConfiguration(args, binaries) {
       throw new Error('activation public-key file exceeds size limit')
     product.update_activation_keys = JSON.parse(fs.readFileSync(filename, 'utf8'))
   }
-  const { parseActivationKeys } = require('../../src/main/update-authorization.ts')
+  const { parseActivationKeys } = require('../../src/electron/main/update-authorization.ts')
   product.update_activation_keys = parseActivationKeys(product.update_activation_keys)
   if (args.signed && !Object.keys(product.update_activation_keys).length) {
     throw new Error('signed distribution requires --activation-public-keys')
@@ -653,13 +654,8 @@ function writeBuilderConfiguration(context, args) {
     }
   }
   const extraResources = PACKAGE.build.extraResources.map((entry) =>
-    [
-      'resources/backend',
-      'resources/defaults',
-      'resources/product.json',
-      'resources/notices',
-    ].includes(entry.from)
-      ? { ...entry, from: path.join(context.resourceRoot, path.basename(entry.from)) }
+    STAGED_RESOURCE_DESTINATIONS.has(entry.to)
+      ? { ...entry, from: path.join(context.resourceRoot, entry.to) }
       : entry
   )
   extraResources.find(entry => entry.to === 'renderer').filter = ['**/*', '!office{,/**/*}']
@@ -1113,7 +1109,7 @@ async function main(argv = process.argv.slice(2)) {
         const startupResources = path.join(resourceRoot, 'desktop')
         fs.mkdirSync(startupResources)
         fs.copyFileSync(
-          path.join(DESKTOP, 'native', 'startup.py'),
+          path.join(DESKTOP, 'distribution', 'native', 'startup.py'),
           path.join(startupResources, 'startup.py'),
           fs.constants.COPYFILE_EXCL
         )

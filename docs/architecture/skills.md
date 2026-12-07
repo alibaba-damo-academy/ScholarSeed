@@ -134,7 +134,7 @@ root. The fixed groups are `scholarseed` / “ScholarSeed Skills” and `user` /
 Project, Codex, test, and other runtime roots must not masquerade as user-installed Skills;
 discovery and presentation must still be checked separately, and this knowledge handoff does not
 change the existing Skill UI. The current [catalog implementation](../../apps/serve/service/capabilities/service/skills.py)
-filters by owning root and emits these two group IDs, but the [Chinese labels](../../apps/desktop/src/localization/locales/zh/skills.json)
+filters by owning root and emits these two group IDs, but the [Chinese labels](../../apps/desktop/src/common/localization/locales/zh/skills.json)
 are currently “System preinstalled” / “Mine”, which do not match the required root labels above.
 This is a required/current gap pending confirmation by the product presentation Owner. Do not
 cancel the requirement based on the source's current state or change the UI without authorization.
@@ -143,7 +143,7 @@ For “installed on disk but unavailable for selection,” check runtime-root re
 product surface, and UI request generation separately; do not work around it by broadening discovery
 directories. The current surface selects entries through named Skills or permitted sources; it does
 not use the old wildcard-display design. User-source passthrough still occurs only after the product
-owning root has been decided. When [Composer](../../apps/desktop/src/renderer/src/components/business/Composer.tsx) settings open, the picker request is invalidated and
+owning root has been decided. When [Composer](../../apps/desktop/src/web/components/business/Composer.tsx) settings open, the picker request is invalidated and
 the list is fetched again when reopened; a late response cannot overwrite the new list.
 
 [Adapter inventory](../../packages/adapters/codex/scholarseed_codex/provider.py) borrows the

@@ -8,7 +8,7 @@ const {createRequire} = require('node:module')
 
 const ROOT = path.resolve(__dirname, '../../..')
 
-function fixture(context, foreign = false) {
+function fixture(context, {foreign = false, currentRuntime = false} = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ss-python-upgrade-')))
   context.after(() => fs.rmSync(root, {recursive: true, force: true}))
   const vendor = path.join(root, 'scripts/vendor/python-build-standalone')
@@ -29,9 +29,9 @@ function fixture(context, foreign = false) {
   const source = path.join(ROOT, 'scripts/shared/python.cjs'), realRequire = createRequire(source), module = {exports: {}}
   vm.runInNewContext(fs.readFileSync(source, 'utf8'), {module, process, console, Buffer, __dirname: path.dirname(source),
     require: name => name === 'node:child_process' ? {
-      execFileSync: selected => JSON.stringify({...release, python: selected === executable || selected.includes(oldHash) ? '3.12.13' : release.python,
+      execFileSync: selected => JSON.stringify({...release, python: selected === executable && !currentRuntime || selected.includes(oldHash) ? '3.12.13' : release.python,
         prefix: selected === executable ? environment : selected.includes(oldHash) ? base : current,
-        base_prefix: selected === executable ? foreign ? current : base : selected.includes(oldHash) ? base : current})
+        base_prefix: selected === executable ? foreign || currentRuntime ? current : base : selected.includes(oldHash) ? base : current})
     } : realRequire(name)}, {filename: source})
   return {root, environment, policy: module.exports}
 }
@@ -50,8 +50,18 @@ test('an old owned environment is retained before replacement and can be restore
 })
 
 test('foreign or unverifiable environments are preserved rather than automatically replaced', context => {
-  const state = fixture(context, true)
+  const state = fixture(context, {foreign: true})
   assert.throws(() => state.policy.stagePreviousEnvironment(state.root, state.environment), /runtime/)
   assert.ok(fs.existsSync(path.join(state.environment, 'preserved')))
   assert.equal(fs.readdirSync(path.join(state.root, '.python')).filter(name => name.startsWith('upgrade-')).length, 0)
+})
+
+test('copy mode upgrades an existing managed environment only until a copy receipt exists', context => {
+  const state = fixture(context, {currentRuntime: true})
+  assert.equal(state.policy.stagePreviousEnvironment(state.root, state.environment), null)
+  const staged = state.policy.stagePreviousEnvironment(state.root, state.environment, true)
+  assert.ok(staged)
+  state.policy.restorePreviousEnvironment(staged)
+  fs.writeFileSync(path.join(state.environment, '.scholarseed-link-mode'), 'copy')
+  assert.equal(state.policy.stagePreviousEnvironment(state.root, state.environment, true), null)
 })

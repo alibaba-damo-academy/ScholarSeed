@@ -2,7 +2,7 @@
   "$comment": "Initial CSS identities from the integrated release branch. Existing upstream CSS is historical debt; new or changed owned CSS must use Tailwind.",
   "baseCommit": "9ae6aa50b",
   "files": {
-    "src/renderer/src/components/primitive/Iconfont/download/demo.css": [
+    "src/web/components/primitive/Iconfont/download/demo.css": [
       {
         "context": "@font-face ",
         "digest": "ec7d1819fbcf5a3f887621d7b8ef927723ef9946772c125e91eea0d5dcbe82eb"
@@ -328,7 +328,7 @@
         "digest": "40f21849a4331378f3da869624d8f9555a61e60c458a8dff434f44d296fab1e4"
       }
     ],
-    "src/renderer/src/components/primitive/Iconfont/download/iconfont.css": [
+    "src/web/components/primitive/Iconfont/download/iconfont.css": [
       {
         "context": "@font-face ",
         "digest": "937c582ed9f8651f3e2bc4c9f2152db1fadf92553a4ed46b1ad3c4174d69e79d"
@@ -606,7 +606,7 @@
         "digest": "51f623b6e79dcb55bfbe7f8086232245613c93fb165d28180552b2f799e10a9d"
       }
     ],
-    "src/renderer/src/design/index.css": [
+    "src/web/design/index.css": [
       {
         "context": "@import './tokens.css'",
         "digest": "b2fa79937e806b3bd99da9667816e9193932132d21d8445812014310c1c7874c"
@@ -636,13 +636,13 @@
         "digest": "c69b600f7728ab0471c4b3efc5e3113e3062f8b52899be7ae2078fb78ca1cd27"
       }
     ],
-    "src/renderer/src/design/legacy.css": [
+    "src/web/design/legacy.css": [
       {
         "context": ":root",
         "digest": "604817b21fdc13a5d596ca74c828dc4ad370ace42c341d939c61bad169ba8f7f"
       }
     ],
-    "src/renderer/src/design/motion.css": [
+    "src/web/design/motion.css": [
       {
         "context": ":root",
         "digest": "52a5ccc7b1ca5c07f4cd0cc1e3916441bd90e99ad3325eadfce74fa1e4cff5a0"
@@ -740,7 +740,7 @@
         "digest": "45366e8c63576619d66ddad99669aedc2f098ffdfa1cb793465999b45ddafaa2"
       }
     ],
-    "src/renderer/src/design/reset.css": [
+    "src/web/design/reset.css": [
       {
         "context": ".vds-focus-ring:focus-visible",
         "digest": "9a9295f75f54b4579c0a6edf9cb8d15581ca23ab9b000182cb59dfd72e9ace31"
@@ -750,7 +750,7 @@
         "digest": "279ce26519d43f407c0f2ef1214bee890f7763c94180afc04853293384614b83"
       }
     ],
-    "src/renderer/src/design/theme.css": [
+    "src/web/design/theme.css": [
       {
         "context": ":root,\n:root[data-theme='light']",
         "digest": "f5b1c7e8d54127690df05e51b196c3fdc56bc4c96e59ea8de96c23d378e40645"
@@ -760,7 +760,7 @@
         "digest": "545ff26fc14170b0736545412fe8294aa852f078f37d40b114c10edcff134430"
       }
     ],
-    "src/renderer/src/design/tokens.css": [
+    "src/web/design/tokens.css": [
       {
         "context": "@layer base → :root",
         "digest": "135a221ad0f29026b1fc0123e0137ea676355fb2387472301d273b59e21d3179"
@@ -774,7 +774,7 @@
         "digest": "8294cf76daaa0235fde216096fbd201b8c52976edbec12bc9009d3e3e9825f55"
       }
     ],
-    "src/renderer/src/design/typography.css": [
+    "src/web/design/typography.css": [
       {
         "context": ":root",
         "digest": "36c86bb85709a652d1d0c178940e9cdf96b9c28506d3fa2004b18c82eb0da373"
@@ -792,13 +792,13 @@
         "digest": "af90728bdb3d03f88d5ef6cd9b792298a71abc487f8f453321b2ad54aba71e85"
       }
     ],
-    "src/renderer/src/design/zindex.css": [
+    "src/web/design/zindex.css": [
       {
         "context": ":root",
         "digest": "73b088912edcae4e38b0bbd3679856ab464640f0c9f29f80defaf8daee30bc3d"
       }
     ],
-    "src/renderer/src/features/literature/literature.css": [
+    "src/web/features/literature/literature.css": [
       {
         "context": ".lit-page,.lit-side",
         "digest": "181f89133e0e4512343bdaf3595e744d5cab6064edee387105ff8821a9ae0d77"
@@ -1252,7 +1252,7 @@
         "digest": "b31d065759ab79e0f6d3861807433967610a8a7cfbc3395f4390063a3cc11ae4"
       }
     ],
-    "src/renderer/src/features/workbench/image.css": [
+    "src/web/features/workbench/image.css": [
       {
         "context": ".vds-image-document",
         "digest": "eab551c3fd945441037095a1d219825edf5c358f22b20ff497f3d1257c7d5af4"
@@ -1274,7 +1274,7 @@
         "digest": "e316202794548cfba00050bec974006a2f32c8db32a459bdc2306822afd33929"
       }
     ],
-    "src/renderer/src/features/workbench/pdf/pdf.css": [
+    "src/web/features/workbench/pdf/pdf.css": [
       {
         "context": ".vds-pdf-document",
         "digest": "69eceda3e4900621dfeb60c3bec61f4f81c397c84ecda5711f75832955a74635"
@@ -1416,7 +1416,7 @@
         "digest": "466b11255aa8592178056c2ef533b83070d9ef0b3e5c69cac8f62bcbc79d7abe"
       }
     ],
-    "src/renderer/src/shell/workbench.css": [
+    "src/web/shell/workbench.css": [
       {
         "context": ".vds-workbench",
         "digest": "4ede2d31ca1e2d533691956814f9e82702238b1d9a11460777da60d5e5665a74"
@@ -3982,7 +3982,7 @@
         "digest": "98c82426c7710eddccd0170b01a67996ae21000f8c66b916da983df3ad00c8cb"
       }
     ],
-    "src/renderer/src/styles.css": [
+    "src/web/styles.css": [
       {
         "context": "@import './design/index.css'",
         "digest": "539ff498e8a46c527306992c77d79527c28bd598e672e3461244b090c1025e40"

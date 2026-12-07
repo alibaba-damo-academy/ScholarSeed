@@ -8,11 +8,11 @@ date: 2026-10-27
 keywords: [desktop-app, webui, bridge]
 summary: Design principles for an Electron mock workbench shared by product, design, and frontend teams, aligning scenario organization, data boundaries, extensibility, and acceptance criteria.
 code_refs:
-  - apps/desktop/preview/catalog.ts
-  - apps/desktop/preview/Navigation.tsx
-  - apps/desktop/preview/hierarchy.ts
-  - apps/desktop/preview/service.ts
-  - apps/desktop/src/main/pdfe.ts
+  - apps/desktop/src/pdfe/catalog.ts
+  - apps/desktop/src/pdfe/console/Navigation.tsx
+  - apps/desktop/src/pdfe/console/hierarchy.ts
+  - apps/desktop/src/pdfe/server/service.ts
+  - apps/desktop/src/electron/main/pdfe.ts
 ---
 
 <a id="pdfe-工作台架构与概要设计"></a>
@@ -57,15 +57,15 @@ checks of security, consumers, and data compatibility.
 
 | Responsibility | Source of truth |
 | --- | --- |
-| Normal product pages, operations, and reachability | [Composition root](../../src/renderer/src/app/composition.tsx), owning feature, and [renderer contract](renderer.md) |
-| Page identity, scenario policies, behavior hints, and ownership | [catalog.ts](../../preview/catalog.ts) and [Chinese/English resources](../../preview/locales/) |
-| Navigation groups and a few conditional direct-display rules | [hierarchy.ts](../../preview/hierarchy.ts), [Navigation.tsx](../../preview/Navigation.tsx), [collaboration.ts](../../preview/collaboration.ts) |
-| Shared controls, information dialog, and workbench layout | [Console.tsx](../../preview/Console.tsx), [Header.tsx](../../preview/Header.tsx), [Controls.tsx](../../preview/Controls.tsx), [Divider.tsx](../../preview/Divider.tsx) |
-| Scenario data and runtime ledger | [home.ts](../../preview/home.ts), [project.ts](../../preview/project.ts), [service.ts](../../preview/service.ts), and owning domain modules |
-| Document samples and virtual files | [documents.ts](../../preview/documents.ts), [samples.ts](../../preview/samples.ts), [files.ts](../../preview/files.ts) |
-| Electron host, bridge, and startup | [main](../../src/main/pdfe.ts), [preload](../../src/preload/pdfe.ts), [contract](../../src/pdfe.ts), [launcher](../../scripts/dev/pdfe.mjs) |
-| UI assets, components, styles, and interactions | [DESIGN](../../DESIGN.md), [component guidelines](../design/components.md), [asset entry point](../../src/renderer/src/components/examples/ComponentsPage.tsx) |
-| Acceptance criteria and production isolation | [testing guidelines](../quality/testing.md), [interface inventory](../work/preview-contracts.md), [output isolation check](../../preview/verify.ts) |
+| Normal product pages, operations, and reachability | [Composition root](../../src/web/app/composition.tsx), owning feature, and [renderer contract](renderer.md) |
+| Page identity, scenario policies, behavior hints, and ownership | [catalog.ts](../../src/pdfe/catalog.ts) and [Chinese/English resources](../../src/pdfe/console/locales/) |
+| Navigation groups and a few conditional direct-display rules | [hierarchy.ts](../../src/pdfe/console/hierarchy.ts), [Navigation.tsx](../../src/pdfe/console/Navigation.tsx), [collaboration.ts](../../src/pdfe/console/collaboration.ts) |
+| Shared controls, information dialog, and workbench layout | [Console.tsx](../../src/pdfe/console/Console.tsx), [Header.tsx](../../src/pdfe/console/Header.tsx), [Controls.tsx](../../src/pdfe/console/Controls.tsx), [Divider.tsx](../../src/pdfe/console/Divider.tsx) |
+| Scenario data and runtime ledger | [home.ts](../../src/web/features/home/scenarios/home.ts), [project.ts](../../src/pdfe/server/project.ts), [service.ts](../../src/pdfe/server/service.ts), and owning domain modules |
+| Document samples and virtual files | [documents.ts](../../src/web/features/workbench/scenarios/documents.ts), [samples.ts](../../src/pdfe/server/samples.ts), [files.ts](../../src/pdfe/server/files.ts) |
+| Electron host, bridge, and startup | [main](../../src/electron/main/pdfe.ts), [preload](../../src/electron/preload/pdfe.ts), [contract](../../src/common/contracts/pdfe.ts), [launcher](../../scripts/dev/pdfe.mjs) |
+| UI assets, components, styles, and interactions | [DESIGN](../../DESIGN.md), [component guidelines](../design/components.md), [asset entry point](../../src/web/components/examples/ComponentsPage.tsx) |
+| Acceptance criteria and production isolation | [testing guidelines](../quality/testing.md), [interface inventory](../work/preview-contracts.md), [output isolation check](../../scripts/ci/verify.ts) |
 
 Source code describes current mechanisms; documentation describes design intent and constraints.
 Registration, links, type-check success, or historical screenshots alone do not prove that a
@@ -317,7 +317,7 @@ owners and development guidelines.
 
 - **current**: “Project Browsing” in the project center is the single-feature pilot. The ordinary,
   project-without-tasks, and fully empty scenarios share one feature definition in
-  `preview/iterations.ts`; scenarios reference only the feature identity, and compatibility
+  `src/pdfe/console/iterations.ts`; scenarios reference only the feature identity, and compatibility
   aliases inherit the original scenario's feature. Do not maintain version data again in scenarios,
   copy, or pages.
 - **current**: `introducedIn` records the product iteration in which a feature was first added;
@@ -364,7 +364,7 @@ Document structure and links are checked with `pnpm ops ci check docs workspace`
 
 For product changes, select deterministic, mock HTTP, shared-renderer/headless, real Electron, and
 normal-product acceptance as appropriate under the [testing guidelines](../quality/testing.md),
-and verify applicable scope with the [production isolation check](../../preview/verify.ts).
+and verify applicable scope with the [production isolation check](../../scripts/ci/verify.ts).
 By default, do not run tests that take over the mouse or window focus, automatically launch a
 foreground Electron app, or inject internal state to impersonate user actions. If no authorized
 independent native environment is available, retain the acceptance gap; do not use headless as

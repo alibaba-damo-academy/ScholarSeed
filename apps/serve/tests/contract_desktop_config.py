@@ -32,9 +32,9 @@ SIGN_SCRIPT = REPO_ROOT / "apps" / "desktop" / "scripts" / "cd" / "sign.cjs"
 BASELINE_SCRIPT_PATH = REPO_ROOT / "apps" / "desktop" / "scripts" / "baseline.cjs"
 TOOLCHAIN_SCRIPT = REPO_ROOT / "scripts" / "pre" / "toolchain.cjs"
 DESKTOP_PACKAGE = REPO_ROOT / "apps" / "desktop" / "package.json"
-DESKTOP_PRODUCT = REPO_ROOT / "apps" / "desktop" / "resources" / "product.json"
-DESKTOP_BACKEND = REPO_ROOT / "apps" / "desktop" / "src" / "main" / "backend.ts"
-DESKTOP_RUNTIME = REPO_ROOT / "apps" / "desktop" / "src" / "main" / "runtime.ts"
+DESKTOP_PRODUCT = REPO_ROOT / "apps" / "desktop" / "distribution" / "resources" / "product.json"
+DESKTOP_BACKEND = REPO_ROOT / "apps" / "desktop" / "src" / "electron" / "main" / "backend.ts"
+DESKTOP_RUNTIME = REPO_ROOT / "apps" / "desktop" / "src" / "electron" / "main" / "runtime.ts"
 DESKTOP_LAUNCHER = REPO_ROOT / "apps" / "serve" / "service" / "cli" / "desktop.py"
 PRODUCT_NAME = "书深"
 PRODUCT_BUNDLE_ID = "com.scholarseed.desktop"
@@ -361,7 +361,7 @@ def test_packaged_codex_runtime_is_a_complete_pair() -> None:
     check(
         "electron-builder copies the generated backend resource tree",
         any(
-            row.get("from") == "resources/backend" and row.get("to") == "backend"
+            row.get("from") == "distribution/resources/backend" and row.get("to") == "backend"
             for row in resources
         ),
     )
@@ -456,7 +456,7 @@ def test_packaged_codex_runtime_is_a_complete_pair() -> None:
         and credential_profiles["local"]["key_provider"] == "mock_keychain"
         and credential_profiles["distribution"]["key_provider"] == "system_keychain"
         and "use-mock-keychain"
-        in (REPO_ROOT / "apps" / "desktop" / "src" / "main" / "index.ts").read_text(
+        in (REPO_ROOT / "apps" / "desktop" / "src" / "electron" / "main" / "index.ts").read_text(
             encoding="utf-8"
         ),
     )

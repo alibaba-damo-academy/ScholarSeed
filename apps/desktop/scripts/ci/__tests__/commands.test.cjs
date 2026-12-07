@@ -26,7 +26,7 @@ test('normal and coverage runs share one serial manifest with explicit native pa
   assert.ok(normal.args.includes('--test-concurrency=1'))
   assert.deepEqual(normal.args.slice(3), suite.TEST_FILES)
   assert.equal(new Set(suite.TEST_FILES).size, suite.TEST_FILES.length)
-  assert.deepEqual(suite.TEST_FILES.slice(-4), Object.keys(suite.TEST_GLOBS))
+  assert.deepEqual(suite.TEST_FILES.slice(-Object.keys(suite.TEST_GLOBS).length), Object.keys(suite.TEST_GLOBS))
   const collected = suite.testFiles()
   for (const filename of [
     '../../packages/ui/build.test.cjs',
@@ -44,9 +44,9 @@ test('normal and coverage runs share one serial manifest with explicit native pa
     'scripts/shared/__tests__/component-cache.test.cjs',
     'scripts/cd/__tests__/archive_inventory.test.cjs',
     'scripts/cd/__tests__/windows-runtime.test.cjs',
-    'native/storage.test.cjs',
+    'distribution/native/storage.test.cjs',
     'scripts/cd/__tests__/updater.test.cjs',
-    'native/shipit/fingerprint.test.cjs',
+    'distribution/native/shipit/fingerprint.test.cjs',
   ]) {
     assert.equal(collected.filter(selected => selected === filename).length, 1)
   }

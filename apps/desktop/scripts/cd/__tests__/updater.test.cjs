@@ -6,7 +6,7 @@ const { spawnSync } = require('node:child_process')
 const { test } = require('node:test')
 const { verifyAdmission } = require('../shipit.cjs')
 const { assertAbi, validateNativeLog, buildSquirrel } = require('../squirrel.cjs')
-const { SQUIRREL_RECEIPT_SCHEMA } = require('../../../native/shipit/overlays.cjs')
+const { SQUIRREL_RECEIPT_SCHEMA } = require('../../../distribution/native/shipit/overlays.cjs')
 
 const build = process.env.SHIPIT_TEST_BUILD
 const electron = process.env.SHIPIT_TEST_ELECTRON
@@ -25,7 +25,7 @@ test('real ReactiveObjC timing preserves termination, disposal and per-subscript
   fs.mkdirSync(output, { recursive: true })
   const executable = path.join(output, 'timing-test')
   const frameworks = path.join(electron, 'Electron.app', 'Contents', 'Frameworks')
-  const owner = path.resolve(sourceDirectory, '../../native/shipit')
+  const owner = path.resolve(sourceDirectory, '../../distribution/native/shipit')
   const compile = spawnSync('/usr/bin/xcrun', [
     'clang', '-fobjc-arc', '-fobjc-weak', '-Wno-deprecated-declarations',
     `-I${path.join(build, 'headers')}`, `-I${owner}`, `-F${frameworks}`,

@@ -6,8 +6,8 @@ const { execFileSync } = require('node:child_process')
 const componentCache = require('../shared/component-cache.cjs')
 const { envelope } = require('./velopack.cjs')
 const { RUNTIME_DOMAIN, RUNTIME_COMPONENT_KINDS, COMPONENT_VERSION_PATTERN,
-  COMPONENT_KINDS, RUNTIME_MANIFEST_FILENAME, RUNTIME_MANIFEST_LIMIT, RUNTIME_ENTRIES, CONTENT_ID_PATTERN, validateRuntimeManifest, sha256FileSync } = require('../../runtime/components.cjs')
-const VERSIONS_FILE = path.join(__dirname, '../../runtime/versions.json')
+  COMPONENT_KINDS, RUNTIME_MANIFEST_FILENAME, RUNTIME_MANIFEST_LIMIT, RUNTIME_ENTRIES, CONTENT_ID_PATTERN, validateRuntimeManifest, sha256FileSync } = require('../../distribution/runtime/components.cjs')
+const VERSIONS_FILE = path.join(__dirname, '../../distribution/runtime/versions.json')
 const ARCHIVES_DIRECTORY = 'runtime-components'
 const PUBLISH_COMMAND_ENV = 'SCHOLARSEED_RUNTIME_PUBLISH_COMMAND'
 const CI_NAMES = ['CI', 'GITLAB_CI', 'GITHUB_ACTIONS', 'AONE_CI']

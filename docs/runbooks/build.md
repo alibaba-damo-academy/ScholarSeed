@@ -553,7 +553,7 @@ has passed.
 
 ## Third-Party Notices and Corresponding Source
 
-The [notices](../../apps/desktop/resources/notices/README.md) published with the source
+The [notices](../../apps/desktop/distribution/resources/notices/README.md) published with the source
 contain the original licenses and instructions for obtaining the pinned source versions
 of certifi, tqdm, pypdf, pycparser, and lightningcss, as well as the complete bundled
 licenses for Pillow wheels on all three release platforms. Retain the lightningcss notice
@@ -561,7 +561,7 @@ even though it is used only during the build; do not exclude it because it is in
 `devDependencies`. These are license materials for specified components, not a
 whole-product SBOM or legal clearance.
 
-`resources/notices/manifest.json` records artifact URLs and digests, source archive URLs
+`apps/desktop/distribution/resources/notices/manifest.json` records artifact URLs and digests, source archive URLs
 and digests, and the member paths of the original licenses. During build assembly,
 `scripts/cd/notices.cjs` checks pinned versions, artifact digests, and license files
 offline, then freezes the entire directory. Electron Builder uses the frozen copy, and
@@ -590,6 +590,12 @@ upstream archive is no longer sufficient.
 
 ## Bundled Artifacts
 
+Desktop runtime assembly sources live in `apps/desktop/distribution/runtime/`.
+The build consumes those sources alongside the pinned archives described below.
+Archive downloads and development Codex use their existing external caches. The
+packaged paths are relative to the app resources on macOS and the installation
+root on Windows.
+
 | Artifact | Purpose |
 |---|---|
 | python-build-standalone | Run the local Serve backend |
@@ -600,7 +606,7 @@ upstream archive is no longer sufficient.
 
 The Codex version and platform source are defined by `scripts/vendor/codex/manifest.json`;
 do not resolve npm `latest` at startup or build time, or install a developer-global CLI.
-`apps/desktop/runtime/codex.cjs` preserves the complete platform package's vendor
+`apps/desktop/distribution/runtime/codex.cjs` preserves the complete platform package's vendor
 subtree, including file layout, package metadata, and per-file digests; it does not
 extract only the main `codex` executable. Being able to run `--version` does not prove
 that the code-mode host, resources, or tool-execution chain is complete. Artifact
@@ -657,7 +663,7 @@ The default cache paths are `~/.cache/scholarseed/artifacts` on macOS/Linux and
 `SCHOLARSEED_ARTIFACT_CACHE`. Python, Codex, ripgrep, PowerShell, TeX Live and Go SDK
 archives use publicly readable OSS artifacts and require no download credentials:
 `https://deep-rd.oss-cn-hangzhou.aliyuncs.com/scholarseed-vendor/vendor`。
-The vendor manifests and `url` in `apps/desktop/updater/toolchain.json` own default download URLs.
+The vendor manifests and `url` in `apps/desktop/distribution/updater/toolchain.json` own default download URLs.
 The same verified Go SDK builds the native ScholarSeed CLI for each Desktop
 target. The binary is staged in `backend/bin/` before Skill verification and
 included in the normal App or Velopack payload. The frozen build checks the
@@ -667,10 +673,13 @@ The Linux SDK archive from Go's release service supports source and headless CI
 checks. Desktop installers still build on the target macOS or Windows host.
 macOS and Windows no longer deliver or download Office WASM. DOCX, PPTX and XLSX use local read-only previews; CSV retains its local editor. Legacy DOC, XLS and PPT use external applications or exported copies. New Windows component manifests exclude Office. Existing signed manifests, archives and caches remain intact for older versions.
 
-Desktop native modules are declared in `apps/desktop/native/libraries.cjs`. They
+Desktop native modules are declared in `apps/desktop/distribution/native/libraries.cjs`. They
 are compiled separately and use the existing toolchain, signing, and frozen evidence;
-the build and signing manifests record each module's SHA256 separately. ASAR may unpack
-only the platform's main modules listed in its manifest. Preload and standalone
+the build and signing manifests record each module's SHA256 separately. The source
+directory is separate from the build run's `native/` staging directory and the
+packaged `Resources/native/` evidence directory on macOS (`resources/native/` on Windows).
+ASAR may unpack only the platform's main modules listed in its manifest under
+`app.asar.unpacked/out/main/`. Preload and standalone
 inspection entry points must not load them directly or indirectly. Windows
 libraries retain the current executable's delay-load hook; font enumeration uses
 DirectWrite and does not infer paths from the registry. Do not overwrite artifacts
@@ -690,17 +699,17 @@ Windows `ScholarSeed.exe` is a native launcher. It first handles the official Ve
 C ABI hooks, then prepares Electron through the shared helper's restricted bootstrap.
 The engine's original PE is renamed only; its bytes and signature do not change. The
 fixed bootstrap loads `current/resources/app.asar` and sets the real product
-version/path. `process.execPath/resourcesPath` still refer to the engine; `src/main/resources.ts`
+version/path. `process.execPath/resourcesPath` still refer to the engine; `src/electron/main/resources.ts`
 locates the product resources and stable launcher. Other components continue to use the
 download-preparation UI in the app, and updates still prepare all target components
 before exiting the backend.
 
-`runtime/electron.json` pins the upstream version, size, and SHA256. For Windows builds,
+`distribution/runtime/electron.json` pins the upstream version, size, and SHA256. For Windows builds,
 the official Electron ZIP is taken from the local cache when available, otherwise from
 the `vendor/electron/` OSS mirror, and falls back to GitHub if that fails. All sources
 use the same size and digest checks; the mirror does not change component content or
 version. Bootstrap changes must also update the audited component revision and measured
-tree/ZIP digests in `runtime/versions.json`. The launcher embeds the official C ABI DLL
+tree/ZIP digests in `distribution/runtime/versions.json`. The launcher embeds the official C ABI DLL
 using its final-byte digest. The native launcher writes its icon/version before signing
 and freezing; electron-builder no longer rewrites the PE afterward. Retain all existing
 gates for packaged signatures, full file inventory, path budget, native modules,
@@ -1152,7 +1161,7 @@ but it is not equivalent to download-quarantine/first-install acceptance on a ne
 machine and does not replace post-merge CI verification of a new artifact.
 
 ```bash
-npm --prefix apps/desktop exec -- node --test scripts/cd/__tests__/build.test.cjs runtime/codex.test.cjs
+npm --prefix apps/desktop exec -- node --test scripts/cd/__tests__/build.test.cjs distribution/runtime/codex.test.cjs
 pnpm ops ci check types desktop
 
 .venv/bin/python -m apps.serve.tests.contract_desktop_config
@@ -1438,7 +1447,7 @@ with the launcher. Velopack install/update hooks publish it to the installation 
 Installer acceptance checks that the root entry matches the frozen bytes, then uses it
 for silent uninstall and waits for the entire installation directory to be deleted.
 Update-package caches are consolidated under `packages` in the installation root. See
-the [Windows update Owner](../../apps/desktop/updater/README.md#windows-velopack) for
+the [Windows update Owner](../../apps/desktop/distribution/updater/README.md#windows-velopack) for
 handoff helpers outside the installation root and historical cache-cleanup boundaries.
 macOS does not generate this entry. The merged CI must still verify the formally signed
 package and complete install/update/uninstall results.
