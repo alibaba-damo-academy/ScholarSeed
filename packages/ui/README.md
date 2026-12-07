@@ -219,8 +219,8 @@ appear immediately, including an explicit missing-contract entry when needed;
 removed exports disappear. The browser regression compares real exports with the
 directory and requires a usable data contract for every current card.
 
-The directory uses six ordered categories: body/rich content, charts,
-research results, citations/evidence, artifacts/workbench, and foundations.
+The directory uses five ordered categories: body/rich content, charts,
+citations/evidence, artifacts/workbench, and foundations.
 Foundations collect shared building blocks rather than presenting
 them as independent answer requirements:
 
