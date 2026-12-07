@@ -1,5 +1,7 @@
 # Functional evaluations
 
+For the paired macOS source builds, see [frozen Desktop checks and coverage](project-search/baseline.md). Run `python3 tests/evaluation/run.py frozen-desktop --help` for the manifest-bound entry point.
+
 Start at the [feature index](../../docs/features/README.md). Select a scenario, the candidate, device and purpose. Development and QA share one report when candidate, environment, baseline, data and scope match.
 
 | Scenario | Baseline | Automated coverage |
@@ -15,6 +17,44 @@ Run `python3 tests/evaluation/run.py --help` from the checkout root. Select one 
 ```sh
 python3 tests/evaluation/run.py --suite pilot-five --scope tool-acceptance --device local \
   --archive "$CANDIDATE_ARCHIVE" --sha256 "$CANDIDATE_SHA256" --source "$SOURCE_COMMIT"
+```
+
+For the paired frozen macOS builds, run the following once per version. Supply
+the matching product checkout, build manifest, archive, and previously observed
+project-question evidence directory (including the independent judgment).
+The functional replay launches four scenarios and reclassifies the recorded
+question from the copied start, terminal and screenshot observations in each
+case directory. Each reused case retains the original product identity,
+Judge decision and historical Judge input, launch receipt and log (the last
+three under `original-judge/`, alongside the complete original packet).
+The frozen legacy packets have independently recorded per-case digests in
+`project-question/history.json`. New outputs record their verified build
+digests and packet checksum. Supply the resulting directory as
+`--question-evidence` to replay it again. The runner checks that the prompt matches the
+observations and current criteria. Historical logs are excluded from current
+run usage. The stale PDF binding
+control belongs to the separate tool-acceptance report.
+
+For frozen PDF runs, the selected clean product revision supplies the driver,
+classifier and baseline together. To evaluate a separately built fix, pass
+`--recipe PATH` with its own full source revision, manifest and Electron
+digests. Keep the two historical recipe entries and reports intact.
+The default recipe also pins the repaired PDF build at `025bc81e`. Its
+manifest lists regular files under `apps/desktop/out` in sorted path order,
+excluding `.DS_Store`, with SHA-256 and repository-relative paths. Run
+both PDF scopes separately. Historical question evidence belongs to its
+original build and cannot qualify the repaired candidate.
+
+To exercise the question regression, run
+`python3 tests/evaluation/project-question/replay.py TOOL_ACCEPTANCE_IDENTITY`
+from the asset checkout. It replays the recorded command, replays that
+output, then checks that a modified or missing historical decision is rejected.
+
+```sh
+python3 tests/evaluation/run.py --suite pilot-five --scope functional --device local \
+  --product "$PRODUCT_CHECKOUT" --build-manifest "$BUILD_MANIFEST" \
+  --archive "$CANDIDATE_ARCHIVE" --sha256 "$CANDIDATE_SHA256" --source "$SOURCE_COMMIT" \
+  --question-evidence "$QUESTION_EVIDENCE"
 ```
 
 The suite records one row per attempted scenario in `tmp/evaluation/pilot-five/<run>/summary.json`, including elapsed seconds and the per-scenario evidence directory. A later individual rerun has its own report. Keep its candidate and initial state with it when comparing results. Use `functional` for the positive case. Only semantic checks need an independent Judge in this scope. Use `tool-acceptance` for initial adoption or changes to the evidence or verdict rules; it includes the adopted controls and any required independent judgments. The controller prints the ignored run directory under `tmp/evaluation/<scenario>/`. Inspect the candidate identity, checks, independent judgments and original observations together. The final summary.json includes each independent Judge result. During a run, python3 tests/evaluation/report.py RUN_DIRECTORY reports incomplete while required judgments are missing. Review gaps and link affected-check reruns to the original report.
