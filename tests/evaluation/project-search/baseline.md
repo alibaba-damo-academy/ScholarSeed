@@ -6,6 +6,8 @@ Use the same clean evaluation asset commit for both runs. The reference is
 the two project search entries in real macOS windows. The runner verifies the
 frozen build manifest and files before launching Electron. Supply the matching
 local source build with its pinned Desktop dependencies and Python environment.
+Install the Xcode Command Line Tools for `swiftc` and grant Screen Recording
+permission to the terminal that captures the native Desktop window.
 
 ```sh
 python3 tests/evaluation/run.py frozen-desktop --source-checkout "$PRODUCT_CHECKOUT" \

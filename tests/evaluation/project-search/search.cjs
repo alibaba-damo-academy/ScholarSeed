@@ -6,6 +6,7 @@ const { classify, controls } = require('./checks.cjs')
 
 const { createHash } = require('node:crypto')
 const [sourceArg, revision, manifest, scope, recipe = join(__dirname, 'frozen.json')] = process.argv.slice(2)
+assert.ok(['functional', 'tool-acceptance'].includes(scope), 'Invalid evaluation scope')
 const source = realpathSync(sourceArg)
 const desktop = join(source, 'apps/desktop')
 const { _electron, expect } = require(join(desktop, 'node_modules/@playwright/test'))
@@ -36,7 +37,6 @@ writeFileSync(join(evidence, 'identity.json'), JSON.stringify({
   dirty: Boolean(git(assetRoot, 'status', '--porcelain')), isolation, replay: process.argv.slice(2),
 }))
 const windowProbe = join(evidence, 'window')
-execFileSync('swiftc', [join(__dirname, 'window.swift'), '-o', windowProbe])
 const record = (event, details = {}) => appendFileSync(join(evidence, side + '-run.jsonl'), JSON.stringify({ at: new Date().toISOString(), event, ...details }) + '\n')
 const rows = Object.fromEntries(['search-button', 'search-shortcut', 'workbench-navigation', 'notification-reopen'].map(id => [id, { status: 'INSUFFICIENT' }]))
 let active
@@ -72,6 +72,7 @@ let processHandle
 let page
 
 async function main() {
+  execFileSync('swiftc', [join(__dirname, 'window.swift'), '-o', windowProbe])
   mkdirSync(workspace, { recursive: true })
   const profile = join(isolation, 'profile')
   mkdirSync(profile)
@@ -132,6 +133,7 @@ async function main() {
     const primary = os.windows[0]
     assert.ok(primary?.kCGWindowNumber, 'No visible macOS window')
     execFileSync('/usr/sbin/screencapture', ['-x', '-l', String(primary.kCGWindowNumber), base + '.png'])
+    assert.ok(readFileSync(base + '.png').subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')), 'Missing native PNG')
   }
   page.setDefaultTimeout(20000)
   const id = name => page.getByTestId(name)
@@ -190,25 +192,27 @@ async function main() {
     })
     await input.fill(name)
     const response = await search
-    const scope = new URL(response.url()).searchParams.get('project')
-    assert.equal(scope, target.id)
+    const projectId = new URL(response.url()).searchParams.get('project')
+    assert.equal(projectId, target.id)
     assert.equal(response.status(), 200)
     const result = await response.json()
     assert.deepEqual(result.hits.filter(hit => hit.domain === 'resource').map(hit => hit.id), ['resources/' + name])
     const hit = id('search-hit-resource-resources/' + name)
     await hit.waitFor({ state: 'visible' })
-    record('hit', { entry, query: await input.inputValue(), project: scope, payload: result.hits.map(({ id, domain, title }) => ({ id, domain, title })) })
+    record('hit', { entry, query: await input.inputValue(), project: projectId, payload: result.hits.map(({ id, domain, title }) => ({ id, domain, title })) })
     await screenshot(entry + '-result')
     await hit.click()
     await input.waitFor({ state: 'hidden' })
     await page.getByRole('tab', { name, exact: true, selected: true }).waitFor({ state: 'visible' })
-    await page.getByRole('heading', { name: heading, exact: true }).waitFor({ state: 'visible' })
+    const documentHeading = page.locator('[data-testid="markdown-visual-editor"]:visible, [data-testid="markdown-preview"]:visible').getByRole('heading').first()
+    await documentHeading.waitFor({ state: 'visible' }).catch(error => {
+      if (error.name !== 'TimeoutError') throw error
+    })
     await screenshot(entry + '-destination')
-    record('passed', { entry, file: 'resources/' + name, heading, projectId: target.id, projectName })
     observe({ file: 'resources/' + name, heading, projectId: target.id }, {
       file: result.hits.find(hit => hit.domain === 'resource').id,
-      heading: await page.getByRole('heading', { name: heading, exact: true }).innerText(),
-      projectId: scope,
+      heading: (await documentHeading.allInnerTexts())[0],
+      projectId,
     })
   }
   active = 'workbench-navigation'
@@ -285,7 +289,10 @@ main().catch(async error => {
     const pid = processHandle.pid
     if (processHandle.exitCode === null && processHandle.signalCode === null) {
       const timeout = setTimeout(() => processHandle.kill('SIGTERM'), 12000)
-      try { await application.close() } finally { clearTimeout(timeout) }
+      try { await application.close() } catch (error) {
+        record('close-error', { pid, error: String(error) })
+        process.exitCode = 1
+      } finally { clearTimeout(timeout) }
     }
     record('closed', { pid, exitCode: processHandle.exitCode, signal: processHandle.signalCode })
   }
