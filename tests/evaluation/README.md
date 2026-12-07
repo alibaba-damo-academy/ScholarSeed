@@ -39,7 +39,7 @@ For frozen PDF runs, the selected clean product revision supplies the driver,
 classifier and baseline together. To evaluate a separately built fix, pass
 `--recipe PATH` with its own full source revision, manifest and Electron
 digests. Keep the two historical recipe entries and reports intact.
-The default recipe also pins the repaired PDF build at `3e71bf89`. Its
+The default recipe also pins the repaired PDF build at `025bc81e`. Its
 manifest lists regular files under `apps/desktop/out` in sorted path order,
 excluding `.DS_Store`, with SHA-256 and repository-relative paths. Run
 both PDF scopes separately. Historical question evidence belongs to its
