@@ -22,7 +22,7 @@ summary: 按要完成的交互选择公共业务卡片、Conversation 组件与�
 | --- | --- |
 | 复用检索、文献选择、授权或保存流程 | 由所属领域工具驱动公共 slot |
 | 自己组织已有对话 UI | Conversation 组件，并接入实际 props 和回调 |
-| 在回答中组合图表、数据表、证据或产物预览 | 先使用 `scholarseed-product-operations` 的对话卡片指南及现有组合 slot |
+| 在回答中组合图表、数据表、证据或产物预览 | 先使用 `scholarseed-product-operations` 的对话卡片指南及现有声明式展示 |
 | 收集自己的业务选择 | 自定义 slot、数据/动作 schema 和组件代码 |
 
 ## 公共业务 slot
@@ -111,17 +111,21 @@ const LEGACY_SELECTION = 'literature.selection';
 
 ![Conversation References 引用组件预览](../assets/plugins/cards/display.literature-references.png)
 
-## 统一技能与组合 slot
+## 统一技能与声明式展示
 
-Agent 通过 `scholarseed-product-operations` 按需加载对话卡片指南，发现当前官方 UI，并读取三类 reference。资料位于当前仓库的 `skills/community/scholarseed-product-operations/`，入口为 `references/scholarseed-chat-ui/guides/conversation.md`。原三个独立对话技能已经并入此技能，不再分别安装。
+Agent 通过 `scholarseed-product-operations` 按需加载对话卡片指南，发现当前官方 UI，并读取其 reference。资料位于当前仓库的 `skills/community/scholarseed-product-operations/`，入口为 `references/scholarseed-chat-ui/guides/conversation.md`。原三个独立对话技能已经并入此技能，不再分别安装。
 
-| 当前组合 slot | 用途 | 数据契约与示例 |
+原组合 slot `rich-content.compose`、`research-evidence.select`、`artifacts-workbench.preview` 已退役且未注册；不得调用它们，也不得发送 blocks 包装。
+
+| 当前入口 | 用途 | 数据契约与示例 |
 | --- | --- | --- |
-| `rich-content.compose` | 图表、表格、公式、流程图、代码与正文 | `references/scholarseed-chat-ui/guides/content.md` |
-| `research-evidence.select` | 完整证据、来源定位与用户选择 | `references/scholarseed-chat-ui/guides/evidence.md` |
-| `artifacts-workbench.preview` | 文件路径、版本及已提供内容的预览 | `references/scholarseed-chat-ui/guides/workbench.md` |
+| `conversation.ui` 搭配 `plot.view`、`formula.view`、`markdown.view` | 图表、带标注公式与原生 Markdown 展示 | `references/scholarseed-chat-ui/guides/content.md` |
+| `table.view` 走 `component/request` | 原始行选择与继续操作 | `references/scholarseed-chat-ui/guides/selection.md` |
+| 原生文件卡片与工作台 | 产物发布、版本与预览；没有独立的产物 slot | `references/scholarseed-chat-ui/guides/workbench.md` |
 
-已有组合能表达需求时只提供符合 schema 的 JSON，不重新生成插件。组合之外的新交互由 `plugin-create` 创建、检查和发布，再由用户确认安装。公共领域 slot 仍走领域工具；不得把任意 `Conversation` 导出当作可直接调用的 slot。
+引用与证据规则见 `references/scholarseed-chat-ui/guides/evidence.md`；没有独立的证据选择 slot。
+
+已有声明式展示能表达需求时只提供符合 schema 的 JSON，不重新生成插件。展示之外的新交互由 `plugin-create` 创建、检查和发布，再由用户确认安装。公共领域 slot 仍走领域工具；不得把任意 `Conversation` 导出当作可直接调用的 slot。
 
 按“自然说明—组件卡片—结果解释”组织回答，不把十几个独立组件塞进一个插件页面。技术名称、版本和日志只用于调试。
 

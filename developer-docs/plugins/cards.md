@@ -22,7 +22,7 @@ First choose what drives the card, then choose its UI. **A public slot is a busi
 | --- | --- |
 | Reuse search, paper selection, authorization, or saving | A public slot driven by its domain tool |
 | Compose an existing conversation UI | Conversation components, connected to actual props and callbacks |
-| Compose charts, tables, evidence, or artifact previews | Use the unified Skill and composition slots below first |
+| Compose charts, tables, evidence, or artifact previews | Use the unified Skill and declarative display below first |
 | Collect choices for your own workflow | A custom slot, data/action schemas, and component code |
 
 ## Public Business Slots
@@ -74,17 +74,21 @@ The component previews retained in the [Chinese edition](cards.zh.md#公共卡�
 - **Full-text authorization:** `literature.authorization` shows the requested papers. Managed acquisition supports authorized reading; it does not write to the library or save files for the user.
 - **Research results:** the results view keeps explicit library actions and BibTeX export. References continue to link to their sources.
 
-## Unified Skill and Composition Slots
+## Unified Skill and Declarative Display
 
-The Agent loads the conversation-card guide through `scholarseed-product-operations`, discovers current official UI, and reads its three references. The entry is `skills/community/scholarseed-product-operations/references/scholarseed-chat-ui/guides/conversation.md`. The three formerly separate conversation skills are consolidated here and are not installed separately.
+The Agent loads the conversation-card guide through `scholarseed-product-operations`, discovers current official UI, and reads its references. The entry is `skills/community/scholarseed-product-operations/references/scholarseed-chat-ui/guides/conversation.md`. The three formerly separate conversation skills are consolidated here and are not installed separately.
 
-| Composition slot | Purpose | Contract and examples |
+The former composition slots `rich-content.compose`, `research-evidence.select`, and `artifacts-workbench.preview` are retired and not registered; never call them or send a blocks wrapper.
+
+| Current entry | Purpose | Contract and examples |
 | --- | --- | --- |
-| `rich-content.compose` | Charts, tables, formulas, diagrams, code, and prose | `references/scholarseed-chat-ui/guides/content.md` |
-| `research-evidence.select` | Complete evidence, locations, and selections | `references/scholarseed-chat-ui/guides/evidence.md` |
-| `artifacts-workbench.preview` | File paths, versions, and supplied previews | `references/scholarseed-chat-ui/guides/workbench.md` |
+| `conversation.ui` with `plot.view`, `formula.view`, and `markdown.view` | Charts, annotated formulas, and native Markdown display | `references/scholarseed-chat-ui/guides/content.md` |
+| `table.view` through `component/request` | Original-row selection and continuation | `references/scholarseed-chat-ui/guides/selection.md` |
+| Native file cards and workbench | Artifact publication, versions, and previews; there is no separate artifact slot | `references/scholarseed-chat-ui/guides/workbench.md` |
 
-Use schema-compliant JSON when a composition meets the need; do not generate another plugin. New interactions outside these compositions use `plugin-create` for creation, checks, and publication, followed by user installation confirmation. Domain slots remain driven by domain tools; an arbitrary Conversation export is not an invocable slot. Organize answers as explanation, component card, and interpretation rather than packing many unrelated components into one plugin page. Technical names and logs are debugging details.
+Citation and evidence rules live in `references/scholarseed-chat-ui/guides/evidence.md`; there is no standalone evidence-selection slot.
+
+Use schema-compliant JSON when declarative display meets the need; do not generate another plugin. New interactions outside these displays use `plugin-create` for creation, checks, and publication, followed by user installation confirmation. Domain slots remain driven by domain tools; an arbitrary Conversation export is not an invocable slot. Organize answers as explanation, component card, and interpretation rather than packing many unrelated components into one plugin page. Technical names and logs are debugging details.
 
 ## Conversation Components
 

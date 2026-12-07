@@ -201,7 +201,7 @@ version: &quot;0.1.0&quot;
   &quot;host&quot;: &quot;__HOST__&quot;,
   &quot;skill&quot;: &quot;SKILL.md&quot;,
   &quot;ui&quot;: {
-    &quot;compatibility&quot;: &quot;1.0&quot;,
+    &quot;compatibility&quot;: &quot;2.0&quot;,
     &quot;exports&quot;: [&quot;React&quot;, &quot;mount&quot;, &quot;Button&quot;]
   },
   &quot;capabilities&quot;: [&quot;interaction.answer&quot;],
@@ -278,7 +278,7 @@ version: &quot;0.1.0&quot;
 <tr>
 <td><code>ui.compatibility</code></td>
 <td>书深 UI 接口版本</td>
-<td>填 <code>&quot;1.0&quot;</code>。</td>
+<td>填 <code>&quot;2.0&quot;</code>。</td>
 </tr>
 <tr>
 <td><code>ui.exports</code></td>
@@ -447,7 +447,7 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 </tr>
 <tr>
 <td>在回答中组合图表、数据表、证据或产物预览</td>
-<td>先使用 <code>scholarseed-product-operations</code> 的对话卡片指南及现有组合 slot</td>
+<td>先使用 <code>scholarseed-product-operations</code> 的对话卡片指南及现有声明式展示</td>
 </tr>
 <tr>
 <td>收集自己的业务选择</td>
@@ -543,35 +543,37 @@ const LEGACY_SELECTION = 'literature.selection';
 <h3 id="cards--保存交付与引用">保存交付与引用</h3>
 <p>科研结果保留添加到文献库、仅添加元信息和 BibTeX 导出。引用入口仍打开实际来源。</p>
 <p><img src="assets/plugins/cards/display.literature-references.png" alt="Conversation References 引用组件预览" /></p>
-<h2 id="cards--统一技能与组合-slot">统一技能与组合 slot</h2>
-<p>Agent 通过 <code>scholarseed-product-operations</code> 按需加载对话卡片指南，发现当前官方 UI，并读取三类 reference。资料位于当前仓库的 <code>skills/community/scholarseed-product-operations/</code>，入口为 <code>references/scholarseed-chat-ui/guides/conversation.md</code>。原三个独立对话技能已经并入此技能，不再分别安装。</p>
+<h2 id="cards--统一技能与声明式展示">统一技能与声明式展示</h2>
+<p>Agent 通过 <code>scholarseed-product-operations</code> 按需加载对话卡片指南，发现当前官方 UI，并读取其 reference。资料位于当前仓库的 <code>skills/community/scholarseed-product-operations/</code>，入口为 <code>references/scholarseed-chat-ui/guides/conversation.md</code>。原三个独立对话技能已经并入此技能，不再分别安装。</p>
+<p>原组合 slot <code>rich-content.compose</code>、<code>research-evidence.select</code>、<code>artifacts-workbench.preview</code> 已退役且未注册；不得调用它们，也不得发送 blocks 包装。</p>
 <table>
 <thead>
 <tr>
-<th>当前组合 slot</th>
+<th>当前入口</th>
 <th>用途</th>
 <th>数据契约与示例</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>rich-content.compose</code></td>
-<td>图表、表格、公式、流程图、代码与正文</td>
+<td><code>conversation.ui</code> 搭配 <code>plot.view</code>、<code>formula.view</code>、<code>markdown.view</code></td>
+<td>图表、带标注公式与原生 Markdown 展示</td>
 <td><code>references/scholarseed-chat-ui/guides/content.md</code></td>
 </tr>
 <tr>
-<td><code>research-evidence.select</code></td>
-<td>完整证据、来源定位与用户选择</td>
-<td><code>references/scholarseed-chat-ui/guides/evidence.md</code></td>
+<td><code>table.view</code> 走 <code>component/request</code></td>
+<td>原始行选择与继续操作</td>
+<td><code>references/scholarseed-chat-ui/guides/selection.md</code></td>
 </tr>
 <tr>
-<td><code>artifacts-workbench.preview</code></td>
-<td>文件路径、版本及已提供内容的预览</td>
+<td>原生文件卡片与工作台</td>
+<td>产物发布、版本与预览；没有独立的产物 slot</td>
 <td><code>references/scholarseed-chat-ui/guides/workbench.md</code></td>
 </tr>
 </tbody>
 </table>
-<p>已有组合能表达需求时只提供符合 schema 的 JSON，不重新生成插件。组合之外的新交互由 <code>plugin-create</code> 创建、检查和发布，再由用户确认安装。公共领域 slot 仍走领域工具；不得把任意 <code>Conversation</code> 导出当作可直接调用的 slot。</p>
+<p>引用与证据规则见 <code>references/scholarseed-chat-ui/guides/evidence.md</code>；没有独立的证据选择 slot。</p>
+<p>已有声明式展示能表达需求时只提供符合 schema 的 JSON，不重新生成插件。展示之外的新交互由 <code>plugin-create</code> 创建、检查和发布，再由用户确认安装。公共领域 slot 仍走领域工具；不得把任意 <code>Conversation</code> 导出当作可直接调用的 slot。</p>
 <p>按“自然说明—组件卡片—结果解释”组织回答，不把十几个独立组件塞进一个插件页面。技术名称、版本和日志只用于调试。</p>
 <h2 id="cards--conversation-组件">Conversation 组件</h2>
 <p>从 <code>window.scholarseedUI.Conversation</code> 取组件，在 ui.exports 声明 <code>Conversation</code>。</p>
@@ -1030,7 +1032,7 @@ mount(state =&gt; React.createElement(Notes, { state }));
 <h2 id="testing--检查界面和更新">检查界面和更新</h2>
 <p>对于自定义卡片，调用 <code>setCopyContent()</code> 后点击消息下方的复制按钮。将剪贴板粘贴到文本编辑器，核对正文、卡片、后续结论的顺序，以及选择、引用和链接是否完整。切换会话再返回，确认历史卡片内容仍包含在复制结果中；修改草稿后应重新登记，不能继续复制旧选择。未登记文本时，复制结果应明确标出缺失的卡片内容。</p>
 <p>复用官方组件时先验证自动登记，不额外覆盖：按“文字—柱状图—表格—引用/证据—产物—解释”组合，核对复制顺序、图表完整数据与单位、缺失值、折叠代码/摘录和未展开产物预览。筛选、分页或折叠不能截短原始内容；产物路径不能被误认成已读取文件正文。</p>
-<p>分别操作 <code>rich-content.compose</code>、<code>research-evidence.select</code>、<code>artifacts-workbench.preview</code>，保存选择后立刻复制，再重开会话复制。核对最后一次已保存选择与版本；模拟登记失败时应明确提示，重试或网络恢复后才能恢复登记。64 KiB 上限仍由宿主校验，不能静默截断为“成功”。卡片内部不应出现独立复制按钮，也不能直接访问剪贴板。</p>
+<p>通过 <code>conversation.ui</code>（<code>plot.view</code>、<code>formula.view</code>、<code>markdown.view</code>）操作声明式展示，通过 <code>table.view</code> 操作原始行选择，产物使用原生文件卡片；原组合 slot <code>rich-content.compose</code>、<code>research-evidence.select</code>、<code>artifacts-workbench.preview</code> 已退役。保存选择后立刻复制，再重开会话复制。核对最后一次已保存选择与版本；模拟登记失败时应明确提示，重试或网络恢复后才能恢复登记。64 KiB 上限仍由宿主校验，不能静默截断为“成功”。卡片内部不应出现独立复制按钮，也不能直接访问剪贴板。</p>
 <p>源码预览的六类目录、JSON 编辑和 HMR 回归只验证组件与开发工具，不是应用复制/历史恢复验收。真实 Agent 验收需另有明确模型预算与完整链路证据，不因文档或样例通过而宣称通过。</p>
 <p>历史回归与新版验收分开：已有卡片继续使用其冻结资源和原登记文案，确认结果从答案回执核对；新资源需重新创建绑定。不得为使旧会话显示新样式或新文本而篡改历史快照。</p>
 <ul>

@@ -200,7 +200,7 @@ version: &quot;0.1.0&quot;
   &quot;host&quot;: &quot;__HOST__&quot;,
   &quot;skill&quot;: &quot;SKILL.md&quot;,
   &quot;ui&quot;: {
-    &quot;compatibility&quot;: &quot;1.0&quot;,
+    &quot;compatibility&quot;: &quot;2.0&quot;,
     &quot;exports&quot;: [&quot;React&quot;, &quot;mount&quot;, &quot;Button&quot;]
   },
   &quot;capabilities&quot;: [&quot;interaction.answer&quot;],
@@ -277,7 +277,7 @@ version: &quot;0.1.0&quot;
 <tr>
 <td><code>ui.compatibility</code></td>
 <td>ScholarSeed UI API version</td>
-<td><code>&quot;1.0&quot;</code>.</td>
+<td><code>&quot;2.0&quot;</code>.</td>
 </tr>
 <tr>
 <td><code>ui.exports</code></td>
@@ -446,7 +446,7 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 </tr>
 <tr>
 <td>Compose charts, tables, evidence, or artifact previews</td>
-<td>Use the unified Skill and composition slots below first</td>
+<td>Use the unified Skill and declarative display below first</td>
 </tr>
 <tr>
 <td>Collect choices for your own workflow</td>
@@ -525,35 +525,37 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 <li><strong>Full-text authorization:</strong> <code>literature.authorization</code> shows the requested papers. Managed acquisition supports authorized reading; it does not write to the library or save files for the user.</li>
 <li><strong>Research results:</strong> the results view keeps explicit library actions and BibTeX export. References continue to link to their sources.</li>
 </ul>
-<h2 id="cards--unified-skill-and-composition-slots">Unified Skill and Composition Slots</h2>
-<p>The Agent loads the conversation-card guide through <code>scholarseed-product-operations</code>, discovers current official UI, and reads its three references. The entry is <code>skills/community/scholarseed-product-operations/references/scholarseed-chat-ui/guides/conversation.md</code>. The three formerly separate conversation skills are consolidated here and are not installed separately.</p>
+<h2 id="cards--unified-skill-and-declarative-display">Unified Skill and Declarative Display</h2>
+<p>The Agent loads the conversation-card guide through <code>scholarseed-product-operations</code>, discovers current official UI, and reads its references. The entry is <code>skills/community/scholarseed-product-operations/references/scholarseed-chat-ui/guides/conversation.md</code>. The three formerly separate conversation skills are consolidated here and are not installed separately.</p>
+<p>The former composition slots <code>rich-content.compose</code>, <code>research-evidence.select</code>, and <code>artifacts-workbench.preview</code> are retired and not registered; never call them or send a blocks wrapper.</p>
 <table>
 <thead>
 <tr>
-<th>Composition slot</th>
+<th>Current entry</th>
 <th>Purpose</th>
 <th>Contract and examples</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>rich-content.compose</code></td>
-<td>Charts, tables, formulas, diagrams, code, and prose</td>
+<td><code>conversation.ui</code> with <code>plot.view</code>, <code>formula.view</code>, and <code>markdown.view</code></td>
+<td>Charts, annotated formulas, and native Markdown display</td>
 <td><code>references/scholarseed-chat-ui/guides/content.md</code></td>
 </tr>
 <tr>
-<td><code>research-evidence.select</code></td>
-<td>Complete evidence, locations, and selections</td>
-<td><code>references/scholarseed-chat-ui/guides/evidence.md</code></td>
+<td><code>table.view</code> through <code>component/request</code></td>
+<td>Original-row selection and continuation</td>
+<td><code>references/scholarseed-chat-ui/guides/selection.md</code></td>
 </tr>
 <tr>
-<td><code>artifacts-workbench.preview</code></td>
-<td>File paths, versions, and supplied previews</td>
+<td>Native file cards and workbench</td>
+<td>Artifact publication, versions, and previews; there is no separate artifact slot</td>
 <td><code>references/scholarseed-chat-ui/guides/workbench.md</code></td>
 </tr>
 </tbody>
 </table>
-<p>Use schema-compliant JSON when a composition meets the need; do not generate another plugin. New interactions outside these compositions use <code>plugin-create</code> for creation, checks, and publication, followed by user installation confirmation. Domain slots remain driven by domain tools; an arbitrary Conversation export is not an invocable slot. Organize answers as explanation, component card, and interpretation rather than packing many unrelated components into one plugin page. Technical names and logs are debugging details.</p>
+<p>Citation and evidence rules live in <code>references/scholarseed-chat-ui/guides/evidence.md</code>; there is no standalone evidence-selection slot.</p>
+<p>Use schema-compliant JSON when declarative display meets the need; do not generate another plugin. New interactions outside these displays use <code>plugin-create</code> for creation, checks, and publication, followed by user installation confirmation. Domain slots remain driven by domain tools; an arbitrary Conversation export is not an invocable slot. Organize answers as explanation, component card, and interpretation rather than packing many unrelated components into one plugin page. Technical names and logs are debugging details.</p>
 <h2 id="cards--conversation-components">Conversation Components</h2>
 <p>Read components from <code>window.scholarseedUI.Conversation</code> and declare <code>Conversation</code> in <code>ui.exports</code>.</p>
 <table>
@@ -1009,7 +1011,7 @@ mount(state =&gt; React.createElement(Notes, { state }));
 <h2 id="testing--check-ui-and-updates">Check UI and Updates</h2>
 <p>For a custom card, call <code>setCopyContent()</code> and use the message's copy button. Paste into a text editor and verify the order of prose, cards, and subsequent conclusions, including choices, citations, and links. Switch conversations and return: copying history must still include the card. Register new copy content after editing a draft; do not copy stale choices. Missing card text must be explicitly indicated when none is registered.</p>
 <p>When reusing official components, verify automatic registration without overwriting it. Compose prose, a bar chart, a table, citations/evidence, an artifact, and an explanation. Check copy order, complete data and units, missing values, collapsed code/excerpts, and unopened supplied artifact previews. Filtering, paging, and collapse must not truncate source content; a path is not proof that a file was read.</p>
-<p>Exercise <code>rich-content.compose</code>, <code>research-evidence.select</code>, and <code>artifacts-workbench.preview</code>. Copy immediately after saving a selection, then reopen the conversation and copy again. Check the latest saved selection and version. Registration failures must remain visible until retry or network recovery succeeds. The host enforces the 64 KiB limit: no silent truncation reported as success. Cards must not add independent copy buttons or direct clipboard access.</p>
+<p>Exercise declarative display through <code>conversation.ui</code> (<code>plot.view</code>, <code>formula.view</code>, <code>markdown.view</code>), row selection through <code>table.view</code>, and native artifact file cards; the former composition slots <code>rich-content.compose</code>, <code>research-evidence.select</code>, and <code>artifacts-workbench.preview</code> are retired. Copy immediately after saving a selection, then reopen the conversation and copy again. Check the latest saved selection and version. Registration failures must remain visible until retry or network recovery succeeds. The host enforces the 64 KiB limit: no silent truncation reported as success. Cards must not add independent copy buttons or direct clipboard access.</p>
 <p>Source preview catalogs, JSON editing, and HMR validate components and developer tooling only, not application copy/history recovery. Real Agent acceptance requires an explicit model budget and end-to-end evidence; document or fixture checks do not establish it.</p>
 <p>Keep historical regression separate from new-version acceptance. Old cards retain frozen resources and registered text; confirmation comes from answer receipts. New resources require new bindings. Never modify historical snapshots to make old conversations display new styles or text.</p>
 <ul>
