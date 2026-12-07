@@ -12,9 +12,11 @@ import shutil
 import tempfile
 import time
 from collections.abc import AsyncGenerator
+from contextlib import aclosing
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
+from uuid import uuid4
 
 from scholarseed_runtime.contract import RuntimeEventKind
 from service.chat.constants import SSE_HEARTBEAT_SECONDS
@@ -25,9 +27,9 @@ from service.invocation.service.model import (
 )
 from service.invocation.service.runtime import (
     InvocationService,
-    PreparedInvocation,
     TrustedInvocationWorkspace,
 )
+from service.literature.service.discovery import SKILL_ID, DiscoverySearch
 from service.paths import (
     LITERATURE_SEARCH_DELETE_FLAG_FILENAME,
     LITERATURE_SEARCH_DIR,
@@ -37,7 +39,6 @@ from service.paths import (
 )
 from service.platform.activity import Activities, ActivityDomain
 
-SEARCH_SKILL_ID = "builtin:fast-search"
 FAST_SEARCH_HEURISTIC_SCORE = "relevance_score"
 SEARCH_PROMPT_TEMPLATE = """
 ### Search Protocol Instructions
@@ -150,10 +151,12 @@ class LiteratureSearchService:
         invocations: InvocationService,
         *,
         activities: Activities,
+        discovery: DiscoverySearch,
         root: Path = LITERATURE_SEARCH_DIR,
     ) -> None:
         self._activities = activities
         self._invocations = invocations
+        self._discovery = discovery
         self._root = root.expanduser().resolve()
         self._root.mkdir(parents=True, exist_ok=True)
         self._live: dict[str, LiveSearch] = {}
@@ -168,19 +171,30 @@ class LiteratureSearchService:
                 raise LiteratureSearchError("literature_search_query_required")
             task_id, workspace = self._create_workspace()
             self._atomic_text(workspace / LITERATURE_SEARCH_QUERY_FILENAME, cleaned + "\n")
-            command = InvocationCommand(
-                prompt=SEARCH_PROMPT_TEMPLATE.format(query=cleaned),
-                skill=InvocationSkill(id=SEARCH_SKILL_ID),
-                developer_prompt=False,
-                execution=DEFAULT_INVOCATION_EXECUTION,
-            )
             try:
-                prepared = await self._invocations.prepare(
-                    command,
-                    owner_id=owner_id,
-                    user_id=user_id,
-                    trusted_workspace=TrustedInvocationWorkspace(root=self._root, path=workspace),
-                )
+                if origin == "discovery":
+                    await self._discovery.admit(workspace, user_id)
+                    invocation_id = uuid4().hex
+                    source = self._discovery.stream(
+                        cleaned, workspace, owner_id, user_id, invocation_id
+                    )
+                else:
+                    command = InvocationCommand(
+                        prompt=SEARCH_PROMPT_TEMPLATE.format(query=cleaned),
+                        skill=InvocationSkill(id=SKILL_ID),
+                        developer_prompt=False,
+                        execution=DEFAULT_INVOCATION_EXECUTION,
+                    )
+                    prepared = await self._invocations.prepare(
+                        command,
+                        owner_id=owner_id,
+                        user_id=user_id,
+                        trusted_workspace=TrustedInvocationWorkspace(
+                            root=self._root, path=workspace
+                        ),
+                    )
+                    invocation_id = prepared.record.invocation_id
+                    source = self._invocations.stream(prepared)
             except Exception:
                 self._remove(workspace)
                 raise
@@ -189,7 +203,7 @@ class LiteratureSearchService:
             state = self._initial_state(task_id, cleaned, owner_id)
             if origin is not None:
                 state["origin"] = origin
-            state["invocation_id"] = prepared.record.invocation_id
+            state["invocation_id"] = invocation_id
             try:
                 await self._publish_state(workspace, state)
             except Exception:
@@ -200,7 +214,7 @@ class LiteratureSearchService:
             self._live[task_id] = live
             live.task = self._activities.spawn(
                 ActivityDomain.LITERATURE,
-                lambda: self._consume(task_id, workspace, prepared),
+                lambda: self._consume(task_id, workspace, source),
                 name=f"literature-search-{task_id}",
             )
             return self._public(state)
@@ -275,56 +289,65 @@ class LiteratureSearchService:
         live = self._live.get(task_id)
         active = live.task if live is not None else None
         if active is not None and not active.done():
-            await self._invocations.interrupt(
-                str(state.get("invocation_id", "")), owner_id=owner_id
-            )
-            try:
-                await asyncio.wait_for(asyncio.shield(active), timeout=SEARCH_DELETE_WAIT_SECONDS)
-            except TimeoutError:
+            if state.get("origin") == "discovery":
                 active.cancel()
                 await asyncio.gather(active, return_exceptions=True)
+            else:
+                await self._invocations.interrupt(
+                    str(state.get("invocation_id", "")), owner_id=owner_id
+                )
+                try:
+                    await asyncio.wait_for(
+                        asyncio.shield(active), timeout=SEARCH_DELETE_WAIT_SECONDS
+                    )
+                except TimeoutError:
+                    active.cancel()
+                    await asyncio.gather(active, return_exceptions=True)
         if live is not None:
             live.broadcast(None)
         self._live.pop(task_id, None)
         checked, _state = self._owned(task_id, owner_id)
         self._remove(checked)
 
-    async def _consume(self, task_id: str, workspace: Path, prepared: PreparedInvocation) -> None:
+    async def _consume(
+        self, task_id: str, workspace: Path, source: AsyncGenerator[dict | None, None]
+    ) -> None:
         live = self._live.get(task_id)
         if live is None:
             return
         state = live.state
         try:
-            async for sourceEvent in self._invocations.stream(prepared):
-                event = sourceEvent
-                if event is None:
-                    continue
-                state["last_seq"] = int(event["seq"])
-                event_type = str(event["type"])
-                data = event.get("data", {})
-                if (
-                    event_type == SEARCH_OUTPUT_EVENT_KIND.value
-                    and str(data.get("role") or "") != SEARCH_REASONING_ROLE
-                ):
-                    state["output"] += str(data.get("text") or data.get("delta") or "")
-                if event_type in SEARCH_TERMINAL_EVENTS:
-                    state["completed_at"] = int(time.time() * 1000)
-                    state["status"] = SEARCH_TERMINAL_STATUSES[event_type]
-                    state["error"] = str(data.get("error", ""))
-                    if event_type == SEARCH_COMPLETED_EVENT:
-                        self._resolve_result(workspace, state)
-                        # 保存业务结果判定，模型 completed 不等于检索产物成功。
-                        await self._publish_state(workspace, state)
-                        if state["status"] == SEARCH_STATUS_FAILED:
-                            # Publish the literature result, not a misleading
-                            # model-completed event before artifact validation.
-                            event = {
-                                **event,
-                                "type": "invocation.failed",
-                                "data": {**data, "error": state["error"]},
-                            }
-                live.record(event)
-                live.broadcast(event)
+            async with aclosing(source):
+                async for sourceEvent in source:
+                    event = sourceEvent
+                    if event is None:
+                        continue
+                    state["last_seq"] = int(event["seq"])
+                    event_type = str(event["type"])
+                    data = event.get("data", {})
+                    if (
+                        event_type == SEARCH_OUTPUT_EVENT_KIND.value
+                        and str(data.get("role") or "") != SEARCH_REASONING_ROLE
+                    ):
+                        state["output"] += str(data.get("text") or data.get("delta") or "")
+                    if event_type in SEARCH_TERMINAL_EVENTS:
+                        state["completed_at"] = int(time.time() * 1000)
+                        state["status"] = SEARCH_TERMINAL_STATUSES[event_type]
+                        state["error"] = str(data.get("error", ""))
+                        if event_type == SEARCH_COMPLETED_EVENT:
+                            self._resolve_result(workspace, state)
+                            # 保存业务结果判定，模型 completed 不等于检索产物成功。
+                            await self._publish_state(workspace, state)
+                            if state["status"] == SEARCH_STATUS_FAILED:
+                                # Publish the literature result, not a misleading
+                                # model-completed event before artifact validation.
+                                event = {
+                                    **event,
+                                    "type": "invocation.failed",
+                                    "data": {**data, "error": state["error"]},
+                                }
+                    live.record(event)
+                    live.broadcast(event)
         except asyncio.CancelledError:
             state["status"] = SEARCH_STATUS_INTERRUPTED
             state["completed_at"] = int(time.time() * 1000)

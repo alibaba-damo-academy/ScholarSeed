@@ -84,7 +84,7 @@ Keep historical regression separate from new-version acceptance. Old cards retai
 
 | Symptom | Check first |
 | --- | --- |
-| Cannot find a creation or preview button | These page entries are hidden; ask for `plugin-create` in a conversation. |
+| Cannot find a plugin creation entry | Ask for `plugin-create` in a conversation to create a plugin. |
 | Cannot use `plugin-create` | Whether this version includes and enables the Skill, and whether the skill catalog initialized correctly. |
 | Incompatible host | Backend distribution version, descriptor range, and actual contract. |
 | Installed but no card | Enabled status, `component/catalog`, slot, and actual tool request. |

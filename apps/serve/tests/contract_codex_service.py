@@ -76,7 +76,7 @@ from scholarseed_runtime.contract.capability import RuntimeCapabilityName
 from scholarseed_runtime.contract.content import PUBLIC_REASONING_SUMMARY, REASONING_SOURCE
 from scholarseed_runtime.contract.history import HistoryEntry, MessagePhase
 from scholarseed_runtime.contract.incident import RuntimeRetryability
-from scholarseed_runtime.contract.input import CollaborationMode, TurnInput
+from scholarseed_runtime.contract.input import CollaborationMode, InputItem, InputKind, TurnInput
 from scholarseed_runtime.contract.inventory import SkillAvailability, SkillInventory, SkillView
 from scholarseed_runtime.contract.resource import (
     RESOURCE_HOST_CONFIGURATION_CONFLICT,
@@ -202,7 +202,13 @@ from service.content.persistence.catalog import ContentCatalog
 from service.content.service.port import ContentService, ProjectRegistry
 from service.identity.service.skill_credentials import skill_credentials_from_env
 from service.identity.utils import LOCAL_USER_ID
-from service.inference.auto import GuideQuery, decide, project_guidance
+from service.inference.auto import (
+    GuideDecision,
+    GuideQuery,
+    decide,
+    project_guidance,
+    projected_hidden_skills,
+)
 from service.paths import SERVICE_BUNDLED_SKILLS_DIR, SERVICE_SKILL_ROOTS, SERVICE_SKILLS_DIR
 from service.platform.activity import (
     Activities,
@@ -651,9 +657,17 @@ class GuideRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.accounts.current.return_value = "account"
 
     async def project_turn(
-        self, text, decisions, *, root=PRODUCT_OPERATIONS_ROOT, instructions="", auto=False
+        self,
+        text,
+        decisions,
+        *,
+        root=PRODUCT_OPERATIONS_ROOT,
+        instructions="",
+        auto=False,
+        items=(),
+        extra_input=(),
     ):
-        turn = SimpleNamespace(client_user_message_id=str(len(self.live.auto_history)), items=())
+        turn = SimpleNamespace(client_user_message_id=str(len(self.live.auto_history)), items=items)
 
         async def skill_identity(name, *, force_reload):
             return {"path": str(root.parent / name / "SKILL.md")}
@@ -714,13 +728,19 @@ class GuideRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(route)
         LiveSession.remember_guide_decision(self.live, route)
         payload = project_guidance(
-            {"instructions": instructions, "input": [inventory, task_skill, user]}, route
+            {"instructions": instructions, "input": [inventory, task_skill, user, *extra_input]},
+            route,
         )
-        self.assertEqual(payload["input"][-2:], [task_skill, user])
+        tail = [task_skill, user, *extra_input]
+        self.assertEqual(payload["input"][-len(tail) :], tail)
         guidance = "\n".join(
             [
                 payload["instructions"],
-                *(part["text"] for item in payload["input"][:-2] for part in item["content"]),
+                *(
+                    part["text"]
+                    for item in payload["input"][: -len(tail)]
+                    for part in item["content"]
+                ),
             ]
         )
         return route.context["route"]["selected_guides"], guidance
@@ -812,6 +832,65 @@ class GuideRoutingTests(unittest.IsolatedAsyncioTestCase):
                         self.catalog_entry(root.parent / self.research_root.name), guidance
                     )
                     self.assertEqual(guidance.count(manual_skill_instructions()), 1)
+
+    async def test_selected_external_skill_preserves_routed_skill_locators(self) -> None:
+        external_skill = InputItem(
+            kind=InputKind.SKILL,
+            name="v040-g6-revision",
+            path=Path("/tmp/skills/v040-g6-revision/SKILL.md"),
+        )
+        selected, guidance = await self.project_turn(
+            "Check reviewer comments against before and after drafts.",
+            {"evidence": {"noul": 0.95}},
+            items=(external_skill,),
+        )
+        self.assertEqual(selected, ["evidence"])
+        self.assertIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), guidance)
+        self.assertIn(self.catalog_entry(self.research_root), guidance)
+        self.assertNotIn(manual_skill_instructions(), guidance)
+
+        # Bare continuation inherits external skill context and keeps routed locators visible.
+        selected_follow, follow_guidance = await self.project_turn("继续", {})
+        self.assertEqual(selected_follow, [])
+        self.assertIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), follow_guidance)
+        self.assertIn(self.catalog_entry(self.research_root), follow_guidance)
+        self.assertNotIn(manual_skill_instructions(), follow_guidance)
+
+    async def test_history_external_skill_block_preserves_routed_skill_locators(self) -> None:
+        skill_block = {
+            "role": "user",
+            "content": [
+                {
+                    "type": "input_text",
+                    "text": "<skill>\n<name>v040-g6-revision</name>\n<path>/tmp/v040-g6-revision/SKILL.md</path>\n</skill>",
+                }
+            ],
+        }
+        selected, guidance = await self.project_turn(
+            "Export the confirmed revision checklist.",
+            {},
+            extra_input=(skill_block,),
+        )
+        self.assertEqual(selected, [])
+        self.assertIn(self.catalog_entry(PRODUCT_OPERATIONS_ROOT), guidance)
+        self.assertIn(self.catalog_entry(self.research_root), guidance)
+        self.assertNotIn(manual_skill_instructions(), guidance)
+
+        # A routed skill block alone does not bypass hiding for ordinary turns.
+        routed_block = {
+            "role": "user",
+            "content": [
+                {
+                    "type": "input_text",
+                    "text": "<skill>\n<name>scholarseed-product-operations</name>\n<path>/tmp/SKILL.md</path>\n</skill>",
+                }
+            ],
+        }
+        closed_route = GuideDecision(turn="routed-only", guidance="", discover_skills=False)
+        self.assertEqual(
+            projected_hidden_skills({"input": [routed_block]}, closed_route),
+            frozenset({"academic-research-guidance", "scholarseed-product-operations"}),
+        )
 
 
 class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
