@@ -177,7 +177,7 @@ domain pages. Each batch must have runnable results and consumer tests; do not s
 fixtures/builders alone. The current root entry points below do not start a real model:
 
 ```bash
-pnpm ops dev browser --mock
+pnpm ops dev pdfe
 pnpm ops ci test integration --scope desktop --suite preview-contract
 pnpm ops ci test integration --scope desktop --suite preview-ui
 pnpm ops ci check preview-bundle

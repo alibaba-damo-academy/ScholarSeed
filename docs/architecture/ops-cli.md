@@ -84,7 +84,7 @@ GitLab wiring in this repository and migration of the standalone distribution re
 ```text
 pnpm ops dev                                   # 隔离的完整产品：Electron + 真实后端
 pnpm ops dev browser                           # 浏览器界面连接真实Serve
-pnpm ops dev browser --mock                    # 浏览器模拟工作台
+pnpm ops dev pdfe                              # PDFE 预览工作台（原浏览器模拟工作台已退役）
 pnpm ops pre doctor --scope toolchain          # 诊断开发工具链
 pnpm ops ci format --write                     # 显式格式化源码
 pnpm ops ci test smoke                         # 固定核心冒烟集合
@@ -301,7 +301,7 @@ pnpm ops pre doctor                            # 定位开发环境故障，不�
 pnpm ops pre doctor --scope interpreter        # 仅核Python开发解释器来源
 pnpm ops dev                                   # 启动隔离的完整产品
 pnpm ops dev browser                           # 浏览器界面连接真实后端
-pnpm ops dev browser --mock                    # 启动浏览器模拟工作台
+pnpm ops dev pdfe                              # 启动 PDFE 预览工作台（原浏览器模拟工作台已退役）
 pnpm ops ci format                             # 检查格式，不修改源码
 pnpm ops ci format --write                     # 显式格式化源码
 pnpm ops ci test smoke                         # 原固定核心冒烟集合
