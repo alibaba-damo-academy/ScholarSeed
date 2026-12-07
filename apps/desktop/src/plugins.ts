@@ -10,6 +10,11 @@ export const PLUGIN_SCHEME_PRIVILEGES = {
 export const PLUGIN_MESSAGE_CHANNEL = 'scholarseed:component'
 export const PLUGIN_REVOKED_CHANNEL = 'scholarseed:component-revoked'
 export const PLUGIN_NAVIGATION_CHANNEL = 'scholarseed:plugin-navigation'
+export const PLUGIN_FRAME_DIAGNOSTIC_PREFIX = '[plugin-frame]'
+export const PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT = 512
+export const PLUGIN_DIAGNOSTIC_SOURCE_LIMIT = 256
+export const PLUGIN_DIAGNOSTIC_STACK_LIMIT = 2048
+export const PLUGIN_RUNTIME_DIAGNOSTIC_LIMIT = 16
 export const PLUGIN_GESTURE_SECRET_BYTES = 32
 export const PLUGIN_GESTURE_TTL_MS = 1000
 export const PLUGIN_MAX_PLOT_BYTES = 4 * 1024 * 1024
@@ -76,6 +81,89 @@ export interface PluginRequest {
 export interface PluginCopyContent {
   text: string
   markdown?: string
+}
+export interface PluginFrameDiagnostic {
+  kind: 'error' | 'unhandledrejection'
+  stage: 'startup' | 'runtime'
+  name?: string
+  message: string
+  source?: string
+  line?: number
+  column?: number
+  stack?: string
+}
+const BENIGN_PLUGIN_ERROR = /^ResizeObserver loop\b/i
+const DIAGNOSTIC_SECRET =
+  /(["']?\b(?:authorization|cookie|set-cookie|access[_-]?token|refresh[_-]?token|api[_-]?key|password|secret|nonce)["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[^\s,;}]+)/gi
+const DIAGNOSTIC_BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi
+const DIAGNOSTIC_USER_PATH =
+  /(?:[A-Z]:[\\/]+Users[\\/]+[^\\/\r\n"']+|\/(?:Users|home)\/[^/\r\n"']+)/gi
+const DIAGNOSTIC_HTTP_URL = /https?:\/\/[^\s<>"')]+/gi
+
+export function isBenignPluginErrorMessage(message: unknown, hasErrorObject: boolean): boolean {
+  return !hasErrorObject && typeof message === 'string' && BENIGN_PLUGIN_ERROR.test(message.trim())
+}
+
+export function sanitizePluginDiagnosticText(value: string, lease: string, limit: number): string {
+  const pluginOrigin = `${PLUGIN_SCHEME}://${lease}/`
+  const cleaned = value
+    .replaceAll(pluginOrigin, 'plugin:///')
+    .replace(new RegExp(`${PLUGIN_SCHEME}://[a-zA-Z0-9-]+/`, 'g'), 'plugin:///')
+    .replace(DIAGNOSTIC_HTTP_URL, '<URL>')
+    .replace(DIAGNOSTIC_BEARER, '$1 <REDACTED>')
+    .replace(DIAGNOSTIC_SECRET, '$1"<REDACTED>"')
+    .replace(DIAGNOSTIC_USER_PATH, '<HOME>')
+    .trim()
+  return cleaned.length <= limit ? cleaned : `${cleaned.slice(0, limit)}…`
+}
+
+export function componentDiagnostic(value: unknown, lease: string): PluginFrameDiagnostic | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const message = value as Record<string, unknown>
+  if (
+    message.channel !== PLUGIN_MESSAGE_CHANNEL ||
+    message.lease !== lease ||
+    Object.keys(message).some(
+      (key) => !['channel', 'lease', 'phase', 'diagnostic'].includes(key)
+    ) ||
+    (message.phase !== undefined && message.phase !== PLUGIN_FRAME_PHASES.script) ||
+    !message.diagnostic ||
+    typeof message.diagnostic !== 'object' ||
+    Array.isArray(message.diagnostic)
+  )
+    return null
+  const raw = message.diagnostic as Record<string, unknown>
+  if (
+    Object.keys(raw).some(
+      (key) =>
+        !['kind', 'stage', 'name', 'message', 'source', 'line', 'column', 'stack'].includes(key)
+    ) ||
+    (raw.kind !== 'error' && raw.kind !== 'unhandledrejection') ||
+    (raw.stage !== 'startup' && raw.stage !== 'runtime') ||
+    typeof raw.message !== 'string'
+  )
+    return null
+  const result: PluginFrameDiagnostic = {
+    kind: raw.kind,
+    stage: raw.stage,
+    message: sanitizePluginDiagnosticText(raw.message, lease, PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT),
+  }
+  if (typeof raw.name === 'string' && raw.name.trim()) {
+    result.name = sanitizePluginDiagnosticText(raw.name, lease, 64)
+  }
+  if (typeof raw.source === 'string' && raw.source.trim()) {
+    result.source = sanitizePluginDiagnosticText(raw.source, lease, PLUGIN_DIAGNOSTIC_SOURCE_LIMIT)
+  }
+  if (typeof raw.line === 'number' && Number.isSafeInteger(raw.line) && raw.line >= 0) {
+    result.line = raw.line
+  }
+  if (typeof raw.column === 'number' && Number.isSafeInteger(raw.column) && raw.column >= 0) {
+    result.column = raw.column
+  }
+  if (typeof raw.stack === 'string' && raw.stack.trim()) {
+    result.stack = sanitizePluginDiagnosticText(raw.stack, lease, PLUGIN_DIAGNOSTIC_STACK_LIMIT)
+  }
+  return result
 }
 export function componentPlotExport(
   value: unknown,

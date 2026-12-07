@@ -58,7 +58,8 @@ export interface ConversationFeedbackReceipt {
 }
 export function feedbackSubmissionForm(
   request: FeedbackSubmissionRequest,
-  includeImages = true
+  includeImages = true,
+  hostDiagnostics?: Uint8Array
 ): FormData {
   const body = new FormData()
   body.set('description', request.description)
@@ -84,6 +85,12 @@ export function feedbackSubmissionForm(
       'renderer_diagnostics',
       new Blob([new Uint8Array(request.rendererDiagnostics)], { type: 'application/json' }),
       'renderer-diagnostics.json'
+    )
+  if (request.includeLogs && hostDiagnostics && hostDiagnostics.byteLength > 0)
+    body.set(
+      'host_diagnostics',
+      new Blob([new Uint8Array(hostDiagnostics)], { type: 'text/plain' }),
+      'desktop.log'
     )
   return body
 }

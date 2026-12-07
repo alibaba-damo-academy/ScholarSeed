@@ -292,11 +292,13 @@ test('registered renderer diagnostics persist even at info level without capturi
     PROJECT_CREATION_DIAGNOSTIC_PREFIX,
     HTTP_LATENCY_DIAGNOSTIC_PREFIX,
     '[browser-failure]',
+    '[plugin-frame]',
   ]) {
     assert.equal(isRendererDiagnostic(`${prefix} {"stage":"live"}`), true)
   }
   assert.equal(isRendererDiagnostic('unregistered private text'), false)
   assert.equal(isRendererDiagnostic('private [session-stream] text'), false)
+  assert.equal(isRendererDiagnostic('private [plugin-frame] text'), false)
 })
 
 function workdir(): string {
