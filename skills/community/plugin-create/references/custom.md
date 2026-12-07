@@ -44,7 +44,7 @@ Use executable component registration (`schema: 2`): add the object below to the
 }
 ```
 
-## Preview and run
+## Validate and run
 
-- Set the [preview sample](../templates/custom-openui/example.json) to a recognizable value (7 in the template). Update the slot in the [request example](../templates/custom-openui/requests/display.json) to match registration and validate it. After installation and enablement, use `component/display` with a different count and check the rendered result. Exercise wrong types, long labels and visible parse errors.
-- If arguments or references fail, replay the exact Lang program with the plugin's library. If it parses but the view is blank, check that the entry runs inside the preview and receives state through `window.plugin`. Follow the [testing guide](testing.md) for package and runtime checks.
+- Set the [sample scenario](../templates/custom-openui/example.json) referenced by `preview` to a recognizable value (7 in the template). Update the slot in the [request example](../templates/custom-openui/requests/display.json) to match registration and validate it. After installation and enablement, use `component/display` with a different count and check the rendered result. Exercise wrong types, long labels and visible parse errors.
+- If arguments or references fail, replay the exact Lang program with the plugin's library. If it parses but the view is blank during background rendering or installed use, check that the entry runs inside the isolated frame and receives state through `window.plugin`. Follow the [testing guide](testing.md) for package and runtime checks.
