@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react'
+import React, { useId, useLayoutEffect, useRef, useState } from 'react'
 import { IconFont } from './Iconfont'
 import { ArtifactOpenButton } from './Receipt'
 import { IconButton } from '../ui'
@@ -9,6 +9,7 @@ export function CanvasPreview({
   onOpen,
   onReturn,
   collapseOnOpen = false,
+  onBodyVisibilityChange,
   expandLabel,
   collapseLabel,
   fitContent = false,
@@ -22,6 +23,7 @@ export function CanvasPreview({
   onOpen?: () => void
   onReturn?: () => void
   collapseOnOpen?: boolean
+  onBodyVisibilityChange?: (visible: boolean) => void
   expandLabel: string
   collapseLabel: string
   fitContent?: boolean
@@ -34,6 +36,11 @@ export function CanvasPreview({
   const [expandedInline, setExpanded] = useState(true)
   const expanded = expandedInline && !onReturn
   const showBody = full || expanded
+  const visibilityCallback = useRef(onBodyVisibilityChange)
+  visibilityCallback.current = onBodyVisibilityChange
+  useLayoutEffect(() => {
+    visibilityCallback.current?.(showBody)
+  }, [showBody])
   const height = full
     ? 'min-h-0 flex-1'
     : fitContent
