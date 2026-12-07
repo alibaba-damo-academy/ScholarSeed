@@ -74,7 +74,7 @@ test('same input cannot publish different valid archive bytes', t => {
   assert.equal(cache.lookup(root, f.inputs, f.python, process.env).inventory.archiveSha256, f.measured.archiveSha256)
 })
 
-test('Windows registry labels use the reviewed component version independently of input fingerprints', t => {
+test('Windows registry fetch and publish use the private revision and verify reviewed bytes', t => {
   const f = fixture(t)
   const root = path.join(f.root, 'cache')
   const log = path.join(f.root, 'provider.ndjson')
@@ -84,18 +84,26 @@ const [log, operation, ...options] = process.argv.slice(2)
 fs.appendFileSync(log, JSON.stringify({operation, options, input: JSON.parse(fs.readFileSync(0, 'utf8'))}) + '\\n')
 `)
   const environment = {...process.env, SCHOLARSEED_COMPONENT_REGISTRY_COMMAND: JSON.stringify([process.execPath, script, log])}
+  const published = require('../../../distribution/runtime/versions.json').components.python
+  const original = {...published}
+  t.after(() => Object.assign(published, original))
+  for (const [version, expected] of [['3.14.10-r2', '3.14.10-r4'], ['3.14.11-r1', '3.14.11-r1']]) {
+    published.version = version
+    assert.equal(cache.lookup(root, f.inputs, f.python, environment), null)
+    const call = JSON.parse(fs.readFileSync(log, 'utf8').trim().split('\n').at(-1))
+    assert.deepEqual(call.options, ['--root', root, '--key', cache.key(f.inputs), '--version', expected])
+    assert.throws(() => cache.publish(root, f.inputs, f.archive, f.measured, {}, environment), /unreviewed component bytes/)
+  }
+  fs.truncateSync(log, 0)
+  published.version = '3.14.10-r3'
   const originalKey = cache.key(f.inputs)
   assert.equal(cache.lookup(root, f.inputs, f.python, environment), null)
   assert.throws(() => cache.publish(root, f.inputs, f.archive, f.measured, {}, environment), /unreviewed component bytes/)
   // A local-only archive with different bytes must also stop before any v3 publication.
   cache.publish(root, f.inputs, f.archive, f.measured, {}, {})
   assert.throws(() => cache.lookup(root, f.inputs, f.python, environment), /unreviewed component bytes/)
-  const published = require('../../../distribution/runtime/versions.json').components.python
-  const original = {...published}
-  t.after(() => Object.assign(published, original))
   Object.assign(published, {contentId: f.measured.treeSha256, archiveSha256: f.measured.archiveSha256})
   cache.publish(root, f.inputs, f.archive, f.measured, {}, environment)
-  const version = require('../../../distribution/runtime/versions.json').components.python.version
   environment.SCHOLARSEED_CI_CACHE_VERSION_WIN32_X86_64_PYTHON = '3.14.10-r8'
   assert.ok(cache.lookup(root, f.inputs, f.python, environment))
   assert.equal(cache.key(f.inputs), originalKey)
@@ -103,8 +111,18 @@ fs.appendFileSync(log, JSON.stringify({operation, options, input: JSON.parse(fs.
   assert.deepEqual(calls.map(call => call.operation), ['fetch', 'publish', 'publish'])
   for (const [index, {options, input}] of calls.entries()) {
     assert.deepEqual(input, f.inputs)
-    assert.deepEqual(options, ['--root', root, '--key', originalKey, '--version', index === 2 ? '3.14.10-r8' : version])
+    assert.deepEqual(options, ['--root', root, '--key', originalKey, '--version', index === 2 ? '3.14.10-r8' : '3.14.10-r5'])
   }
+  const reviewed = require('../../../distribution/runtime/versions.json').components
+  for (const [kind, version] of [['electron', '44.3.0-r3'], ['powershell', reviewed.powershell.version]]) {
+    const inputs = {...f.inputs, kind}
+    assert.equal(cache.lookup(root, inputs, f.python, environment), null)
+    const last = JSON.parse(fs.readFileSync(log, 'utf8').trim().split('\n').at(-1))
+    assert.deepEqual(last.options, ['--root', root, '--key', cache.key(inputs), '--version', version])
+  }
+  Object.assign(published, original)
+  environment.SCHOLARSEED_CI_CACHE_VERSION_WIN32_X86_64_PYTHON = published.version
+  assert.throws(() => cache.lookup(root, f.inputs, f.python, environment), /unreviewed component bytes/)
   environment.SCHOLARSEED_CI_CACHE_VERSION_WIN32_X86_64_PYTHON = '../bad'
   assert.throws(() => cache.lookup(root, f.inputs, f.python, environment), /Invalid private CI cache version/)
 })
