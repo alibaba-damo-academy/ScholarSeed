@@ -66,7 +66,7 @@ class ScheduleExecutionError(RuntimeError):
 
 
 class ExecutionReference(BaseModel):
-    """任务保存的对话输入引用；执行时重新授权，不信任保存时的派生值。"""
+    """Conversation input reference saved with a task; re-authorized at execution time, never trusting values derived at save time."""
 
     model_config = ConfigDict(extra="allow", str_strip_whitespace=True)
 
@@ -77,7 +77,7 @@ class ExecutionReference(BaseModel):
 
 
 class ExecutionContext(BaseModel):
-    """任务保存的上下文附加候选，形状与 Desktop 选择器候选一致。"""
+    """Context attachment candidate saved with a task, shaped like the Desktop picker candidates."""
 
     model_config = ConfigDict(extra="allow", populate_by_name=True, str_strip_whitespace=True)
 
