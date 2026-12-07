@@ -9,10 +9,11 @@ import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 import { unzipSync, strFromU8 } from 'fflate'
 
-import { FEEDBACK_LIMITS } from '../feedback.ts'
+import { FEEDBACK_LIMITS, feedbackSubmissionForm } from '../feedback.ts'
 import {
   collectServeFeedbackBundle,
   FeedbackSubmissionService,
+  redactedHostDiagnostics,
   submitConversationFeedback,
 } from './submission.ts'
 import {
@@ -767,4 +768,22 @@ test('backend-unavailable feedback includes startup identity only with diagnosti
     })
     assert.equal((await service.submit({ ...request, includeLogs })).ok, true)
   }
+})
+
+test('Serve bundle form attaches bounded redacted host diagnostics only with log consent', async () => {
+  const raw =
+    `${'x'.repeat(FEEDBACK_LIMITS.hostBytes)}\n` +
+    '[renderer] level=warning [plugin-frame] {"stage":"runtime-error"} ' +
+    'Authorization: Bearer secret-token /Users/private-user/plugin.js\n'
+  const redacted = redactedHostDiagnostics(raw)
+  assert.ok(redacted.byteLength <= FEEDBACK_LIMITS.hostBytes)
+  const withConsent = feedbackSubmissionForm(request, false, redacted)
+  const uploaded = withConsent.get('host_diagnostics') as File | null
+  assert.ok(uploaded instanceof File)
+  const text = await uploaded.text()
+  assert.match(text, /\[plugin-frame\]/)
+  assert.doesNotMatch(text, /secret-token|private-user/)
+
+  const withoutConsent = feedbackSubmissionForm({ ...request, includeLogs: false }, false, redacted)
+  assert.equal(withoutConsent.get('host_diagnostics'), null)
 })

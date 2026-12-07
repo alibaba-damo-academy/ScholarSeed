@@ -31,6 +31,7 @@ import {
   FeedbackSubmissionService,
   collectServeFeedbackBundle,
   feedbackSubmissionRequest,
+  redactedHostDiagnostics,
   submitConversationFeedback,
 } from './submission'
 import { readFeedbackSandboxLog, readFeedbackUpdateLog } from './feedback-log.ts'
@@ -4602,10 +4603,13 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     fetch,
     collectBundle: async (request, token) => {
       await updater.syncMacUpdateDiagnostics(pushLog).catch(() => undefined)
+      const hostDiagnostics = request.includeLogs
+        ? redactedHostDiagnostics(logBuffer.join(''))
+        : undefined
       return collectServeFeedbackBundle((signal) =>
         fetch(apiBase + FEEDBACK_BUNDLE_PATH, {
           method: 'POST',
-          body: feedbackSubmissionForm(request, false),
+          body: feedbackSubmissionForm(request, false, hostDiagnostics),
           redirect: 'error',
           signal,
           headers: token ? { authorization: `Bearer ${token}` } : {},
