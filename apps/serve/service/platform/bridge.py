@@ -2066,13 +2066,16 @@ class LiteratureFulltext(BaseModel):
 
 
 class LiteratureFulltextAttach(PublicationImport):
-    """把一份已发布的会话 PDF 挂成这条文献的主附件 (= 它的全文)。
+    """Attach one published session PDF as this literature item's primary attachment (= its full text).
 
-    文件内容保存在产物仓库，这里只传递版本指针:
-    ``artifact_id`` 或会话工作区内的相对 ``path``, 与 ``literature/import`` 同一套准入
-    (拒绝绝对路径 / 盘符 / ``..``, 且必须已发布)。挂载与不变式由附件域 owner
-    ``service.literature.service.attachment.attach_primary_pdf`` 持有, 与产品上传腿
-    完全同源: 已有可用主附件一律 409, 不存在替换或把旧全文降级成补充材料的路径。
+    File bytes live in the artifact repository; only a version pointer travels here:
+    ``artifact_id`` or a session-workspace-relative ``path``, under the same admission
+    rules as ``literature/import`` (absolute paths / drive letters / ``..`` are rejected,
+    and the artifact must be published). Mounting and its invariants are held by the
+    attachment domain owner ``service.literature.service.attachment.attach_primary_pdf``,
+    exactly the same implementation as the product upload leg: an existing usable primary
+    attachment always yields 409; no path replaces it or demotes the old full text to
+    supplementary material.
     """
 
     model_config = ConfigDict(
