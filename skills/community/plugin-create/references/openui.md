@@ -39,7 +39,7 @@ The binding key `resultSummary` is a literal placeholder in the layout. The valu
 
 ## Sample scenario and publish
 
-Name the component's sample scenario `example.json` and reference it via the descriptor's `preview` field (used for package schema validation, not a pre-install interactive UI). Example: `{"data":{"summary":"Review period changed from 7 to 12 days (§2.1)."},"responses":{}}`. Try a second case with meaningfully different data, such as a long label, a valid empty result or a change in ordering. For charts, specify the expected units, series and order before validating.
+Name the component's sample scenario `example.json` and reference it via the descriptor's `preview` field for package schema validation. Example: `{"data":{"summary":"Review period changed from 7 to 12 days (§2.1)."},"responses":{}}`. Try a second case with meaningfully different data, such as a long label, a valid empty result or a change in ordering. For charts, specify the expected units, series and order before validating.
 
 The request example contains the inner request object. Call `scholarseed-cli component display --json '<request JSON>'` with `{request_id, slot, title, data}`. Use the installed private slot, a fresh ID for a new result, and business JSON that matches the input schema. `conversation.ui` is the separate slot for complete OpenUI documents.
 

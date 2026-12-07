@@ -86,7 +86,7 @@ python -m service.cli.plugins check ./paper-reading-notes-0.1.0.zip
 
 | 现象 | 先检查 |
 | --- | --- |
-| 找不到创建或预览按钮 | 桌面端已关闭安装前交互预览。请通过离线检查或 `plugin verify-render` 验证候选包，安装并启用插件后再在对话中验证真实交互；创建插件请在对话中指名 `plugin-create` |
+| 找不到创建插件入口 | 在对话中指名 `plugin-create` 创建插件 |
 | 对话无法使用 plugin-create | 当前版本是否包含技能、是否启用、书深技能清单是否正常 |
 | host 不兼容 | 后端 distribution 版本、描述符范围和实际契约 |
 | 已安装但没卡片 | 启用状态、component/catalog、slot 和真实工具请求 |
