@@ -16,7 +16,7 @@ const TARGETS = {
     pythonRelative: 'python/bin/python3',
     codexRelative: 'codex-runtime/bin/codex',
     ripgrepName: 'rg',
-    icon: 'resources/icon.icns'
+    icon: 'distribution/resources/icon.icns'
   },
   'darwin-x86_64': {
     platform: 'darwin',
@@ -29,7 +29,7 @@ const TARGETS = {
     pythonRelative: 'python/bin/python3',
     codexRelative: 'codex-runtime/bin/codex',
     ripgrepName: 'rg',
-    icon: 'resources/icon.icns'
+    icon: 'distribution/resources/icon.icns'
   },
   'win32-x86_64': {
     platform: 'win32',
@@ -42,7 +42,7 @@ const TARGETS = {
     pythonRelative: 'python/python.exe',
     codexRelative: 'codex-runtime/bin/codex.exe',
     ripgrepName: 'rg.exe',
-    icon: 'resources/windows.ico'
+    icon: 'distribution/resources/windows.ico'
   }
 }
 

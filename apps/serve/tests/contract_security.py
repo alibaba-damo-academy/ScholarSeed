@@ -12,7 +12,9 @@ from service.platform import security
 
 class SecurityContracts(unittest.TestCase):
     def test_shared_oracle(self) -> None:
-        source = Path(__file__).resolve().parents[2] / "desktop/native/security.test.json"
+        source = (
+            Path(__file__).resolve().parents[2] / "desktop/distribution/native/security.test.json"
+        )
         for vector in json.loads(source.read_text(encoding="utf-8")):
             with self.subTest(vector["name"]):
                 if "owner" in vector:
@@ -41,7 +43,9 @@ class SecurityContracts(unittest.TestCase):
                 self.assertEqual(verdict, security.Result(**vector["expected"]))
 
     def test_shared_principal_oracle(self) -> None:
-        source = Path(__file__).resolve().parents[2] / "desktop/native/principals.test.json"
+        source = (
+            Path(__file__).resolve().parents[2] / "desktop/distribution/native/principals.test.json"
+        )
         for vector in json.loads(source.read_text(encoding="utf-8")):
             with self.subTest(vector["name"]):
                 self.assertEqual(
@@ -52,7 +56,9 @@ class SecurityContracts(unittest.TestCase):
                 )
 
     def test_named_profile_matrix(self) -> None:
-        source = Path(__file__).resolve().parents[2] / "desktop/native/profiles.test.json"
+        source = (
+            Path(__file__).resolve().parents[2] / "desktop/distribution/native/profiles.test.json"
+        )
         for row in json.loads(source.read_text(encoding="utf-8")):
             with self.subTest(row):
                 args = [row["principal"]]

@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const {execFileSync} = require('node:child_process')
-const policy = require('../../native/toolchain.json')
+const policy = require('../../distribution/native/toolchain.json')
 
 const MACHO_MAGICS = new Set([0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe, 0xcafebabf, 0xbebafeca, 0xbfbafeca])
 const HEADER_BYTES = 4

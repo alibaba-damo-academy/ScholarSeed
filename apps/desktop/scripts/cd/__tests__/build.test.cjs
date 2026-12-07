@@ -33,7 +33,7 @@ require('./shipit.test.cjs')
 require('./recovery.test.cjs')
 require('./source.test.cjs')
 require('./squirrel.test.cjs')
-require('../../../native/shipit/artifact.test.cjs')
+require('../../../distribution/native/shipit/artifact.test.cjs')
 const assert = require('node:assert/strict')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
@@ -208,21 +208,21 @@ test('build failures remain nonzero after the builder asynchronous cleanup hook'
 
 test('packaging targets preserve independent macOS and Windows artwork', () => {
   const desktopRoot = path.join(sourceDirectory, '../..')
-  for (const [source, destination] of [['resources/tray.png', 'tray.png'], ['resources/tray.ico', 'tray.ico'], ['resources/tray-white.ico', 'tray-white.ico'], ['resources/windows.ico', 'windows-tray.ico']]) {
+  for (const [source, destination] of [['distribution/resources/tray.png', 'tray.png'], ['distribution/resources/tray.ico', 'tray.ico'], ['distribution/resources/tray-white.ico', 'tray-white.ico'], ['distribution/resources/windows.ico', 'windows-tray.ico']]) {
     assert.deepEqual(PACKAGE.build.extraResources.find((entry) => entry.to === destination), {
       from: source, to: destination,
     })
     assert.ok(fs.statSync(path.join(desktopRoot, source)).size > 0)
   }
   assert.notEqual(PACKAGE.build.mac.icon, PACKAGE.build.win.icon)
-  assert.notEqual(PACKAGE.build.win.icon, 'resources/icon.png')
+  assert.notEqual(PACKAGE.build.win.icon, 'distribution/resources/icon.png')
   for (const selected of Object.values(TARGETS)) {
     const config = selected.platform === 'darwin' ? PACKAGE.build.mac : PACKAGE.build.win
     assert.equal(selected.icon, config.icon)
     assert.ok(fs.statSync(path.join(desktopRoot, selected.icon)).size > 0)
   }
   assert.notDeepEqual(
-    fs.readFileSync(path.join(desktopRoot, 'resources/icon.png')),
+    fs.readFileSync(path.join(desktopRoot, 'distribution/resources/icon.png')),
     fs.readFileSync(path.join(desktopRoot, PACKAGE.build.win.icon))
   )
 })
@@ -268,72 +268,72 @@ test('backend bundling uses current runtime and product configuration owners', (
 const VERIFY_SOURCE = fs.readFileSync(path.join(sourceDirectory, 'verify.cjs'), 'utf8')
 const BUILD_SOURCE = fs.readFileSync(path.join(sourceDirectory, 'build.cjs'), 'utf8')
 const DESKTOP_BACKEND_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/main/backend.ts'),
+  path.join(sourceDirectory, '../../src/electron/main/backend.ts'),
   'utf8'
 )
 const STORAGE_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/main/storage.ts'),
+  path.join(sourceDirectory, '../../src/electron/main/storage.ts'),
   'utf8'
 )
 const UPDATER_SOURCE = fs
-  .readFileSync(path.join(sourceDirectory, '../../src/main/updater.ts'), 'utf8')
+  .readFileSync(path.join(sourceDirectory, '../../src/electron/main/updater.ts'), 'utf8')
   .replace(/\r\n/g, '\n')
 const SUBPROCESS_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/main/subprocess.ts'),
+  path.join(sourceDirectory, '../../src/electron/main/subprocess.ts'),
   'utf8'
 )
 const CODESIGN_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/main/codesign.ts'),
+  path.join(sourceDirectory, '../../src/electron/main/codesign.ts'),
   'utf8'
 )
 const NOTARIZATION_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/main/notarization.ts'),
+  path.join(sourceDirectory, '../../src/electron/main/notarization.ts'),
   'utf8'
 )
 const NATIVE_NOTARIZATION_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../native/notarization.c'),
+  path.join(sourceDirectory, '../../distribution/native/notarization.c'),
   'utf8'
 )
 const COMPONENTS_CJS_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../runtime/components.cjs'),
+  path.join(sourceDirectory, '../../distribution/runtime/components.cjs'),
   'utf8'
 )
 const SHELL_SOURCE = fs
-  .readFileSync(path.join(sourceDirectory, '../../src/main/index.ts'), 'utf8')
+  .readFileSync(path.join(sourceDirectory, '../../src/electron/main/index.ts'), 'utf8')
   .replace(/\r\n/g, '\n')
 const UPDATE_FEATURE_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/renderer/src/features/updates/state.ts'),
+  path.join(sourceDirectory, '../../src/web/features/updates/state.ts'),
   'utf8'
 )
 const PRELOAD_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/preload/index.ts'),
+  path.join(sourceDirectory, '../../src/electron/preload/index.ts'),
   'utf8'
 )
 const BRIDGE_TYPES_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/renderer/src/global.d.ts'),
+  path.join(sourceDirectory, '../../src/web/global.d.ts'),
   'utf8'
 )
 const BROWSER_BRIDGE_SOURCE = fs.readFileSync(
-  path.join(sourceDirectory, '../../src/renderer/src/app/browser.ts'),
+  path.join(sourceDirectory, '../../src/web/app/browser.ts'),
   'utf8'
 )
 const UPDATE_PANEL_SOURCE = fs
   .readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/components/business/UpdatePanel.tsx'
+    path.join(sourceDirectory, '../../src/web/components/business/UpdatePanel.tsx'
     ),
     'utf8'
   )
   .replace(/\r\n/g, '\n')
 const ACCOUNT_PANEL_SOURCE = fs
   .readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/components/business/AccountPanel.tsx'
+    path.join(sourceDirectory, '../../src/web/components/business/AccountPanel.tsx'
     ),
     'utf8'
   )
   .replace(/\r\n/g, '\n')
   .replace(/\r\n/g, '\n')
 const PRODUCT_POLICY = JSON.parse(
-  fs.readFileSync(path.join(sourceDirectory, '../../resources/product.json'))
+  fs.readFileSync(path.join(sourceDirectory, '../../distribution/resources/product.json'))
 )
 const DEFAULT_RUNTIME_POLICY = PRODUCT_POLICY.runtimes[PRODUCT_POLICY.default_runtime]
 const REVIEWED_BINARIES = {
@@ -360,8 +360,8 @@ function noticesFixture(context) {
     path.join(original, 'apps', 'desktop', 'package-lock.json'),
     path.join(desktop, 'package-lock.json')
   )
-  const notices = path.join(desktop, 'resources', 'notices')
-  fs.cpSync(path.join(original, 'apps', 'desktop', 'resources', 'notices'), notices, {
+  const notices = path.join(desktop, 'distribution', 'resources', 'notices')
+  fs.cpSync(path.join(original, 'apps', 'desktop', 'distribution', 'resources', 'notices'), notices, {
     recursive: true,
   })
   return { repo, desktop, notices, resources: path.join(repo, 'staged') }
@@ -392,7 +392,7 @@ test('reviewed notices match locked Python and build dependencies and stage with
   }
   assert.ok(
     PACKAGE.build.extraResources.some(
-      (entry) => entry.from === 'resources/notices' && entry.to === 'notices'
+      (entry) => entry.from === 'distribution/resources/notices' && entry.to === 'notices'
     )
   )
 })
@@ -710,7 +710,7 @@ test('data location is runtime read-only; container root is the only runtime-mut
   assert.match(PRELOAD_SOURCE, /ipcRenderer\.invoke\('scholarseed:storage-config'\)/)
   assert.match(PRELOAD_SOURCE, /ipcRenderer\.invoke\('scholarseed:commit-data-home', parent\)/)
   const GLOBAL_D_SOURCE = fs.readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/global.d.ts'),
+    path.join(sourceDirectory, '../../src/web/global.d.ts'),
     'utf8'
   )
   assert.match(GLOBAL_D_SOURCE, /storageConfig: \(\) => Promise<StorageConfig>/)
@@ -719,7 +719,7 @@ test('data location is runtime read-only; container root is the only runtime-mut
     /commitDataHome: \(parent: string\) => Promise<CommitDataHomeResult>/
   )
   const BROWSER_SOURCE = fs.readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/browser.ts'),
+    path.join(sourceDirectory, '../../src/web/browser.ts'),
     'utf8'
   )
   assert.match(BROWSER_SOURCE, /import \{ createBrowserBridge \} from '\.\/app\/browser'/)
@@ -727,7 +727,7 @@ test('data location is runtime read-only; container root is the only runtime-mut
   assert.match(BROWSER_BRIDGE_SOURCE, /storageConfig: async \(\)/)
   assert.match(BROWSER_BRIDGE_SOURCE, /firstLaunchEligible: false/)
   const ACCOUNT_PANEL_SOURCE = fs.readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/components/business/AccountPanel.tsx'
+    path.join(sourceDirectory, '../../src/web/components/business/AccountPanel.tsx'
     ),
     'utf8'
   )
@@ -748,7 +748,7 @@ test('data location is runtime read-only; container root is the only runtime-mut
   assert.match(storagePage[0], /data-testid="storage-container-root-failed"/)
   // 首启一次性「高级」入口：独立组件，四条件门控 + storageFirstLaunchSeen 消费一次。
   const FIRST_LAUNCH_SOURCE = fs.readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/components/business/StorageFirstLaunch.tsx'
+    path.join(sourceDirectory, '../../src/web/components/business/StorageFirstLaunch.tsx'
     ),
     'utf8'
   )
@@ -756,13 +756,13 @@ test('data location is runtime read-only; container root is the only runtime-mut
   assert.match(FIRST_LAUNCH_SOURCE, /window\.scholarseed\.commitDataHome/)
   assert.match(FIRST_LAUNCH_SOURCE, /storageFirstLaunchSeen: true/)
   const APP_SOURCE = fs.readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/App.tsx'),
+    path.join(sourceDirectory, '../../src/web/App.tsx'),
     'utf8'
   )
   assert.match(APP_SOURCE, /<StorageFirstLaunchDialog \/>/)
   // 容器根入口不再埋在项目侧栏（原 bug 痛点），设置页为唯一配置面。
   const PROJECT_PANEL_SOURCE = fs.readFileSync(
-    path.join(sourceDirectory, '../../src/renderer/src/features/project/ProjectPanel.tsx'),
+    path.join(sourceDirectory, '../../src/web/features/project/ProjectPanel.tsx'),
     'utf8'
   )
   assert.doesNotMatch(
@@ -1839,10 +1839,12 @@ test('electron-builder receives one frozen resource set instead of merging packa
     )
     assert.equal(backend.length, 1)
     assert.equal(backend[0].from, path.join(directory, 'resources', 'backend'))
-    assert.equal(
-      config.extraResources.find((entry) => entry.to === 'notices').from,
-      path.join(directory, 'resources', 'notices')
-    )
+    for (const destination of ['defaults', 'product.json', 'notices']) {
+      assert.deepEqual(
+        config.extraResources.filter((entry) => entry.to === destination),
+        [{ from: path.join(directory, 'resources', destination), to: destination }]
+      )
+    }
     assert.equal(config.directories.output, path.join(directory, 'artifacts'))
     assert.equal(config.productName, 'ScholarSeed')
     assert.deepEqual(config.extraMetadata, {
@@ -1859,7 +1861,7 @@ test('electron-builder receives one frozen resource set instead of merging packa
     assert.equal(config.mac.identity, null)
     assert.equal(Object.hasOwn(config.mac, 'sign'), false)
     assert.equal(config.mac.hardenedRuntime, true)
-    assert.equal(config.mac.entitlements, 'resources/entitlements.mac.plist')
+    assert.equal(config.mac.entitlements, 'distribution/resources/entitlements.mac.plist')
     assert.equal(config.mac.extendInfo.CFBundleDevelopmentRegion, 'en')
     assert.equal(config.mac.extendInfo.CFBundleDisplayName, 'ScholarSeed')
     assert.equal(config.mac.extendInfo.CFBundleSpokenName, '书深')
@@ -1868,7 +1870,7 @@ test('electron-builder receives one frozen resource set instead of merging packa
     assert.deepEqual(
       config.extraResources.find((entry) => entry.to === 'zh_CN.lproj'),
       {
-        from: 'resources/mac/zh_CN.lproj',
+        from: 'distribution/resources/mac/zh_CN.lproj',
         to: 'zh_CN.lproj',
         filter: ['InfoPlist.strings'],
       }
@@ -1876,7 +1878,7 @@ test('electron-builder receives one frozen resource set instead of merging packa
     assert.deepEqual(
       config.extraResources.find((entry) => entry.to === 'en.lproj'),
       {
-        from: 'resources/mac/en.lproj',
+        from: 'distribution/resources/mac/en.lproj',
         to: 'en.lproj',
         filter: ['InfoPlist.strings'],
       }

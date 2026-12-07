@@ -1667,12 +1667,8 @@ class SessionService:
         if not readiness.ready:
             return self._readiness_error(readiness), HTTP_UNAVAILABLE
         was_inflight = record.status in {SessionStatus.RUNNING, SessionStatus.WAITING_HIL}
-        recovery_hil = (
-            await self._activities.finish_thread(
-                ActivityDomain.RUNTIME, self._access.pending_hil, record.session_id
-            )
-            if was_inflight
-            else ()
+        recovery_hil = await self._activities.finish_thread(
+            ActivityDomain.RUNTIME, self._access.pending_hil, record.session_id
         )
         mode = record.policy_id or ASK_PERMISSION_MODE
         with resume_stage(session_id, ResumeStage.MODEL):
@@ -1718,6 +1714,13 @@ class SessionService:
             pending = await self._activities.finish_thread(
                 ActivityDomain.RUNTIME, self._access.pending_turn_settlement, session_id
             )
+            # Blocking product questions depend on a waiter in the previous process,
+            # including authorizations created after their native turn had already ended.
+            for request in recovery_hil:
+                if request.method == PRODUCT_USER_INPUT_METHOD or (
+                    was_inflight and pending is None
+                ):
+                    await self._expire_recovery_hil(live, request)
             if pending is not None:
                 if self._settlement_resume is None:
                     raise RuntimeError("pending turn settlement has no recovery owner")
@@ -1728,7 +1731,7 @@ class SessionService:
                     True,
                 )
             elif was_inflight:
-                await self._publish_recovery(live, record, recovery_hil)
+                await self._publish_recovery(live, record)
             self._sessions[session_id] = live
         except asyncio.CancelledError:
             if live is not None:
@@ -1840,29 +1843,21 @@ class SessionService:
             result["activity_active"] = live.turn_active
         return result
 
-    async def _publish_recovery(
-        self,
-        live: LiveSession,
-        record: SessionCatalogRecord,
-        pending_hil: tuple[SessionHilRecord, ...],
-    ) -> None:
+    async def _expire_recovery_hil(self, live: LiveSession, request: SessionHilRecord) -> None:
+        await live.publish(
+            PRODUCT_EVENT_HIL_RESOLVED,
+            {"request_id": request.product_request_id, "state": HIL_STATE_STALE, "answer": ""},
+            turn_id=request.vendor_turn_id or "",
+            item_id=request.vendor_item_id or "",
+            idempotency_key=f"{SESSION_RECOVERY_HIL_KEY_PREFIX}:{request.product_request_id}",
+        )
+        await self._activities.finish_thread(
+            ActivityDomain.RUNTIME, self._access.expire_hil, request.product_request_id
+        )
+
+    async def _publish_recovery(self, live: LiveSession, record: SessionCatalogRecord) -> None:
         """Make a process-loss interruption durable and visible before follow-up work."""
 
-        for request in pending_hil:
-            await live.publish(
-                PRODUCT_EVENT_HIL_RESOLVED,
-                {
-                    "request_id": request.product_request_id,
-                    "state": HIL_STATE_STALE,
-                    "answer": "",
-                },
-                turn_id=request.vendor_turn_id or "",
-                item_id=request.vendor_item_id or "",
-                idempotency_key=(f"{SESSION_RECOVERY_HIL_KEY_PREFIX}:{request.product_request_id}"),
-            )
-            await self._activities.finish_thread(
-                ActivityDomain.RUNTIME, self._access.expire_hil, request.product_request_id
-            )
         recovery_turn_id = record.last_turn_id or ""
         unknown_turns = tuple(
             row

@@ -1,17 +1,17 @@
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { RENDERER_DEV_HOST } from './endpoints'
-import { RENDERER_OPTIMIZE_DEPS, RENDERER_SHARED_DEPENDENCIES, supportedFontSources } from './renderer'
-import { previewWorkbench } from './preview/plugin'
-import { PREVIEW_DEV_PORT, PREVIEW_CACHE_DIRECTORY } from './preview/constants'
+import { RENDERER_DEV_HOST } from './src/common/config/endpoints'
+import { RENDERER_OPTIMIZE_DEPS, RENDERER_SHARED_DEPENDENCIES, supportedFontSources } from './scripts/shared/renderer'
+import { previewWorkbench } from './src/pdfe/server/plugin'
+import { PREVIEW_DEV_PORT, PREVIEW_CACHE_DIRECTORY } from './src/pdfe/constants'
 import { developmentLocalization } from './scripts/ci/localization/dom.mjs'
 import { styles } from './scripts/shared/styles.cjs'
 
 const PREVIEW_VERSION = 'preview'
 
 export default defineConfig(({ command }) => ({
-  root: 'src/renderer',
+  root: 'src/web',
   base: './',
   css: { postcss: styles('pdfe') },
   cacheDir: resolve(__dirname, PREVIEW_CACHE_DIRECTORY),
@@ -29,13 +29,13 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
     warmup: {
       clientFiles: [
-        resolve(__dirname, 'preview/entry.tsx'),
-        resolve(__dirname, 'preview/host.tsx'),
-        resolve(__dirname, 'preview/Console.tsx'),
-        './src/app/root.tsx',
-        './src/App.tsx',
-        './src/store.tsx',
-        './src/components/business/AccountPanel.tsx',
+        resolve(__dirname, 'src/pdfe/entry.tsx'),
+        resolve(__dirname, 'src/pdfe/host.tsx'),
+        resolve(__dirname, 'src/pdfe/console/Console.tsx'),
+        './app/root.tsx',
+        './App.tsx',
+        './store.tsx',
+        './components/business/AccountPanel.tsx',
       ],
     },
     fs: {

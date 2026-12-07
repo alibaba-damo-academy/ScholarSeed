@@ -75,9 +75,9 @@ PASS, FAIL = 0, 0
 ACCOUNT_BASE = "http://127.0.0.1:18780"
 DEV_ORIGIN = "http://localhost:5173"
 UI_ROOT = Path(__file__).resolve().parents[3] / "apps" / "desktop"
-BACKEND_TS = UI_ROOT / "src" / "main" / "backend.ts"
-PRODUCT_TS = UI_ROOT / "src" / "main" / "product.ts"
-PRODUCT_CONFIG = UI_ROOT / "resources" / "product.json"
+BACKEND_TS = UI_ROOT / "src" / "electron" / "main" / "backend.ts"
+PRODUCT_TS = UI_ROOT / "src" / "electron" / "main" / "product.ts"
+PRODUCT_CONFIG = UI_ROOT / "distribution" / "resources" / "product.json"
 PACKAGE_CONFIG = UI_ROOT / "package.json"
 AUTH_MODES_TS_PATTERN = r"export const AUTH_MODES = \[([^\]]*)\] as const"
 ACCOUNT_LOGGER = "service.identity.service.account"
@@ -933,7 +933,8 @@ def test_packaged_account_policy() -> None:
     check(
         "electron-builder 复制 product.json",
         any(
-            row.get("from") == "resources/product.json" and row.get("to") == "product.json"
+            row.get("from") == "distribution/resources/product.json"
+            and row.get("to") == "product.json"
             for row in resources
             if isinstance(row, dict)
         ),

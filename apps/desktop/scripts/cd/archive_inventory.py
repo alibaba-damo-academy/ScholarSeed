@@ -123,7 +123,7 @@ def inventory(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     # Keep roots aligned with COMPONENT_KINDS and *_TREE_DIRNAME in
-    # ../runtime/components.cjs; the component cache passes its kind as --root.
+    # ../../distribution/runtime/components.cjs; the component cache passes its kind as --root.
     parser.add_argument("--root", choices=("python", "texlive", "powershell"))
     parser.add_argument("--files", action="store_true")
     parser.add_argument("archives", nargs="+")

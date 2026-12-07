@@ -7,12 +7,12 @@ const { isMachO, isSignable } = require('./macho.cjs')
 const verify = require('./verify.cjs')
 const { installApplication } = require('./engine.cjs')
 const { nativeSignatureGuard } = require('./seal.cjs')
-const shipit = require('../../native/shipit/artifact.cjs')
+const shipit = require('../../distribution/native/shipit/artifact.cjs')
 
 const CONTEXT_ENV = 'SCHOLARSEED_BUILD_CONTEXT'
 const LOCAL_LANE = 'local'
 const AD_HOC_IDENTITY = '-'
-const ENTITLEMENTS = path.resolve(__dirname, '../../resources/entitlements.mac.plist')
+const ENTITLEMENTS = path.resolve(__dirname, '../../distribution/resources/entitlements.mac.plist')
 const PACKAGE = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8'))
 const SIGN_IGNORE = PACKAGE.build.mac.signIgnore
 const SIGN_LOG_MARKER = 'Signing... '

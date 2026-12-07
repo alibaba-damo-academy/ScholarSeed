@@ -40,7 +40,7 @@ class DesktopHistoryContracts(unittest.TestCase):
         subprocess.run(
             [
                 str(root / "apps/desktop/node_modules/esbuild/bin/esbuild"),
-                str(root / "apps/desktop/src/main/data-inspection.ts"),
+                str(root / "apps/desktop/src/electron/main/data-inspection.ts"),
                 "--bundle",
                 "--platform=node",
                 "--format=cjs",

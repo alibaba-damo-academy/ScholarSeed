@@ -7,10 +7,10 @@ import { z } from 'zod/v4'
 import { nativeEntries } from './native.mjs'
 import { generate } from './schema.mjs'
 import { createUpstreamExamples } from './samples/upstream.mjs'
-import { conversationTheme, useConversationMode } from '../../../apps/desktop/src/renderer/src/design/conversation'
-import sampleImage from '../../../apps/desktop/src/renderer/src/assets/banner2.webp'
+import { conversationTheme, useConversationMode } from '../../../apps/desktop/src/web/design/conversation'
+import sampleImage from '../../../apps/desktop/src/web/assets/banner2.webp'
 import { Button } from '../controls'
-import { Canvas } from '../../../apps/desktop/src/renderer/src/components/primitive/Canvas'
+import { Canvas } from '../../../apps/desktop/src/web/components/primitive/Canvas'
 
 const ROOT = 'OpenUIPreview'
 const Wrapper = defineComponent({

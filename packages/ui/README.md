@@ -489,7 +489,7 @@ Older resource packages without a catalog report it as unavailable.
 
 `Conversation` exposes `Results`, `Details`, `Review` and `Markdown`. These reuse the original components, not simplified copies.
 Business cards consume `content` and `ports`; the typed operations are owned by
-`apps/desktop/src/renderer/src/features/literature/ports.ts`. Plugins must bind
+`apps/desktop/src/web/features/literature/ports.ts`. Plugins must bind
 each operation to a declared `plugin.request` action, not call host APIs directly.
 `createLiteraturePorts(request, scope)` supplies that typed adapter from this
 resource package; consumers do not import ScholarSeed source or copy its operation map.

@@ -47,7 +47,7 @@ as facts about the current version without verification.
 - Check font family, size, and line height separately; a design font appearing in the fallback list does not prove that actual rendering matches.
 - Compose the workbench from the design's navigation, materials, editing, and AI areas; a fixed artboard size does not directly define responsive behavior for every window.
 - In login scenarios, distinguish the operating system's display background, the actual Desktop window, and the external authentication webpage.
-- Desktop layout acceptance follows the [window-size boundaries](docs/design/vibe-coding.md#desktop-窗口布局边界), using the default and minimum window contract in `src/window.ts`; do not require phone-like viewports below the native minimum.
+- Desktop layout acceptance follows the [window-size boundaries](docs/design/vibe-coding.md#desktop-窗口布局边界), using the default and minimum window contract in `src/common/contracts/window.ts`; do not require phone-like viewports below the native minimum.
 - The same name may refer to different onboarding steps, menu states, or candidate versions; locate them by layer ID.
 - Corner radii, shadows, masks, and control sizes vary between designs; do not infer that every parameter matches just because components share a name.
 
