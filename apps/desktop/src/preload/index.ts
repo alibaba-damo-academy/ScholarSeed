@@ -747,8 +747,8 @@ const bridge = {
   commitDataHome(parent: string): Promise<CommitDataHomeResult> {
     return ipcRenderer.invoke('scholarseed:commit-data-home', parent)
   },
-  startUpdate(id: string): Promise<StartUpdateResult> {
-    return ipcRenderer.invoke('scholarseed:update-start', id)
+  startUpdate(id: string, sha512: string): Promise<StartUpdateResult> {
+    return ipcRenderer.invoke('scholarseed:update-start', id, sha512)
   },
   installUpdate(confirmation: UpdateInstallConfirmation): Promise<StartUpdateResult> {
     return ipcRenderer.invoke(

@@ -308,10 +308,15 @@ contract('retry needs terminal publication and an idle ShipIt while the restored
 
 contract('shipped repair library exposes no process-scope or fault-injection controls', (context) => {
   assert.deepEqual(Object.getOwnPropertyNames(production), [
-    'open', 'observedLaunch', 'rootFailureReceipt', 'privilegedPreparation', 'abandonPreparation', 'supportsInstallAdmission', 'commitPrimary', 'commitSuccessor', 'prepareSuccessor', 'prepareInteractiveSuccessor', 'installSuccessor', 'disposeSuccessor',
+    'open', 'observedLaunch', 'rootFailureReceipt', 'privilegedPreparation', 'preparationJobAbsent', 'abandonPreparation', 'supportsInstallAdmission', 'commitPrimary', 'commitSuccessor', 'prepareSuccessor', 'prepareInteractiveSuccessor', 'installSuccessor', 'disposeSuccessor',
   ])
   assert.throws(() => production.abandonPreparation('{}'), { code: 'ERR_TERMINAL_ARGUMENT' })
   assert.equal(production.privilegedPreparation('{}'), false)
+  assert.equal(production.preparationJobAbsent('{}'), false)
+  const unusedBundle = `org.scholarseed.contract-cancel-${process.pid}`
+  assert.equal(production.preparationJobAbsent(JSON.stringify({
+    bundle: unusedBundle, state: `/fixture/${unusedBundle}.ShipIt/ShipItState.plist`,
+  })), true)
   assert.equal(production.supportsInstallAdmission(), false)
   assert.equal(production.rootFailureReceipt(-1), false)
   assert.equal(production.rootFailureReceipt(1.5), false)

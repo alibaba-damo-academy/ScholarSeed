@@ -27,6 +27,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual, promisify } from 'node:util'
 import { writeJson, writeRecord } from './journal.ts'
 import {
@@ -37,12 +38,16 @@ import {
   squirrelCaptureMatches,
   SquirrelInstallation,
   SquirrelPreparationProbeRetry,
+  SquirrelPreparationRequiresUser,
+  SquirrelAuthorizationCancelled,
   SquirrelSourceVerificationRetry,
   discardOnTerminalSquirrelFailure,
   readSquirrelHandoff,
   abandonedSquirrelRequest,
   squirrelFeed,
   shipItDiagnostics,
+  squirrelJobLabel,
+  squirrelCancelledAuthorization,
   SQUIRREL_HANDOFF_FAILED_EVENT,
   type SquirrelHandoff,
   type SquirrelArchive,
@@ -58,6 +63,7 @@ import { macRestartFailure } from './recovery.ts'
 import { updateHandoffAction } from '../updates.ts'
 import {
   inspectSquirrelIdle,
+  inspectSquirrelAuthorizationCancellation,
   inspectSquirrelStartup,
   squirrelNativeRequestAbsent,
 } from './squirrelstartup.ts'
@@ -1315,6 +1321,8 @@ for (const outcome of [
             },
           },
           forgetMacCancellation: () => {},
+          SquirrelPreparationRequiresUser,
+          SquirrelAuthorizationCancelled,
           retryableSquirrelCopyObservation,
         }
       )
@@ -1360,7 +1368,9 @@ for (const outcome of [
       )
       assert.deepEqual(readSquirrelHandoff(record), requested)
       writable = false
-      assert.equal((await retry(false)).errorFallback, 'preparation_failed')
+      const waiting = await retry(false)
+      assert.equal(waiting.awaitingUser, true)
+      assert.equal(waiting.errorFallback, undefined)
       writable = undefined
       assert.equal((await retry(false)).errorFallback, 'preparation_probe_unavailable')
       assert.deepEqual(readSquirrelHandoff(record), requested)
@@ -1855,6 +1865,209 @@ test('native signature rejection before download completion never permits restar
   assert.throws(() => owner.quitAndInstall(validGrant), /not ready/)
   assert.equal(updater.quits, 0)
 })
+
+test('authorization cancellation permits only an explicit retry of the same artifact', async (t) => {
+  const { archive, record } = await fixture(t)
+  const updater = new Updater()
+  const events: string[] = []
+  const owner = new InstallationFixture(updater, record, (event) => events.push(event))
+  const authorize = async () => () => {}
+  updater.check = () =>
+    updater.emit(
+      'error',
+      Object.assign(new Error('cancelled'), {
+        domain: 'NSOSStatusErrorDomain',
+        code: -60006,
+      })
+    )
+  await assert.rejects(owner.prepare(archive, identity, authorize, true), {
+    name: 'SquirrelAuthorizationCancelled',
+  })
+  const cancelled = readSquirrelHandoff(record)!
+  assert.equal(cancelled.state, 'failed')
+  assert.equal(cancelled.authorizationCancelled, true)
+  assert.equal(events.includes(SQUIRREL_HANDOFF_FAILED_EVENT), false)
+  assert.equal(owner.ready, false)
+  await assert.rejects(owner.prepare(archive, identity, authorize), /consumed/)
+  await assert.rejects(
+    owner.prepare(archive, { ...identity, candidate: 'newer' }, authorize, true),
+    /consumed/
+  )
+  await assert.rejects(
+    owner.prepare({ ...archive, sha512: 'a'.repeat(128) }, identity, authorize, true),
+    /consumed/
+  )
+  assert.deepEqual(readSquirrelHandoff(record), cancelled)
+
+  await writeFile(record, JSON.stringify({ ...cancelled, at: cancelled.at + 2 }))
+  await assert.rejects(owner.prepare(archive, identity, authorize, true), /handoff changed/)
+  assert.equal(updater.checks, 1)
+  await writeFile(record, JSON.stringify(cancelled))
+
+  updater.check = () => {
+    const requested = readSquirrelHandoff(record)
+    assert.equal(requested?.state, 'requested')
+    assert.notEqual(requested?.binding?.requestId, cancelled.binding?.requestId)
+    assert.deepEqual(
+      requested?.previousAuthorizationCancellation,
+      squirrelCancelledAuthorization(cancelled)
+    )
+    updater.emit('update-downloaded')
+  }
+  await owner.prepare(archive, { ...identity, at: identity.at + 1 }, authorize, true)
+  assert.equal(owner.ready, true)
+  assert.equal(readSquirrelHandoff(record)?.binding?.sha512, cancelled.binding?.sha512)
+  assert.equal(readSquirrelHandoff(record)?.at, identity.at + 1)
+  assert.equal(readSquirrelHandoff(record)?.authorizationCancelled, undefined)
+  assert.equal(readSquirrelHandoff(record)?.previousAuthorizationCancellation, undefined)
+})
+
+test('a failed replacement keeps the previous authorization cancellation until native binding succeeds', async (t) => {
+  const { archive, record } = await fixture(t)
+  const previous: SquirrelHandoff = {
+    ...identity,
+    state: 'failed',
+    sourcePid: 123,
+    authorizationCancelled: true,
+    binding: {
+      schema: 1,
+      requestId: 'b'.repeat(64),
+      candidate: identity.candidate,
+      sha512: archive.sha512,
+      size: archive.size,
+    },
+  }
+  await writeFile(record, JSON.stringify(previous))
+  const updater = new Updater()
+  const owner = new InstallationFixture(updater, record, () => {})
+  updater.check = () => {
+    const requested = readSquirrelHandoff(record)!
+    assert.equal(requested.state, 'requested')
+    assert.notEqual(requested.binding?.requestId, previous.binding?.requestId)
+    assert.deepEqual(
+      requested.previousAuthorizationCancellation,
+      squirrelCancelledAuthorization(previous)
+    )
+    updater.emit('error', new Error('native did not publish its request'))
+  }
+  await assert.rejects(
+    owner.prepare(
+      archive,
+      identity,
+      async () => () => {},
+      true,
+      () => true
+    ),
+    /reported an installation error/
+  )
+  const failed = readSquirrelHandoff(record)!
+  assert.equal(failed.state, 'failed')
+  assert.equal(failed.authorizationCancelled, undefined)
+  assert.deepEqual(
+    failed.previousAuthorizationCancellation,
+    squirrelCancelledAuthorization(previous)
+  )
+})
+
+test(
+  'cold recovery qualifies only an unchanged, ungranted cancelled request with no launchd job',
+  {
+    skip: process.platform !== 'darwin',
+  },
+  async (t) => {
+    const { directory, archive } = await fixture(t)
+    const cache = await realpath(directory)
+    const application = join(cache, 'target.app')
+    const bundle = 'org.scholarseed.cancelled-auth-test'
+    const owner = join(cache, squirrelJobLabel(bundle))
+    const helper = join(
+      application,
+      'Contents',
+      'Frameworks',
+      'Squirrel.framework',
+      'Resources',
+      'ShipIt'
+    )
+    await mkdir(dirname(helper), { recursive: true })
+    await writeFile(helper, 'fixture')
+    await mkdir(owner)
+    const publisher = spawn('/usr/bin/true')
+    await once(publisher, 'exit')
+    assert.ok(publisher.pid)
+    const binding: SquirrelBinding = {
+      schema: 1,
+      candidate: identity.candidate,
+      requestId: 'b'.repeat(64),
+      sha512: archive.sha512,
+      size: archive.size,
+    }
+    const handoff: SquirrelHandoff = {
+      ...identity,
+      state: 'failed',
+      authorizationCancelled: true,
+      sourcePid: publisher.pid,
+      binding,
+    }
+    const statePath = join(owner, 'ShipItState.plist')
+    const state = {
+      binding,
+      bundleIdentifier: bundle,
+      updateBundleURL: pathToFileURL(join(owner, 'retired', 'source.app')).href,
+      targetBundleURL: pathToFileURL(application).href,
+      installationAuthorized: false,
+      launchAfterInstallation: false,
+    }
+    let absent = true
+    const inspect = (candidate = handoff) => {
+      const cancellation = squirrelCancelledAuthorization(candidate)
+      if (!cancellation) return null
+      return inspectSquirrelAuthorizationCancellation(
+        cache,
+        bundle,
+        application,
+        cancellation,
+        (path) => {
+          assert.equal(path, statePath)
+          return absent
+        }
+      )
+    }
+    await writeFile(statePath, JSON.stringify(state))
+    const observed = await inspect()
+    assert.ok(observed)
+    assert.equal(observed(), true)
+    assert.equal(await inspect({ ...handoff, authorizationCancelled: undefined }), null)
+    assert.equal(await inspect({ ...handoff, sourcePid: process.pid }), null)
+    const other = join(cache, squirrelJobLabel(bundle, true))
+    const inspectSuccessor = () =>
+      inspectSquirrelAuthorizationCancellation(
+        cache,
+        bundle,
+        application,
+        squirrelCancelledAuthorization(handoff)!,
+        () => true,
+        { alternate: true }
+      )
+    const successor = await inspectSuccessor()
+    assert.ok(successor)
+    await mkdir(other)
+    await writeFile(join(other, 'ShipItState.plist'), JSON.stringify(state))
+    assert.equal(successor(), false)
+    assert.equal(await inspectSuccessor(), null)
+    absent = false
+    assert.equal(observed(), false)
+    assert.equal(await inspect(), null)
+    absent = true
+    await writeFile(statePath, JSON.stringify({ ...state, installationAuthorized: true }))
+    assert.equal(observed(), false)
+    assert.equal(await inspect(), null)
+    await writeFile(
+      statePath,
+      JSON.stringify({ ...state, binding: { ...binding, requestId: 'c'.repeat(64) } })
+    )
+    assert.equal(await inspect(), null)
+  }
+)
 
 test('errors after download completion revoke readiness without releasing the handoff', async (t) => {
   for (const timing of ['during-cleanup', 'after-prepare', 'check-throws'] as const) {

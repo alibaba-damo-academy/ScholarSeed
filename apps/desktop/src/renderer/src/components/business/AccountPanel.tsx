@@ -889,9 +889,17 @@ function AboutPage(): React.JSX.Element {
       )
       break
     case 'verifying':
+    case 'preparing':
       versionSub = (
         <span className={ABOUT_ROW_DESCRIPTION_CLASS_NAME} data-testid="version-status">
-          {t('update.verifying')}
+          {phase === 'verifying' ? t('update.verifying') : t('update.preparingApp')}
+        </span>
+      )
+      break
+    case 'awaiting-user':
+      versionSub = (
+        <span className={ABOUT_ROW_DESCRIPTION_CLASS_NAME} data-testid="version-status">
+          {t('update.awaitingPreparationHint')}
         </span>
       )
       break
@@ -996,7 +1004,12 @@ function AboutPage(): React.JSX.Element {
         </span>
       </Button>
     )
-  } else if (phase === 'verifying' || phase === 'installing' || phase === 'restarting') {
+  } else if (
+    phase === 'verifying' ||
+    phase === 'preparing' ||
+    phase === 'installing' ||
+    phase === 'restarting'
+  ) {
     versionControl = <Spinner size="sm" />
   } else if (failure?.fallback === 'activation_recovery_required') {
     versionControl = <UpdateRecoveryFeedback size="sm" />
@@ -1006,6 +1019,9 @@ function AboutPage(): React.JSX.Element {
     if (action === 'install') {
       actionLabel = t(updateRestartLabelKey(window.scholarseed?.platform, 'update.restartInstall'))
       actionTestId = 'version-install'
+    } else if (action === 'prepare') {
+      actionLabel = t('update.continuePreparation')
+      actionTestId = 'version-prepare'
     } else if (action === 'download') {
       actionLabel = failure ? t('update.retryDownload') : t('update.now')
       actionTestId = 'version-download'
