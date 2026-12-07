@@ -15,6 +15,8 @@ import { assertSquirrelArchiveSize, MAX_SQUIRREL_ARCHIVE_BYTES } from './archive
 
 const LOOPBACK = '127.0.0.1'
 const HANDOFF_TIMEOUT_MS = 10 * 60_000
+const AUTHORIZATION_STATUS_DOMAIN = 'NSOSStatusErrorDomain'
+const AUTHORIZATION_CANCELLED_STATUS = -60006 // errAuthorizationCanceled
 export const SQUIRREL_INTERACTION_HEADER = 'X-ScholarSeed-Update-Interaction'
 const RECORD_MAX_BYTES = 4096
 const TRANSIENT_READ_ERRORS = new Set(['EINTR', 'EAGAIN', 'EBUSY'])
@@ -85,6 +87,9 @@ export interface SquirrelHandoff {
   sourcePid?: number
   nativeRequest?: SquirrelNativeRequest
   binding?: SquirrelBinding
+  /** The active launcher returned errAuthorizationCanceled before submitting ShipIt. */
+  authorizationCancelled?: true
+  previousAuthorizationCancellation?: SquirrelCancelledAuthorization
   // While native preparation is pending, remember which terminal native request
   // may still occupy ShipItState after an interruption.
   previousFailure?: SquirrelNativeRequest
@@ -95,6 +100,22 @@ export interface SquirrelBinding {
   candidate: string
   sha512: string
   size: number
+}
+export interface SquirrelCancelledAuthorization {
+  sourcePid: number
+  binding: SquirrelBinding
+  alternate?: true
+}
+
+export function squirrelCancelledAuthorization(
+  handoff: SquirrelHandoff | undefined
+): SquirrelCancelledAuthorization | undefined {
+  if (!handoff?.authorizationCancelled || !handoff.sourcePid || !handoff.binding) return
+  return {
+    sourcePid: handoff.sourcePid,
+    binding: handoff.binding,
+    ...(handoff.alternate ? { alternate: true } : {}),
+  }
 }
 export function validSquirrelBinding(value: unknown): value is SquirrelBinding {
   if (!value || typeof value !== 'object') return false
@@ -308,6 +329,23 @@ export function decodeSquirrelHandoff(bytes: Buffer): SquirrelHandoff {
         !validSquirrelBinding(value.previousFailure.binding))) ||
     (value.binding !== undefined &&
       (!validSquirrelBinding(value.binding) || value.binding.candidate !== value.candidate)) ||
+    (value.authorizationCancelled !== undefined &&
+      (value.authorizationCancelled !== true ||
+        value.state !== 'failed' ||
+        !value.sourcePid ||
+        value.nativeRequest !== undefined ||
+        !validSquirrelBinding(value.binding))) ||
+    (value.previousAuthorizationCancellation !== undefined &&
+      (!value.previousAuthorizationCancellation ||
+        !['requested', 'failed'].includes(value.state) ||
+        value.nativeRequest !== undefined ||
+        !value.sourcePid ||
+        !validSquirrelBinding(value.binding) ||
+        !Number.isSafeInteger(value.previousAuthorizationCancellation.sourcePid) ||
+        value.previousAuthorizationCancellation.sourcePid <= 0 ||
+        (value.previousAuthorizationCancellation.alternate !== undefined &&
+          value.previousAuthorizationCancellation.alternate !== true) ||
+        !validSquirrelBinding(value.previousAuthorizationCancellation.binding))) ||
     (value.binding !== undefined &&
       value.nativeRequest !== undefined &&
       !sameSquirrelBinding(value.binding, value.nativeRequest.binding))
@@ -524,6 +562,10 @@ function readPublishedHandoff(read: () => Buffer): Buffer {
 }
 
 export class SquirrelSourceVerificationRetry extends Error {}
+export class SquirrelPreparationRequiresUser extends Error {}
+export class SquirrelAuthorizationCancelled extends Error {
+  override name = 'SquirrelAuthorizationCancelled'
+}
 export class SquirrelPreparationProbeRetry extends Error {
   /** Only classify read failures before native authorization is published or after a confirmed rollback. */
   static fromObservation(error: unknown): unknown {
@@ -555,6 +597,7 @@ export class SquirrelInstallation {
   private downloadedHandoff?: SquirrelHandoff
   private privilegedPreparation?: SquirrelPrivilegedPreparation
   private interactivePreparation = false
+  private cancelledAuthorization?: SquirrelHandoff
   private detached = false
   private stopWaiting?: () => void
   private pendingVerification?: {
@@ -567,35 +610,64 @@ export class SquirrelInstallation {
   private readonly nativeError = (error: unknown): void => {
     if (this.detached) return
     this.nativeFailed = true
+    // A feed initialization error before the retry publishes belongs to no new request.
+    if (this.cancelledAuthorization) return
     if (this.handedOff) {
-      const code = (error as { code?: unknown } | null | undefined)?.code
+      const { code, domain } = (error as { code?: unknown; domain?: unknown } | undefined) ?? {}
+      const beforeSubmission = Boolean(
+        this.interactivePreparation &&
+        this.running &&
+        !this.installRequested &&
+        domain === AUTHORIZATION_STATUS_DOMAIN &&
+        code === AUTHORIZATION_CANCELLED_STATUS
+      )
+      const terminal = this.recordFailure(this.mutateRecord, beforeSubmission)
+      if (terminal?.authorizationCancelled) {
+        this.cancelledAuthorization = terminal
+        this.diagnostic('authorization-cancelled')
+        return
+      }
+      this.cancelledAuthorization = undefined
       this.diagnostic(
         'native-error',
         typeof code === 'number' && Number.isSafeInteger(code) ? String(code) : undefined
       )
-      const terminal = this.recordFailure()
       this.diagnostic(terminal ? SQUIRREL_HANDOFF_FAILED_EVENT : 'native-outcome-unknown')
     }
   }
-  private recordFailure(mutate = this.mutateRecord): boolean {
+  private recordFailure(
+    mutate = this.mutateRecord,
+    beforeSubmission = false
+  ): SquirrelHandoff | null {
     this.nativeFailed = true
     this.pendingVerification = undefined
     try {
-      let recorded = false
+      let recorded: SquirrelHandoff | null = null
       mutate((write) => {
         const handoff = readSquirrelHandoff(this.recordPath)
         if (!handoff) throw new Error('Squirrel handoff missing')
         if (!sameSquirrelBinding(handoff.binding, this.binding))
           throw new Error('Squirrel handoff changed')
         if (handoff.state === 'installing') return
-        write({ ...handoff, state: 'failed' })
-        recorded = true
+        const cancelled =
+          beforeSubmission &&
+          handoff.state === 'requested' &&
+          handoff.sourcePid === process.pid &&
+          !handoff.nativeRequest
+        const failed: SquirrelHandoff = {
+          ...handoff,
+          state: 'failed',
+          ...(cancelled ? { authorizationCancelled: true } : {}),
+        }
+        if (!cancelled) delete failed.authorizationCancelled
+        write(failed)
+        recorded = failed
       })
       return recorded
     } catch {
       // Keep the in-memory gate closed even if persistence fails.
       this.diagnostic('handoff-failure-write-failed')
-      return false
+      return null
     }
   }
   constructor(
@@ -631,7 +703,17 @@ export class SquirrelInstallation {
   }
 
   get failedPreparation(): boolean {
-    return this.handedOff && this.nativeFailed && !this.running && !this.installRequested
+    return (
+      this.handedOff &&
+      this.nativeFailed &&
+      !this.running &&
+      !this.installRequested &&
+      !this.cancelledAuthorization
+    )
+  }
+
+  get authorizationCancelled(): boolean {
+    return this.cancelledAuthorization !== undefined
   }
 
   get installationRequested(): boolean {
@@ -710,6 +792,22 @@ export class SquirrelInstallation {
     )
   }
 
+  canRetryAuthorization(
+    archive: SquirrelArchive,
+    identity: Pick<SquirrelHandoff, 'candidate' | 'version' | 'buildNumber'>
+  ): boolean {
+    const cancelled = this.cancelledAuthorization
+    return (
+      !this.detached &&
+      !!cancelled?.binding &&
+      cancelled.candidate === identity.candidate &&
+      cancelled.version === identity.version &&
+      cancelled.buildNumber === identity.buildNumber &&
+      cancelled.binding.size === archive.size &&
+      cancelled.binding.sha512 === archive.sha512.toLowerCase()
+    )
+  }
+
   prepare(
     archive: SquirrelArchive,
     identity: SquirrelHandoff,
@@ -726,7 +824,11 @@ export class SquirrelInstallation {
       pending &&
       (pending.privileged || verifySource || (pending.bound && !pending.source)) &&
       this.canRetrySourceVerification(archive, identity)
-    if (this.handedOff && !retry)
+    const retryAuthorization =
+      allowInteraction && this.canRetryAuthorization(archive, identity)
+        ? this.cancelledAuthorization
+        : undefined
+    if (this.handedOff && !retry && !retryAuthorization)
       return Promise.reject(new Error('Squirrel handoff already consumed'))
     this.running = (
       retry
@@ -737,7 +839,8 @@ export class SquirrelInstallation {
             authorize,
             allowInteraction,
             mayReplaceHandoff,
-            verifySource
+            verifySource,
+            retryAuthorization
           )
     )
       .catch((error) => {
@@ -872,7 +975,8 @@ export class SquirrelInstallation {
     authorize: HandoffAuthorization,
     allowInteraction: boolean,
     mayReplaceHandoff?: (prior: SquirrelHandoff) => boolean | SquirrelNativeRequest,
-    verifySource?: SquirrelSourceVerifier
+    verifySource?: SquirrelSourceVerifier,
+    retryAuthorization?: SquirrelHandoff
   ): Promise<void> {
     this.nativeFailed = false
     this.interactivePreparation = allowInteraction
@@ -887,7 +991,6 @@ export class SquirrelInstallation {
       },
     }
     const feed = await squirrelFeed(archive, identity.binding)
-    this.binding = identity.binding
     try {
       if (this.detached) throw new Error('Squirrel handoff detached')
       let initializationFailed = false
@@ -910,6 +1013,26 @@ export class SquirrelInstallation {
         if (this.nativeFailed || this.detached) throw new Error('Squirrel initialization failed')
         this.mutateRecord((write) => {
           const prior = readSquirrelHandoff(this.recordPath)
+          if (retryAuthorization) {
+            // AuthorizationCreate cancelled before ShipIt was submitted. Keep this
+            // process as the owner and retain its ungranted binding until the fresh request binds.
+            if (
+              this.cancelledAuthorization !== retryAuthorization ||
+              !isDeepStrictEqual(prior, retryAuthorization)
+            )
+              throw new SquirrelHandoffConflict('Cancelled authorization handoff changed')
+            guard()
+            const { authorizationCancelled: _cancelled, ...request } = retryAuthorization
+            write({
+              ...request,
+              binding: identity.binding,
+              at: identity.at,
+              state: 'requested',
+              previousAuthorizationCancellation: squirrelCancelledAuthorization(retryAuthorization),
+            })
+            this.cancelledAuthorization = undefined
+            return
+          }
           if (!prior && mayReplaceHandoff)
             throw new SquirrelHandoffConflict('Squirrel handoff disappeared')
           let replacement: boolean | SquirrelNativeRequest | undefined
@@ -939,8 +1062,15 @@ export class SquirrelInstallation {
             sourcePid: process.pid,
           }
           if (typeof replacement === 'object') requested.previousFailure = replacement
+          // The Desktop record can be replaced before Squirrel writes its new plist.
+          const previousCancellation =
+            squirrelCancelledAuthorization(prior ?? undefined) ??
+            prior?.previousAuthorizationCancellation
+          if (previousCancellation)
+            requested.previousAuthorizationCancellation = previousCancellation
           write(requested)
         })
+        this.binding = identity.binding
         this.handedOff = true
         this.diagnostic('handoff-requested')
         completion = new Promise<void>((resolve, reject) => {
@@ -956,7 +1086,11 @@ export class SquirrelInstallation {
           const failed = (): void => {
             cleanup()
             // The lifetime error listener already recorded and reported this native error.
-            reject(new Error('Squirrel reported an installation error'))
+            reject(
+              this.cancelledAuthorization
+                ? new SquirrelAuthorizationCancelled('macOS update authorization was cancelled')
+                : new Error('Squirrel reported an installation error')
+            )
           }
           const unavailable = (): void => {
             cleanup()

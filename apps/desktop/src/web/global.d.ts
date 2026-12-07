@@ -1,7 +1,11 @@
 import type { SubscriptionRequest, SubscriptionReply } from '../common/contracts/subscriptions'
 import type { BrowserBridge } from '../common/contracts/browser'
 import type { WorkbenchToolBridge } from '../common/contracts/workbenchtools'
-import type { PortalBridge, FloatingPortalBridge, ResizePortalBridge } from '../common/contracts/portal'
+import type {
+  PortalBridge,
+  FloatingPortalBridge,
+  ResizePortalBridge,
+} from '../common/contracts/portal'
 import type { VaultBridge, VaultViewBridge } from '../common/contracts/vault'
 import type { MenuBridge, MenuViewBridge } from '../common/contracts/menu'
 import type { BrowserOverlayBridge, SuggestionsBridge } from '../common/contracts/overlay'
@@ -11,13 +15,23 @@ import type {
   BrowserHistoryApprovalResponseRequest,
   BrowserHistoryApprovalResponseReply,
 } from '../common/contracts/approval'
-import type { TaskRecoveryBridge, WindowCloseRequest, WindowCloseReply } from '../common/contracts/window'
+import type {
+  TaskRecoveryBridge,
+  WindowCloseRequest,
+  WindowCloseReply,
+} from '../common/contracts/window'
 import type { PdfeNativeBridge } from '../common/contracts/pdfe'
 import type { TrayNavigation, TrayReply } from '../common/contracts/tray'
 import type { PreferenceLanguage, RendererPreferences } from '../common/contracts/preferences'
 import type { PreferenceSubmission } from '../common/contracts/preferencesubmission'
-import type { PreferenceShutdownRequest, PreferenceShutdownReply } from '../common/contracts/quiescence'
-import type { SystemPermissionTarget, SystemPermissionsSnapshot } from '../common/contracts/permissions'
+import type {
+  PreferenceShutdownRequest,
+  PreferenceShutdownReply,
+} from '../common/contracts/quiescence'
+import type {
+  SystemPermissionTarget,
+  SystemPermissionsSnapshot,
+} from '../common/contracts/permissions'
 import type { CommitDataHomeResult, StorageConfig } from '../common/contracts/storage'
 import type { RemoteImageResult } from '../common/contracts/images'
 import type { ClipboardContentPayload, ClipboardContentResult } from '../common/contracts/clipboard'
@@ -229,7 +243,7 @@ declare global {
     storageConfig: () => Promise<StorageConfig>
     /** mac「高级」/ dev 提交数据父目录 P；写 userData 指针，下次启动生效。 */
     commitDataHome: (parent: string) => Promise<CommitDataHomeResult>
-    startUpdate: (id: string) => Promise<StartUpdateResult>
+    startUpdate: (id: string, sha512: string) => Promise<StartUpdateResult>
     installUpdate: (confirmation: UpdateInstallConfirmation) => Promise<StartUpdateResult>
     cancelUpdate: () => Promise<StartUpdateResult>
     /** 收起「发现新版本」弹窗；确认由主进程落盘，跨客户端重启有效。false = 当前没有候选包。 */

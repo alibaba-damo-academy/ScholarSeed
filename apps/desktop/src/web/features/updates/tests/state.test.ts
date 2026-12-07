@@ -52,6 +52,38 @@ test('temporarily unavailable prepared update offers a check before restart', ()
     assert.equal(updateActionOf({ ...snapshot, errorFallback }), 'none')
 })
 
+test('a staged update waiting for the user binds preparation to the displayed digest', async () => {
+  const state: UpdateSnapshot = {
+    phase: 'awaiting-user',
+    currentVersion: '0.2.0',
+    candidate: CANDIDATE,
+  }
+  assert.equal(updateActionOf(state), 'prepare')
+  assert.equal(updateActionOf({ ...state, candidate: undefined }), 'check')
+  assert.equal(updateActionOf({ ...state, restartPending: true }), 'none')
+  assert.equal(isUpdateEntryVisible(state), true)
+  assert.equal(updatePanelStageOf(state), 'available')
+  assert.equal(updateFailureOf(state), null)
+  const original = globalThis.window
+  const calls: [string, string][] = []
+  Object.assign(globalThis, {
+    window: {
+      scholarseed: {
+        startUpdate: async (id: string, sha512: string) => {
+          calls.push([id, sha512])
+          return { ok: false, errorFallback: 'activation_candidate_changed' }
+        },
+      },
+    },
+  })
+  try {
+    assert.equal(await runUpdateAction(state), 'candidate-changed')
+    assert.deepEqual(calls, [[CANDIDATE.id, CANDIDATE.sha512]])
+  } finally {
+    Object.assign(globalThis, { window: original })
+  }
+})
+
 test('release notes select English at render time and fall back to original notes without changing identity', () => {
   const bilingual = {
     ...CANDIDATE,

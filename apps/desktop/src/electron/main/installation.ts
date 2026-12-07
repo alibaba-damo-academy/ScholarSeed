@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto'
 
-import type { UpdateInstallation, UpdateInstallStep, UpdateProgress } from '../../common/contracts/updates.ts'
+import type {
+  UpdateInstallation,
+  UpdateInstallStep,
+  UpdateProgress,
+} from '../../common/contracts/updates.ts'
 
 export interface InstallationDiagnostic {
   phase: 'macos-install'
@@ -12,7 +16,7 @@ export interface InstallationDiagnostic {
   timeoutMs?: number
   application?: UpdateInstallation['application']
   cancelling?: boolean
-  result?: 'handoff' | 'manual' | 'cancelled' | 'failed'
+  result?: 'handoff' | 'manual' | 'awaiting-user' | 'cancelled' | 'failed'
 }
 
 /** One macOS preparation attempt. Only the renderer's clock ticks; main owns every transition. */

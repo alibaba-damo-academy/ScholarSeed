@@ -113,7 +113,7 @@ export function useLatestUpdateAttempt(state: UpdateSnapshot | null) {
 }
 
 /** 当前相位下用户能发起的那一个动作。 */
-export type UpdateAction = UpdateHandoffAction | 'download' | 'install'
+export type UpdateAction = UpdateHandoffAction | 'download' | 'prepare' | 'install'
 
 /** An active native handoff blocks new requests while the existing installation continues. */
 export function updateDisplayPhase(state: UpdateSnapshot | null): UpdateSnapshot['phase'] {
@@ -124,7 +124,7 @@ export function updateDisplayPhase(state: UpdateSnapshot | null): UpdateSnapshot
  * 两个表面共用同一份动作判定，才不会一个给「重试下载」另一个给「检查更新」。
  *
  * 口径与主进程的放行条件严格对齐：下载只在 available / failed 且有候选包时可发起，
- * 安装只在 ready 时可发起。local lane 的 unsupported 不在这里给动作 —— 只读诊断由
+ * 等待用户时可继续准备，安装只在 ready 时可发起。local lane 的 unsupported 不在这里给动作 —— 只读诊断由
  * 「关于书深」那一行自己持有（它要在本地展示诊断输出），更新卡根本不渲染该相位。
  */
 export function updateActionOf(state: UpdateSnapshot | null): UpdateAction {
@@ -137,6 +137,8 @@ export function updateActionOf(state: UpdateSnapshot | null): UpdateAction {
       return 'install'
     case 'available':
       return state.candidate ? 'download' : 'check'
+    case 'awaiting-user':
+      return state.candidate ? 'prepare' : 'check'
     case 'failed':
       if (
         state.errorOrigin === 'preparation' &&
@@ -209,11 +211,13 @@ export async function runUpdateAction(
   followNativePromotion = false
 ): Promise<'candidate-changed' | void> {
   const action = updateActionOf(state)
-  const id = state?.candidate?.id
-  if (action === 'download' && id) await window.scholarseed.startUpdate(id)
-  else if (action === 'install') {
+  const candidate = state?.candidate
+  if ((action === 'download' || action === 'prepare') && candidate) {
+    const result = await window.scholarseed.startUpdate(candidate.id, candidate.sha512)
+    if (result.errorFallback === 'activation_candidate_changed') return 'candidate-changed'
+  } else if (action === 'install') {
     if (
-      !id ||
+      !candidate ||
       !confirmedCandidateKey ||
       confirmedCandidateKey !== updateCandidateKey(state?.candidate)
     )
@@ -279,7 +283,10 @@ export async function runLatestUpdateAction(
       current.candidate?.id === attempt.readyId &&
       current.latestCandidate?.id === attempt.latestId
     ) {
-      const response = await window.scholarseed.startUpdate(attempt.latestId)
+      const response = await window.scholarseed.startUpdate(
+        attempt.latestId,
+        state.latestCandidate.sha512
+      )
       if (response.ok) result = 'prepared'
       else if (!response.cancelled)
         result = { origin: 'preparation', fallback: response.errorFallback, rolledBack: false }
@@ -300,6 +307,7 @@ export const UPDATE_ENTRY_PHASES: ReadonlySet<UpdateSnapshot['phase']> = new Set
   'downloading',
   'verifying',
   'preparing',
+  'awaiting-user',
   'ready',
   'installing',
   'restarting',
@@ -446,6 +454,7 @@ export function updatePanelStageOf(state: UpdateSnapshot | null): UpdatePanelSta
     case 'checking':
     case 'up-to-date':
     case 'available':
+    case 'awaiting-user':
     case 'unsupported':
       return 'available'
   }

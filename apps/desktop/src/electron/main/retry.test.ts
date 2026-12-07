@@ -280,6 +280,7 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
     loadRendererPreferences: () => ({ autoDownloadUpdates: true }),
     PackageValidationError,
     samePreviewArtifact,
+    sameUpdateArtifactIdentity,
     advancesArtifact,
     isNewerRelease,
     updater: {
@@ -1404,6 +1405,95 @@ test('manual preparation rejects a ready snapshot for a different artifact of th
   })
   const result = (await h.invoke('start', zip.id)) as { ok: boolean }
   assert.equal(result.ok, false)
+})
+
+test('macOS update checks preserve the staged wait state until the user continues', async () => {
+  const h = await harness('darwin')
+  const { context } = h
+  const candidate = { ...newer, sha512: 'a'.repeat(128) }
+  let probeUnavailable = false
+  const interactions: boolean[] = []
+  const phases: UpdateSnapshot['phase'][] = []
+  const outcomes: string[] = []
+  Object.assign(context, {
+    completeUpdateLaunch: false,
+    decideUpdateRecovery,
+    runBackgroundUpdateCheck: () => {},
+    redactDiagnosticError: String,
+    sendToMainWindow: (_channel: string, snapshot: UpdateSnapshot) => phases.push(snapshot.phase),
+  })
+  Object.assign(context.updater, {
+    resolveDesktopConfig: () => ({ buildNumber: '202610150001' }),
+    isUpdateRejected: () => false,
+    observeRetainedMacPreparation: () => null,
+    validatePreviewCandidate: async () => {},
+    inspectMacPreparationHandoff: async () => (probeUnavailable ? 'probe-unavailable' : {}),
+    stageUpdate: async (candidate: LatestVersionMeta) => ({ ok: true, ready: { meta: candidate } }),
+    prepareMacUpdate: async (
+      _id: string,
+      _progress: unknown,
+      _log: unknown,
+      _signal: unknown,
+      _startup: unknown,
+      allowInteraction: boolean
+    ) => {
+      interactions.push(allowInteraction)
+      return interactions.length === 3 ? { ok: true } : { ok: false, awaitingUser: true }
+    },
+    previewCandidateValidated: () => true,
+    macRestartReadiness: () => 'ready',
+    logUpdateEvent: (_log: unknown, event: { event: string; result?: string }) => {
+      if (event.event === 'finish' && event.result) outcomes.push(event.result)
+    },
+  })
+  const queue = new UpdatePreparation(
+    runInNewContext(workerSource('updatePreparation'), context),
+    undefined,
+    context.preparationPolicy
+  )
+  context.updatePreparation = queue
+  context.updateSnapshot = { phase: 'available', currentVersion: first.version, candidate }
+  h.check(candidate)
+  await queue.settled()
+  h.check(candidate)
+  assert.equal(h.snapshot().phase, 'awaiting-user')
+  assert.equal(h.snapshot().candidate, candidate)
+  assert.equal(h.snapshot().errorFallback, undefined)
+  assert.equal(h.snapshot().nextBackgroundPreparationAt, undefined)
+  assert.deepEqual(interactions, [false])
+
+  phases.length = 0
+  for (const digest of [undefined, 'f'.repeat(128)]) {
+    assert.equal(((await h.invoke('start', candidate.id, digest)) as { ok: boolean }).ok, false)
+  }
+  assert.deepEqual(interactions, [false])
+  assert.equal(
+    ((await h.invoke('start', candidate.id, candidate.sha512)) as { ok: boolean }).ok,
+    false
+  )
+  assert.deepEqual(phases, ['preparing', 'awaiting-user'])
+  assert.equal(queue.decision(true).reason, 'awaiting-user')
+  h.check(candidate)
+  assert.deepEqual(interactions, [false, true])
+
+  probeUnavailable = true
+  assert.equal(
+    ((await h.invoke('start', candidate.id, candidate.sha512)) as { ok: boolean }).ok,
+    false
+  )
+  assert.equal(h.snapshot().phase, 'awaiting-user')
+  assert.equal(queue.decision(true).reason, 'awaiting-user')
+  assert.deepEqual(interactions, [false, true])
+  probeUnavailable = false
+
+  phases.length = 0
+  assert.equal(
+    ((await h.invoke('start', candidate.id, candidate.sha512)) as { ok: boolean }).ok,
+    true
+  )
+  assert.deepEqual(phases, ['preparing', 'ready'])
+  assert.deepEqual(interactions, [false, true, true])
+  assert.deepEqual(outcomes, ['awaiting-user', 'awaiting-user', 'awaiting-user', 'ready'])
 })
 
 test('a new candidate consumes the previous success receipt before it is published', async () => {

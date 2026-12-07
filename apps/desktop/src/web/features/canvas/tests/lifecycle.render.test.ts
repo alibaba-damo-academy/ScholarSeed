@@ -43,10 +43,7 @@ async function openFixture(context: TestContext, search = '') {
         server: {
           ...config.server,
           fs: {
-            allow: [
-              path.resolve(ROOT, '../..'),
-              path.resolve(ROOT, '../../../../packages/ui'),
-            ],
+            allow: [path.resolve(ROOT, '../..'), path.resolve(ROOT, '../../../../packages/ui')],
           },
         },
       }),
@@ -119,10 +116,30 @@ test(
     await expect(edge).toHaveAttribute('aria-pressed', 'true')
     await open.click()
     await expect(workbench.locator('iframe')).toBeVisible()
+    const workbenchBounds = await workbench
+      .locator('iframe')
+      .contentFrame()
+      .locator('html')
+      .evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }))
+    assert.ok(workbenchBounds.width > 0 && workbenchBounds.height > 0)
     await expect(filter).not.toBeChecked()
     await expect(edge).toHaveAttribute('aria-pressed', 'true')
     await workbench.getByRole('button', { name: '收起工作台', exact: true }).click()
     await expect(open).toBeVisible()
+    await expect(inlineFrame).toBeHidden()
+    const parkedBounds = await inlineFrame
+      .contentFrame()
+      .locator('html')
+      .evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }))
+    assert.ok(
+      parkedBounds.width > 0 && parkedBounds.height > 0,
+      `Parked workbench plugin iframe must preserve non-zero bounds, got ${JSON.stringify(parkedBounds)}`
+    )
+    await open.click()
+    await expect(workbench.locator('iframe')).toBeVisible()
+    await expect(filter).not.toBeChecked()
+    await expect(edge).toHaveAttribute('aria-pressed', 'true')
+    await workbench.getByRole('button', { name: '收起工作台', exact: true }).click()
     await expect(inlineFrame).toBeHidden()
     await expand.press('Enter')
     await expect(filter).not.toBeChecked()

@@ -30,6 +30,7 @@ import {
   squirrelPublisherExited,
   validSquirrelBinding,
   type SquirrelHandoff,
+  type SquirrelCancelledAuthorization,
   type SquirrelNativeRequest,
   type SquirrelSourceVerifier,
   type SquirrelNativeCapture,
@@ -669,6 +670,93 @@ export async function inspectCancelledSquirrelPreparation(
   if (!['requested', 'downloaded'].includes(handoff.state)) return null
   const proof = await inspectFinishedSquirrelRequest(cache, bundle, application, handoff)
   return proof ? () => proof.recheck() : null
+}
+
+/** An authorization cancellation occurs after the plist write, before launchd submission. */
+export async function inspectSquirrelAuthorizationCancellation(
+  cache: string,
+  bundle: string,
+  application: string,
+  cancellation: SquirrelCancelledAuthorization,
+  jobAbsent: (statePath: string) => boolean,
+  current: { alternate?: true; allowCurrentPublisher?: boolean } = {}
+): Promise<(() => boolean) | null> {
+  const { sourcePid, binding, alternate } = cancellation
+  const uid = process.getuid?.()
+  const publisherReleased = () =>
+    (current.allowCurrentPublisher && sourcePid === process.pid) ||
+    squirrelPublisherExited(sourcePid)
+  if (
+    process.platform !== 'darwin' ||
+    uid === undefined ||
+    !/^[A-Za-z0-9.-]+$/.test(bundle) ||
+    !validSquirrelBinding(binding) ||
+    !publisherReleased()
+  )
+    return null
+  try {
+    const owner = join(cache, squirrelJobLabel(bundle, alternate))
+    if (realpathSync(owner) !== owner || realpathSync(application) !== application) return null
+    const directory = lstatSync(owner)
+    if (
+      !directory.isDirectory() ||
+      ![0, uid].includes(directory.uid) ||
+      (directory.mode & UNSAFE_WRITE_MODE) !== 0
+    )
+      return null
+    const statePath = join(owner, SHIPIT_STATE)
+    const otherState =
+      alternate !== current.alternate
+        ? join(cache, squirrelJobLabel(bundle, current.alternate), SHIPIT_STATE)
+        : undefined
+    const owners = [0, uid]
+    const state = captureRecord(statePath, PROBE_MAX_BYTES, owners)
+    const target = captureDirectory(application)
+    const contents = captureDirectory(squirrelBundleContentsPath(application))
+    const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {
+      timeout: PROBE_TIMEOUT_MS,
+      maxBuffer: PROBE_MAX_BYTES,
+      encoding: 'utf8',
+    })
+    conversion.child.stdin?.end(state.bytes)
+    const request = JSON.parse((await conversion).stdout)
+    const source = fileURLToPath(request.updateBundleURL)
+    if (
+      request.bundleIdentifier !== bundle ||
+      request.installationAuthorized !== false ||
+      request.launchAfterInstallation !== false ||
+      !sameSquirrelBinding(binding, request.binding) ||
+      fileURLToPath(request.targetBundleURL) !== application ||
+      resolve(source) !== source ||
+      dirname(dirname(source)) !== owner
+    )
+      return null
+    const recheck = (): boolean => {
+      try {
+        const currentOwner = lstatSync(owner)
+        return (
+          publisherReleased() &&
+          (!otherState ||
+            (squirrelNativeRequestAbsent(cache, bundle, current.alternate) &&
+              jobAbsent(otherState))) &&
+          currentOwner.dev === directory.dev &&
+          currentOwner.ino === directory.ino &&
+          currentOwner.uid === directory.uid &&
+          currentOwner.mode === directory.mode &&
+          squirrelCaptureMatches(target, captureDirectory(application)) &&
+          squirrelCaptureMatches(contents, captureDirectory(contents.path)) &&
+          jobAbsent(statePath) &&
+          restoredHelpersAbsent(application, source, uid) &&
+          sameRecord(statePath, state, PROBE_MAX_BYTES, owners)
+        )
+      } catch {
+        return false
+      }
+    }
+    return recheck() ? recheck : null
+  } catch {
+    return null
+  }
 }
 
 export async function inspectRestoredSquirrelInstallation(
