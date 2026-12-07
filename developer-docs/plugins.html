@@ -495,14 +495,9 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 <td>The literature authorization flow waits for confirmation before acquiring full text.</td>
 <td><a href="../apps/desktop/src/web/features/literature/Choices.tsx">Choices</a></td>
 </tr>
-<tr>
-<td><code>display.literature-references</code></td>
-<td>References and source actions</td>
-<td>Shows cited literature, with source opening, import, and collection actions.</td>
-<td><a href="../apps/desktop/src/web/features/literature/References.tsx">References</a></td>
-</tr>
 </tbody>
 </table>
+<p>Cited-reference rendering is provided by the Conversation <code>References</code> export below, not by a public slot; <code>display.literature-references</code> is not registered. The authoritative public-slot list is <code>PUBLIC_COMPONENT_PROVIDERS</code> in <a href="../apps/serve/service/capabilities/service/descriptor.py">descriptor.py</a>.</p>
 <p>To reference a public component, set <code>public: true</code>, specify the existing slot and scenario file, and omit <code>entry</code>. Follow the actual data and actions returned by the <a href="#api--discover-components-and-slots">component catalog</a>.</p>
 <p>Do not fabricate public cards through generic <code>component/request</code> or <code>component/display</code>:</p>
 <ul>
@@ -693,7 +688,7 @@ scholarseed-cli component preflight --json '{&quot;slots&quot;:[&quot;reading.fo
 <pre><code class="language-sh">scholarseed-cli --help
 scholarseed-cli component request --help
 </code></pre>
-<p>The JSON examples below describe operations as <code>{capability, operation, request}</code>. Pass <code>capability</code> and <code>operation</code> as CLI positional arguments and pass the inner <code>request</code> object with <code>--json</code>.</p>
+<p>The JSON examples below describe operations as <code>{capability, operation, request}</code>. For CLI operations, pass <code>capability</code> and <code>operation</code> as CLI positional arguments and pass the inner <code>request</code> object with <code>--json</code>. Not every example is a CLI command; each section states how the operation is invoked.</p>
 <h2 id="api--inspect-the-actual-contract">Inspect the Actual Contract</h2>
 <p>In a Python environment with the matching backend installed, run:</p>
 <pre><code class="language-sh">python -m service.cli.plugins describe
@@ -788,11 +783,12 @@ mount(state =&gt; React.createElement(Notes, { state }));
 </code></pre>
 <p>Preflight checks only conflicts. Installation and enabling validate again.</p>
 <h2 id="api--discover-backend-operations">Discover Backend Operations</h2>
-<p>List operations and inspect their request contract:</p>
+<p>The AI runtime lists operations and inspects their request contracts through two agent bridge (model tool) operations. They are not <code>scholarseed-cli</code> subcommands:</p>
 <pre><code class="language-json">{&quot;capability&quot;:&quot;contract&quot;,&quot;operation&quot;:&quot;list&quot;,&quot;request&quot;:{}}
 </code></pre>
 <pre><code class="language-json">{&quot;capability&quot;:&quot;contract&quot;,&quot;operation&quot;:&quot;describe&quot;,&quot;request&quot;:{&quot;target_capability&quot;:&quot;literature&quot;,&quot;target_operation&quot;:&quot;read&quot;}}
 </code></pre>
+<p>To discover the operations the CLI actually exposes, run <code>scholarseed-cli --help</code>, <code>scholarseed-cli &lt;capability&gt; --help</code>, and <code>scholarseed-cli &lt;capability&gt; &lt;operation&gt; --help</code>. For the plugin authoring contract, use <code>python -m service.cli.plugins describe</code> above.</p>
 <h3 id="api--current-cli-operations">Current CLI Operations</h3>
 <p>Names in this table follow <code>scholarseed-cli</code>.</p>
 <table>
@@ -920,9 +916,9 @@ mount(state =&gt; React.createElement(Notes, { state }));
 <td>Changes the current turn's binding; called by the Skill launcher.</td>
 </tr>
 <tr>
-<td><code>display-card</code></td>
+<td><code>display-card publish</code></td>
 <td>Show a business card</td>
-<td>Creates a recoverable conversation card; takes <code>--json</code> directly.</td>
+<td>Creates a recoverable conversation card; <code>--json</code> binds to the <code>publish</code> operation.</td>
 </tr>
 <tr>
 <td><code>component catalog / preflight</code></td>

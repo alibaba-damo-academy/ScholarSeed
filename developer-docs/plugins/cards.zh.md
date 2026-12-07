@@ -34,7 +34,8 @@ summary: 按要完成的交互选择公共业务卡片、Conversation 组件与�
 | `preview.literature-results` | 完整结果、筛选、分页与来源 | 从检索摘要打开详情，可选择论文、查看来源或加入文献库。 | [Details.tsx:35](../../apps/desktop/src/web/features/literature/Details.tsx#L35) |
 | `literature.selection` | 论文子集选择 | 兼容已有文献流程；用户勾选后返回论文 ID 列表。 | [Choices.tsx:19](../../apps/desktop/src/web/features/literature/Choices.tsx#L19) |
 | `literature.authorization` | 全文授权涉及的论文 | 通过文献授权流程展示，用户确认后才获取全文。 | [Choices.tsx:19](../../apps/desktop/src/web/features/literature/Choices.tsx#L19) |
-| `display.literature-references` | 引用列表与来源操作 | 展示正文引用的文献，可打开来源、入库或设置分类。 | [References.tsx:131](../../apps/desktop/src/web/features/literature/References.tsx#L131) |
+
+引用列表由下文 Conversation 的 `References` 导出组件渲染，不是公共 slot；`display.literature-references` 未注册。公共 slot 的权威清单是 [descriptor.py](../../apps/serve/service/capabilities/service/descriptor.py) 中的 `PUBLIC_COMPONENT_PROVIDERS`。
 
 描述符引用公共组件时设置 `public: true`，指定 slot 和场景文件，不提供 entry。实际数据和动作以[组件目录](api.zh.md#查询组件与-slot)为准。
 
@@ -52,7 +53,7 @@ summary: 按要完成的交互选择公共业务卡片、Conversation 组件与�
 ```typescript
 const VIEWS = {
   'display.literature-search': LiteratureResults,
-  'display.literature-references': LiteratureReferences,
+  'display.literature-review': LiteratureReviewCard,
   'preview.literature-results': LiteratureDetails,
 };
 const CHOICES = ['interaction.question', 'literature.authorization'];
@@ -108,7 +109,7 @@ const LEGACY_SELECTION = 'literature.selection';
 科研结果保留添加到文献库、仅添加元信息和 BibTeX 导出。引用入口仍打开实际来源。
 
 
-![display.literature-references 的引用组件预览](../assets/plugins/cards/display.literature-references.png)
+![Conversation References 引用组件预览](../assets/plugins/cards/display.literature-references.png)
 
 ## 统一技能与组合 slot
 

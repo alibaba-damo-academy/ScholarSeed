@@ -34,7 +34,8 @@ First choose what drives the card, then choose its UI. **A public slot is a busi
 | `preview.literature-results` | Full results, filters, pagination, and sources | Open from the summary to select papers, inspect sources, or add to the library. | [Details](../../apps/desktop/src/web/features/literature/Details.tsx) |
 | `literature.selection` | A paper subset | Compatibility with existing literature flows; returns selected paper IDs. | [Choices](../../apps/desktop/src/web/features/literature/Choices.tsx) |
 | `literature.authorization` | Papers within a full-text authorization request | The literature authorization flow waits for confirmation before acquiring full text. | [Choices](../../apps/desktop/src/web/features/literature/Choices.tsx) |
-| `display.literature-references` | References and source actions | Shows cited literature, with source opening, import, and collection actions. | [References](../../apps/desktop/src/web/features/literature/References.tsx) |
+
+Cited-reference rendering is provided by the Conversation `References` export below, not by a public slot; `display.literature-references` is not registered. The authoritative public-slot list is `PUBLIC_COMPONENT_PROVIDERS` in [descriptor.py](../../apps/serve/service/capabilities/service/descriptor.py).
 
 To reference a public component, set `public: true`, specify the existing slot and scenario file, and omit `entry`. Follow the actual data and actions returned by the [component catalog](api.md#discover-components-and-slots).
 

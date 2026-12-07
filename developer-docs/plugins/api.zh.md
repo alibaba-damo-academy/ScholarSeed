@@ -33,7 +33,7 @@ scholarseed-cli --help
 scholarseed-cli component request --help
 ```
 
-本页用 `{capability, operation, request}` 表示操作。调用 CLI 时，将 `capability` 和 `operation` 作为位置参数，内部 `request` 对象通过 `--json` 传入。
+本页用 `{capability, operation, request}` 表示操作。调用 CLI 操作时，将 `capability` 和 `operation` 作为位置参数，内部 `request` 对象通过 `--json` 传入。并非所有示例都是 CLI 命令，各节会说明操作的调用方式。
 
 ## 查询实际契约
 
@@ -122,7 +122,7 @@ mount(state => React.createElement(Notes, { state }));
 
 ## 查询后端操作
 
-让 AI 通过模型工具查询操作列表，再查看需要的参数定义。下面两项是模型工具操作：
+让 AI 通过模型工具查询操作列表，再查看需要的参数定义。下面两项是模型工具（agent bridge）操作，不是 `scholarseed-cli` 子命令：
 
 ```json
 {"capability":"contract","operation":"list","request":{}}
@@ -131,6 +131,8 @@ mount(state => React.createElement(Notes, { state }));
 ```json
 {"capability":"contract","operation":"describe","request":{"target_capability":"literature","target_operation":"read"}}
 ```
+
+查询 CLI 实际公开的操作时，运行 `scholarseed-cli --help`、`scholarseed-cli <能力组> --help` 和 `scholarseed-cli <能力组> <操作> --help`；插件编写契约用上文的 `python -m service.cli.plugins describe`。
 
 ### 当前 CLI 工具列表
 
@@ -161,7 +163,7 @@ mount(state => React.createElement(Notes, { state }));
 | `plan get` | 读取当前计划 | 返回计划、步骤 ID 和 revision。 |
 | `plan write / structure / action` | 写计划、调整结构、记录执行动作 | 修改计划状态；提交当前 revision 和该次操作的请求 ID。 |
 | `task activate` | 激活当前任务身份 | 修改当前轮次的任务绑定，由 Skill launcher 调用。 |
-| `display-card` | 展示业务卡片 | 创建可恢复的对话卡片；此命令直接接 `--json`。 |
+| `display-card publish` | 展示业务卡片 | 创建可恢复的对话卡片；`--json` 绑定在 `publish` 操作上。 |
 | `component catalog / preflight` | 查询组件、UI 导出或 slot 冲突 | 只读。 |
 | `component request / display` | 请求用户交互或展示自定义卡片 | 创建卡片；`request` 等待用户回答，`display` 仅展示。 |
 
