@@ -50,7 +50,7 @@ When changing main, packaging scripts, Runtime assembly, the filesystem, or subp
 - Normalize file permissions according to regular-file/executable semantics; do not directly use Windows' POSIX mode representation to determine integrity.
 - When changing the above logic, add a macOS/Windows behavior matrix and corresponding contract tests. Windows verification must at minimum run the root command `pnpm ops cd build local --platform win32 --arch x86_64`, confirm that Velopack Setup/full artifacts are generated, and confirm `release-result.json` has `status: passed`.
 - Pin the exact `electron-builder` version; do not use a `^` range. Newer dmg-builder versions download dmgbuild at runtime by default; this repository pins `dmgbuild==1.6.7` as a macOS build-time dependency. The DMG entry point must verify the local executable and set `CUSTOM_DMGBUILD_PATH`; if it is missing, refuse to build instead of falling back to a network download. Do not claim that forced unmount for `hdiutil` error code `16` works based only on an upstream source branch; verify it with a real failure.
-- `scripts/image.py` owns DMG capacity and copy failures. Before changing that path, read the [build guide](../../docs/runbooks/build.md), run `node --test apps/desktop/scripts/image.test.cjs`, and verify a real image; a valid DMG checksum does not prove that its contents are complete.
+- `scripts/cd/image.py` owns DMG capacity and copy failures. Before changing that path, read the [build guide](../../docs/runbooks/build.md), run `node --test apps/desktop/scripts/cd/__tests__/dmg.test.cjs` (its DMG adapter case invokes the Python `image_test.py`), and verify a real image; a valid DMG checksum does not prove that its contents are complete.
 
 <a id="设计对齐"></a>
 ## Design Alignment

@@ -807,7 +807,7 @@ resource dependency is missing.
 
 `node packages/ui/plugins.cjs HOST_VERSION` builds the conversation components in
 `scholarseed-product-operations` from the official schemas and tiny runtime consumers.
-The three composition slots share this single Skill; detailed instructions, request
+The four generated categories — plot, table, formula, and markdown — share this single Skill; detailed instructions, request
 schemas and examples are progressively loaded from its references. Complete official
 card discovery comes from `component/catalog` with `include_ui:true`, not a duplicated
 Skill inventory. Custom card authoring uses the existing `plugin-create` workflow.

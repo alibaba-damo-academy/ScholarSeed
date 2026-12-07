@@ -117,7 +117,7 @@ image acceptance are not skipped.
 | Behavior | macOS | Windows |
 | --- | --- | --- |
 | Image creation | Call pinned dmgbuild through the local Python adapter; reject packaging if copying fails | Do not run the DMG adapter; retain the Velopack path |
-| Focused regression | `node --test apps/desktop/scripts/cd/image.test.cjs`, including real ditto and the Python loader | Explicitly skip macOS-only cases; bounded-log tests still run and do not replace native Setup acceptance |
+| Focused regression | `node --test apps/desktop/scripts/cd/__tests__/dmg.test.cjs`, including real ditto and the Python loader | Explicitly skip macOS-only cases; bounded-log tests still run and do not replace native Setup acceptance |
 
 Full builds still require a clean worktree. Reusing a signed app to verify a DMG fix proves
 only image rebuilding, its contents, and launch after mounting; it does not prove a full

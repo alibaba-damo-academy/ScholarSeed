@@ -6,7 +6,7 @@
 - The root `.editorconfig` specifies UTF-8, LF, a final newline, and space indentation: two spaces for general files and four for Python.
 - Desktop uses `apps/desktop/.prettierrc`; personal editor preferences must not override repository settings: no semicolons, single quotes, ES5 trailing commas, 100 columns, two spaces, parentheses around arrow parameters, and LF. Desktop's `package-lock.json` pins the Prettier version; use the repository's Node/npm versions and installed local executable.
 - Continue to format Python with the root `pnpm ops ci format --write` / `pnpm ops ci format`, not Prettier.
-- The root `.prettierignore` excludes knowledge documents and AI entry points; do not run `prettier --write .` across the repository.
+- The root `.prettierignore` excludes only `wiki/`, `AGENTS.md`, `CLAUDE.md`, `.ai/`, and the two generated localization files (`apps/desktop/src/common/localization/types.d.ts`, `apps/desktop/src/web/localization/resources.ts`); other knowledge documents under `docs/` are not ignored by Prettier. Do not run `prettier --write .` across the repository.
 
 ## Current / Required / Gap
 
