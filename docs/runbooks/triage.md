@@ -49,7 +49,7 @@ Use this page to search by keyword when the symptom or failure is already clear.
 - Workbench caching, tab reclamation, or resource release: read [Residency and release boundaries](../../apps/desktop/docs/architecture/ownership.md#工作台驻留与资源释放); do not treat historical state machines or cache budgets as the current implementation.
 - A page, settings subpage, active document, or docked session is not restored after quitting and reopening: read [Renderer last location and directory validation](../../apps/desktop/docs/architecture/renderer.md#current--required--gap--advisory). Saving a navigation pointer does not persist unsaved content.
 - Built-in browser, native overlays, CDP, or browser product switches: read [Desktop browser constraints](../../apps/desktop/docs/browser.md), distinguishing source state from real acceptance.
-- Background update preparation, activation, recovery, or candidate Provider startup: read [Desktop update-compatibility boundaries](../../apps/desktop/updater/README.md#windows-velopack). Preparation completion, restart authorization, draining, and health commitment are different evidence.
+- Background update preparation, activation, recovery, or candidate Provider startup: read [Desktop update-compatibility boundaries](../../apps/desktop/distribution/updater/README.md#windows-velopack). Preparation completion, restart authorization, draining, and health commitment are different evidence.
 - Cross-platform paths, permissions, processes, cache/Temp/workspace, or archive issues: first read [Cross-platform development and acceptance](development.md#cross-platform-development-and-acceptance), then locate the actual code Owner. Do not relax security checks.
 
 ## Serve, Runtime, and Egress

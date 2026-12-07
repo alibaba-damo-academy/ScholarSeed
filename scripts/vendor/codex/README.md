@@ -180,7 +180,7 @@ Check at least:
 
 ```bash
 cd apps/desktop
-node --test runtime/codex.test.cjs scripts/cd/__tests__/build.test.cjs
+node --test distribution/runtime/codex.test.cjs scripts/cd/__tests__/build.test.cjs
 
 cd ../..
 pnpm ops cd build local

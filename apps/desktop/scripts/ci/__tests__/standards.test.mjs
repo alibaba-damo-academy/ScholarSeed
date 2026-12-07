@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import postcss from 'postcss'
 import './visual.test.mjs'
 import './git.test.mjs'
@@ -48,7 +50,7 @@ test('coverage thresholds are enforced instead of report-only metadata', () => {
 })
 
 test('resource tree depth uses custom properties without relaxing visual inline checks', () => {
-  const source = readFileSync(new URL('src/renderer/src/features/resources/Listing.tsx', DESKTOP_ROOT), 'utf8')
+  const source = readFileSync(new URL('src/web/features/resources/Listing.tsx', DESKTOP_ROOT), 'utf8')
   assert.equal(classifyStyleSource(source, 'Listing.tsx').visualInlineStyle, 0)
   assert.equal(classifyStyleSource(`
     const row = <div style={{ '--library-tree-depth': depth }} />
@@ -70,9 +72,9 @@ test('Desktop E2E CI installs the Electron runtime before launching smoke tests'
 })
 
 test('extracted API modules do not depend on the legacy API barrel', () => {
-  const apiRoot = new URL('src/renderer/src/app/api/', DESKTOP_ROOT)
+  const apiRoot = new URL('src/web/app/api/', DESKTOP_ROOT)
   for (const file of readdirSync(apiRoot).filter((entry) => entry.endsWith('.ts'))) {
-    const source = readFileSync(new URL(`src/renderer/src/app/api/${file}`, DESKTOP_ROOT), 'utf8')
+    const source = readFileSync(new URL(`src/web/app/api/${file}`, DESKTOP_ROOT), 'utf8')
     assert.ok(!moduleSpecifiers(source).some((specifier) => specifier.endsWith('/api')))
   }
 })
@@ -103,9 +105,162 @@ test('English component descriptions reject missing, incomplete, untranslated, a
   assert.throws(() => validateEnglishRegistry({ Button: { ...registry.Button, use: '已更改' } }, valid), /needs review/)
 })
 
-test('UI consumers use the barrel and UI has no business reverse dependency', () => {
-  assert.deepEqual(scanArchitecture(), { deepImports: [], reverseDependencies: [] })
+test('UI uses its barrel and Renderer features have no reverse dependency on composition', () => {
+  assert.deepEqual(scanArchitecture(), {
+    deepImports: [], reverseDependencies: [], featureCompositionImports: [],
+    commonDependencies: [], testDependencies: [], featureTestLocations: [],
+    productPreviewDependencies: [], browserServerDependencies: []
+  })
 })
+
+test('architecture scan rejects feature imports of composition and keeps test exceptions', (t) => {
+  const desktopDir = mkdtempSync(join(tmpdir(), 'desktop-architecture-'))
+  t.after(() => rmSync(desktopDir, { recursive: true, force: true }))
+
+  const compositionImport = "import { featureRegistry } from '../../app/composition'"
+  const files = {
+    'features/project/Library.tsx': compositionImport,
+    'features/project/Async.ts': "const load = () => import('../../app/composition.tsx')",
+    'features/project/Allowed.ts': "import type { FeatureModule } from '../../contracts/feature'",
+    'features/project/Library.test.tsx': compositionImport,
+    'features/project/Library.fixture.tsx': compositionImport,
+    'components/examples/Library.tsx': compositionImport,
+    'features-preview/project/Library.tsx': compositionImport,
+    'app/composition.tsx': "export { Library } from '../features/project/Library'"
+  }
+  for (const [path, source] of Object.entries(files)) {
+    const file = join(desktopDir, 'src/web', path)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, source)
+  }
+
+  assert.deepEqual(scanArchitecture(desktopDir).featureCompositionImports, [
+    { path: 'src/web/features/project/Async.ts', specifier: '../../app/composition.tsx' },
+    { path: 'src/web/features/project/Library.tsx', specifier: '../../app/composition' }
+  ])
+})
+
+test('product entries and PDFE scenarios cannot import Desktop or Feature fixtures', (t) => {
+  const desktopDir = mkdtempSync(join(tmpdir(), 'desktop-test-dependencies-'))
+  t.after(() => rmSync(desktopDir, { recursive: true, force: true }))
+  const files = {
+    'src/web/index.html': '<script type="module" src="/features/project/tests/bootstrap.ts"></script>',
+    'src/web/features/project/feature.ts': "export { project } from './tests/bootstrap'",
+    'src/web/features/project/screen.ts': "import { project } from './tests'",
+    'src/web/features/project/scenarios/start.ts': "const load = () => import('../tests/bootstrap.ts')",
+    'src/web/features/project/tests/index.ts': "export { project } from './bootstrap'",
+    'src/pdfe/entry.ts': "import helper = require('../../tests/helpers/render')",
+    'src/electron/main/start.ts': "const helper = require('../../../tests/helpers/render')",
+    'src/web/features/project/tests/bootstrap.ts': "import '../../memory/tests/fixture.ts'",
+  }
+  for (const [filename, source] of Object.entries(files)) {
+    const file = join(desktopDir, filename)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, source)
+  }
+  assert.deepEqual(scanArchitecture(desktopDir).testDependencies, [
+    { path: 'src/web/features/project/feature.ts', specifier: './tests/bootstrap' },
+    { path: 'src/web/features/project/scenarios/start.ts', specifier: '../tests/bootstrap.ts' },
+    { path: 'src/web/features/project/screen.ts', specifier: './tests' },
+    { path: 'src/web/index.html', specifier: '/features/project/tests/bootstrap.ts' },
+    { path: 'src/pdfe/entry.ts', specifier: '../../tests/helpers/render' },
+    { path: 'src/electron/main/start.ts', specifier: '../../../tests/helpers/render' }
+  ])
+})
+
+test('the Feature and PDFE rules preserve separate product, scenario and test entry points', (t) => {
+  const desktopDir = mkdtempSync(join(tmpdir(), 'desktop-feature-boundaries-'))
+  t.after(() => rmSync(desktopDir, { recursive: true, force: true }))
+  const files = {
+    'src/web/app/composition.tsx': "import '../features/sample/feature'",
+    'src/web/features/sample/feature.tsx': "import type { FeatureModule } from '../../contracts/features'",
+    'src/web/features/sample/tests/feature.test.ts': "import '../scenarios/index.ts'",
+    'src/web/features/sample/tests/fixtures/render.fixture.html': '<script src="./render.tsx"></script>',
+    'src/web/features/sample/scenarios/index.ts': "import '../../../../pdfe/scenarios/definition.ts'",
+    'src/pdfe/catalog.ts': "export * from '../web/features/sample/scenarios/index.ts'",
+    'src/pdfe/host.tsx': "import '../web/App'",
+    'src/pdfe/server/plugin.ts': "import '../catalog.ts'",
+    'src/electron/main/pdfe.ts': "import '../../pdfe/console/locales/en.json'",
+    'src/web/features/sample/view.test.ts': '',
+    'src/web/features/sample/fixtures/view.fixture.html': '',
+    'src/web/features/sample/preview.ts': "export * from './scenarios'",
+    'src/web/index.html': '<script type="module" src="/features/sample/scenarios/index.ts?raw"></script>',
+    'src/electron/main/demo.cjs': "require('../../pdfe/server/service')",
+    'src/electron/main/start.ts': "import './pdfe'",
+    'src/pdfe/bridge/runtime.ts': "const service = () => import('/src/pdfe/server/service.ts')",
+    'src/web/features/sample/scenarios/leak.ts': "import '../../../../pdfe/server/service.ts'",
+  }
+  for (const [filename, source] of Object.entries(files)) {
+    const file = join(desktopDir, filename)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, source)
+  }
+  const scan = scanArchitecture(desktopDir)
+  assert.deepEqual(scan.featureTestLocations, [
+    'src/web/features/sample/fixtures/view.fixture.html',
+    'src/web/features/sample/view.test.ts',
+  ])
+  assert.deepEqual(scan.productPreviewDependencies, [
+    { path: 'src/web/features/sample/preview.ts', specifier: './scenarios' },
+    { path: 'src/web/index.html', specifier: '/features/sample/scenarios/index.ts?raw' },
+    { path: 'src/electron/main/demo.cjs', specifier: '../../pdfe/server/service' },
+    { path: 'src/electron/main/start.ts', specifier: './pdfe' },
+  ])
+  assert.deepEqual(scan.browserServerDependencies, [
+    { path: 'src/web/features/sample/scenarios/leak.ts', specifier: '../../../../pdfe/server/service.ts' },
+    { path: 'src/pdfe/bridge/runtime.ts', specifier: '/src/pdfe/server/service.ts' },
+  ])
+  assert.deepEqual(scan.featureCompositionImports, [])
+  assert.deepEqual(scan.testDependencies, [])
+})
+
+test('architecture scan enforces the common boundary for value and type imports', (t) => {
+  const desktopDir = mkdtempSync(join(tmpdir(), 'desktop-common-'))
+  t.after(() => rmSync(desktopDir, { recursive: true, force: true }))
+  const web = join(desktopDir, 'src/web')
+  const common = join(desktopDir, 'src/common/contracts')
+  mkdirSync(web, { recursive: true })
+  mkdirSync(common, { recursive: true })
+  writeFileSync(join(common, 'pdfe.ts'), [
+    "import type { BrowserWindow } from 'electron'",
+    "import { useState } from 'react'",
+    "import { readFile } from 'node:fs'",
+    "export type Store = import('../../web/store').Store",
+    "const start = () => import('../../pdfe/server/service')",
+    "import type { WindowCloseReply } from './window'",
+  ].join('\n'))
+  writeFileSync(join(common, 'pdfe.test.ts'), "import assert from 'node:assert/strict'")
+  assert.deepEqual(scanArchitecture(desktopDir).commonDependencies,
+    ['electron', 'react', 'node:fs', '../../web/store', '../../pdfe/server/service']
+      .map(specifier => ({ path: 'src/common/contracts/pdfe.ts', specifier })))
+})
+
+for (const { syntax, source, specifier } of [
+  {
+    syntax: 'static require calls',
+    source: "const fs = require('node:fs')\nconst shared = require('./shared')",
+    specifier: 'node:fs'
+  },
+  {
+    syntax: 'TypeScript import-equals declarations',
+    source: "import host = require('../electron/main')\nimport shared = require('./shared')",
+    specifier: '../electron/main'
+  }
+]) {
+  test(`architecture scan enforces the common boundary for ${syntax}`, (t) => {
+    const desktopDir = mkdtempSync(join(tmpdir(), 'desktop-common-'))
+    t.after(() => rmSync(desktopDir, { recursive: true, force: true }))
+    const common = join(desktopDir, 'src/common')
+    mkdirSync(join(desktopDir, 'src/web'), { recursive: true })
+    mkdirSync(common, { recursive: true })
+    writeFileSync(join(common, 'shared.ts'), 'export const shared = true')
+    writeFileSync(join(common, 'consumer.ts'), source)
+
+    assert.deepEqual(scanArchitecture(desktopDir).commonDependencies, [
+      { path: 'src/common/consumer.ts', specifier }
+    ])
+  })
+}
 
 test('style scan exposes categorized per-file debt for the ratchet', () => {
   const result = scanStyles()
@@ -120,12 +275,14 @@ test('module parser covers imports, type imports, re-exports and dynamic imports
     import type { DialogProps } from '../../components/ui/Dialog'
     export { Select } from '../../components/ui/Select'
     const module = import('../../components/ui/Popover')
+    type Viewer = import('../../app/composition').Viewer
   `
   assert.deepEqual(moduleSpecifiers(source), [
     '../../components/ui/Button',
     '../../components/ui/Dialog',
     '../../components/ui/Select',
-    '../../components/ui/Popover'
+    '../../components/ui/Popover',
+    '../../app/composition'
   ])
 })
 
@@ -157,7 +314,7 @@ function luminance(hex) {
 }
 
 test('brand text contrast covers light, explicit dark and system dark states', () => {
-  const css = postcss.parse(readFileSync(new URL('../../../src/renderer/src/design/tokens.css', import.meta.url), 'utf8'))
+  const css = postcss.parse(readFileSync(new URL('../../../src/web/design/tokens.css', import.meta.url), 'utf8'))
   const contexts = []
   css.walkRules((rule) => {
     const values = new Map()
@@ -190,8 +347,8 @@ test('brand text contrast covers light, explicit dark and system dark states', (
 
 
 test('carousel indicator colors belong to the design owner without changing their aliases', () => {
-  const theme = postcss.parse(readFileSync(new URL('../../../src/renderer/src/design/theme.css', import.meta.url), 'utf8'))
-  const styles = postcss.parse(readFileSync(new URL('../../../src/renderer/src/styles.css', import.meta.url), 'utf8'))
+  const theme = postcss.parse(readFileSync(new URL('../../../src/web/design/theme.css', import.meta.url), 'utf8'))
+  const styles = postcss.parse(readFileSync(new URL('../../../src/web/styles.css', import.meta.url), 'utf8'))
   for (const [name, value] of [
     ['--carousel-indicator-track', 'var(--fill-5)'],
     ['--carousel-indicator-value', 'var(--brand-bg-default)']

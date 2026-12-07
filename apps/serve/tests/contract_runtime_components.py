@@ -1,7 +1,7 @@
 """Windows runtime component store path contract (proposal 108 §7 / P2a).
 
-Desktop 侧 `apps/desktop/runtime/components.cjs` 镜像这些常量与目录形状; 跨语言钉死在
-`apps/desktop/runtime/components.test.cjs`(它读本模块源码逐字比对)。这里钉路径契约本身:
+Desktop 侧 `apps/desktop/distribution/runtime/components.cjs` 镜像这些常量与目录形状; 跨语言钉死在
+`apps/desktop/distribution/runtime/components.test.cjs`(它读本模块源码逐字比对)。这里钉路径契约本身:
 形状、home 派生、以及三个入参的防穿越闸。
 """
 

@@ -363,8 +363,8 @@ def bridge_context_directory(root: Path = SCHOLARSEED_HOME) -> Path:
 
 # ── Windows 版本化组件仓库 (proposal 108 §7 / P2a) ─────────────────────────
 # Desktop 主进程把 python/texlive 组件 provision 到该根下并发布为不可变目录;
-# 本模块是路径契约唯一 owner, Desktop 的 runtime/components.cjs 镜像同一相对形状,
-# 两侧契约测试互相钉死 (desktop: runtime/components.test.cjs 读本文件常量比对)。
+# 本模块是路径契约唯一 owner, Desktop 的 distribution/runtime/components.cjs 镜像同一相对形状,
+# 两侧契约测试互相钉死 (desktop: distribution/runtime/components.test.cjs 读本文件常量比对)。
 RUNTIME_DIRNAME = "runtime"
 RUNTIME_CACHE_DIRNAME = "cache"
 TEXLIVE_CACHE_DIRNAME = "texlive"

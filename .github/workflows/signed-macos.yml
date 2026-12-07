@@ -95,7 +95,7 @@ jobs:
             fi
           done
           node - <<'NODE'
-          const { parseActivationKeys } = require('./apps/desktop/src/main/update-authorization.ts');
+          const { parseActivationKeys } = require('./apps/desktop/src/electron/main/update-authorization.ts');
           const keys = parseActivationKeys(require('./.github/signing/activation-public-keys.json'));
           if (!Object.keys(keys).length) throw new Error('Update activation public keys are required');
           if (process.platform !== 'darwin' || process.arch !== process.env.PACKAGE_ARCH) throw new Error('Runner architecture differs from the package matrix');
@@ -141,7 +141,7 @@ jobs:
           SCHOLARSEED_NOTARY_KEYCHAIN_PROFILE: scholarseed-actions
         run: |
           export SCHOLARSEED_UPDATE_BASE_URL
-          SCHOLARSEED_UPDATE_BASE_URL=$(node -p "require('./apps/desktop/resources/product.json').update_base_url")
+          SCHOLARSEED_UPDATE_BASE_URL=$(node -p "require('./apps/desktop/distribution/resources/product.json').update_base_url")
           export SCHOLARSEED_UPDATE_ACTIVATION_PUBLIC_KEYS="$GITHUB_WORKSPACE/.github/signing/activation-public-keys.json"
           pnpm run ops --package-manager pnpm cd build release \
             --channel "$PACKAGE_CHANNEL" --stage installer \

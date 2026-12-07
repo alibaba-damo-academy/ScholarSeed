@@ -2,7 +2,7 @@ import React from 'react'
 import {
   CitationLink as FileCitation,
   WebCitationLink as WebCitation,
-} from '../../apps/desktop/src/renderer/src/components/business/Citation'
+} from '../../apps/desktop/src/web/components/business/Citation'
 
 type CitationProps =
   React.ComponentProps<typeof FileCitation> | React.ComponentProps<typeof WebCitation>

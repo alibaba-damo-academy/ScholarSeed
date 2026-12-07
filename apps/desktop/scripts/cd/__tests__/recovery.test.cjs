@@ -26,7 +26,7 @@ const NATIVE_FILES = [
 const NATIVE_LIBRARIES = ['lease.node', 'repair.node', 'notarization.node']
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const SOURCES = {
-  'shipit/compilation.cjs': fs.readFileSync(path.resolve(__dirname, '../../../native/shipit/compilation.cjs'), 'utf8'),
+  'shipit/compilation.cjs': fs.readFileSync(path.resolve(__dirname, '../../../distribution/native/shipit/compilation.cjs'), 'utf8'),
   'shipit/preflight.m':
     '#import "preparation.h"\n#import "cleanup.h"\n#import "readiness.h"\n#include "../directory.h"\n',
   'shipit/preparation.m': '#import "preparation.h"\n#import "binding.h"\n',
@@ -46,7 +46,7 @@ const SOURCES = {
 function fixture(context, options = {}) {
   const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'recovery-contract-'))
   context.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  const native = path.join(root, 'apps', 'desktop', 'native')
+  const native = path.join(root, 'apps', 'desktop', 'distribution', 'native')
   fs.mkdirSync(path.join(native, 'shipit'), { recursive: true })
   for (const [name, content] of Object.entries(SOURCES)) {
     fs.writeFileSync(path.join(native, name), content)
@@ -128,7 +128,7 @@ function fixture(context, options = {}) {
     (name) => {
       if (name === 'node:child_process') return { spawnSync: compiler }
       if (name === 'node:fs' && options.filesystem) return options.filesystem
-      if (name === '../../native/libraries.cjs') return { libraries: () => NATIVE_LIBRARIES }
+      if (name === '../../distribution/native/libraries.cjs') return { libraries: () => NATIVE_LIBRARIES }
       if (name === '../shared/native.cjs')
         return {
           nativeSourceFiles: () => NATIVE_FILES,
@@ -180,7 +180,7 @@ function fixture(context, options = {}) {
             return value
           },
         }
-      if (name === '../../native/shipit/compilation.cjs') return require(path.join(native, 'shipit/compilation.cjs'))
+      if (name === '../../distribution/native/shipit/compilation.cjs') return require(path.join(native, 'shipit/compilation.cjs'))
       return require(name)
     },
     module,

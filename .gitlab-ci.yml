@@ -8,7 +8,7 @@
 #   - 需要 runtime 二进制 (codex app-server) 的套件用 --no-runtime-binary 排除;
 #   - 旧容器 job 不跑需要真 LLM 的验收；新的原生 job 从受保护 file 变量注入
 #     独立模型凭据，运行 live 与安装后主流程；
-#   - 打包期产物 (apps/desktop/resources/defaults/) 不生成, 依赖它的断言会显式 SKIP。
+#   - 打包期产物 (apps/desktop/release/<run>/resources/defaults/) 不生成, 依赖它的断言会显式 SKIP。
 #
 # 原生 runner 必须预装锁定工具链、图形会话和模型凭据；缺项时门禁失败。
 # 受保护的 SCHOLARSEED_CI_MODEL_CONFIG_FILE、SCHOLARSEED_CI_MODEL_PROFILES_FILE

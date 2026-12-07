@@ -1,7 +1,7 @@
 import React, { createContext, useContext, type ReactNode } from 'react'
 import { defineComponent, type DefinedComponent } from '@openuidev/react-lang'
 import { z } from 'zod/v4'
-import type { Dataset } from '../../apps/desktop/src/renderer/src/components/ui/statistics'
+import type { Dataset } from '../../apps/desktop/src/web/components/ui/statistics'
 
 export interface ConversationChartProps {
   data: ChartData

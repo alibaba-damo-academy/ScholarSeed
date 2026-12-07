@@ -17,7 +17,7 @@ const resources = loadResources()
 for (const language of ['zh', 'en']) resources[language].example = JSON.parse(block('json', `i18n-example-${language}`))
 
 function check(code) {
-  const filename = resolve(DESKTOP, 'src/localization/documentation.tsx')
+  const filename = resolve(DESKTOP, 'src/common/localization/documentation.tsx')
   const project = resolve(DESKTOP, 'tsconfig.web.json')
   const configuration = ts.readConfigFile(project, ts.sys.readFile)
   const parsed = ts.parseJsonConfigFileContent(configuration.config, ts.sys, DESKTOP, undefined, project)

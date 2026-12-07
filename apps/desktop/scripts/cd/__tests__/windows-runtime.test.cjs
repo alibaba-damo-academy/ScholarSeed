@@ -5,7 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { runtimeTreeEvidence, bindComponentVersions, runtimeComponent, freezeRuntimeProduct, runtimeArtifacts, publishRuntime } = require('../windows-runtime.cjs')
 const { runtimeReuseEvidence, waitForRetirement, verifyComponentArchives, verifyComponentInventory } = require('../verify.cjs')
-const { bundledWindowsRuntime, RUNTIME_COMPONENT_KINDS, RUNTIME_ENTRIES, validateRuntimeManifest, sha256FileSync, derivePythonContentId } = require('../../../runtime/components.cjs')
+const { bundledWindowsRuntime, RUNTIME_COMPONENT_KINDS, RUNTIME_ENTRIES, validateRuntimeManifest, sha256FileSync, derivePythonContentId } = require('../../../distribution/runtime/components.cjs')
 
 test('copied runtime files are independent of hardlinked uv cache material', () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-copy-')))
@@ -129,7 +129,7 @@ test('version bindings reject unreviewed inputs and archive bytes', () => {
 })
 
 test('reviewed Windows Python revision matches the frozen interpreter version', () => {
-  const bindings = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../runtime/versions.json'), 'utf8'))
+  const bindings = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../distribution/runtime/versions.json'), 'utf8'))
   const distribution = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../../scripts/vendor/python-build-standalone/manifest.json'), 'utf8'))
   assert.ok(bindings.components.python.version.startsWith(`${distribution.python}-r`),
     'Python upgrades require a reviewed Windows component version and measured archive binding')

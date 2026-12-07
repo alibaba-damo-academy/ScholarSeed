@@ -6,7 +6,7 @@ const { createRequire } = require('node:module')
 const { test } = require('node:test')
 const { runInNewContext } = require('node:vm')
 const { sha256 } = require('../../shared/digest.cjs')
-const { SQUIRREL_PATCH_ORDER, stageNativeOverlays } = require('../../../native/shipit/overlays.cjs')
+const { SQUIRREL_PATCH_ORDER, stageNativeOverlays } = require('../../../distribution/native/shipit/overlays.cjs')
 const { exportsFromNm, assertAbi, validateNativeLog } = require('../squirrel.cjs')
 
 test('Squirrel ABI guard accepts additions but rejects removed exports across nm newline styles', () => {
@@ -28,7 +28,7 @@ test('Squirrel stages and applies its frozen patches in exact order before compi
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }))
   const filename = require.resolve('../squirrel.cjs')
   const scopedRequire = createRequire(filename)
-  const { electronVersion } = require('../../../native/shipit/sources.json')
+  const { electronVersion } = require('../../../distribution/native/shipit/sources.json')
   const expected = ['handoff.patch', 'readiness.patch', 'binding.patch', 'transfer.patch',
     'interaction.patch', 'successor.patch']
   assert.deepEqual(SQUIRREL_PATCH_ORDER, expected)
@@ -40,7 +40,7 @@ test('Squirrel stages and applies its frozen patches in exact order before compi
   const build = runInNewContext(fs.readFileSync(filename, 'utf8') + '\nmodule.exports.buildSquirrel', {
     module: { exports: {} }, __dirname: path.dirname(filename), process: { platform: 'darwin', arch: 'arm64' },
     require(name) {
-      if (name === '../../native/shipit/overlays.cjs') return {
+      if (name === '../../distribution/native/shipit/overlays.cjs') return {
         ...scopedRequire(name),
         async stageNativeOverlays(...args) {
           inputs = args

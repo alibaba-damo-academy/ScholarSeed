@@ -886,9 +886,7 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
             catalog=SimpleNamespace(get=lambda _: object()),
         )
         self.store.content.project = lambda _: SimpleNamespace(available=True, archived_at=None)
-        creation = ScheduledCreation(
-            self.store, SimpleNamespace(bridge_caller=lambda _: live)
-        )
+        creation = ScheduledCreation(self.store, SimpleNamespace(bridge_caller=lambda _: live))
         cases = [
             (Frequency.DAILY, "Asia/Shanghai", "2026-11-24T00:59:00Z", "2026-11-24T09:00:00+08:00"),
             (Frequency.DAILY, "Asia/Shanghai", "2026-11-24T01:01:00Z", "2026-11-25T09:00:00+08:00"),
@@ -1221,8 +1219,7 @@ class SchedulingContract(unittest.IsolatedAsyncioTestCase):
     @unittest.skipUnless(shutil.which("node"), "requires the Desktop TypeScript runtime")
     def test_card_normalization_satisfies_desktop_card_validation(self):
         model_path = (
-            Path(__file__).resolve().parents[3]
-            / "apps/desktop/src/renderer/src/features/schedules/model.ts"
+            Path(__file__).resolve().parents[3] / "apps/desktop/src/web/features/schedules/model.ts"
         )
         base = {
             "name": "Check",

@@ -8,7 +8,7 @@ const sample = () => ({
   en: { foundation: { greet: 'Hello {{name}}', files_one: '{{count}} file', files_other: '{{count}} files' } }
 })
 test('Chinese literature naming is consistent across all UI resources', () => {
-  const directory = new URL('../../../../src/localization/locales/zh/', import.meta.url)
+  const directory = new URL('../../../../src/common/localization/locales/zh/', import.meta.url)
   for (const filename of readdirSync(directory).filter(filename => filename.endsWith('.json'))) {
     assert.ok(!readFileSync(new URL(filename, directory), 'utf8').includes('文献全览'), filename)
   }
@@ -52,7 +52,7 @@ test('locale catalog and generated runtime imports track the complete JSON inven
   resources.zh.extra = { title: '附加' }
   const output = generateRegistration(resources)
   for (const language of ['zh', 'en']) for (const namespace of ['foundation', 'extra']) {
-    assert.ok(output.includes(`./locales/${language}/${namespace}.json`))
+    assert.ok(output.includes(`../../common/localization/locales/${language}/${namespace}.json`))
   }
   assert.equal(output, generateRegistration({ en: resources.en, zh: resources.zh }))
 })

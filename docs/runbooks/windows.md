@@ -72,7 +72,7 @@ writable or replaceable build state ACL: C:\Users\gaoquan\AppData\Local ...
 
 **Symptom**: After addressing the cache issue, the build continued to report `Command failed: ...\directory-test.exe 0`.
 
-**Evidence**: The reclamation case in the [native test](../../apps/desktop/native/directory.test.c) reads `TMPDIR`, falls back to `TEMP`, and calls the real `directory_open`. The [native builder](../../apps/desktop/scripts/shared/native.cjs) also selects its test compilation working directory using `os.tmpdir()`.
+**Evidence**: The reclamation case in the [native test](../../apps/desktop/distribution/native/directory.test.c) reads `TMPDIR`, falls back to `TEMP`, and calls the real `directory_open`. The [native builder](../../apps/desktop/scripts/shared/native.cjs) also selects its test compilation working directory using `os.tmpdir()`.
 
 **Handling in this case**: Set `TEMP`, `TMP`, and `TMPDIR` together for the same startup, pointing to the new private directory `$HOME\.cache\ss-dev-temp` after it passed checks. Did not change production directory policy or edit, delete, or reset ACLs on the original system Temp.
 
@@ -87,7 +87,7 @@ ERROR backend startup failed: Error: ERR_LEASE_PERMISSION
 backend startup failed pid=null ... failure=startupFailed
 ```
 
-**Evidence**: [backend](../../apps/desktop/src/main/backend.ts) calls `configureDesktopEnvironment` before creating the Serve process. When `storage.createWorkspace` is true, it uses the native writer to create the default workspace. The [storage Owner](../../apps/desktop/src/main/storage.ts) selects `tmp/desktop-workspace` under the repository as the default development path. The local D-drive directory chain failed the relevant qualification check, and there was no successful `desktop workspace=...` log before failure; Serve had not yet been created.
+**Evidence**: [backend](../../apps/desktop/src/electron/main/backend.ts) calls `configureDesktopEnvironment` before creating the Serve process. When `storage.createWorkspace` is true, it uses the native writer to create the default workspace. The [storage Owner](../../apps/desktop/src/electron/main/storage.ts) selects `tmp/desktop-workspace` under the repository as the default development path. The local D-drive directory chain failed the relevant qualification check, and there was no successful `desktop workspace=...` log before failure; Serve had not yet been created.
 
 **Handling in this case**: Explicitly set the supported `SCHOLARSEED_DEFAULT_WORKSPACE` to the previously created and checked `$HOME\.cache\ss-dev-workspace`. The code still started from `D:\DeepR_D`; only the new instance's default workspace changed. The repository was not moved, the user's Home was not rewritten, and historical project registrations were not modified.
 

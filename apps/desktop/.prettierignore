@@ -1,2 +1,2 @@
-src/localization/types.d.ts
-src/localization/resources.ts
+src/common/localization/types.d.ts
+src/web/localization/resources.ts
