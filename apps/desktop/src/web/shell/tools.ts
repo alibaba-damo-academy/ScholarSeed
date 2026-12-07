@@ -27,8 +27,13 @@ export function workbenchPageTools({ entries, currentContext }: WorkbenchTools):
     )
     .map((tool) => ({
       ...toToolDefinition(tool),
+      binding: tool.scope === 'document' ? JSON.stringify([
+        current.projectId, current.projectRevision, current.documentId,
+        current.documentRevision, current.documentVersion,
+      ]) : undefined,
       execute: async (input) => {
-        const result = await executeWorkbenchTool(tool, input, currentContext(), currentContext)
+        const bound = tool.scope === 'document' ? current : currentContext()
+        const result = await executeWorkbenchTool(tool, input, bound, currentContext)
         return {
           content: [{ type: 'text', text: JSON.stringify(result) }],
           ...(result.status === 'failed' ? { isError: true } : {}),

@@ -14,6 +14,7 @@ interface ModelInput {
 export interface WorkbenchModelStep {
   args: { capability: string; operation: string; request: Record<string, unknown> }
   expectedResult: string
+  userPrompt?: string
   beforeCall?: () => Promise<void>
 }
 
@@ -52,7 +53,11 @@ export async function startWorkbenchModel(
           failures.push('The product returned an unexpected workbench result')
         awaitingResult = undefined
         delta = { content: '工作台操作已处理。' }
-      } else if (tool && !awaitingResult && calls < steps.length) {
+      } else if (tool && !awaitingResult && calls < steps.length && (
+        !steps[calls].userPrompt || payload.messages?.some(message =>
+          message.role === 'user' && JSON.stringify(message.content).includes(steps[calls].userPrompt!)
+        )
+      )) {
         const step = steps[calls++]
         await step.beforeCall?.()
         awaitingResult = step
