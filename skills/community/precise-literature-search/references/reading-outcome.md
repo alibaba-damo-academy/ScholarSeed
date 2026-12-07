@@ -70,10 +70,15 @@ table/figure pixels when layout matters, and qualify or remove unsupported
 assertions. Missing pages or insufficient evidence never justify a successful
 full-text claim.
 
-核验按结论重要性和证据风险选择，不按摘要位置或固定数量选择。所有引用均检查证据身份与版本；
-决定答案方向的重要结论、数值比较、因果与跨论文一致性，以及归属不明、冲突或条件缺失的结论，
-必须标记 `!` 并核验。优先复用同版原文及上下文，不足才用 `--pdf` 补读相关页；依赖布局时另看
-表格或图像。回执只记录读取方式，不证明语义支持，程序也不能识别未标记的重要结论。
+Select checks by conclusion importance and evidence risk, not by position in
+the summary or a fixed count. Every citation is checked for evidence identity
+and revision; answer-deciding conclusions, numeric comparisons, causal and
+cross-paper agreement claims, and conclusions with unclear attribution,
+conflicts or missing conditions must be marked `!` and checked. Reuse the
+same-revision original text and context first; use `--pdf` to read the relevant
+pages only when they are insufficient; inspect tables or figures separately
+when layout matters. Receipts only record the reading method and do not prove
+semantic support, and the program cannot detect unmarked key conclusions.
 
 ## No readable full text
 
