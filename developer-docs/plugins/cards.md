@@ -35,7 +35,7 @@ First choose what drives the card, then choose its UI. **A public slot is a busi
 | `literature.selection` | A paper subset | Compatibility with existing literature flows; returns selected paper IDs. | [Choices](../../apps/desktop/src/web/features/literature/Choices.tsx) |
 | `literature.authorization` | Papers within a full-text authorization request | The literature authorization flow waits for confirmation before acquiring full text. | [Choices](../../apps/desktop/src/web/features/literature/Choices.tsx) |
 
-Cited-reference rendering is provided by the Conversation `References` export below, not by a public slot; `display.literature-references` is not registered. The authoritative public-slot list is `PUBLIC_COMPONENT_PROVIDERS` in [descriptor.py](../../apps/serve/service/capabilities/service/descriptor.py).
+Cited-reference rendering is provided by the Conversation `CitationLink` and `CitationSources` exports below, not by a public slot; `display.literature-references` is not registered. The authoritative public-slot list is `PUBLIC_COMPONENT_PROVIDERS` in [descriptor.py](../../apps/serve/service/capabilities/service/descriptor.py).
 
 To reference a public component, set `public: true`, specify the existing slot and scenario file, and omit `entry`. Follow the actual data and actions returned by the [component catalog](api.md#discover-components-and-slots).
 
@@ -96,9 +96,9 @@ Read components from `window.scholarseedUI.Conversation` and declare `Conversati
 
 | Category | Current exports | Your responsibility |
 | --- | --- | --- |
-| Prose and rich content | `Markdown`, `Code`, `Formula`, `Tabulation`, `Diagram`, `Canvas`, `Content` | Original content and controlled copy/open callbacks; display is not execution. Shared image implementations remain native; Markdown multi-image integration is separately planned. |
+| Prose and rich content | `Markdown`, `Formula`, `Tabulation`, `Canvas` | Original content and controlled copy/open callbacks; display is not execution. Shared image implementations remain native; Markdown multi-image integration is separately planned. |
 | Charts and tables | `Plot`, `BarChart`, `GroupedBarChart`, `StackedBarChart`, `LineChart`, `ScatterChart`, `PieChart`, `DonutChart`, `Histogram`, `BoxPlot`, `Heatmap`, `DataTable` | Explicit columns, units, missing values, and sources; use official ECharts/TanStack components, not executable configuration. |
-| Research results | `Results`, `Details`, `References`, `Downloads`, `Delivery`, `Review` | Real domain data and operation ports, normally supplied as `content` and `ports`. |
+| Research results | `Results`, `Details`, `Review` | Real domain data and operation ports, normally supplied as `content` and `ports`. |
 | Citations and evidence | `CitationLink`, `CitationSources` | Complete excerpts, locations, historical snapshots, and navigation; labels are not read permission. |
 | Artifacts and workbench | `FileFormatIcon`, `Artifact`, `ArtifactGroup`, `ArtifactMenuItems`, `FileMenuItems`, `ArtifactDestination` | Immutable file/version identities and save/import/open outcomes; icons, groups, and menus are not independent business cards. |
 
@@ -120,7 +120,7 @@ Schema-backed seeded random data and JSON editing are preview tools, not real pa
 
 ### Copy Content, Not Interface Controls
 
-Whole-message copying merges prose and registered card text in turn order, with no separate card copy button. Charts and tables retain complete data and units, code retains collapsed lines, evidence retains excerpts and saved selections, and artifact previews retain supplied content and versions without reading linked files.
+Whole-message copying merges prose and registered card text in turn order, with no separate card copy button. Charts and tables retain complete data and units, code retains collapsed lines, and artifact previews retain supplied content and versions without reading linked files.
 
 Layout, icons, and menus have no copyable business text. Register custom content through the [copy SDK](api.md#register-copyable-card-content). Automatic registration uses `mount()` context; do not overwrite sibling components with `setCopyContent()`.
 

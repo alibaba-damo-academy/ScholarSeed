@@ -35,7 +35,7 @@ summary: 按要完成的交互选择公共业务卡片、Conversation 组件与�
 | `literature.selection` | 论文子集选择 | 兼容已有文献流程；用户勾选后返回论文 ID 列表。 | [Choices.tsx:19](../../apps/desktop/src/web/features/literature/Choices.tsx#L19) |
 | `literature.authorization` | 全文授权涉及的论文 | 通过文献授权流程展示，用户确认后才获取全文。 | [Choices.tsx:19](../../apps/desktop/src/web/features/literature/Choices.tsx#L19) |
 
-引用列表由下文 Conversation 的 `References` 导出组件渲染，不是公共 slot；`display.literature-references` 未注册。公共 slot 的权威清单是 [descriptor.py](../../apps/serve/service/capabilities/service/descriptor.py) 中的 `PUBLIC_COMPONENT_PROVIDERS`。
+引用列表由下文 Conversation 的 `CitationLink` 与 `CitationSources` 导出组件渲染，不是公共 slot；`display.literature-references` 未注册。公共 slot 的权威清单是 [descriptor.py](../../apps/serve/service/capabilities/service/descriptor.py) 中的 `PUBLIC_COMPONENT_PROVIDERS`。
 
 描述符引用公共组件时设置 `public: true`，指定 slot 和场景文件，不提供 entry。实际数据和动作以[组件目录](api.zh.md#查询组件与-slot)为准。
 
@@ -135,9 +135,9 @@ Agent 通过 `scholarseed-product-operations` 按需加载对话卡片指南，�
 
 | 类别 | 当前导出 | 开发者负责什么 |
 | --- | --- | --- |
-| 正文与富内容 | `Markdown`、`Code`、`Formula`、`Tabulation`、`Diagram`、`Canvas`、`Content` | 原始内容及受控复制/打开回调；显示代码或图形不等于执行代码；图片共享实现保留在原生宿主，Markdown 多图接入另行规划 |
+| 正文与富内容 | `Markdown`、`Formula`、`Tabulation`、`Canvas` | 原始内容及受控复制/打开回调；显示代码或图形不等于执行代码；图片共享实现保留在原生宿主，Markdown 多图接入另行规划 |
 | 图表与数据表 | `Plot`、`BarChart`、`GroupedBarChart`、`StackedBarChart`、`LineChart`、`ScatterChart`、`PieChart`、`DonutChart`、`Histogram`、`BoxPlot`、`Heatmap`、`DataTable` | 明确数据列、单位、缺失值与来源；复用官方 ECharts/TanStack 能力，不传任意可执行配置 |
-| 科研结果 | `Results`、`Details`、`References`、`Downloads`、`Delivery`、`Review` | 真实业务数据与领域操作端口；通常接收 `content` 与 `ports` |
+| 科研结果 | `Results`、`Details`、`Review` | 真实业务数据与领域操作端口；通常接收 `content` 与 `ports` |
 | 引用与证据 | `CitationLink`、`CitationSources` | 完整摘录、来源定位、历史快照与跳转；前端标签不是读取权限 |
 | 产物与工作台 | `FileFormatIcon`、`Artifact`、`ArtifactGroup`、`ArtifactMenuItems`、`FileMenuItems`、`ArtifactDestination` | 不可变文件/版本身份、保存/导入/打开结果；图标、分组与菜单不是新业务卡片 |
 
@@ -159,7 +159,7 @@ Schema 规则支持种子随机数据及 JSON 编辑；随机材料只是预览�
 
 ### 复制正文而不是界面
 
-书深的“复制消息”按本轮顺序合并自然语言与卡片文本，没有独立的卡片复制按钮。官方组件登记原始数据而不是抓取 DOM：图表与数据表保留完整数据及单位，代码保留折叠行，证据保留完整摘录、来源定位与已保存选择，产物预览保留路径、版本和已提供内容，不读取所链接文件。
+书深的“复制消息”按本轮顺序合并自然语言与卡片文本，没有独立的卡片复制按钮。官方组件登记原始数据而不是抓取 DOM：图表与数据表保留完整数据及单位，代码保留折叠行，产物预览保留路径、版本和已提供内容，不读取所链接文件。
 
 布局容器、图标和菜单本身没有可复制业务正文；自定义内容需要按[复制 SDK](api.zh.md#提供卡片的复制内容)补充登记。自动登记的组件使用 `mount()` 的上下文；不要再用 `setCopyContent()` 覆盖同一界面的其他组件。
 
