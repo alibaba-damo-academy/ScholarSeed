@@ -6,7 +6,7 @@ const { spawnSync } = require('node:child_process')
 const { pathToFileURL } = require('node:url')
 
 const ROOT = path.resolve(__dirname, '../..')
-const CORPUS = path.join(ROOT, 'apps', 'desktop', 'e2e', 'fixtures', 'office-corpus')
+const CORPUS = path.join(ROOT, 'apps', 'desktop', 'tests', 'e2e', 'fixtures', 'office-corpus')
 const DOCUMENT_PARAGRAPHS = 120
 const LARGE_DOCUMENT_PARAGRAPHS = 180
 const SPREADSHEET_ROWS = 120

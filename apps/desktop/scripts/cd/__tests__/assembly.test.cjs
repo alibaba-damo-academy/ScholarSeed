@@ -9,7 +9,7 @@ const { createRequire } = require('node:module')
 const { execFileSync } = require('node:child_process')
 const { developmentPython } = require('../../../../../scripts/shared/python.cjs')
 const cache = require('../../shared/component-cache.cjs')
-const { derivePythonContentId, sha256FileSync } = require('../../../runtime/components.cjs')
+const { derivePythonContentId, sha256FileSync } = require('../../../distribution/runtime/components.cjs')
 const REPO = path.resolve(sourceDirectory, '../../../..')
 
 test('Python cache binds recipe sources and tools independently of build orchestration', t => {
@@ -104,7 +104,7 @@ test('both bytecode operations reject a compiler changed during execution', () =
     vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {module, __dirname: sourceDirectory, require: name =>
       name === 'node:child_process' ? {
         execFileSync: () => { changed = true; return JSON.stringify({sources: 1}) }
-      } : name === '../../runtime/components.cjs' ? {
+      } : name === '../../distribution/runtime/components.cjs' ? {
         sha256FileSync: () => changed ? 'changed' : 'original'
       } : realRequire(name)}, {filename})
     assert.throws(() => module.exports[operation]({backend: 'backend', python: 'python', compilerSha256: 'original'}, {}), /changed during execution/)
@@ -289,7 +289,7 @@ test('reviewed source repair checks native payloads before caching or hashed ins
     let builderRecipe = 'first'
     const cacheRoot = path.join(root, failed ? 'failure' : 'success')
     vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {module, process, __filename: filename, __dirname: sourceDirectory,
-      require: name => name === '../../runtime/components.cjs' ? {...realRequire(name), sha256FileSync: file => file.endsWith('wheels.cjs') ? builderRecipe : realRequire(name).sha256FileSync(file)}
+      require: name => name === '../../distribution/runtime/components.cjs' ? {...realRequire(name), sha256FileSync: file => file.endsWith('wheels.cjs') ? builderRecipe : realRequire(name).sha256FileSync(file)}
         : name === './wheels.cjs' ? {withBuilder: async (options, operation) => operation({python: 'locked-builder', builder: ['3.14.10', '26.2.1'], environment: {PIP_NO_INDEX: '1'}})}
         : name === 'node:child_process' ? {
           execFileSync: (executable, args) => args.includes('--version') ? 'uv 0.12.11' : JSON.stringify({python: '3.14.10', implementation: 'cpython', platform: 'darwin', machine: 'arm64', cacheTag: 'cpython-314', soabi: 'cpython-314-darwin', gilDisabled: 0}),

@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import {
   Alert,
   Button,
-} from "../../apps/desktop/src/renderer/src/components/ui";
+} from "../../apps/desktop/src/web/components/ui";
 import type { CardState } from "./contract";
 
 type Register = (id: string, text: string | null, markdown?: string) => void;

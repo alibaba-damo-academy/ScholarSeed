@@ -4,11 +4,11 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { spawnSync } = require('node:child_process')
 const { sha256 } = require('../shared/digest.cjs')
-const { SQUIRREL_OVERLAYS, SQUIRREL_PATCH_ORDER, SQUIRREL_RECEIPT_SCHEMA, stageNativeOverlays } = require('../../native/shipit/overlays.cjs')
-const { fingerprint } = require('../../native/shipit/fingerprint.cjs')
+const { SQUIRREL_OVERLAYS, SQUIRREL_PATCH_ORDER, SQUIRREL_RECEIPT_SCHEMA, stageNativeOverlays } = require('../../distribution/native/shipit/overlays.cjs')
+const { fingerprint } = require('../../distribution/native/shipit/fingerprint.cjs')
 const { command, validateTarget, copyHeaders, fetchSource } = require('./shipit.cjs')
 
-const OWNER = path.resolve(__dirname, '../../native/shipit')
+const OWNER = path.resolve(__dirname, '../../distribution/native/shipit')
 const SOURCE_MANIFEST = path.join(OWNER, 'sources.json')
 const MINIMUM_MACOS_VERSION = '13.0'
 const ARCHITECTURES = { arm64: 'arm64', x64: 'x86_64' }

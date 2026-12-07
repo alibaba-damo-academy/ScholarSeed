@@ -1,6 +1,6 @@
 {
   "$comment": "Desktop 局部规范门禁。exclude 只覆盖定义/资产/测试面；消费域新债务额度默认为 0。",
-  "sourceRoot": "src/renderer/src",
+  "sourceRoot": "src/web",
   "sourceExtensions": [".ts", ".tsx", ".css"],
   "styleExcludes": [
     "/design/",

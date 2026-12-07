@@ -5,7 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const child = require('node:child_process')
-const manifest = require('../../../apps/desktop/updater/toolchain.json')
+const manifest = require('../../../apps/desktop/distribution/updater/toolchain.json')
 
 test('one build prepares Go and runs gates once; new builds run gates again; failed gates cannot be reused', async (t) => {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'go-session-test-')))

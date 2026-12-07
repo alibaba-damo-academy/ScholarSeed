@@ -9,6 +9,46 @@ This document guides the choice of standards gates, unit, render, typecheck, Ele
 
 By default, run only the tests that cover the changed behavior, its affected callers, and relevant failure paths. For documentation-only changes, run the relevant documentation check. Run the full Desktop test suite only when the user explicitly requests it for the current task. Apply the same scope when comparing a baseline or retrying a failure.
 
+## Feature assembly exercise
+
+Start from a clean candidate or integrated revision. The [exercise patch](../../tests/pdfe/fixtures/assembly.patch)
+adds an isolated project-navigation toggle using the existing Feature contract and
+design-system control. It registers a project scene in the PDFE catalog and adds checks
+through the existing Desktop and native PDFE test entry points. The default product
+source and default catalog in the candidate are independent of the exercise.
+
+```sh
+revision=$(git rev-parse HEAD)
+exercise=$(mktemp -d)
+git worktree add --detach "$exercise/source" "$revision"
+cd "$exercise/source"
+git apply --check apps/desktop/tests/pdfe/fixtures/assembly.patch
+git apply apps/desktop/tests/pdfe/fixtures/assembly.patch
+git rev-parse HEAD
+shasum -a 256 apps/desktop/tests/pdfe/fixtures/assembly.patch
+git diff HEAD --stat
+git status --short
+pnpm install --frozen-lockfile
+node --experimental-transform-types --test apps/desktop/src/web/features/assembly-sample/tests/scenario.test.ts
+pnpm ops ci check docs desktop
+pnpm ops ci check i18n --base "$revision"
+pnpm ops cd build local --stage app
+pnpm ops ci check preview-bundle
+node apps/desktop/scripts/ci/bundle.mjs "$exercise/product-modules.json"
+node apps/desktop/node_modules/@playwright/test/cli.js test --config=apps/desktop/playwright.config.ts feature-assembly-workbench.spec.ts --project=workbench
+pnpm --dir apps/desktop run test:preview:ui --grep 'Feature assembly exercise in native PDFE'
+```
+
+Keep any failing baseline output. Compare the same command separately on the unmodified
+revision before attributing a finding to the exercise. If you change the sample's locale messages,
+refresh the generated bindings with `pnpm ops ci check i18n --generate`. The normal Desktop case opens a project
+through its real project center and toggles the contribution via the keyboard.
+The native PDFE case selects `page-resource` / `feature-assembly-toggle` from the catalog and toggles
+the same contribution. Both verify a single instance, absence on leaving the project and fresh
+state after returning. Both use isolated test data. Archive screenshots and the build module
+inventory with the base SHA and patch digest. The inventory must show the sample production
+contribution in each renderer and zero scenario modules in the Electron and Web graphs.
+
 ## Source of truth
 
 Run all `pnpm ops` commands below from the repository root. Desktop package scripts and hooks are internal domain recipes, not a second set of recommended user entry points.
@@ -26,7 +66,7 @@ Archived fixtures resolve the current repository development environment by defa
 
 See the [repository formatting guidelines](formatting.md) for source formatting and generated-artifact boundaries.
 
-The scripts in `package.json`, test recipes in `scripts/ci/`, nearby `__tests__/`, source-adjacent tests, `e2e/`, and main's shoot/drive/workbench harness are the sources of truth for execution.
+The scripts in `package.json`, test recipes in `scripts/ci/`, nearby `__tests__/`, Feature-owned `tests/`, Desktop `tests/e2e/` and `tests/pdfe/`, and main's shoot/drive/workbench harness are the sources of truth for execution.
 Desktop defaults to the pnpm version declared by the repository and `pnpm-lock.yaml`; `package-lock.json` is used for the explicit npm compatibility path. Both are real installation inputs and must be maintained together when dependencies change.
 
 ### Experimental WebMCP navigation
@@ -34,7 +74,7 @@ Desktop defaults to the pnpm version declared by the repository and `pnpm-lock.y
 When the renderer exposes WebMCP, the workbench registers `open_global_literature` for the global literature view and `open_prompt_settings` for the AI prompts settings page. Both tools reuse the existing workbench navigation actions. To exercise the experiment after preparing the normal Desktop runtime and building the app, run from `apps/desktop`:
 
 ```sh
-node node_modules/@playwright/test/cli.js test e2e/webmcp.spec.ts --project=webmcp
+node node_modules/@playwright/test/cli.js test tests/e2e/webmcp.spec.ts --project=webmcp
 ```
 
 On macOS and Windows, `pnpm ops dev` enables WebMCP by default, including
@@ -111,7 +151,7 @@ Approval to run one test program does not authorize changing security policy, ad
 | `tsconfig.tools.json` | Inherits the web checking environment for preview Vite plugins, mock services, reports, and validation; its actual type/value dependencies include DOM, so it is not a pure Node module |
 | `tsconfig.test.json` | Root tests, both Playwright configs, Preview specs, E2E, and test closure; mixed Node/Electron and DOM test host, ES2020 target, runtime library types supplied by the existing host |
 
-Nearby tests for existing src/main and renderer continue to be checked under ES2022 and ES2020 respectively; do not reduce environment verification for deduplication. Composite projects require imported source files to belong to a project too. The test config explicitly lists required main files rather than forcing unimported main composition roots and all preload files into the DOM environment. Maintain this declaration when a new test depends on a main file; `main/index.ts` remains fully checked by the node project without type-check exemptions.
+Nearby tests for existing src/electron/main and renderer continue to be checked under ES2022 and ES2020 respectively; do not reduce environment verification for deduplication. Composite projects require imported source files to belong to a project too. The test config explicitly lists required main files rather than forcing unimported main composition roots and all preload files into the DOM environment. Maintain this declaration when a new test depends on a main file; `main/index.ts` remains fully checked by the node project without type-check exemptions.
 Coverage regression verifies root configs, source, and tests against the actual file set in the compiler Program. Do not replace ownership checks with simple include-string matching or a blanket `src/**/*`. Shared contract closures may overlap across projects.
 
 Development tooling was exercised on macOS this round, and Windows path, Node child-process, and package-manager compatibility was analyzed; this does not waive Windows native acceptance for product runtime, packaging, installers, signing, or updates.
@@ -133,12 +173,11 @@ The pnpm frozen-lockfile check and npm dry-run must exit with code 0 and no lock
 ## Current / Required / Gap / Advisory
 
 - **current**: `pnpm ops ci test --scope desktop` aggregates deterministic main/renderer tests; `typecheck` covers web/tools/test/node projects through the solution; e2e and the Desktop harness cover real Electron paths.
-- **current**: `scripts/ci/test.cjs` explicitly declares the TS contract for root files, `src/**`, `preview/`, and `e2e/fixtures/` for `test`/`test:coverage`; only `src/**` is recursive, and CI expands the same scopes without collecting `tmp/` baseline copies. Fixture contracts are not Electron E2E; other `.cjs/.mjs` entry points still run according to this inventory.
+- **current**: `scripts/ci/test.cjs` discovers `.test.ts` in the Desktop root, recursively under `src/`, and at the top level of `tests/helpers/`, `tests/pdfe/` and `tests/e2e/fixtures/`. CI expands the same scopes without collecting `tmp/`. The inventory explicitly registers other suffixes and owns the standalone PDFE contract selection.
 - **current**: The installer/runtime E2E fixture contracts run with coverage collection in `desktop-unit` and are not repeated in `desktop-extra-node`. Existing DMG isolation and Windows-not-applicable classification follow this single entry point; deduplication does not establish native mount acceptance.
 - **current**: `test`, `test:coverage`, and CI `desktop-unit` execute files using the same serial constant owned by Desktop testing. The aggregate suite includes browser and Vite/native compilation; generic CPU quotas must not increase host file concurrency, and loosening per-test timeouts is not a substitute for controlled orchestration. Separate pure-logic and API stages still receive CPU quotas from their respective Owners.
 - **required**: For focused Node tests, name the relevant files explicitly and run multiple files serially with `--test-concurrency=1`. For a requested full Desktop run, use `pnpm ops ci test --scope desktop`, which uses the inventory and serial file concurrency owned by `scripts/ci/test.cjs`. If an existing `pretest` failure blocks that run, report the failure separately. The domain entry `node scripts/ci/test.cjs` from `apps/desktop` runs the same inventory without `pretest`.
-- **current**: Renderer Vite tests that explicitly configure optimized caching use the file-scoped resource lifecycle registered by `src/test-helpers/render.ts`'s
-  `renderServers` registers a file-scoped resource lifecycle. The cache is under Desktop's `node_modules/.vite-tests/`
+- **current**: Renderer Vite tests that explicitly configure optimized caching use the file-scoped resource lifecycle registered by `renderServers` in `tests/helpers/render.ts`. The cache is under Desktop's `node_modules/.vite-tests/`
 random owned directory outside the renderer source root. Within a file, compiled caches are reused only by root/cacheKey, not business state. Existing plugins, service parameters, and browser isolation remain unchanged. The file after hook waits for creation, closes all registered services, verifies listeners have stopped, and then deletes its owned cache; cleanup failures are reported and the cache is retained for diagnosis.
 `renderFixture` also uses a cache outside the source tree. This rule does not authorize deleting user data or other worktree resources, nor does it allow test-generated artifacts by excluding source inventory or expanding the protected-manifest limit.
 - **current**: After Vite, packaging uses `scripts/cd/build.cjs` to check the complete main/preload module closure; `scripts/cd/verify.cjs` additionally checks asar, default optional-dependency boundaries, and shared browser Node for the exact App / read-only DMG. Node's original hash is checked before signing; after signing, verification uses the unsigned digest, architecture, version, and real driver transport.
@@ -155,18 +194,20 @@ random owned directory outside the renderer source root. Within a file, compiled
 
 Pure functions belong in nearby unit tests, component contracts in render tests, main/preload boundaries in their corresponding tests, and user-visible cross-layer behavior in Electron/real-backend paths. Tests must not change production precedence or persistence semantics for isolation.
 
+Feature-owned tests and dedicated fixtures live under `src/web/features/<feature>/tests/`. PDFE service, scenario assembly and native preview tests use `tests/pdfe/`. Cross-Feature Desktop flows use `tests/e2e/` and reusable support used across test suites lives in `tests/helpers/`. Build and report checks follow their scripts under `scripts/ci/`. Product entries and PDFE scenarios may use scenario samples and must keep test-only modules out of their dependency graph.
+
 See the [preview architecture](../architecture/preview.md#enforced-by) for layered verification boundaries in the product collaboration Web + mock workbench, and the [development plan](../work/plan/preview.md) for phases. Report preview-scenario regression, real Web-service integration, and real Electron acceptance separately. Full-page coverage must link the page inventory, scenarios, and consuming specs; native shells/substitute areas and unintegrated items do not count as complete interaction passes. Mock data does not prove real execution, saving, security authorization, or native-platform behavior.
 
 <a id="内置浏览器验收"></a>
 ## Built-in Browser Acceptance
 
-- **required**: When changing native overlays or web-content occlusion classification, regress the `native activity tooltips` case in `e2e/browser-cdp.spec.ts`, covering slight overlap with the literature overview on hover, pointer exit, and repeated switching. Verify that native web bounds/visibility, page dimensions, and scroll position remain unchanged, while also checking native tooltip content, theme, geometry, and dismissal. Failure display for text-only tooltips needs a deterministic test; do not assert only that the webpage remains visible while missing that it covers the tooltip.
+- **required**: When changing native overlays or web-content occlusion classification, regress the `native activity tooltips` case in `tests/e2e/browser-cdp.spec.ts`, covering slight overlap with the literature overview on hover, pointer exit, and repeated switching. Verify that native web bounds/visibility, page dimensions, and scroll position remain unchanged, while also checking native tooltip content, theme, geometry, and dismissal. Failure display for text-only tooltips needs a deterministic test; do not assert only that the webpage remains visible while missing that it covers the tooltip.
 - **current**: On macOS, this regression observed that `desktopCapturer.getSources()` causes the main window to lose focus. The native tooltip is dismissed according to its lifecycle, but simulated hover in the main renderer may retain the same DOM node. The test asserts the contract before capturing the composite image; the next round will restore interaction using real window focus and pointer exit/re-entry. Do not make production overlays ignore focus loss for screenshots, loosen stale-revision checks, or extend timeouts after merely hovering the same node again.
-- **current**: `src/main/browser.test.ts` checks real Electron views, sessions, network isolation, rejection of external CDP for Agent-isolated tabs, and destruction. `e2e/browser-cdp.spec.ts` includes both a minimal Electron protocol probe and real Desktop acceptance. Real Desktop cases cover the left-side entry, address navigation, per-tab DevTools, restricted browser-level CDP, public-form DOM/input/click/screenshot in the same product instance, and reconnection after a DevTools conflict. The dual-principal protocol probe verifies that when a manual tab switches to Agent context, its target disappears and the old session becomes invalid, while other manual tabs remain controllable by Playwright. `e2e/browser-workbench.spec.ts` also checks dark theme, browser controls in narrow windows, and the standalone settings page. The probe alone is not product acceptance.
-- **required**: `e2e/browser-workbench.spec.ts` and a real Desktop instance must continue to verify fixed top tabs, native-view boundaries, occlusion, and window lifecycle. External Playwright must also check that only browser webpage targets are discoverable, as well as invalid tokens and disable/reconnect behavior. If a requested browser regression run is interrupted by a network failure, report its incomplete scope alongside any individual cases that passed.
+- **current**: `src/electron/main/browser.test.ts` checks real Electron views, sessions, network isolation, rejection of external CDP for Agent-isolated tabs, and destruction. `tests/e2e/browser-cdp.spec.ts` includes both a minimal Electron protocol probe and real Desktop acceptance. Real Desktop cases cover the left-side entry, address navigation, per-tab DevTools, restricted browser-level CDP, public-form DOM/input/click/screenshot in the same product instance, and reconnection after a DevTools conflict. The dual-principal protocol probe verifies that when a manual tab switches to Agent context, its target disappears and the old session becomes invalid, while other manual tabs remain controllable by Playwright. `tests/e2e/browser-workbench.spec.ts` also checks dark theme, browser controls in narrow windows, and the standalone settings page. The probe alone is not product acceptance.
+- **required**: `tests/e2e/browser-workbench.spec.ts` and a real Desktop instance must continue to verify fixed top tabs, native-view boundaries, occlusion, and window lifecycle. External Playwright must also check that only browser webpage targets are discoverable, as well as invalid tokens and disable/reconnect behavior. If a requested browser regression run is interrupted by a network failure, report its incomplete scope alongside any individual cases that passed.
 - **required**: Final screenshots must be composite captures of the real product window on an unlocked desktop, including both the main renderer and native `WebContentsView`. `BrowserWindow.capturePage()` captures only the renderer and `webContents.capturePage()` captures only the webpage; neither alone proves the webpage's visual placement in the product. Open and inspect every saved screenshot.
 - **required**: On Windows, first run `pnpm ops cd build local --platform win32 --arch x86_64` and verify Velopack Setup/full and `release-result.json`; then repeat navigation, DevTools, external Playwright, window-close/tray restoration, and screenshots on a real Windows machine. macOS builds or tests cannot replace this acceptance.
-- **gap**: The macOS native download-directory chooser and restart-persistence case must be explicitly run on an unlocked desktop without a system credential prompt using `SCHOLARSEED_NATIVE_CHOOSER_E2E=1 npx playwright test e2e/browser-download.spec.ts --project=workbench -g 'chooser persists'`. The current host's Google Chrome for Testing keychain prompt obscures the directory chooser, so the test's default skip cannot be counted as a pass.
+- **gap**: The macOS native download-directory chooser and restart-persistence case must be explicitly run on an unlocked desktop without a system credential prompt using `SCHOLARSEED_NATIVE_CHOOSER_E2E=1 npx playwright test tests/e2e/browser-download.spec.ts --project=workbench -g 'chooser persists'`. The current host's Google Chrome for Testing keychain prompt obscures the directory chooser, so the test's default skip cannot be counted as a pass.
 - **gap**: If macOS is locked, screen-recording permission is missing, or a Windows host is unavailable, record the exact blocker and independently passed checks; do not downgrade to protocol probes or split screenshots and present them as complete product acceptance.
 
 <a id="正反例"></a>
@@ -181,6 +222,8 @@ Bad example: Call only openDialog() and assert state=true, then claim the dialog
 
 CI/local entry points are `pnpm ops ci check docs desktop`, `pnpm ops ci test --scope desktop`, `pnpm ops ci check types desktop`, relevant Playwright tests, or the `scholarseed-desktop` harness.
 
+The Desktop standards check scans `src/common` for host dependencies in imports, re-exports, TypeScript import types, literal `import()` and `require()` calls, and external `import = require()` declarations. Relative dependencies within `src/common` are allowed.
+
 ## Update triggers
 
 Update this document when the test aggregate entry point, e2e project, harness flag, real acceptance definition, or standards gate changes.
@@ -189,7 +232,7 @@ Update this document when the test aggregate entry point, e2e project, harness f
 ## Desktop Layout Acceptance
 
 Desktop layout acceptance follows the [window layout boundaries](../design/vibe-coding.md#desktop-窗口布局边界).
-Use `WORKSPACE_WINDOW_SIZE` and `WORKSPACE_WINDOW_MINIMUM` from `src/window.ts`,
+Use `WORKSPACE_WINDOW_SIZE` and `WORKSPACE_WINDOW_MINIMUM` from `src/common/contracts/window.ts`,
 Use the real main window at default and minimum supported sizes; do not require 480px / 600px viewports below the native minimum.
 Validate container split panes, long text, and text scaling within supported window sizes. Gather macOS and Windows evidence separately; screenshots made with `page.setViewportSize()` that bypasses native constraints do not establish product support.
 

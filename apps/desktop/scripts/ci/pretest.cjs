@@ -6,12 +6,12 @@ const DESKTOP = path.resolve(__dirname, '../..')
 const TOOLCHAIN = path.resolve(DESKTOP, '../../scripts/pre/toolchain.cjs')
 const CONTRACT_FILES = Object.freeze([
   '../../scripts/shared/__tests__/artifacts.test.cjs',
-  'runtime/codex.test.cjs',
-  'runtime/browser.test.cjs',
-  'runtime/python.test.cjs',
-  'runtime/powershell.test.cjs',
-  'runtime/texlive.test.cjs',
-  'runtime/components.test.cjs',
+  'distribution/runtime/codex.test.cjs',
+  'distribution/runtime/browser.test.cjs',
+  'distribution/runtime/python.test.cjs',
+  'distribution/runtime/powershell.test.cjs',
+  'distribution/runtime/texlive.test.cjs',
+  'distribution/runtime/components.test.cjs',
   'scripts/cd/__tests__/closure.test.cjs',
   'scripts/shared/__tests__/python.test.cjs',
   'scripts/cd/__tests__/toolchain.test.cjs',

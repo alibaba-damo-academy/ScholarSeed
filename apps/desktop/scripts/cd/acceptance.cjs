@@ -3,7 +3,7 @@ const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { AsyncLocalStorage } = require('node:async_hooks')
 const { timedAsync } = require('../../../../scripts/shared/timing.cjs')
-const { assertMeasuredUpdateArchive } = require('../../src/main/archive.ts')
+const { assertMeasuredUpdateArchive } = require('../../src/electron/main/archive.ts')
 const { macComponentVersions } = require('./mac-component-versions.cjs')
 
 function finalResult(base, app, installer, velopack, runtime, updateZip) {

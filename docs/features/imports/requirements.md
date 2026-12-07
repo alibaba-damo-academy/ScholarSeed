@@ -50,14 +50,14 @@ The following entry points correspond to the analysis baseline. Update the mappi
 
 | Responsibility | Basis |
 | --- | --- |
-| User import and conflict interaction | `importSources`, `resolveConflict`, and `canReplace` in [ImportDialog](../../../apps/desktop/src/renderer/src/features/resources/ImportDialog.tsx) |
-| Ordinary and confirmation actions | `importResourceFiles` and `resolveResourceImport` in [store](../../../apps/desktop/src/renderer/src/store.tsx) |
-| Frontend requests | `createResourceImport` in [background jobs](../../../apps/desktop/src/renderer/src/features/resources/imports.ts); `importResources` in the [synchronous API](../../../apps/desktop/src/renderer/src/features/resources/api.ts) |
+| User import and conflict interaction | `importSources`, `resolveConflict`, and `canReplace` in [ImportDialog](../../../apps/desktop/src/web/features/resources/ImportDialog.tsx) |
+| Ordinary and confirmation actions | `importResourceFiles` and `resolveResourceImport` in [store](../../../apps/desktop/src/web/store.tsx) |
+| Frontend requests | `createResourceImport` in [background jobs](../../../apps/desktop/src/web/features/resources/imports.ts); `importResources` in the [synchronous API](../../../apps/desktop/src/web/features/resources/api.ts) |
 | Backend entry and validation | `resource_import` in the [synchronous route](../../../apps/serve/service/resources/api/routes.py); `ResourceImportRequest` in the [request model](../../../apps/serve/service/resources/api/schema.py) |
 | Planning, decisions, and replay | `_plan`, `_decision_map`, `_replayed`, `import_sources`, and `_execute` in the [import policy](../../../apps/serve/service/resources/service/importer.py) |
 | Background execution and I/O | [jobs](../../../apps/serve/service/resources/service/jobs.py); `plan_import_sources` and `import_sources` in [Content](../../../apps/serve/service/content/service/port.py) |
 | Versioned replacement and receipt | `commit_versioned_replace` and `product_mutation_receipt` in [history](../../../apps/serve/service/resources/service/history.py) |
-| Existing checks | [Import contract](../../../apps/serve/tests/contract_resource_import.py); [frontend checks](../../../apps/desktop/src/renderer/src/resources.test.ts), some of which are source assertions and do not prove that the real UI is reachable |
+| Existing checks | [Import contract](../../../apps/serve/tests/contract_resource_import.py); [frontend checks](../../../apps/desktop/src/web/resources.test.ts), some of which are source assertions and do not prove that the real UI is reachable |
 
 Recovery capability for a single-file mutation does not promise atomic commit of the entire batch. Verify progress, task terminal state, resource visibility, and actual contents separately. There is no basis for a performance SLA; do not infer performance requirements from the word “background,” a constant, or a single elapsed-time measurement.
 Content and the current import specification own security boundaries. This draft must not expand path, project, or source permissions.

@@ -1,4 +1,4 @@
-// Generated from native/security.json; DO NOT EDIT.
+// Generated from distribution/native/security.json; DO NOT EDIT.
 const crypto = require('node:crypto')
 const POLICY_HASH = "315aefe0171b79cf95ac1c1a11a9f3d2d27f390d18b73acf1ee0eb6ef28e8dc4"
 const SIDS = Object.freeze({"system":"S-1-5-18","administrators":"S-1-5-32-544","trusted_installer":"S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464","owner_rights":"S-1-3-4","everyone":"S-1-1-0","authenticated_users":"S-1-5-11"})

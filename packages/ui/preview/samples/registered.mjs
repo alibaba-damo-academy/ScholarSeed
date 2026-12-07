@@ -1,4 +1,4 @@
-import zh from '../../../../apps/desktop/src/localization/locales/zh/official.json' with { type: 'json' }
+import zh from '../../../../apps/desktop/src/common/localization/locales/zh/official.json' with { type: 'json' }
 
 const SCALES = [
   { id: 'small', count: 4, series: 2, factor: 0.1, dimensions: 4, slices: 4, paragraphs: 1, lines: 8 },

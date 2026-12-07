@@ -87,7 +87,7 @@ def test_serve_route_owner() -> None:
 
 def test_product_manifests_have_no_domain_allowlist() -> None:
     root = Path(__file__).resolve().parents[3]
-    for manifest in ("product.json", "apps/desktop/resources/product.json"):
+    for manifest in ("product.json", "apps/desktop/distribution/resources/product.json"):
         settings = json.loads((root / manifest).read_text(encoding="utf-8"))
         permission = settings["runtimes"]["codex"]["default_permission"]
         check(
