@@ -38,6 +38,8 @@ import {
   SquirrelInstallation,
   SquirrelSourceVerificationRetry,
   SquirrelPreparationProbeRetry,
+  SquirrelPreparationRequiresUser,
+  SquirrelAuthorizationCancelled,
   SquirrelPreparationChanged,
   SquirrelHandoffConflict,
   type SquirrelHandoff,
@@ -1260,7 +1262,11 @@ function fixture(
     ActivationPolicyChanged,
     SquirrelPreparationChanged,
     SquirrelPreparationProbeRetry,
+    SquirrelPreparationRequiresUser,
+    SquirrelAuthorizationCancelled,
     SquirrelHandoffConflict,
+    retryableSquirrelObservation,
+    transientUpdateFailure,
     PreparedArtifactChangedError: class extends Error {},
     UpdateVerifyError,
     SquirrelSourceVerificationRetry,
@@ -1658,20 +1664,73 @@ test('a denied private preparation keeps the original request until normal quit'
   assert.equal(current.events.includes('quiesce-and-context'), false)
 })
 
-test('an unwritable installation needs explicit preparation before native side effects', async () => {
-  const current = fixture(false, false, false)
-  assert.equal((await current.prepare()).errorFallback, 'preparation_failed')
-  assert.equal(current.events.length, 0)
-  assert.equal((await current.prepare(true)).ok, true)
-  assert.ok(current.events.includes('helper'))
-  assert.equal(current.events.includes('quiesce-and-context'), false)
+test('a staged macOS update waits for explicit preparation when silent writability cannot be confirmed', async () => {
+  for (const writable of [false, undefined]) {
+    const current = fixture()
+    Object.assign(current.environment, { macInstallationWritability: () => writable })
+    const waiting = await current.prepare()
+    assert.equal(waiting.ok, false)
+    if (writable === undefined) {
+      assert.equal(waiting.awaitingUser, undefined)
+      assert.equal(waiting.errorFallback, 'preparation_probe_unavailable')
+      Object.assign(current.environment, { macInstallationWritability: () => true })
+      assert.equal((await current.prepare()).ok, true)
+      continue
+    }
+    assert.equal(waiting.awaitingUser, true)
+    assert.equal(waiting.errorFallback, undefined)
+    assert.equal((await current.install()).ok, false)
+    assert.deepEqual(current.events, [])
+
+    assert.equal((await current.prepare(true)).ok, true)
+    assert.deepEqual(current.events, ['revalidate', 'helper', 'grant', 'grant-guard', 'ready'])
+  }
 })
 
 test('manual preparation on a read-only volume leaves the handoff untouched', async () => {
   const current = fixture(false, false, 'read-only')
+  assert.equal((await current.prepare()).errorFallback, 'preparation_read_only_volume')
   assert.equal((await current.prepare(true)).errorFallback, 'preparation_read_only_volume')
   assert.deepEqual(current.events, [])
   assert.equal(current.handoff.current, undefined)
+})
+
+test('macOS reports native authorization cancellation as waiting and revalidates on manual retry', async () => {
+  const current = fixture(new SquirrelAuthorizationCancelled())
+  const waiting = await current.prepare(true)
+  assert.equal(waiting.awaitingUser, true)
+  assert.equal(waiting.errorFallback, undefined)
+  assert.equal((await current.install()).ok, false)
+  const owner = current.environment.squirrel!
+  let probeFailed = true
+  const readStagedRecord = current.environment.readStagedRecord
+  Object.assign(current.environment, {
+    readStagedRecord: (strict?: boolean) => {
+      assert.equal(strict, true)
+      if (probeFailed) throw Object.assign(new Error('temporarily unreadable'), { code: 'EIO' })
+      return readStagedRecord()
+    },
+  })
+  Object.assign(owner, {
+    authorizationCancelled: true,
+    canRetryAuthorization: () => true,
+    prepare: async (
+      _archive: unknown,
+      _identity: unknown,
+      authorize: () => Promise<() => void>
+    ) => {
+      const guard = await authorize()
+      guard()
+      throw new SquirrelAuthorizationCancelled()
+    },
+  })
+  const automatic = await current.prepare()
+  assert.equal(automatic.errorFallback, 'activation_recovery_required')
+  const manual = await current.prepare(true)
+  assert.equal(manual.awaitingUser, true)
+  probeFailed = false
+  assert.equal((await current.prepare(true)).awaitingUser, true)
+  assert.equal(current.events.filter((event) => event === 'revalidate').length, 3)
 })
 
 test('the primary publication checks writability again before committing the native request', async () => {
@@ -1688,7 +1747,8 @@ test('the primary publication checks writability again before committing the nat
     if (writable === undefined) {
       assert.equal(refused.errorFallback, 'preparation_probe_unavailable')
     } else {
-      assert.match(refused.error, /requires user interaction/)
+      assert.equal(refused.awaitingUser, true)
+      assert.equal(refused.errorFallback, undefined)
     }
     assert.equal(current.environment.macHandoffCommitted(), false)
     assert.deepEqual(current.events, ['revalidate', 'helper', 'grant'])

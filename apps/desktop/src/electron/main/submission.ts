@@ -182,6 +182,10 @@ function blob(bytes: Uint8Array, type: string): Blob {
   return new Blob([new Uint8Array(bytes)], { type })
 }
 
+export function redactedHostDiagnostics(raw: string): Uint8Array {
+  return strToU8(redactUpdateLog(raw)).slice(-FEEDBACK_LIMITS.hostBytes)
+}
+
 async function localBundle(
   request: FeedbackSubmissionRequest,
   ports: FeedbackSubmissionPorts,
@@ -206,9 +210,7 @@ async function localBundle(
   if (request.rendererDiagnostics)
     entries['feedback/renderer-diagnostics.json'] = request.rendererDiagnostics
   if (request.includeLogs) {
-    entries['host/desktop.log'] = strToU8(redactUpdateLog(ports.hostDiagnostics())).slice(
-      -FEEDBACK_LIMITS.hostBytes
-    )
+    entries['host/desktop.log'] = redactedHostDiagnostics(ports.hostDiagnostics())
     const [updateLog, sandboxLog] = await Promise.all([
       ports.updateDiagnostics?.(),
       ports.platform === 'win32' ? ports.sandboxDiagnostics?.().catch(() => '') : undefined,

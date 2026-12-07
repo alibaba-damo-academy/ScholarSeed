@@ -66,6 +66,8 @@ import {
   SquirrelHandoffConflict,
   SquirrelSourceVerificationRetry,
   SquirrelPreparationProbeRetry,
+  SquirrelPreparationRequiresUser,
+  SquirrelAuthorizationCancelled,
   SquirrelPreparationChanged,
   type SquirrelPrivilegedProbe,
   discardOnTerminalSquirrelFailure,
@@ -73,6 +75,7 @@ import {
   decodeSquirrelHandoff,
   abandonedSquirrelRequest,
   squirrelPublisherExited,
+  squirrelCancelledAuthorization,
   squirrelJobLabel,
   validSquirrelBinding,
   sameSquirrelBinding,
@@ -97,6 +100,7 @@ import {
   inspectSquirrelIdle,
   inspectFinishedSquirrelRequest,
   inspectCancelledSquirrelPreparation,
+  inspectSquirrelAuthorizationCancellation,
   inspectRestoredSquirrelInstallation,
   inspectLegacySquirrelPublisher,
   squirrelNativeRequestAbsent,
@@ -219,6 +223,7 @@ const macLaunchObserver =
         commitPrimary?(binding: string, admit: () => void): void
         rootFailureReceipt?(descriptor: number): boolean
         privilegedPreparation?: SquirrelPrivilegedProbe
+        preparationJobAbsent?(configuration: string): boolean
         abandonPreparation(configuration: string): boolean
         open(configuration: string): Qualification
       })
@@ -2105,8 +2110,15 @@ export async function macStartupAdmission(
     const recoverPreparation =
       !expected && !!handoff && (handoff.state === 'requested' || handoff.state === 'downloaded')
     let preparationFinished = false
+    if (
+      !expected &&
+      handoff &&
+      record &&
+      (handoff.authorizationCancelled || handoff.previousAuthorizationCancellation)
+    )
+      preparationFinished = !!(await observeMacAuthorizationCancellation(handoff, log))
     let reboundPreparation: FinishedSquirrelRequest | undefined
-    if (handoff && (recoverInstallation || recoverPreparation)) {
+    if (handoff && (recoverInstallation || (recoverPreparation && !preparationFinished))) {
       const cache = systemCacheDir()
       const application = realpathSync(resolve(dirname(process.execPath), '..', '..'))
       const finished = () =>
@@ -2248,6 +2260,7 @@ export function macPreparationRecoveryPending(): boolean {
 interface MacPreparationHandoff extends PreparationPublication {
   readonly startup?: MacStartupAdmission
   readonly verification?: ReadyState
+  readonly authorizationRetry?: ReadyState
 }
 
 export function macSourceVerificationPending(
@@ -2298,6 +2311,26 @@ export async function inspectMacPreparationHandoff(
 ): Promise<MacPreparationHandoff | 'pending' | 'probe-unavailable' | 'read-only' | null> {
   const home = desktopHome()
   const path = squirrelHandoffPath(home)
+  if (mode === 'prepare' && candidate && squirrel?.authorizationCancelled) {
+    try {
+      const staged = readReadyState('handoff')
+      if (
+        staged?.archive &&
+        macArchiveReady(staged, candidate) &&
+        squirrel.canRetryAuthorization(staged.archive, {
+          candidate: candidate.id,
+          version: candidate.version,
+          buildNumber: candidate.build_number,
+        })
+      )
+        return { authorizationRetry: staged, publish: () => false }
+      return null
+    } catch (error) {
+      if (error instanceof SquirrelPreparationProbeRetry || retryableSquirrelObservation(error))
+        return 'probe-unavailable'
+      throw error
+    }
+  }
   if (candidate && macHandoffCommitted() && macSourceVerificationPending(candidate)) {
     const verification = observeMacSourceVerification(candidate, log)
     // A withdrawn request can only be checked again. It may resume after a fresh admission.
@@ -2400,6 +2433,36 @@ function sameDirectoryAcrossMounts(
   )
 }
 
+async function observeMacAuthorizationCancellation(
+  handoff: SquirrelHandoff,
+  log: LogSink,
+  allowCurrentPublisher = false
+): Promise<(() => boolean) | null> {
+  const publisher = handoff.sourcePid
+  if (!publisher || handoff.nativeRequest || !['requested', 'failed'].includes(handoff.state))
+    return null
+  const publisherReleased = () =>
+    (allowCurrentPublisher && publisher === process.pid) || squirrelPublisherExited(publisher)
+  if (!publisherReleased()) return null
+  const cancellation =
+    squirrelCancelledAuthorization(handoff) ?? handoff.previousAuthorizationCancellation
+  if (!cancellation) return null
+  const { bundleId } = resolveDesktopConfig(log)
+  const cache = systemCacheDir()
+  const application = realpathSync(resolve(dirname(process.execPath), '..', '..'))
+  const recheck = await inspectSquirrelAuthorizationCancellation(
+    cache,
+    bundleId,
+    application,
+    cancellation,
+    (state) =>
+      macLaunchObserver?.preparationJobAbsent?.(JSON.stringify({ bundle: bundleId, state })) ===
+      true,
+    { alternate: handoff.alternate, allowCurrentPublisher }
+  )
+  return recheck ? () => publisherReleased() && recheck() : null
+}
+
 /** Native evidence is observed before the lock and rechecked inside every publication. */
 async function macHandoffReplacement(
   record: CapturedRecord,
@@ -2410,6 +2473,11 @@ async function macHandoffReplacement(
   () => { replacement: true | SquirrelNativeRequest; qualification?: Qualification } | undefined
 > {
   const prior = decodeSquirrelHandoff(record.bytes)
+  if (prior.authorizationCancelled || prior.previousAuthorizationCancellation) {
+    const recheck = await observeMacAuthorizationCancellation(prior, log, true)
+    if (recheck)
+      return () => (recheck() ? { replacement: prior.previousFailure ?? true } : undefined)
+  }
   const cache = systemCacheDir()
   const bundle = resolveDesktopConfig(log).bundleId
   const application = realpathSync(resolve(dirname(process.execPath), '..', '..'))
@@ -2501,15 +2569,21 @@ export async function recoverMacPreparation(log: LogSink): Promise<MacStartupAdm
   if (startup.admission !== 'failed' || !record) return null
   const handoff = decodeSquirrelHandoff(record.bytes)
   if (handoff.state !== 'failed' || handoff.sourcePid !== process.pid) return null
-  const outcome = await inspectFinishedSquirrelRequest(
-    systemCacheDir(),
-    resolveDesktopConfig(log).bundleId,
-    realpathSync(resolve(dirname(process.execPath), '..', '..')),
-    handoff,
-    'failure',
-    (line) => logUpdateLine(log, line)
-  )
-  if (!outcome || !sameSquirrelBinding(handoff.binding, outcome.request.binding)) return null
+  const cancelled = handoff.previousAuthorizationCancellation
+    ? await observeMacAuthorizationCancellation(handoff, log, true)
+    : null
+  const outcome = cancelled
+    ? null
+    : await inspectFinishedSquirrelRequest(
+        systemCacheDir(),
+        resolveDesktopConfig(log).bundleId,
+        realpathSync(resolve(dirname(process.execPath), '..', '..')),
+        handoff,
+        'failure',
+        (line) => logUpdateLine(log, line)
+      )
+  if (!cancelled && (!outcome || !sameSquirrelBinding(handoff.binding, outcome.request.binding)))
+    return null
   const path = squirrelHandoffPath(home)
   const writer = desktopDirectoryWriter(dirname(path))
   let qualified = false
@@ -2521,6 +2595,11 @@ export async function recoverMacPreparation(log: LogSink): Promise<MacStartupAdm
         !sameRecord(path, record, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()])
       )
         return
+      if (cancelled) {
+        qualified = cancelled()
+        return
+      }
+      if (!outcome) return
       if (outcome.ownerReleased?.(macLaunchObserver?.rootFailureReceipt)) {
         qualified = true
         return
@@ -4030,12 +4109,13 @@ export async function prepareMacUpdate(
   signal: AbortSignal,
   startup?: MacStartupAdmission,
   allowInteraction = false,
-  verification?: ReadyState
-): Promise<StartUpdateResult> {
+  verification?: ReadyState,
+  authorizationRetry?: ReadyState
+): Promise<StartUpdateResult & { awaitingUser?: true }> {
   if (process.platform !== MACOS_PLATFORM) return { ok: false, error: NO_STAGED_UPDATE }
   const staged = verification
     ? observeMacSourceVerification(verification.meta, log)
-    : readReadyState()
+    : (authorizationRetry ?? readReadyState())
   if (staged === 'probe-unavailable' || staged === 'ineligible')
     return { ok: false, errorFallback: 'preparation_probe_unavailable' }
   if (verification && (!staged || !macHandoffCommitted()))
@@ -4056,7 +4136,11 @@ export async function prepareMacUpdate(
     buildNumber: staged.meta.build_number,
     candidate: staged.meta.id,
   }
-  const retryingVerification = macHandoffCommitted()
+  const retryingAuthorization =
+    allowInteraction &&
+    squirrel?.authorizationCancelled &&
+    squirrel.canRetryAuthorization(staged.archive, handoffIdentity)
+  const retryingVerification = macHandoffCommitted() && !retryingAuthorization
   if (
     retryingVerification &&
     !squirrel?.canRetrySourceVerification(staged.archive, handoffIdentity)
@@ -4065,11 +4149,10 @@ export async function prepareMacUpdate(
   const writable = macInstallationWritability()
   if (writable === 'read-only') return { ok: false, errorFallback: 'preparation_read_only_volume' }
   if (!allowInteraction && (!retryingVerification || verification)) {
-    if (writable === undefined && verification)
-      return { ok: false, errorFallback: 'preparation_probe_unavailable' }
+    if (writable === undefined) return { ok: false, errorFallback: 'preparation_probe_unavailable' }
     if (!writable) {
       logUpdateLine(log, '[update] macOS native preparation needs an explicit user action\n')
-      return { ok: false, errorFallback: 'preparation_failed' }
+      return { ok: false, awaitingUser: true }
     }
   }
   const prepared = macPrepared
@@ -4208,7 +4291,7 @@ export async function prepareMacUpdate(
             ])
           )
             throw new SquirrelHandoffConflict('Squirrel handoff changed before publication')
-          const current = readStagedRecord()
+          const current = readStagedRecord(retryingAuthorization === true)
           if (!current || !macArchiveReady(current, staged.meta))
             throw new Error('Staged artifact changed before native preparation')
           if (!allowInteraction) {
@@ -4216,7 +4299,10 @@ export async function prepareMacUpdate(
             if (writable === undefined)
               throw new SquirrelPreparationProbeRetry('Mac installation writability is unavailable')
             if (writable === 'read-only') throw new Error('Mac installation volume is read-only')
-            if (!writable) throw new Error('Mac native preparation requires user interaction')
+            if (!writable)
+              throw new SquirrelPreparationRequiresUser(
+                'Mac native preparation requires user interaction'
+              )
           }
           // Observe under the handoff lock and publish existing in-memory claims only after release.
           const allowed = previewCandidateAllowed(staged.meta, log)
@@ -4257,6 +4343,15 @@ export async function prepareMacUpdate(
     installation.finish('handoff')
     return { ok: true, mode: 'auto' }
   } catch (error) {
+    if (error instanceof SquirrelAuthorizationCancelled) {
+      installation.finish('cancelled')
+      return { ok: false, awaitingUser: true }
+    }
+    if (error instanceof SquirrelPreparationRequiresUser) {
+      installation.finish('awaiting-user')
+      logUpdateLine(log, '[update] macOS native preparation needs an explicit user action\n')
+      return { ok: false, awaitingUser: true }
+    }
     const cancelled =
       signal.aborted &&
       (!macHandoffCommitted() ||
@@ -4270,6 +4365,14 @@ export async function prepareMacUpdate(
       return { ok: false, error: String(error), errorFallback: 'activation_recovery_required' }
     if (error instanceof ActivationCandidateChanged)
       return await revokeMacCandidate(staged.meta, log, error, error === pendingRefusal)
+    if (
+      retryingAuthorization &&
+      squirrel?.authorizationCancelled &&
+      (error instanceof SquirrelPreparationProbeRetry ||
+        retryableSquirrelObservation(error) ||
+        transientUpdateFailure(error))
+    )
+      return { ok: false, awaitingUser: true }
     if (error instanceof PreparedArtifactChangedError) macPrepared = null
     if (cancelled) return { ok: false, cancelled: true }
     if (!macHandoffCommitted() && error instanceof SquirrelPreparationProbeRetry)

@@ -31,6 +31,7 @@ import {
   FeedbackSubmissionService,
   collectServeFeedbackBundle,
   feedbackSubmissionRequest,
+  redactedHostDiagnostics,
   submitConversationFeedback,
 } from './submission'
 import { readFeedbackSandboxLog, readFeedbackUpdateLog } from './feedback-log.ts'
@@ -72,7 +73,10 @@ import {
   type PluginSnapshot,
 } from '../../common/contracts/plugins'
 import { CoordinationReclamation } from './reclamation'
-import { uncertainRelease, type ReclamationNative } from '../../../distribution/native/reclamation.cjs'
+import {
+  uncertainRelease,
+  type ReclamationNative,
+} from '../../../distribution/native/reclamation.cjs'
 import { serveAssets, type AssetServer } from './assets'
 import { bundledWindowsRuntime } from '../../../distribution/runtime/components.cjs'
 import {
@@ -109,7 +113,10 @@ import {
   type ToastNative,
 } from './notification.ts'
 import { DesktopReminders } from './reminders.ts'
-import { ATTENTION_CLICK_CHANNEL, ATTENTION_READY_CHANNEL } from '../../common/contracts/attention.ts'
+import {
+  ATTENTION_CLICK_CHANNEL,
+  ATTENTION_READY_CHANNEL,
+} from '../../common/contracts/attention.ts'
 import { NOTIFICATION_SYNC_CHANNEL } from '../../common/contracts/notifications.ts'
 import { cleanupNotificationShortcut } from './shortcut.ts'
 import { migrateLegacyHome } from './legacy.ts'
@@ -120,7 +127,10 @@ import {
   watchResourceDirectory,
 } from './legacy-mac-update.ts'
 import type { DomainNative } from '../../../distribution/native/domains.cjs'
-import { PREFERENCES_SAVE_CHANNEL, PREFERENCES_RECONCILE_CHANNEL } from '../../common/contracts/preferences'
+import {
+  PREFERENCES_SAVE_CHANNEL,
+  PREFERENCES_RECONCILE_CHANNEL,
+} from '../../common/contracts/preferences'
 import { PreferenceDiagnostics } from '../../common/diagnostics/preferences.ts'
 import { parsePreferenceSubmission } from '../../common/contracts/preferencesubmission.ts'
 import { PreferenceQuiescence } from './quiescence.ts'
@@ -1964,8 +1974,8 @@ function publishUpdateCheckResult(result: UpdateCheckResult): UpdateSnapshot {
           resumable: false,
         }
       } else if (current.phase !== 'ready' && !updatePreparation.running) {
-        // Keep a failed checkpoint attached to its held package until eligibility can be read again.
         const failedCandidate = current.phase === 'failed' ? current.candidate : undefined
+        const awaitingUser = current.phase === 'awaiting-user' ? current.candidate : undefined
         const failedWindowsCheckpoint =
           process.platform === WINDOWS_PLATFORM &&
           ready &&
@@ -1973,7 +1983,13 @@ function publishUpdateCheckResult(result: UpdateCheckResult): UpdateSnapshot {
           current.errorFallback === 'preparation_failed' &&
           windowsPrepared &&
           samePreviewArtifact(failedCandidate, windowsPrepared.candidate)
-        if (failedCandidate && samePreviewArtifact(failedCandidate, latest))
+        if (awaitingUser && samePreviewArtifact(awaitingUser, latest))
+          next = {
+            phase: 'awaiting-user',
+            currentVersion: current.currentVersion,
+            candidate: latest,
+          }
+        else if (failedCandidate && samePreviewArtifact(failedCandidate, latest))
           next = { ...current, candidate: latest }
         else if (!failedWindowsCheckpoint)
           next = { phase: 'available', currentVersion: current.currentVersion, candidate: latest }
@@ -2402,6 +2418,15 @@ const updatePreparation = new UpdatePreparation(
       runBackgroundUpdateCheck()
       return true
     }
+    const awaitMacPreparation = (held: LatestVersionMeta): 'awaiting-user' => {
+      record('finish', 'awaiting-user')
+      publishUpdateSnapshot({
+        phase: 'awaiting-user',
+        currentVersion: snapshot.currentVersion,
+        candidate: held,
+      })
+      return 'awaiting-user'
+    }
     const retainMacReadyAfterFailure = async (
       active: LatestVersionMeta,
       reason?: StartUpdateResult['errorFallback']
@@ -2644,6 +2669,13 @@ const updatePreparation = new UpdatePreparation(
         candidate
       )
       if (!isCurrent()) return false
+      if (
+        handoff === 'probe-unavailable' &&
+        snapshot.phase === 'awaiting-user' &&
+        snapshot.candidate &&
+        samePreviewArtifact(snapshot.candidate, candidate)
+      )
+        return awaitMacPreparation(snapshot.candidate)
       const decision = decideUpdateRecovery({ owner: handoff, successorEligibility: 'unrejected' })
       if (decision.action !== 'prepare') {
         const { errorFallback } = decision
@@ -2661,10 +2693,19 @@ const updatePreparation = new UpdatePreparation(
       }
       if (!decision.handoff.verification) {
         if (!preparationPolicy) updater.supersedeStagedUpdate(candidate, pushLog)
-        publishUpdateSnapshot({ phase: 'downloading', currentVersion: app.getVersion(), candidate })
+        const continuing =
+          snapshot.phase === 'awaiting-user' &&
+          snapshot.candidate &&
+          samePreviewArtifact(snapshot.candidate, candidate)
+        publishUpdateSnapshot({
+          phase: continuing ? 'preparing' : 'downloading',
+          currentVersion: app.getVersion(),
+          candidate,
+        })
       }
-      const staged = decision.handoff.verification
-        ? { ok: true as const, ready: decision.handoff.verification }
+      const retainedStaged = decision.handoff.verification ?? decision.handoff.authorizationRetry
+      const staged = retainedStaged
+        ? { ok: true as const, ready: retainedStaged }
         : await updater.stageUpdate(
             candidate,
             progress,
@@ -2701,12 +2742,14 @@ const updatePreparation = new UpdatePreparation(
         signal,
         decision.handoff.startup,
         attempt.origin === 'manual',
-        decision.handoff.verification
+        decision.handoff.verification,
+        decision.handoff.authorizationRetry
       )
       if (!isCurrent()) {
         record('finish', 'interrupted')
         return false
       }
+      if (native.awaitingUser) return awaitMacPreparation(staged.ready.meta)
       if (!native.ok) {
         record('finish', 'failed')
         if (native.errorFallback === 'activation_candidate_changed') return recheckConflict()
@@ -4571,10 +4614,13 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
     fetch,
     collectBundle: async (request, token) => {
       await updater.syncMacUpdateDiagnostics(pushLog).catch(() => undefined)
+      const hostDiagnostics = request.includeLogs
+        ? redactedHostDiagnostics(logBuffer.join(''))
+        : undefined
       return collectServeFeedbackBundle((signal) =>
         fetch(apiBase + FEEDBACK_BUNDLE_PATH, {
           method: 'POST',
-          body: feedbackSubmissionForm(request, false),
+          body: feedbackSubmissionForm(request, false, hostDiagnostics),
           redirect: 'error',
           signal,
           headers: token ? { authorization: `Bearer ${token}` } : {},
@@ -5763,58 +5809,66 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
   ipcMain.handle('scholarseed:update-refresh', (): void => {
     runBackgroundUpdateCheck()
   })
-  // 下载：从「发现新版本」和「下载失败」都能发起 —— 失败态的「重试下载」走的是同一条
-  // 路，能不能真从断点续传由 updater 依据磁盘上留下的部分文件自行判定。
-  ipcMain.handle('scholarseed:update-start', async (_e, id: string): Promise<StartUpdateResult> => {
-    requireDesktopWorkbench()
-    const snapshot = currentUpdateSnapshot()
-    const source = snapshot.candidate
-    const verifySource =
-      !!source &&
-      process.platform === MACOS_PLATFORM &&
-      updater.macHandoffCommitted() &&
-      updater.macSourceVerificationPending(source)
-    const requestedCandidate =
-      !verifySource && snapshot.latestCandidate?.id === id ? snapshot.latestCandidate : source
-    if (
-      previewPolicyChanging ||
-      updateHandoffBlocked(snapshot.errorFallback) ||
-      !requestedCandidate ||
-      requestedCandidate.id !== id ||
-      !['available', 'failed', 'ready'].includes(snapshot.phase) ||
-      (snapshot.phase === 'ready' && requestedCandidate.id === snapshot.candidate?.id) ||
-      (snapshot.phase === 'ready' &&
+  // Start or continue preparation. The updater reuses staged data when it is still valid.
+  ipcMain.handle(
+    'scholarseed:update-start',
+    async (_e, id: string, sha512?: unknown): Promise<StartUpdateResult> => {
+      requireDesktopWorkbench()
+      const snapshot = currentUpdateSnapshot()
+      const source = snapshot.candidate
+      const verifySource =
+        !!source &&
         process.platform === MACOS_PLATFORM &&
-        !updater.canPrepareMacSuccessor()) ||
-      updateInstallAbort ||
-      updateInstallationInProgress ||
-      updateRestartRequested
-    ) {
-      return { ok: false, error: 'update candidate is no longer active' }
+        updater.macHandoffCommitted() &&
+        updater.macSourceVerificationPending(source)
+      const requestedCandidate =
+        !verifySource && snapshot.latestCandidate?.id === id ? snapshot.latestCandidate : source
+      if (
+        (snapshot.phase === 'awaiting-user' || sha512 !== undefined) &&
+        (typeof sha512 !== 'string' ||
+          !sameUpdateArtifactIdentity(requestedCandidate, { id, sha512 }))
+      )
+        return { ok: false, errorFallback: 'activation_candidate_changed' }
+      if (
+        previewPolicyChanging ||
+        updateHandoffBlocked(snapshot.errorFallback) ||
+        !requestedCandidate ||
+        requestedCandidate.id !== id ||
+        !['available', 'awaiting-user', 'failed', 'ready'].includes(snapshot.phase) ||
+        (snapshot.phase === 'ready' && requestedCandidate.id === snapshot.candidate?.id) ||
+        (snapshot.phase === 'ready' &&
+          process.platform === MACOS_PLATFORM &&
+          !updater.canPrepareMacSuccessor()) ||
+        updateInstallAbort ||
+        updateInstallationInProgress ||
+        updateRestartRequested
+      ) {
+        return { ok: false, error: 'update candidate is no longer active' }
+      }
+      if (requestedCandidate === source) {
+        const recovery = recoverFailedWindowsPreparation(snapshot)
+        if (recovery) return recovery
+      }
+      const accepted = verifySource
+        ? updatePreparation.resumeSource(requestedCandidate, 'manual')
+        : updatePreparation.request(requestedCandidate)
+      if (!accepted) return { ok: false }
+      await updatePreparation.settled()
+      const prepared = currentUpdateSnapshot()
+      const result: StartUpdateResult = {
+        ok:
+          prepared.phase === 'ready' &&
+          !!prepared.candidate &&
+          samePreviewArtifact(prepared.candidate, requestedCandidate),
+      }
+      if (!result.ok && snapshot.phase === 'ready' && process.platform === MACOS_PLATFORM) {
+        result.errorFallback = updatePreparation.isArchiveLimited(requestedCandidate)
+          ? 'install_archive_limit'
+          : (prepared.errorFallback ?? 'preparation_failed')
+      }
+      return result
     }
-    if (requestedCandidate === source) {
-      const recovery = recoverFailedWindowsPreparation(snapshot)
-      if (recovery) return recovery
-    }
-    const accepted = verifySource
-      ? updatePreparation.resumeSource(requestedCandidate, 'manual')
-      : updatePreparation.request(requestedCandidate)
-    if (!accepted) return { ok: false }
-    await updatePreparation.settled()
-    const prepared = currentUpdateSnapshot()
-    const result: StartUpdateResult = {
-      ok:
-        prepared.phase === 'ready' &&
-        !!prepared.candidate &&
-        samePreviewArtifact(prepared.candidate, requestedCandidate),
-    }
-    if (!result.ok && snapshot.phase === 'ready' && process.platform === MACOS_PLATFORM) {
-      result.errorFallback = updatePreparation.isArchiveLimited(requestedCandidate)
-        ? 'install_archive_limit'
-        : (prepared.errorFallback ?? 'preparation_failed')
-    }
-    return result
-  })
+  )
 
   // 安装并重启：只在「已就绪」可发起。换掉正在运行的客户端必然中断用户手头的活，所以
   // 这一步等用户自己挑时间，不由下载完成自动触发。

@@ -84,6 +84,45 @@ const TEST_POLICY = {
   retryJitter: 0,
 }
 
+test('waiting for a user holds the exact artifact without retrying and allows a manual continuation', async () => {
+  const candidate = release('202612040001')
+  const replacement = { ...candidate, sha512: 'b'.repeat(128) }
+  let saved: PreparationCheckpoint | null = null
+  let now = 1000
+  const attempts: string[] = []
+  const queue = new UpdatePreparation(
+    async ({ origin }) => {
+      attempts.push(origin)
+      return origin === 'manual' ? true : 'awaiting-user'
+    },
+    {
+      load: () => saved,
+      save: (checkpoint) => {
+        saved = checkpoint
+      },
+      failed: (error) => {
+        throw error
+      },
+    },
+    TEST_POLICY,
+    () => now
+  )
+  queue.observe(candidate)
+  assert.equal(queue.background(true), true)
+  await queue.settled()
+  assert.equal(saved!.preparedRelease, null)
+  assert.equal(saved!.admission!.inFlight, null)
+  assert.deepEqual(saved!.admission!.retry, { at: 0, failures: 0 })
+  now += TEST_POLICY.retryMaxMs * 2
+  assert.deepEqual(queue.decision(true), { reason: 'awaiting-user' })
+  assert.equal(queue.background(true), false)
+  assert.equal(queue.decision(true, replacement).reason, 'eligible')
+  assert.equal(queue.request(candidate), true)
+  await queue.settled()
+  assert.deepEqual(attempts, ['background', 'manual'])
+  assert.equal(queue.decision(true).reason, 'already-ready')
+})
+
 test('retiring a queued successor preserves the prepared checkpoint and a running attempt', async () => {
   const ready = release('202610140001')
   const replacement = release('202610140002')

@@ -11,8 +11,14 @@ import {
   type FloatingPortalBridge,
   type ResizePortalBridge,
 } from '../../common/contracts/portal'
-import { PREFERENCES_SAVE_CHANNEL, PREFERENCES_RECONCILE_CHANNEL } from '../../common/contracts/preferences'
-import type { PreferenceSubmission, PreferenceReceipt } from '../../common/contracts/preferencesubmission'
+import {
+  PREFERENCES_SAVE_CHANNEL,
+  PREFERENCES_RECONCILE_CHANNEL,
+} from '../../common/contracts/preferences'
+import type {
+  PreferenceSubmission,
+  PreferenceReceipt,
+} from '../../common/contracts/preferencesubmission'
 import { TRAY_CHANNEL, type TrayNavigation, type TrayReply } from '../../common/contracts/tray'
 import {
   PREFERENCE_SHUTDOWN_CHANNEL,
@@ -113,7 +119,10 @@ import {
   type NotificationFrame,
 } from '../../common/contracts/notifications'
 import type { AttentionSnapshot } from '../../common/contracts/attention'
-import type { SystemPermissionTarget, SystemPermissionsSnapshot } from '../../common/contracts/permissions'
+import type {
+  SystemPermissionTarget,
+  SystemPermissionsSnapshot,
+} from '../../common/contracts/permissions'
 import type { CommitDataHomeResult, StorageConfig } from '../../common/contracts/storage'
 import { REMOTE_IMAGE_CHANNEL, type RemoteImageResult } from '../../common/contracts/images'
 import {
@@ -122,14 +131,22 @@ import {
   type ImportPickerTarget,
   type ImportPreview,
 } from '../../common/contracts/picker'
-import { TRANSLATION_CHANNEL, type TranslationRequest, type TranslationReply } from '../../common/contracts/translation'
+import {
+  TRANSLATION_CHANNEL,
+  type TranslationRequest,
+  type TranslationReply,
+} from '../../common/contracts/translation'
 import {
   WORKBENCH_TOOL_FAILURE,
   WORKBENCH_TOOL_CHANNEL,
   type WorkbenchToolBridge,
   type WorkbenchToolRequest,
 } from '../../common/contracts/workbenchtools'
-import { SKILLS_CHANNEL, type DeviceSkillRequest, type DeviceSkillResponse } from '../../common/contracts/skills'
+import {
+  SKILLS_CHANNEL,
+  type DeviceSkillRequest,
+  type DeviceSkillResponse,
+} from '../../common/contracts/skills'
 import {
   MCP_SETTINGS_CHANNEL,
   type McpSettingsRequest,
@@ -159,7 +176,11 @@ import {
   type SubscriptionReply,
 } from '../../common/contracts/subscriptions'
 
-import { STARTUP_CHANNEL, STARTUP_RETRY_CHANNEL, type StartupSnapshot } from '../../common/contracts/startup'
+import {
+  STARTUP_CHANNEL,
+  STARTUP_RETRY_CHANNEL,
+  type StartupSnapshot,
+} from '../../common/contracts/startup'
 
 interface Boot {
   startup: StartupSnapshot
@@ -747,8 +768,8 @@ const bridge = {
   commitDataHome(parent: string): Promise<CommitDataHomeResult> {
     return ipcRenderer.invoke('scholarseed:commit-data-home', parent)
   },
-  startUpdate(id: string): Promise<StartUpdateResult> {
-    return ipcRenderer.invoke('scholarseed:update-start', id)
+  startUpdate(id: string, sha512: string): Promise<StartUpdateResult> {
+    return ipcRenderer.invoke('scholarseed:update-start', id, sha512)
   },
   installUpdate(confirmation: UpdateInstallConfirmation): Promise<StartUpdateResult> {
     return ipcRenderer.invoke(

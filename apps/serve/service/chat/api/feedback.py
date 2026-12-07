@@ -43,6 +43,7 @@ from service.chat.runtime.composition import LiveSessionService
 from service.chat.service.diagnostics import DIAGNOSTIC_FILENAME, export_diagnostics
 from service.chat.service.feedback import (
     MAX_FEEDBACK_EXECUTION_THREADS,
+    MAX_HOST_DIAGNOSTICS_SIZE,
     MAX_IMAGE_SIZE,
     MAX_IMAGES,
     MAX_IMAGES_TOTAL_SIZE,
@@ -86,6 +87,7 @@ FEEDBACK_BUNDLE_PATH = "/api/serve/feedback/bundle"
 DEFAULT_IMAGE_MEDIA_TYPE = "application/octet-stream"
 UNSPECIFIED_IMAGE_NAME = "screenshot.png"
 RECORDING_REPORT_MEDIA_TYPE = "application/json"
+HOST_DIAGNOSTICS_MEDIA_TYPE = "text/plain"
 RECORDING_REPORT_SCHEMA_VERSION = 1
 # 上游按 IP 限频, 超限是最可能被用户撞上的一种失败, 原样透出状态码让前端能给出
 # 「稍后再试」而不是笼统的「提交失败」。
@@ -322,6 +324,7 @@ def mount_feedback_routes(
         images: list[UploadFile] = File(default_factory=list),
         recording_report: UploadFile | None = File(None),
         renderer_diagnostics: UploadFile | None = File(None),
+        host_diagnostics: UploadFile | None = File(None),
     ) -> Response:
         if len(images) > MAX_IMAGES:
             raise HTTPException(422, f"at most {MAX_IMAGES} images")
@@ -403,6 +406,22 @@ def mount_feedback_routes(
             ):
                 raise HTTPException(422, "renderer diagnostics schema is unsupported")
 
+        host_diagnostics_bytes = b""
+        if host_diagnostics is not None:
+            declared = host_diagnostics.size if isinstance(host_diagnostics.size, int) else None
+            if declared is not None and declared > MAX_HOST_DIAGNOSTICS_SIZE:
+                raise HTTPException(422, "host diagnostics exceed 256KB")
+            content_type = str(host_diagnostics.content_type or "").split(";", 1)[0].strip().lower()
+            if content_type != HOST_DIAGNOSTICS_MEDIA_TYPE:
+                raise HTTPException(422, "host diagnostics must be text/plain")
+            host_diagnostics_bytes = await host_diagnostics.read(MAX_HOST_DIAGNOSTICS_SIZE + 1)
+            if len(host_diagnostics_bytes) > MAX_HOST_DIAGNOSTICS_SIZE:
+                raise HTTPException(422, "host diagnostics exceed 256KB")
+            try:
+                host_diagnostics_bytes.decode("utf-8")
+            except UnicodeDecodeError as error:
+                raise HTTPException(422, "host diagnostics must be valid UTF-8") from error
+
         # 复用替登录用户备好的那把 ssk- API key（skill 也用它）。上游账号服务的机器面
         # 只认 API key、拒用户 JWT —— 用户 JWT 是全权限凭据, 一个只需要「这是谁」的
         # 服务不该拿到。ensure 缓存命中就沿用、没有就签一把; 拿不到 (未登录/未配账号
@@ -475,6 +494,7 @@ def mount_feedback_routes(
             images=tuple(attachments),
             recording_report=report_bytes,
             renderer_diagnostics=renderer_diagnostics_bytes,
+            host_diagnostics=host_diagnostics_bytes,
         )
         try:
             if bundle_only:

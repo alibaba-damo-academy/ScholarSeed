@@ -30,6 +30,7 @@ import {
   PROJECT_CREATION_DIAGNOSTIC_PREFIX,
 } from '../../common/contracts/requests.ts'
 import { BROWSER_DIAGNOSTIC_PREFIX } from '../../common/diagnostics/browser.ts'
+import { PLUGIN_FRAME_DIAGNOSTIC_PREFIX } from '../../common/contracts/plugins.ts'
 
 export const LOG_MAX_BYTES = 50 * 1024 * 1024
 export const LOG_BACKUPS = 3
@@ -53,6 +54,7 @@ const RENDERER_DIAGNOSTIC_PREFIXES = [
   PROJECT_CREATION_DIAGNOSTIC_PREFIX,
   HTTP_LATENCY_DIAGNOSTIC_PREFIX,
   BROWSER_DIAGNOSTIC_PREFIX,
+  PLUGIN_FRAME_DIAGNOSTIC_PREFIX,
 ]
 
 export function isRendererDiagnostic(message: string): boolean {

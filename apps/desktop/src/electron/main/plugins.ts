@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { session, type WebContents, type WebFrameMain } from 'electron'
 import {
+  PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT,
+  PLUGIN_DIAGNOSTIC_SOURCE_LIMIT,
+  PLUGIN_DIAGNOSTIC_STACK_LIMIT,
   PLUGIN_FRAME_PHASES,
   PLUGIN_MAX_FRAMES,
   PLUGIN_MAX_PENDING_REQUESTS,
   PLUGIN_MAX_PLOT_BYTES,
   PLUGIN_REQUEST_TIMEOUT_MS,
+  PLUGIN_RUNTIME_DIAGNOSTIC_LIMIT,
   PLUGIN_MESSAGE_CHANNEL,
   PLUGIN_GESTURE_SECRET_BYTES,
   PLUGIN_REVOKED_CHANNEL,
@@ -65,12 +69,49 @@ export function container(entry: string, lease: string, runtime?: string): strin
     const phases = ${JSON.stringify(PLUGIN_FRAME_PHASES)};
     const root = document.getElementById('root');
     send({phase:phases.document});
-    addEventListener('error', event => {
-      if (event instanceof ErrorEvent) send({phase:phases.script});
-    });
     let rendered = false;
-    addEventListener('unhandledrejection', () => {
-      if (!rendered) send({phase:phases.script});
+    let runtimeDiagnostics = 0;
+    const text = (value, limit) => {
+      try { return typeof value === 'string' ? value.slice(0, limit) : String(value ?? '').slice(0, limit); }
+      catch { return ''; }
+    };
+    const describeError = (kind, stage, raw, fallbackMessage, source, line, column) => {
+      const detail = {kind, stage, message: text(fallbackMessage, ${PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT})};
+      try {
+        if (raw && typeof raw === 'object') {
+          const name = text(raw.name, 64);
+          const message = text(raw.message, ${PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT});
+          const stack = typeof raw.stack === 'string' ? text(raw.stack, ${PLUGIN_DIAGNOSTIC_STACK_LIMIT}) : '';
+          if (name) detail.name = name;
+          if (message) detail.message = message;
+          if (stack) detail.stack = stack;
+        } else if (!detail.message && raw !== undefined) {
+          detail.message = text(raw, ${PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT});
+        }
+      } catch {}
+      if (!detail.message) detail.message = kind;
+      if (typeof source === 'string' && source) detail.source = text(source, ${PLUGIN_DIAGNOSTIC_SOURCE_LIMIT});
+      if (Number.isSafeInteger(line) && line >= 0) detail.line = line;
+      if (Number.isSafeInteger(column) && column >= 0) detail.column = column;
+      return detail;
+    };
+    const hasRenderedContent = () => rendered && Boolean(root && root.firstChild);
+    const reportFailure = (kind, raw, fallbackMessage, source, line, column) => {
+      if (!hasRenderedContent()) {
+        send({phase:phases.script, diagnostic:describeError(kind, 'startup', raw, fallbackMessage, source, line, column)});
+        return;
+      }
+      if (runtimeDiagnostics >= ${PLUGIN_RUNTIME_DIAGNOSTIC_LIMIT}) return;
+      runtimeDiagnostics += 1;
+      send({diagnostic:describeError(kind, 'runtime', raw, fallbackMessage, source, line, column)});
+    };
+    addEventListener('error', event => {
+      if (!(event instanceof ErrorEvent)) return;
+      if (!event.error && typeof event.message === 'string' && /^ResizeObserver loop\\b/i.test(event.message.trim())) return;
+      reportFailure('error', event.error, event.message, event.filename, event.lineno, event.colno);
+    });
+    addEventListener('unhandledrejection', event => {
+      reportFailure('unhandledrejection', event?.reason, '');
     });
     const render = new MutationObserver(() => {
       if (!root.firstChild) return;
@@ -114,7 +155,7 @@ export function container(entry: string, lease: string, runtime?: string): strin
       state = event.data.state; for (const listener of listeners) listener(state);
     });
     addEventListener('pagehide', () => { for (const request of pending.values()) { clearTimeout(request.timer); request.reject(new Error('plugin_instance_revoked')); } pending.clear(); });
-    new ResizeObserver(() => send({height:document.getElementById('root').scrollHeight})).observe(document.getElementById('root'));
+    new ResizeObserver(() => { const height = root.scrollHeight; if (height > 0) send({height}); }).observe(root);
   })();`
   const scripts = [runtime, entry]
     .filter((path): path is string => Boolean(path))
@@ -123,6 +164,7 @@ export function container(entry: string, lease: string, runtime?: string): strin
     try {
       for (const path of ${JSON.stringify(scripts)}) await new Promise((resolve, reject) => {
         const script = document.createElement('script');
+        script.crossOrigin = 'anonymous';
         script.onload = resolve; script.onerror = reject;
         script.src = path; document.head.append(script);
       });

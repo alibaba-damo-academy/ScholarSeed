@@ -37,6 +37,8 @@ import {
   capturePreparedDirectory,
   SquirrelPreparationChanged,
   SquirrelPreparationProbeRetry,
+  SquirrelPreparationRequiresUser,
+  SquirrelAuthorizationCancelled,
   SquirrelHandoffConflict,
   SquirrelSourceVerificationRetry,
   squirrelRecordWriter,
@@ -47,6 +49,7 @@ import {
   readSquirrelHandoff,
   sameSquirrelBinding,
   squirrelPublisherExited,
+  squirrelCancelledAuthorization,
   squirrelJobLabel,
   type SquirrelHandoff,
 } from './squirrel.ts'
@@ -64,7 +67,11 @@ import {
 } from './squirrelstartup.ts'
 import { isNewerRelease } from './version.ts'
 import { parseDownloadInfo, UPDATE_PATH_PREFIX } from './release.ts'
-import { isPreviewUpdateChannel, MACOS_UPDATE_ZIP, type UpdateSnapshot } from '../../common/contracts/updates.ts'
+import {
+  isPreviewUpdateChannel,
+  MACOS_UPDATE_ZIP,
+  type UpdateSnapshot,
+} from '../../common/contracts/updates.ts'
 import type * as Updater from './updater.ts'
 import type { DomainNative } from '../../../distribution/native/domains.cjs'
 import {
@@ -114,6 +121,7 @@ const updaterCode = functions('./updater.ts', [
   'observeMacSourceVerification',
   'recoverMacPreparation',
   'inspectMacPreparationHandoff',
+  'observeMacAuthorizationCancellation',
   'macHandoffReplacement',
   'sameDirectoryAcrossMounts',
   'mutateMacRecord',
@@ -281,6 +289,8 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     readSquirrelHandoff,
     SquirrelPreparationChanged,
     SquirrelPreparationProbeRetry,
+    SquirrelPreparationRequiresUser,
+    SquirrelAuthorizationCancelled,
     SquirrelHandoffConflict,
     activeMacFailure: undefined,
     decodeSquirrelHandoff,
@@ -304,6 +314,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     inspectFinishedSquirrelRequest,
     bindSquirrelRequest,
     squirrelPublisherExited,
+    squirrelCancelledAuthorization,
     macLaunchObserver: undefined as
       { abandonPreparation(configuration: string): boolean } | undefined,
     macInstallationWritability: (): boolean | 'read-only' => true,
@@ -1999,4 +2010,107 @@ test('publication qualifies a cached cancellation of the exact handoff', async (
     }),
     undefined
   )
+})
+
+test('a cold start and a new publication recheck the persisted pre-launch authorization cancellation', async (context) => {
+  const fixture = await records(context)
+  const cancelled: SquirrelHandoff = {
+    ...decodeSquirrelHandoff(Buffer.from(fixture.states.failed)),
+    nativeRequest: undefined,
+    sourcePid: 123,
+    authorizationCancelled: true,
+  }
+  writeFileSync(fixture.path, JSON.stringify(cancelled))
+  const startup = harness(fixture.home, fixture.path, 'release')
+  let valid = true
+  Object.assign(startup.updaterScope, {
+    squirrelPublisherExited: (pid: number) => [123, 124].includes(pid),
+    inspectSquirrelAuthorizationCancellation: async (
+      _cache: string,
+      _bundle: string,
+      _application: string,
+      proof: ReturnType<typeof squirrelCancelledAuthorization>
+    ) => {
+      assert.equal(proof?.binding.requestId, cancelled.binding?.requestId)
+      return valid ? () => valid : null
+    },
+  })
+  const decision = await startup.admit()
+  assert.equal(decision.admission, 'failed')
+  assert.equal(decision.preparationFinished, true)
+  assert.equal(startup.updaterScope.exports.initialUpdateSnapshot(() => {}, decision).phase, 'idle')
+  const replacement = runInNewContext('macHandoffReplacement', startup.updaterScope)
+  const record = captureRecord(fixture.path, TERMINAL_RECORD_LIMITS.handoff, [userInfo().uid])
+  const confirm = await replacement(record, () => {}, false)
+  assert.equal(confirm().replacement, true)
+  const previousAuthorizationCancellation = squirrelCancelledAuthorization(cancelled)!
+  for (const state of ['requested', 'failed'] as const) {
+    const interrupted: SquirrelHandoff = {
+      ...cancelled,
+      state,
+      sourcePid: 124,
+      binding: { ...cancelled.binding!, requestId: 'f'.repeat(64) },
+      authorizationCancelled: undefined,
+      previousAuthorizationCancellation,
+    }
+    writeFileSync(fixture.path, JSON.stringify(interrupted))
+    const reopened = await startup.admit()
+    assert.equal(reopened.preparationFinished, true, state)
+    const interruptedRecord = captureRecord(fixture.path, TERMINAL_RECORD_LIMITS.handoff, [
+      userInfo().uid,
+    ])
+    const interruptedProof = await replacement(interruptedRecord, () => {}, false)
+    assert.equal(interruptedProof()?.replacement, true, state)
+  }
+  const failedInSession: SquirrelHandoff = {
+    ...decodeSquirrelHandoff(readFileSync(fixture.path)),
+    sourcePid: process.pid,
+  }
+  writeFileSync(fixture.path, JSON.stringify(failedInSession))
+  let released = false
+  Object.assign(startup.updaterScope, {
+    squirrel: {
+      committed: true,
+      failedPreparation: true,
+      releaseFailedPreparation: (handoff: SquirrelHandoff) => {
+        assert.equal(handoff.binding?.requestId, failedInSession.binding?.requestId)
+        released = true
+        return true
+      },
+    },
+    SQUIRREL_HANDOFF_LOCK: 'handoff.lock',
+    desktopDirectoryWriter: () => ({
+      withRecordLock: (_lock: string, operation: () => void) => operation(),
+      close() {},
+    }),
+  })
+  assert.ok(await startup.updaterScope.exports.recoverMacPreparation(() => {}))
+  assert.equal(released, true)
+  assert.equal(startup.updaterScope.squirrel, null)
+
+  valid = false
+  assert.equal(confirm(), undefined)
+
+  Object.assign(startup.updaterScope, {
+    squirrel: { committed: true, authorizationCancelled: true, canRetryAuthorization: () => true },
+    readReadyState: (purpose?: string) => {
+      assert.equal(purpose, 'handoff')
+      throw new SquirrelPreparationProbeRetry('staged read temporarily unavailable')
+    },
+  })
+  const candidate = {
+    id: cancelled.candidate,
+    version: cancelled.version,
+    build_number: cancelled.buildNumber,
+  } as Parameters<typeof Updater.inspectMacPreparationHandoff>[2]
+  const inspect = () =>
+    startup.updaterScope.exports.inspectMacPreparationHandoff(() => {}, 'prepare', candidate)
+  assert.equal(await inspect(), 'probe-unavailable')
+  const staged = { archive: {}, meta: candidate }
+  Object.assign(startup.updaterScope, {
+    readReadyState: () => staged,
+    macArchiveReady: () => true,
+  })
+  const inspection = await inspect()
+  assert.equal(typeof inspection === 'object' && inspection?.authorizationRetry, staged)
 })

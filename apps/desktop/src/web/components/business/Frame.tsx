@@ -13,20 +13,24 @@ import {
   componentAction,
   componentCopy,
   componentCopyText,
+  componentDiagnostic,
   componentPlotExport,
   createComponentGesture,
   componentDraft,
   componentHeight,
   componentRequest,
   componentRPC,
+  PLUGIN_FRAME_DIAGNOSTIC_PREFIX,
   PLUGIN_FRAME_HEIGHT,
   PLUGIN_FRAME_PHASES,
   PLUGIN_FRAME_START_TIMEOUT_MS,
   PLUGIN_MAX_PENDING_REQUESTS,
   PLUGIN_MAX_REQUESTS,
   PLUGIN_MESSAGE_CHANNEL,
+  PLUGIN_RUNTIME_DIAGNOSTIC_LIMIT,
   PUBLIC_COMPONENT_PENDING,
   type PluginComponent,
+  type PluginFrameDiagnostic,
   type PluginMount,
   type PluginReference,
   type PluginRequestHandler,
@@ -172,6 +176,20 @@ export function ComponentFrame({
     })
     return () => observer.disconnect()
   }, [publish])
+  const logFrameDiagnostic = useCallback(
+    (stage: 'failed' | 'runtime-error' | 'retry', detail: Record<string, unknown>): void => {
+      console.warn(
+        `${PLUGIN_FRAME_DIAGNOSTIC_PREFIX} ${JSON.stringify({
+          stage,
+          plugin: mount.descriptor.id,
+          component: component.id,
+          fingerprint: mount.fingerprint,
+          ...detail,
+        })}`
+      )
+    },
+    [component.id, mount.descriptor.id, mount.fingerprint]
+  )
   useLayoutEffect(() => {
     let active = true
     setRevoked(false)
@@ -180,12 +198,19 @@ export function ComponentFrame({
     // Startup belongs to this iframe document; receipt updates keep the same document.
     let documentLoaded = false
     let failed = false
-    const fail = (reason: NonNullable<typeof failure>): void => {
+    let runtimeErrors = 0
+    const fail = (
+      reason: NonNullable<typeof failure>,
+      diagnostic?: PluginFrameDiagnostic
+    ): void => {
       if (failed) return
       failed = true
       window.clearTimeout(startup)
       setFailure(reason)
-      console.warn('[plugin-frame]', { component: component.id, reason })
+      logFrameDiagnostic('failed', {
+        reason,
+        ...(diagnostic ? { diagnostic } : {}),
+      })
     }
     const startup = window.setTimeout(
       () => fail(documentLoaded ? 'mount' : 'load'),
@@ -211,11 +236,19 @@ export function ComponentFrame({
           window.clearTimeout(startup)
           return
         }
+        const diagnostic = componentDiagnostic(signal, binding.lease)
         if (
           signal.phase === PLUGIN_FRAME_PHASES.resource ||
           signal.phase === PLUGIN_FRAME_PHASES.script
         ) {
-          fail(signal.phase)
+          fail(signal.phase, diagnostic ?? undefined)
+          return
+        }
+        if (diagnostic) {
+          if (runtimeErrors < PLUGIN_RUNTIME_DIAGNOSTIC_LIMIT) {
+            runtimeErrors += 1
+            logFrameDiagnostic('runtime-error', { diagnostic })
+          }
           return
         }
       }
@@ -644,7 +677,14 @@ export function ComponentFrame({
       unsubscribe()
       window.removeEventListener('message', receive)
     }
-  }, [binding.lease, binding.url, component, gesture, mount.descriptor.capabilities])
+  }, [
+    binding.lease,
+    binding.url,
+    component,
+    gesture,
+    logFrameDiagnostic,
+    mount.descriptor.capabilities,
+  ])
   if (revoked) return <p role="alert">{t('plugin.unavailable')}</p>
   if (failure) {
     const messages = {
@@ -656,7 +696,14 @@ export function ComponentFrame({
     return (
       <Alert tone="error">
         <AlertDescription>{messages[failure]}</AlertDescription>
-        <Button variant="secondary" onClick={onReload ?? (() => retry((current) => current + 1))}>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            logFrameDiagnostic('retry', { reason: failure })
+            if (onReload) onReload()
+            else retry((current) => current + 1)
+          }}
+        >
           {t('retry')}
         </Button>
       </Alert>
@@ -706,6 +753,7 @@ export function PluginInteraction(
             onOpen={location?.open}
             onReturn={location?.full ? location.close : undefined}
             collapseOnOpen
+            onBodyVisibilityChange={location?.setInlineVisible}
             expandLabel={tSkill('plugin.expandPreview')}
             collapseLabel={tSkill('plugin.collapsePreview')}
             fitContent
@@ -725,8 +773,8 @@ export function PluginInteraction(
 function WorkbenchPlugin(
   props: React.ComponentProps<typeof PluginInteractionContent>
 ): React.JSX.Element {
-  const { full } = useCanvasLocation()
-  return <PluginInteractionContent {...props} fillWorkbench={full} />
+  const { full, parked } = useCanvasLocation()
+  return <PluginInteractionContent {...props} fillWorkbench={full || Boolean(parked)} />
 }
 
 function PluginInteractionContent({

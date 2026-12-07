@@ -224,6 +224,7 @@ export function UpdatePanel({
   else if (failure) title = updateFailureTitle(failure, t)
   else if (phase === 'installing') title = t('update.installing')
   else if (phase === 'preparing') title = t('update.preparingApp')
+  else if (phase === 'awaiting-user') title = t('update.awaitingPreparation')
   else if (downloading) title = t('update.titleDownloading')
   else if (stage === 'ready') title = t('update.titleReady')
 
@@ -241,6 +242,7 @@ export function UpdatePanel({
   if (downloading) primaryLabel = t('update.updating')
   else if (action === 'install')
     primaryLabel = t(updateRestartLabelKey(window.scholarseed?.platform, 'update.restartClient'))
+  else if (action === 'prepare') primaryLabel = t('update.continuePreparation')
   else if (action === 'download')
     primaryLabel = failed
       ? failure?.origin === 'preparation'
@@ -256,6 +258,7 @@ export function UpdatePanel({
   let status: string | null = null
   if (state?.errorFallback === 'activation_pending')
     status = accountUpdateText('update.activationPending')
+  else if (phase === 'awaiting-user') status = t('update.awaitingPreparationHint')
   else if (phase === 'preparing')
     status =
       state?.installation?.step === 'helper'
