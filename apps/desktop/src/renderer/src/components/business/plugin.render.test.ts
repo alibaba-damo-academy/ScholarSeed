@@ -2116,3 +2116,129 @@ for (const mode of ['installed', 'candidate']) {
     }
   )
 }
+
+test(
+  'plugin container keeps rendered frames interactive across benign ResizeObserver loops and local callback errors while surfacing startup/blank crashes and retry diagnostics',
+  { timeout: 60_000 },
+  async () => {
+    const work = path.resolve(ROOT, '../../../../../work/ui-runtime-repair')
+    await mkdir(work, { recursive: true })
+    const directory = await mkdtemp(path.join(work, 'frame-resilience-'))
+    const containerModule = path.join(directory, 'container.cjs')
+    await build({
+      entryPoints: [path.resolve(ROOT, '../../main/plugins.ts')],
+      outfile: containerModule,
+      bundle: true,
+      platform: 'node',
+      format: 'cjs',
+      external: [createRequire(import.meta.url).resolve('electron')],
+      alias: { electron: createRequire(import.meta.url).resolve('electron') },
+    })
+    const { container } = createRequire(import.meta.url)(containerModule) as {
+      container: (entry: string, lease: string) => string
+    }
+    const server = await servers.create({
+      cacheKey: 'plugin',
+      configFile: false,
+      root: ROOT,
+      plugins: [react()],
+      server: { host: '127.0.0.1', port: 0 },
+    })
+    await server.listen()
+    const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+    let crashOnBoot = true
+    try {
+      const page = await browser.newPage()
+      const warnings: string[] = []
+      page.on('console', (msg) => {
+        if (msg.type() === 'warning' && msg.text().startsWith('[plugin-frame] '))
+          warnings.push(msg.text())
+      })
+      await page.route('**/guest.html?*', (route) => {
+        const lease = new URL(route.request().url()).searchParams.get('lease')!
+        return route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: container('entry.js', lease),
+        })
+      })
+      await page.route('**/entry.js', (route) =>
+        route.fulfill({
+          contentType: 'text/javascript',
+          headers: { 'access-control-allow-origin': 'null' },
+          body: crashOnBoot
+            ? `throw new Error('boot failure Bearer secret-boot-token /Users/bob/graph.js');`
+            : `
+              const root = document.getElementById('root');
+              root.innerHTML = '<button id="resize-loop">Resize loop</button><button id="local-throw">Local throw</button><button id="select-edge">Select relation</button><button id="wipe-crash">Wipe crash</button><output id="selected">none</output>';
+              document.getElementById('resize-loop').onclick = () => {
+                dispatchEvent(new ErrorEvent('error', { message: 'ResizeObserver loop completed with undelivered notifications.' }));
+              };
+              document.getElementById('local-throw').onclick = () => {
+                setTimeout(() => { throw new TypeError('relation detail undefined Bearer runtime-secret'); }, 0);
+                Promise.reject(new Error('late async rejection'));
+              };
+              let clicks = 0;
+              document.getElementById('select-edge').onclick = () => {
+                document.getElementById('selected').textContent = 'edge-' + (++clicks);
+              };
+              document.getElementById('wipe-crash').onclick = () => {
+                root.innerHTML = '';
+                setTimeout(() => { throw new Error('unmounted render tree failure'); }, 0);
+              };
+            `,
+        })
+      )
+      await page.goto(
+        new URL(
+          '/components/business/plugin.render.fixture.html?mode=copy',
+          server.resolvedUrls!.local[0]
+        ).href
+      )
+      await expect.poll(() => page.evaluate('window.fixture.created.length')).toBeGreaterThan(0)
+      await page.evaluate('window.fixture.resolve()')
+
+      // 1. Startup script error before #root renders shows the error banner + Retry and logs redacted diagnostics.
+      await expect(page.getByRole('alert')).toContainText('插件运行时发生错误')
+      await expect.poll(() => warnings.length).toBe(1)
+      const bootRecord = JSON.parse(warnings[0].slice('[plugin-frame] '.length))
+      assert.equal(bootRecord.stage, 'failed')
+      assert.equal(bootRecord.reason, 'script')
+      assert.equal(bootRecord.diagnostic.stage, 'startup')
+      assert.match(bootRecord.diagnostic.message, /boot failure/)
+      assert.doesNotMatch(warnings[0], /secret-boot-token|\/Users\/bob|lease-/)
+
+      // 2. Clicking Retry logs retry and recovers to an interactive frame once the script succeeds.
+      crashOnBoot = false
+      await page.getByRole('button', { name: '重试', exact: true }).click()
+      await page.evaluate('window.fixture.resolve()')
+      const guest = page.frameLocator('iframe')
+      await expect(guest.getByRole('button', { name: 'Select relation' })).toBeVisible()
+      assert.ok(warnings.some((entry) => entry.includes('"stage":"retry"')))
+
+      // 3. Benign ResizeObserver loop ErrorEvent neither unmounts the iframe nor logs a script failure.
+      const beforeBenignCount = warnings.length
+      await guest.getByRole('button', { name: 'Resize loop' }).click()
+      await guest.getByRole('button', { name: 'Select relation' }).click()
+      await expect(guest.locator('#selected')).toHaveText('edge-1')
+      assert.equal(warnings.length, beforeBenignCount)
+
+      // 4. Post-render callback error and unhandledrejection log runtime-error diagnostics without destroying the live graph UI.
+      await guest.getByRole('button', { name: 'Local throw' }).click()
+      await expect
+        .poll(() => warnings.filter((entry) => entry.includes('"stage":"runtime-error"')).length)
+        .toBe(2)
+      assert.doesNotMatch(warnings.join('\n'), /runtime-secret/)
+      await guest.getByRole('button', { name: 'Select relation' }).click()
+      await expect(guest.locator('#selected')).toHaveText('edge-2')
+      await expect(page.getByRole('alert')).toHaveCount(0)
+
+      // 5. If an error wipes #root completely (blank unmounted tree), the host replaces the blank frame with Retry.
+      await guest.getByRole('button', { name: 'Wipe crash' }).click()
+      await expect(page.getByRole('alert')).toContainText('插件运行时发生错误')
+    } finally {
+      await browser.close()
+      await server.close()
+      await rm(directory, { recursive: true, force: true })
+    }
+  }
+)
