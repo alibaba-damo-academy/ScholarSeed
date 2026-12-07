@@ -538,6 +538,22 @@ static napi_value BridgePrivilegedPreparation(napi_env environment, napi_callbac
         return status == napi_ok ? result : BridgeFallback(environment, "ERR_TERMINAL_NATIVE");
     }
 }
+static napi_value BridgePreparationJobAbsent(napi_env environment, napi_callback_info info) {
+    @autoreleasepool {
+        size_t count = 1;
+        napi_value argument, result;
+        if (napi_get_cb_info(environment, info, &count, &argument, NULL, NULL) != napi_ok || count != 1)
+            return BridgeFail(environment, "ERR_TERMINAL_ARGUMENT", EINVAL);
+        NSDictionary *config = BridgeArguments(environment, argument);
+        NSString *state = config[@"state"];
+        NSString *label = BridgePath(state) ? SSSuccessionStateLabel(config[@"bundle"], state) : nil;
+        NSDictionary *job = label ? SSParkingJob(label, NULL) : nil;
+        BOOL absent = job && !job.count && SSParkingSystemAbsent(label, NULL) &&
+            SSSuccessionRollbackAbsent(label, SSSuccessionRollbackKey, NULL);
+        return napi_get_boolean(environment, absent, &result) == napi_ok
+            ? result : BridgeFallback(environment, "ERR_TERMINAL_NATIVE");
+    }
+}
 static napi_value BridgeObservedLaunch(napi_env environment, napi_callback_info info) {
     @autoreleasepool {
         size_t count = 1;
@@ -636,6 +652,7 @@ static napi_value BridgeInitialize(napi_env environment, napi_value exports) {
         {.utf8name = "observedLaunch", .method = BridgeObservedLaunch, .attributes = napi_default},
         {.utf8name = "rootFailureReceipt", .method = BridgeRootFailureReceipt, .attributes = napi_default},
         {.utf8name = "privilegedPreparation", .method = BridgePrivilegedPreparation, .attributes = napi_default},
+        {.utf8name = "preparationJobAbsent", .method = BridgePreparationJobAbsent, .attributes = napi_default},
         {.utf8name = "abandonPreparation", .method = BridgeAbandonPreparation, .attributes = napi_default},
 #if SS_DESKTOP_UPDATE_SUCCESSORS
         {.utf8name = "supportsInstallAdmission", .method = BridgeSupportsInstallAdmission, .attributes = napi_default},

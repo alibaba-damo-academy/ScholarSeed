@@ -106,6 +106,7 @@ export type UpdatePhase =
   | 'downloading'
   | 'verifying'
   | 'preparing'
+  | 'awaiting-user'
   // This process holds the matching native preparation receipt and may request restart.
   // Retained package bytes can be reused after restart, but cannot restore readiness on their own.
   | 'ready'
