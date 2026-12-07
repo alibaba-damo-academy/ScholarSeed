@@ -33,7 +33,7 @@ scholarseed-cli --help
 scholarseed-cli component request --help
 ```
 
-The JSON examples below describe operations as `{capability, operation, request}`. Pass `capability` and `operation` as CLI positional arguments and pass the inner `request` object with `--json`.
+The JSON examples below describe operations as `{capability, operation, request}`. For CLI operations, pass `capability` and `operation` as CLI positional arguments and pass the inner `request` object with `--json`. Not every example is a CLI command; each section states how the operation is invoked.
 
 ## Inspect the Actual Contract
 
@@ -122,7 +122,7 @@ Preflight checks only conflicts. Installation and enabling validate again.
 
 ## Discover Backend Operations
 
-List operations and inspect their request contract:
+The AI runtime lists operations and inspects their request contracts through two agent bridge (model tool) operations. They are not `scholarseed-cli` subcommands:
 
 ```json
 {"capability":"contract","operation":"list","request":{}}
@@ -131,6 +131,8 @@ List operations and inspect their request contract:
 ```json
 {"capability":"contract","operation":"describe","request":{"target_capability":"literature","target_operation":"read"}}
 ```
+
+To discover the operations the CLI actually exposes, run `scholarseed-cli --help`, `scholarseed-cli <capability> --help`, and `scholarseed-cli <capability> <operation> --help`. For the plugin authoring contract, use `python -m service.cli.plugins describe` above.
 
 ### Current CLI Operations
 
@@ -161,7 +163,7 @@ Names in this table follow `scholarseed-cli`.
 | `plan get` | Read the current plan | Returns the plan, step IDs, and revision. |
 | `plan write / structure / action` | Write plans, change structure, or record execution actions | Changes plan state; supply the current revision and operation request ID. |
 | `task activate` | Activate task identity | Changes the current turn's binding; called by the Skill launcher. |
-| `display-card` | Show a business card | Creates a recoverable conversation card; takes `--json` directly. |
+| `display-card publish` | Show a business card | Creates a recoverable conversation card; `--json` binds to the `publish` operation. |
 | `component catalog / preflight` | Inspect components, exports, or slot conflicts | Read-only. |
 | `component request / display` | Request interaction or display a custom card | Creates a card; `request` waits for an answer, `display` only displays content. |
 
