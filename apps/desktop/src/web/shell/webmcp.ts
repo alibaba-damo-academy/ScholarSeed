@@ -14,10 +14,16 @@ interface ModelContext {
   registerTool(tool: PageTool, options: { signal: AbortSignal }): Promise<void>
 }
 
+interface Registration {
+  tool: PageTool
+  registration: AbortController
+  frame?: HTMLIFrameElement
+}
+
 export function pageToolRegistry(page: Document) {
   type ToolDocument = Document & { modelContext?: ModelContext }
   const context = (page as ToolDocument).modelContext
-  const registered = new Map<string, { tool: PageTool; registration: AbortController; frame?: HTMLIFrameElement }>()
+  const registered = new Map<string, Registration>()
 
   function withdraw(name: string) {
     const entry = registered.get(name)
@@ -30,21 +36,30 @@ export function pageToolRegistry(page: Document) {
   return {
     update(tools: readonly PageTool[]): void {
       if (!context) return
-      const additions: string[] = []
-      try {
-        for (const tool of tools) {
-          const existing = registered.get(tool.name)
-          if (existing && existing.tool.binding === tool.binding) {
-            existing.tool = tool
-            continue
-          }
-          if (existing) withdraw(tool.name)
+      for (const tool of tools) {
+        const existing = registered.get(tool.name)
+        if (existing && existing.tool.binding === tool.binding) {
+          existing.tool = tool
+          continue
+        }
+        if (existing) withdraw(tool.name)
+        const entry: Registration = {
+          tool,
+          registration: new AbortController(),
+        }
+        const { signal } = entry.registration
+        const registrationFailed = (error: unknown) => {
+          // Electron rejects the registration lifetime promise when its owner unregisters it.
+          if (signal.aborted && error === signal.reason) return
+          if (registered.get(tool.name) === entry) withdraw(tool.name)
+          reportError(error)
+        }
+        registered.set(tool.name, entry)
+        try {
           // Native handles address a frame and tool name. Give a document-bound
           // registration its own frame so a retained handle cannot reach its successor.
           const frame = tool.binding === undefined ? undefined : page.createElement('iframe')
-          const entry = { tool, registration: new AbortController(), frame }
-          registered.set(tool.name, entry)
-          additions.push(tool.name)
+          entry.frame = frame
           let owner = context
           if (frame) {
             frame.hidden = true
@@ -53,29 +68,31 @@ export function pageToolRegistry(page: Document) {
             if (!frameContext) throw new Error('Missing document tool context')
             owner = frameContext
           }
-          const { signal } = entry.registration
           owner
-            .registerTool({
-              name: tool.name,
-              description: tool.description,
-              inputSchema: tool.inputSchema,
-              execute: (input) => signal.aborted
-                ? {
-                    isError: true,
-                    content: [{ type: 'text', text: JSON.stringify({ status: 'failed', error: 'tool_unavailable' }) }],
-                  }
-                : entry.tool.execute(input),
-            }, { signal })
-            .catch((error: unknown) => {
-              // Electron rejects the registration lifetime promise when its owner unregisters it.
-              if (signal.aborted && error === signal.reason) return
-              if (registered.get(tool.name) === entry) withdraw(tool.name)
-              reportError(error)
-            })
+            .registerTool(
+              {
+                name: tool.name,
+                description: tool.description,
+                inputSchema: tool.inputSchema,
+                execute: (input) =>
+                  signal.aborted
+                    ? {
+                        isError: true,
+                        content: [
+                          {
+                            type: 'text',
+                            text: JSON.stringify({ status: 'failed', error: 'tool_unavailable' }),
+                          },
+                        ],
+                      }
+                    : entry.tool.execute(input),
+              },
+              { signal }
+            )
+            .catch(registrationFailed)
+        } catch (error) {
+          registrationFailed(error)
         }
-      } catch (error) {
-        for (const name of additions) withdraw(name)
-        throw error
       }
 
       const available = new Set(tools.map((tool) => tool.name))
