@@ -543,8 +543,8 @@ def register_curation_bridge(
             }
         if replay_key is not None and result.get("ok"):
             replays[replay_key] = result
-        # 写成功了就让界面立刻过期重取; 读操作、被用户拒绝与失败的调用都不发事件。
-        # 判据取自 bridge 注册表里 READ_EFFECT 的那一组, 新增操作自动继承这个语义。
+        # On a successful write, expire the UI for immediate refetch; reads, user rejections and failed calls emit no event.
+        # The criterion comes from the READ_EFFECT group in the bridge registry, and new operations inherit this semantics.
         if result.get("ok") and name not in LITERATURE_CURATION_READS:
             await announce(live, turn_id, (SCOPE_LITERATURE,))
         response = JSONResponse(result)
