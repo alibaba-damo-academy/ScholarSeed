@@ -346,7 +346,7 @@ function validateNodeOmissions() {
 }
 
 function validatePlaywrightOmissions(readSource = filename =>
-  fs.readFileSync(path.join(DESKTOP, 'e2e', filename), 'utf8')) {
+  fs.readFileSync(path.join(DESKTOP, 'tests', 'e2e', filename), 'utf8')) {
   for (const filename of new Set(QUARANTINE.playwright.map(item => item.file))) {
     const source = ts.createSourceFile(filename, readSource(filename),
       ts.ScriptTarget.Latest, true)
@@ -515,7 +515,7 @@ function planStages(platform, skillHubEnvironment = process.env, { profile = 'fu
     args: ['--prefix', 'apps/desktop', 'run', 'build'] })
   const pdfeCases = platform === 'darwin' ? [...PDFE_REGRESSION_CASES, ...PDFE_MACOS_WORKBENCH_CASES] : PDFE_REGRESSION_CASES
   stages.push({ id: 'desktop-pdfe', kind: 'playwright', cwd: DESKTOP,
-    args: ['test', '--config', 'preview/native.config.ts', '--project=pdfe',
+    args: ['test', '--config', 'tests/pdfe/native.config.ts', '--project=pdfe',
       '--grep', pdfeCases.join('|'),
       '--reporter=json', '--retries=0'], profile, expectedTitles: pdfeCases })
   stages.push({ id: 'desktop-e2e', kind: 'playwright', cwd: DESKTOP,
@@ -946,7 +946,7 @@ function stageLaunch(stage, directory) {
       delete env.SCHOLARSEED_ACTION_MODEL
       delete env.SCHOLARSEED_ALTERNATE_MODEL
       env.SCHOLARSEED_CI_OFFLINE = '1'
-      env.SCHOLARSEED_OFFICE_DOCUMENT = path.join(DESKTOP, 'e2e', 'fixtures',
+      env.SCHOLARSEED_OFFICE_DOCUMENT = path.join(DESKTOP, 'tests', 'e2e', 'fixtures',
         'office-corpus', 'doc', 'selection-multipage.doc')
     }
   }

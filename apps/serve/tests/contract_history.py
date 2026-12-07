@@ -33,6 +33,8 @@ from service.chat.api.history import register_history_routes
 from service.chat.constants import (
     PRODUCT_EVENT_MESSAGE_DELTA,
     PRODUCT_EVENT_PLAN_SNAPSHOT,
+    PRODUCT_EVENT_RUNTIME_INCIDENT,
+    PRODUCT_EVENT_SESSION_STATE,
     PRODUCT_EVENT_TURN_COMPLETED,
     PRODUCT_EVENT_TURN_FAILED,
     PRODUCT_EVENT_USER_MESSAGE,
@@ -232,6 +234,30 @@ class HistoryContract(unittest.TestCase):
         self.assertEqual([event["type"] for event in activity], [PRODUCT_EVENT_TURN_FAILED])
         self.assertEqual(
             [(clock["turn_id"], clock["outcome"]) for clock in clocks], [("turn", "failed")]
+        )
+
+    def test_unsettled_turn_clock_keeps_its_last_execution_evidence_on_reopen(self) -> None:
+        for turn_id, kind, timestamp in (
+            ("old", PRODUCT_EVENT_MESSAGE_DELTA, 10.0),
+            ("old", PRODUCT_EVENT_RUNTIME_INCIDENT, 18.0),
+            ("other", PRODUCT_EVENT_MESSAGE_DELTA, 30.0),
+            ("old", PRODUCT_EVENT_SESSION_STATE, 100_000.0),
+        ):
+            self.events.append(
+                session_id=CALLER,
+                runtime_id=RUNTIME_ID,
+                vendor_thread_id=CALLER,
+                vendor_turn_id=turn_id,
+                vendor_item_id=None,
+                kind=kind,
+                payload={},
+                created_at=timestamp,
+                idempotency_key=f"clock-{timestamp}",
+            )
+        service = EventService({}, self.events, logging.getLogger(__name__))
+        _, _, clocks = service.history_snapshot(CALLER, [], compact_activity=True)
+        self.assertEqual(
+            clocks[0], {"turn_id": "old", "started_at": 10.0, "last_activity_at": 18.0}
         )
 
     def test_late_binding_resolves_clocks_after_out_of_order_timestamps(self) -> None:

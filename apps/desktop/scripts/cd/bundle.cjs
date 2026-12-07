@@ -8,10 +8,10 @@ const { timed, timedAsync } = require('../../../../scripts/shared/timing.cjs')
 const assembly = require('./assembly.cjs')
 const compression = require('./compression.cjs')
 const { ARCHIVES_DIRECTORY, runtimeTreeEvidence, runtimeComponent, restoreReviewedArchive, freezeRuntimeManifest } = require('./windows-runtime.cjs')
-const { artifact: texliveArtifact, probe: probeTexlive, PLATFORM_DIRECTORY, stageVerifiedTexlive } = require('../../runtime/texlive.cjs')
-const { artifact: powershellArtifact, probe: probePowerShell, stageVerifiedPowerShell } = require('../../runtime/powershell.cjs')
-const { SKILL_PYTHON_MODULE, skillPythonLauncherPath, writeSkillPythonLauncher } = require('../../runtime/python.cjs')
-const { stageVendoredCodex } = require('../../runtime/codex.cjs')
+const { artifact: texliveArtifact, probe: probeTexlive, PLATFORM_DIRECTORY, stageVerifiedTexlive } = require('../../distribution/runtime/texlive.cjs')
+const { artifact: powershellArtifact, probe: probePowerShell, stageVerifiedPowerShell } = require('../../distribution/runtime/powershell.cjs')
+const { SKILL_PYTHON_MODULE, skillPythonLauncherPath, writeSkillPythonLauncher } = require('../../distribution/runtime/python.cjs')
+const { stageVendoredCodex } = require('../../distribution/runtime/codex.cjs')
 const { nativeTar, verifyPython } = require('../../../../scripts/shared/python.cjs')
 const { ensureRipgrep } = require('../../../../scripts/shared/ripgrep.cjs')
 const { RUNTIME_PROBE_SCRIPT } = require('../shared/probe.cjs')
@@ -39,7 +39,7 @@ const {
   sha256FileSync,
   skillPythonLauncherCommand,
   writeProductLibraries
-} = require('../../runtime/components.cjs')
+} = require('../../distribution/runtime/components.cjs')
 
 const PROJECTS = [
   ['runtime', 'packages/runtime'],

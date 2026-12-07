@@ -4,7 +4,7 @@ const childProcess = require('node:child_process')
 const { timed } = require('../../../../scripts/shared/timing.cjs')
 const { assertWindowsPermissions, protectWindowsDirectory } = require('../../../../scripts/shared/permissions.cjs')
 const { withVerificationMutex } = require('./acceptance.cjs')
-const { product_id: productId } = require('../../resources/product.json')
+const { product_id: productId } = require('../../distribution/resources/product.json')
 
 const QUERY_TIMEOUT_MS = 30000
 const HIVES = new Set(['CurrentUser', 'LocalMachine'])

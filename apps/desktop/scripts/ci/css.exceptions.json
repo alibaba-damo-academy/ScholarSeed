@@ -2,7 +2,7 @@
   "$comment": "仅登记经审查的第三方内部覆盖；每项必须含path/scope/selector/library/reason/verification。现有CSS不是整文件例外。",
   "overrides": [
     {
-      "path": "src/renderer/src/components/ui/Chart.tsx",
+      "path": "src/web/components/ui/Chart.tsx",
       "scope": "[data-openui-chart]",
       "selector": "[data-openui-chart] .openui-chart-legend--bottom, [data-openui-chart] .openui-chart-legend--bottom > .openui-chart-legend",
       "library": "@openuidev/react-ui Charts",
@@ -10,7 +10,7 @@
       "verification": "Render Chinese single, grouped and stacked bars; assert x-axis glyphs and legend bounds remain inside chart containers, and inspect the native PDFE screenshot."
     },
     {
-      "path": "src/renderer/src/shell/workbench.css",
+      "path": "src/web/shell/workbench.css",
       "scope": ".vds-markdown-crepe",
       "selector": ".vds-markdown-crepe .katex .cjk_fallback",
       "library": "katex 0.18.1 via @milkdown/crepe 7.22.1",
@@ -18,7 +18,7 @@
       "verification": "Real Desktop Markdown visual editor rendering inline colored CJK LaTeX beside an H1 heading; inspect the computed font family and screenshot."
     },
     {
-      "path": "src/renderer/src/shell/workbench.css",
+      "path": "src/web/shell/workbench.css",
       "scope": ".vds-markdown-crepe",
       "selector": ".vds-markdown-crepe .ProseMirror .katex",
       "library": "katex 0.18.1 via @milkdown/crepe 7.22.1",
@@ -26,7 +26,7 @@
       "verification": "Real Desktop Markdown visual editor rendering inline and fenced LaTeX; compare computed formula and paragraph font sizes and inspect light and dark screenshots."
     },
     {
-      "path": "src/renderer/src/shell/workbench.css",
+      "path": "src/web/shell/workbench.css",
       "scope": ".vds-markdown-crepe",
       "selector": ".vds-markdown-crepe .ProseMirror span[data-type='math_inline']",
       "library": "@milkdown/crepe 7.22.1 with katex 0.18.1",
@@ -34,7 +34,7 @@
       "verification": "Real Desktop Markdown visual editor rendering a fraction inline beside plain text; compare its paragraph height with a plain reference line and inspect for clipping or overlap."
     },
     {
-      "path": "src/renderer/src/features/workbench/pdf/pdf.css",
+      "path": "src/web/features/workbench/pdf/pdf.css",
       "scope": ".vds-pdf-page",
       "selector": ".vds-pdf-page .textLayer > :not(.markedContent), .vds-pdf-page .textLayer .markedContent span:not(.markedContent)",
       "library": "pdfjs-dist 6.3.289",
@@ -42,7 +42,7 @@
       "verification": "Real Desktop PDF text selection and rendered text alignment in a document containing marked content; inspect multiple scales, reverse/forward selection and annotation placement."
     },
     {
-      "path": "src/renderer/src/features/workbench/pdf/pdf.css",
+      "path": "src/web/features/workbench/pdf/pdf.css",
       "scope": ".vds-pdf-page",
       "selector": ".vds-pdf-page .textLayer span",
       "library": "pdfjs-dist 6.3.289",
@@ -50,7 +50,7 @@
       "verification": "Render a PDF text layer under a bold italic host; verify computed glyph styles and annotation endpoints against the original PDF at multiple zoom levels."
     },
     {
-      "path": "src/renderer/src/features/workbench/pdf/pdf.css",
+      "path": "src/web/features/workbench/pdf/pdf.css",
       "scope": ".vds-pdf-page",
       "selector": ".vds-pdf-page .textLayer .endOfContent",
       "library": "pdfjs-dist 6.3.289",
@@ -58,7 +58,7 @@
       "verification": "Real Desktop drag selection on annotated phenology PDF, forward/reverse across lines and formulas, at multiple scales."
     },
     {
-      "path": "src/renderer/src/features/workbench/pdf/pdf.css",
+      "path": "src/web/features/workbench/pdf/pdf.css",
       "scope": ".vds-pdf-page",
       "selector": ".vds-pdf-page .textLayer.selecting .endOfContent",
       "library": "pdfjs-dist 6.3.289",
@@ -66,7 +66,7 @@
       "verification": "Real Desktop drag selection on annotated phenology PDF, forward/reverse across lines and formulas, at multiple scales."
     },
     {
-      "path": "src/renderer/src/features/workbench/pdf/pdf.css",
+      "path": "src/web/features/workbench/pdf/pdf.css",
       "scope": ".vds-pdf-page",
       "selector": ".vds-pdf-page .textLayer br::selection",
       "library": "pdfjs-dist 6.3.289",
@@ -74,7 +74,7 @@
       "verification": "Real Desktop drag selection on annotated phenology PDF, forward/reverse across lines and formulas, at multiple scales."
     },
     {
-      "path": "src/renderer/src/shell/workbench.css",
+      "path": "src/web/shell/workbench.css",
       "scope": ".vds-markdown-crepe",
       "selector": ".vds-markdown-crepe .milkdown",
       "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
@@ -82,7 +82,7 @@
       "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
     },
     {
-      "path": "src/renderer/src/shell/workbench.css",
+      "path": "src/web/shell/workbench.css",
       "scope": ".vds-markdown-crepe",
       "selector": ".vds-markdown-crepe .milkdown svg",
       "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
@@ -90,7 +90,7 @@
       "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
     },
     {
-      "path": "src/renderer/src/shell/workbench.css",
+      "path": "src/web/shell/workbench.css",
       "scope": ".vds-markdown-crepe",
       "selector": ".vds-markdown-crepe .milkdown .milkdown-code-block .language-picker",
       "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
@@ -98,7 +98,7 @@
       "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
     },
     {
-      "path": "src/renderer/src/shell/workbench.css",
+      "path": "src/web/shell/workbench.css",
       "scope": ".vds-markdown-crepe",
       "selector": ".vds-markdown-crepe .milkdown .milkdown-code-block .list-wrapper",
       "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
@@ -106,7 +106,7 @@
       "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
     },
     {
-      "path": "src/renderer/src/shell/workbench.css",
+      "path": "src/web/shell/workbench.css",
       "scope": ".vds-markdown-crepe",
       "selector": ".vds-markdown-crepe .milkdown .milkdown-code-block .language-list",
       "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
@@ -114,7 +114,7 @@
       "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
     },
     {
-      "path": "src/renderer/src/shell/workbench.css",
+      "path": "src/web/shell/workbench.css",
       "scope": ".vds-markdown-crepe",
       "selector": ".vds-markdown-crepe .milkdown .milkdown-code-block .search-box",
       "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",
@@ -122,7 +122,7 @@
       "verification": "Markdown appearance render regression in explicit/system light and dark; search/select a language near each viewport edge and after scrolling, then inspect final native Desktop screenshots."
     },
     {
-      "path": "src/renderer/src/shell/workbench.css",
+      "path": "src/web/shell/workbench.css",
       "scope": ".vds-markdown-crepe",
       "selector": ".vds-markdown-crepe .milkdown .milkdown-code-block :is(button, input, li)",
       "library": "@milkdown/crepe 7.22.3 and @milkdown/components code-block",

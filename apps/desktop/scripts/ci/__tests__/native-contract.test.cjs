@@ -10,7 +10,7 @@ const {
   validateRecoveryInputs,
   RECOVERY_SUITES,
 } = require('../native-contract.cjs')
-const policy = require('../../../native/toolchain.json')
+const policy = require('../../../distribution/native/toolchain.json')
 const macosTest = process.platform === 'darwin' ? test : test.skip
 
 function events(suites, outcome = 'passed') {

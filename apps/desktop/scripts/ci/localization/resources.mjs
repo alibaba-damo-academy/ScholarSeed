@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 export const DESKTOP = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-export const RESOURCE_DIRECTORY = resolve(DESKTOP, 'src/localization/locales')
-export const GENERATED_TYPES = resolve(DESKTOP, 'src/localization/types.d.ts')
-export const GENERATED_RESOURCES = resolve(DESKTOP, 'src/localization/resources.ts')
+export const RESOURCE_DIRECTORY = resolve(DESKTOP, 'src/common/localization/locales')
+export const GENERATED_TYPES = resolve(DESKTOP, 'src/common/localization/types.d.ts')
+export const GENERATED_RESOURCES = resolve(DESKTOP, 'src/web/localization/resources.ts')
 const BASE_LANGUAGE = 'zh'
 const PLURAL = /_(zero|one|two|few|many|other)$/
 const INTERPOLATION = /{{\s*-?\s*([\w.]+)(?:\s*,[^}]*)?\s*}}/g
@@ -111,7 +111,7 @@ export function generateRegistration(resources) {
     for (const namespace of Object.keys(resources[language]).sort()) {
       if (![language, namespace].every((part) => /^[A-Za-z][\w-]*$/.test(part))) throw new Error('Invalid language or namespace path')
       const binding = `messages${imports.length}`
-      imports.push(`import ${binding} from './locales/${language}/${namespace}.json'`)
+      imports.push(`import ${binding} from '../../common/localization/locales/${language}/${namespace}.json'`)
       namespaces.push(`${JSON.stringify(namespace)}: ${binding}`)
     }
     languages.push(`  ${JSON.stringify(language)}: { ${namespaces.join(', ')} }`)
@@ -137,10 +137,10 @@ export function validateCatalog(resources, source) {
 }
 
 export function checkResourceFiles({ write = false, desktop = DESKTOP } = {}) {
-  const resources = loadResources(resolve(desktop, 'src/localization/locales'))
-  const errors = validateCatalog(resources, readFileSync(resolve(desktop, 'src/localization/catalog.ts'), 'utf8'))
+  const resources = loadResources(resolve(desktop, 'src/common/localization/locales'))
+  const errors = validateCatalog(resources, readFileSync(resolve(desktop, 'src/common/localization/catalog.ts'), 'utf8'))
   if (errors.length) throw new Error(errors.join('\n'))
-  const outputs = [[resolve(desktop, 'src/localization/types.d.ts'), generateTypes(resources)], [resolve(desktop, 'src/localization/resources.ts'), generateRegistration(resources)]]
+  const outputs = [[resolve(desktop, 'src/common/localization/types.d.ts'), generateTypes(resources)], [resolve(desktop, 'src/web/localization/resources.ts'), generateRegistration(resources)]]
   for (const [path, output] of outputs) {
     if (write) writeFileSync(path, output)
     else if (readFileSync(path, 'utf8').replaceAll('\r\n', '\n') !== output) throw new Error(`Generated localization artifact drifted: ${path}; run i18n:generate`)

@@ -4,7 +4,7 @@ import type * as controls from './controls'
 import type { catalog } from './catalog'
 import type * as Conversation from './conversation'
 import type { createLiteraturePorts } from './ports'
-import type { ChartExporter } from '../../apps/desktop/src/renderer/src/components/ui/charting'
+import type { ChartExporter } from '../../apps/desktop/src/web/components/ui/charting'
 
 export interface CardState {
   revision?: number

@@ -10,6 +10,7 @@ import os
 import secrets
 import uuid
 from collections.abc import Iterable
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -3935,7 +3936,11 @@ class LiveSession:
     ) -> dict[str, Any]:
         signature = sha256(command.model_dump_json().encode()).hexdigest()
         request_id = card_identity(self.id, turn_id, PLUGIN_INSTALL_CAPABILITY, command.request_id)
-        async with self._component_lock:
+        components = self._skills.components
+        async with (
+            self._component_lock,
+            components.mutation if components is not None else nullcontext(),
+        ):
             try:
                 previous = self._catalog.hil(request_id)
             except SessionAccessError:
@@ -3951,7 +3956,7 @@ class LiveSession:
                     return dict(previous.decision or {})
             else:
                 report = self._skills.installation_report(
-                    self.runtime_workdir, command.path, command.sha256
+                    self.runtime_workdir, command.path, command.sha256, request_id=request_id
                 )
                 if not report.get("valid"):
                     return {"installed": False, "report": report}
@@ -3964,7 +3969,9 @@ class LiveSession:
                     "installation_path": command.path,
                     "installation_signature": signature,
                 }
-            await self.interactions.publish_product_input(question, turn_id=turn_id)
+            await self.interactions.publish_product_input(
+                question, turn_id=turn_id, previous=previous
+            )
         report = question[INSTALLATION_FIELD]
         return {
             "published": True,

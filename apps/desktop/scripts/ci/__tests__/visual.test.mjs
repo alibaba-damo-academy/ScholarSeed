@@ -9,7 +9,7 @@ import { isFixedVisualClass, layerTokenFindings, newVisualFindings, unknownLayer
 
 test('audited visual budget works without historical Git objects and checks worktree and index', () => {
   const root = mkdtempSync(join(tmpdir(), 'visual-audited-'))
-  const file = 'apps/desktop/src/renderer/src/App.tsx'
+  const file = 'apps/desktop/src/web/App.tsx'
   const absolute = join(root, file)
   const allowed = 'function AppMain() { return <div className="!h-[min(720px,calc(100vh-48px))]" /> }\n'
   const invalid = allowed.replace('!h-[min(720px,calc(100vh-48px))]', '!h-[min(720px,calc(100vh-48px))] gap-4')
@@ -105,11 +105,11 @@ test('layer references must resolve to tokens owned by zindex.css', () => {
 
 test('workbench dividers stay below nonmodal floating panels', () => {
   const layers = new Map()
-  const zindex = postcss.parse(readFileSync(new URL('../../../src/renderer/src/design/zindex.css', import.meta.url), 'utf8'))
+  const zindex = postcss.parse(readFileSync(new URL('../../../src/web/design/zindex.css', import.meta.url), 'utf8'))
   zindex.walkDecls((declaration) => layers.set(declaration.prop, Number(declaration.value)))
   assert.ok(layers.get('--z-resize-handle') < layers.get('--z-floating-panel'))
 
-  const workbench = postcss.parse(readFileSync(new URL('../../../src/renderer/src/shell/workbench.css', import.meta.url), 'utf8'))
+  const workbench = postcss.parse(readFileSync(new URL('../../../src/web/shell/workbench.css', import.meta.url), 'utf8'))
   workbench.walkDecls('--resizable-handle-z-index', (declaration) => {
     assert.fail(`workbench divider overrides the floating-panel layer: ${declaration.parent.selector}`)
   })

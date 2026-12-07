@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { pdfeTaskContext } from '../../../../apps/desktop/preview/collaboration.ts'
+import { pdfeTaskContext } from '../../../../apps/desktop/src/pdfe/console/collaboration.ts'
 
 try {
   const input = JSON.parse(readFileSync(0, 'utf8'))

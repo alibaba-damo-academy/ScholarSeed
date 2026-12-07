@@ -20,7 +20,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '../controls'
-import { ToggleGroup, ToggleGroupItem } from '../../../apps/desktop/src/renderer/src/components/ui'
+import { ToggleGroup, ToggleGroupItem } from '../../../apps/desktop/src/web/components/ui'
 import { contracts, GROUPS } from './catalog.mjs'
 import { generate, validate } from './schema.mjs'
 import { examples } from './examples.mjs'

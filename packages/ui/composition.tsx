@@ -1,12 +1,12 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import * as plots from "../../apps/desktop/src/renderer/src/components/primitive/Plot";
-import { DataTable as TableView } from "../../apps/desktop/src/renderer/src/components/primitive/DataTable";
+import * as plots from "../../apps/desktop/src/web/components/primitive/Plot";
+import { DataTable as TableView } from "../../apps/desktop/src/web/components/primitive/DataTable";
 import {
   datasetTSV,
   type Dataset,
-} from "../../apps/desktop/src/renderer/src/components/ui/statistics";
+} from "../../apps/desktop/src/web/components/ui/statistics";
 import { copyText, useCopyContent } from "./copying";
 
 type Translate = TFunction<"conversation">;

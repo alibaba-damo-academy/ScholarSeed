@@ -21,25 +21,25 @@ Total: 175.
 
 | File | Raw color | Fixed Tailwind color | Visual inline style |
 | --- | ---: | ---: | ---: |
-| `src/renderer/src/components/business/AccountPanel.tsx` | 1 | 0 | 0 |
-| `src/renderer/src/components/business/Sidebar.tsx` | 0 | 0 | 4 |
-| `src/renderer/src/components/business/StatusStrip.tsx` | 0 | 0 | 2 |
-| `src/renderer/src/components/business/Stream.tsx` | 0 | 0 | 72 |
-| `src/renderer/src/components/primitive/Iconfont/index.tsx` | 1 | 1 | 1 |
-| `src/renderer/src/components/primitive/Markdown.tsx` | 0 | 0 | 18 |
-| `src/renderer/src/components/primitive/Progress.tsx` | 1 | 1 | 0 |
-| `src/renderer/src/components/ui/Chart.tsx` | 0 | 0 | 1 |
-| `src/renderer/src/components/ui/classes.ts` | 3 | 3 | 0 |
-| `src/renderer/src/features/literature/state.ts` | 7 | 0 | 0 |
-| `src/renderer/src/features/resources/ResourcePanel.tsx` | 0 | 0 | 2 |
-| `src/renderer/src/features/workbench/pdf/Page.tsx` | 1 | 0 | 1 |
-| `src/renderer/src/features/workbench/pdf/pdf.css` | 2 | 0 | 0 |
-| `src/renderer/src/features/workbench/pdf/records.ts` | 8 | 0 | 0 |
-| `src/renderer/src/features/workbench/PdfDocument.tsx` | 0 | 0 | 1 |
-| `src/renderer/src/shell/layout.ts` | 1 | 0 | 0 |
-| `src/renderer/src/shell/Pending.tsx` | 0 | 0 | 7 |
-| `src/renderer/src/shell/workbench.css` | 26 | 0 | 0 |
-| `src/renderer/src/styles.css` | 10 | 0 | 0 |
+| `src/web/components/business/AccountPanel.tsx` | 1 | 0 | 0 |
+| `src/web/components/business/Sidebar.tsx` | 0 | 0 | 4 |
+| `src/web/components/business/StatusStrip.tsx` | 0 | 0 | 2 |
+| `src/web/components/business/Stream.tsx` | 0 | 0 | 72 |
+| `src/web/components/primitive/Iconfont/index.tsx` | 1 | 1 | 1 |
+| `src/web/components/primitive/Markdown.tsx` | 0 | 0 | 18 |
+| `src/web/components/primitive/Progress.tsx` | 1 | 1 | 0 |
+| `src/web/components/ui/Chart.tsx` | 0 | 0 | 1 |
+| `src/web/components/ui/classes.ts` | 3 | 3 | 0 |
+| `src/web/features/literature/state.ts` | 7 | 0 | 0 |
+| `src/web/features/resources/ResourcePanel.tsx` | 0 | 0 | 2 |
+| `src/web/features/workbench/pdf/Page.tsx` | 1 | 0 | 1 |
+| `src/web/features/workbench/pdf/pdf.css` | 2 | 0 | 0 |
+| `src/web/features/workbench/pdf/records.ts` | 8 | 0 | 0 |
+| `src/web/features/workbench/PdfDocument.tsx` | 0 | 0 | 1 |
+| `src/web/shell/layout.ts` | 1 | 0 | 0 |
+| `src/web/shell/Pending.tsx` | 0 | 0 | 7 |
+| `src/web/shell/workbench.css` | 26 | 0 | 0 |
+| `src/web/styles.css` | 10 | 0 | 0 |
 
 ## Architecture debt
 

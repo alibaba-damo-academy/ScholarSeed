@@ -46,6 +46,7 @@ from service.chat.constants import (  # noqa: E402
 )
 from service.chat.persistence.artifacts import SessionArtifactStore  # noqa: E402
 from service.chat.persistence.catalog import (  # noqa: E402
+    HilStatus,
     SessionCatalogStore,
     SessionListScope,
     SessionPrincipal,
@@ -53,6 +54,7 @@ from service.chat.persistence.catalog import (  # noqa: E402
 )
 from service.chat.persistence.events import ProductEventStore  # noqa: E402
 from service.chat.persistence.notifications import observe_chat  # noqa: E402
+from service.chat.runtime.interaction import PRODUCT_USER_INPUT_METHOD  # noqa: E402
 from service.chat.service.models import SessionModelUnavailableError  # noqa: E402
 from service.chat.service.sessions import SessionService, workspace_allows  # noqa: E402
 from service.chat.service.workspaces import SessionWorkspaceService  # noqa: E402
@@ -876,6 +878,44 @@ class ResumeIOContracts(unittest.IsolatedAsyncioTestCase):
             principal or self.owner,
             actor_id="gateway-actor",
         )
+
+    async def test_cold_resume_expires_only_orphaned_blocking_product_questions(self) -> None:
+        self.catalog.update_status(
+            self.session_id, SessionStatus.ERROR, turn_id="original", turn_status="unknown_outcome"
+        )
+
+        def ask(request_id: str, *, blocking: bool = True) -> None:
+            self.catalog.record_hil(
+                product_request_id=request_id,
+                session_id=self.session_id,
+                vendor_request_id=request_id,
+                vendor_turn_id="original",
+                vendor_item_id="",
+                method=PRODUCT_USER_INPUT_METHOD,
+                payload={"request_id": request_id, "lifetime": "session", "blocking": blocking},
+            )
+
+        ask("old-authorization")
+        ask("independent", blocking=False)
+        snapshot, status = await self.resume()
+        self.assertEqual(status, 200)
+        self.assertEqual(snapshot["last_turn_status"], "unknown_outcome")
+        expired = self.catalog.hil("old-authorization")
+        self.assertEqual(expired.status, HilStatus.EXPIRED)
+        self.assertIsNone(expired.decision)
+        self.assertEqual(self.catalog.hil("independent").status, HilStatus.PENDING)
+        notifications = self.sessions[self.session_id].published
+        self.assertEqual(
+            [
+                (row["kind"], row["data"]["request_id"], row["data"]["state"])
+                for row in notifications
+            ],
+            [(PRODUCT_EVENT_HIL_RESOLVED, "old-authorization", "stale")],
+        )
+        ask("new-authorization")
+        self.assertEqual((await self.resume())[1], 200)
+        self.assertEqual(self.catalog.hil("new-authorization").status, HilStatus.PENDING)
+        self.assertEqual(len(notifications), 1)
 
     async def test_resume_attaches_legacy_session_once_and_preserves_workdir(self) -> None:
         assigned_id = self.session_id

@@ -472,5 +472,5 @@ ScholarSeed's original source code is licensed under the [Apache License 2.0](LI
 
 Third-party software, assets, and bundled runtimes remain under their respective licenses. Their licenses are not replaced by Apache-2.0. Available notices include:
 
-- [Desktop dependencies and corresponding source notices](apps/desktop/resources/notices/README.md)
+- [Desktop dependencies and corresponding source notices](apps/desktop/distribution/resources/notices/README.md)
 - [`paper-fulltext-dl` third-party notices](skills/community/precise-literature-search/vendor/THIRD_PARTY_NOTICES.md)

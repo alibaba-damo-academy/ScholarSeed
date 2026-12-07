@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
 const sealing = require('../cd/seal.cjs')
-const { LIBRARIES } = require('../../native/libraries.cjs')
+const { LIBRARIES } = require('../../distribution/native/libraries.cjs')
 
 const CONTEXT_ENV = 'SCHOLARSEED_BUILD_CONTEXT'
 
