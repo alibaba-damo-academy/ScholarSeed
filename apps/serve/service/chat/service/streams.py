@@ -12,7 +12,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from enum import Enum
 from hashlib import sha256
-from typing import Any, AsyncGenerator, AsyncIterator, Callable, Mapping
+from typing import Any, AsyncGenerator, AsyncIterator, Callable, Iterable, Mapping
 
 from damoatrace.recording.redaction import Redactor
 
@@ -739,6 +739,7 @@ class CompletionDiagnostic:
     output_schema_sha256: str = ""
     output_schema_bytes: int = 0
     output_format_strict: bool | None = None
+    guide_projection: dict[str, Any] = field(default_factory=dict)
 
     def observe_upstream_chunk(self) -> None:
         elapsed_ms = (time.perf_counter() - self.started_at) * 1000
@@ -827,6 +828,23 @@ class CompletionDiagnostic:
                     ),
                 }
             )
+
+    def observe_guide_projection(
+        self,
+        *,
+        applied: bool,
+        discover_skills: bool,
+        selected_guides: Iterable[str] = (),
+        candidate_skills: Iterable[str] = (),
+        hidden_skills: Iterable[str] = (),
+    ) -> None:
+        self.guide_projection = {
+            "applied": applied,
+            "discover_skills": discover_skills,
+            "selected_guides": [metadata_token(item) for item in selected_guides],
+            "candidate_skills": [metadata_token(item) for item in sorted(set(candidate_skills))],
+            "hidden_skills": [metadata_token(item) for item in sorted(set(hidden_skills))],
+        }
 
     def observe_input(self, payload: Mapping[str, Any]) -> None:
         items = payload.get("input")
@@ -1013,6 +1031,8 @@ class CompletionDiagnostic:
             "upstream": self.upstream.snapshot(),
             "downstream": self.downstream.snapshot(),
         }
+        if self.guide_projection:
+            fields["guide_projection"] = dict(self.guide_projection)
         if phase == "finished":
             if self.rejected_input:
                 fields["rejected_input"] = self.rejected_input
