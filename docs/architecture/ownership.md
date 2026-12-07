@@ -44,10 +44,10 @@ The official UI package is distributed as a separately built browser-resource ar
 ## Dependencies and Composition
 
 ```text
-Desktop ──产品 HTTP/SSE──> Serve
-                            ├──公共契约/通用 Gateway──> Runtime
-                            ├──证据能力──────────────> Trace
-                            └──已发现 Provider ABI───> Adapter ──公开 contract──> Runtime
+Desktop ──product HTTP/SSE──> Serve
+                            ├──public contracts/generic Gateway──> Runtime
+                            ├──evidence capabilities─────────────> Trace
+                            └──discovered Provider ABI───> Adapter ──public contract──> Runtime
 ```
 
 Adapters do not import Serve/Desktop; generic Runtime does not depend on vendor Adapters or product business logic; Trace does not depend on Runtime, Adapters, or Serve. Product policy must not be moved into the generic ABI for code reuse, and vendor protocols must not become Serve's internal call surface for convenience.

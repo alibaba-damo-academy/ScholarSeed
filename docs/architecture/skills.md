@@ -56,11 +56,8 @@ successful installation alone does not prove discovery, loading, and model decis
 
 Fixed OpenUI plugins keep registration, Lang layout, input schema and examples in
 the component directory. Generated Skills pass business data to an installed slot;
-the [Serve plugin contract](../../apps/serve/service/capabilities/README.md#fixed-openui-packages--固定-openui-包契约)
+the [Serve plugin contract](../../apps/serve/service/capabilities/README.md#fixed-openui-packages)
 owns the package format and [UI Owner](../../packages/ui/README.md) owns layout bindings.
-
-固定 OpenUI 插件将组件登记、Lang 布局、输入约束和样例保留在组件目录；生成的 Skill 向已安装的
-slot 传递业务数据。包格式由 [Serve 插件契约](../../apps/serve/service/capabilities/README.md#fixed-openui-packages--固定-openui-包契约)维护，布局绑定由 [UI Owner](../../packages/ui/README.md)维护。
 
 The source-code compilation Owner is [source.py](../../apps/serve/service/capabilities/service/source.py):
 `prebundle --build` compiles offline into `SERVICE_BUNDLED_SKILLS_DIR` and generates
@@ -261,7 +258,7 @@ execution, and a same-turn operation-ID receipt. Model-reported confirmation and
 or install paths are not accepted. Preinstalled deletion restrictions, fixed versions, and upgrade
 source validation remain unchanged. Installation, enablement, availability, and loading in the current
 model context must still be checked separately. Supported surfaces and interface boundaries are in
-the [Serve Owner](../../apps/serve/README.md#匿名技能广场).
+the [Serve Owner](../../apps/serve/README.md#anonymous-skill-marketplace).
 
 The [composition root](../../apps/serve/service/chat/runtime/composition.py) filters session-level
 bridge identity. The [secrets contract](../../apps/serve/service/chat/runtime/secrets.py) declares

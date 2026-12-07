@@ -51,10 +51,10 @@ The CLI does not take over product business logic, the standalone Trace CLI, or 
 Use `scripts/ops-cli.cjs` as the repository's unified development entry point and necessary orchestration layer, running JavaScript directly with Node:
 
 ```text
-用户任务 → pnpm ops → 命令解析与契约登记
-                           ├─ 帮助/发现
-                           └─ 前置与权限核验 → 任务编排 → 领域Owner稳定入口
-                                                └─ 复用进程/路径/包管理器等执行基础能力
+User task → pnpm ops → command parsing and contract registration
+                           ├─ help/discovery
+                           └─ prerequisite and permission verification → task orchestration → stable domain-Owner entry
+                                                └─ reuse execution primitives: processes/paths/package managers
 ```
 
 The CLI centrally manages public command names, scopes, prerequisite orchestration, argument boundaries, and error presentation. Domain Owners retain actual build, check, persistence, supply-chain, and security policies. Repository-level tool implementations and their consumers are consolidated in the same delivery; domain logic is not duplicated. After the switch, remove old public aliases included in scope. Installation hooks, bootstrap steps, and internal scripts genuinely consumed by domain Owners may remain, but they are not parallel old and new user-facing entry points.
@@ -82,13 +82,13 @@ Build operation requirements belong in the [Build Guide](../runbooks/build.md); 
 GitLab wiring in this repository and migration of the standalone distribution repository are accepted separately. If the latter still consumes old root commands or unregistered combinations such as preview/resume, the overall delivery is blocked; restoring old aliases or renaming documentation cannot conceal this. See §8.3 of the inventory for upstream integration records.
 
 ```text
-pnpm ops dev                                   # 隔离的完整产品：Electron + 真实后端
-pnpm ops dev browser                           # 浏览器界面连接真实Serve
-pnpm ops dev pdfe                              # PDFE 预览工作台（原浏览器模拟工作台已退役）
-pnpm ops pre doctor --scope toolchain          # 诊断开发工具链
-pnpm ops ci format --write                     # 显式格式化源码
-pnpm ops ci test smoke                         # 固定核心冒烟集合
-pnpm ops cd build local                        # 本地运行包，macOS保留必要ad-hoc
+pnpm ops dev                                   # isolated full product: Electron + real backend
+pnpm ops dev browser                           # browser UI connected to the real Serve
+pnpm ops dev pdfe                              # PDFE preview workbench (the old browser mock workbench is retired)
+pnpm ops pre doctor --scope toolchain          # diagnose the development toolchain
+pnpm ops ci format --write                     # explicitly format source code
+pnpm ops ci test smoke                         # fixed core smoke set
+pnpm ops cd build local                        # local runnable package; macOS keeps necessary ad-hoc signing
 ```
 
 The CLI itself requires only the Node version declared by the repository and the selected package manager; do not add a root dependency-install step just to obtain the entry point. Do not temporarily download another CLI version when a package is missing, automatically install a global command, or create a separate workflow platform.
@@ -100,10 +100,10 @@ Reading order: §§1–3 describe responsibilities, directories, and source exec
 Each of the four top-level commands provides a complete default task chain without requiring users to understand subcommands first. “Complete” here means that the task is closed from prerequisites through result; it does not mean automatically invoking every other top-level command, every optional capability, or real-model acceptance.
 
 ```bash
-pnpm ops pre    # 自动准备当前worktree所需开发环境，完成后退出
-pnpm ops dev    # 启动完整产品并进入开发调试/热更新，Ctrl+C结束本任务
-pnpm ops ci     # 执行主流程核心冒烟，输出明确结果
-pnpm ops cd     # 构建当前宿主可运行的本地安装包，输出路径与校验结果
+pnpm ops pre    # automatically prepare the development environment required by the current worktree, then exit
+pnpm ops dev    # start the full product with development debugging/HMR; Ctrl+C ends this task
+pnpm ops ci     # run the main-flow core smoke and output an explicit result
+pnpm ops cd     # build a local installer runnable on the current host; output the path and verification result
 ```
 
 The usual order is pre→dev→ci→cd. `dev` is a long-running task; exit that instance after development before running `ci` or `cd`. Do not chain the four commands with `&&`. Each command can also run independently and does not depend on in-memory state left by the preceding command.
@@ -139,26 +139,26 @@ This explicitly changes the four no-argument groups from “help only” to “r
 Do not create a standalone CLI project. Organize repository tools into directories by their actual `pre`, `dev`, `ci`, `cd`, and `shared` responsibilities. The user-facing command tree handles interaction; directories define implementation ownership. A same-named forwarding file is not required for every leaf.
 
 ```text
-仓库根目录/
+repository root/
 ├── scripts/
-│   ├── ops-cli.cjs            参数、帮助、目标身份、错误呈现与任务调度
-│   ├── desktop.cjs            独立分发仓固定协议的参数映射与能力拒绝
-│   ├── pre/                  工具链、仓库链接、配置及环境清理
-│   ├── dev/                  desktop隔离开发、状态与日志；Serve监视器
-│   ├── ci/                   format、lint、测试推荐、质量runner与docs检查
-│   ├── cd/                   package验收、distribution编排及public投影工具
-│   ├── shared/               commands、execution、source、lease与共享Owner API
-│   ├── vendor/               冻结工具链资源，保留原供应链归属
-│   └── __tests__/            ops入口与目录组织回归；各子Owner就近设__tests__
-├── apps/desktop/scripts/     Desktop领域Owner不变，不上移产品构建策略
-│   ├── pre/                  Electron安装、Office资源与开发身份准备
-│   ├── dev/                  开发runner、候选编译、监督器与Windows worker
-│   ├── ci/                   规范、UI/CSS、视觉与localization检查
-│   ├── cd/                   构建、封装、签名、安装与制品核验
-│   └── shared/               原生库、租约、摘要、目标及共享构建机制
+│   ├── ops-cli.cjs            arguments, help, target identity, error presentation, and task scheduling
+│   ├── desktop.cjs            argument mapping and capability rejection for the distribution repo's fixed protocol
+│   ├── pre/                  toolchain, repository links, configuration, and environment cleanup
+│   ├── dev/                  desktop isolated development, status and logs; Serve watcher
+│   ├── ci/                   format, lint, test recommendation, quality runner, and docs checks
+│   ├── cd/                   package acceptance, distribution orchestration, and public projection tools
+│   ├── shared/               commands, execution, source, lease, and shared Owner APIs
+│   ├── vendor/               frozen toolchain resources, retaining original supply-chain ownership
+│   └── __tests__/            ops entry and directory-organization regression; sub-Owners keep nearby __tests__
+├── apps/desktop/scripts/     Desktop domain Owner unchanged; product build policy is not moved up
+│   ├── pre/                  Electron installation, Office resources, and development identity preparation
+│   ├── dev/                  development runner, candidate compilation, supervisor, and Windows worker
+│   ├── ci/                   conventions, UI/CSS, visual, and localization checks
+│   ├── cd/                   build, packaging, signing, installation, and artifact verification
+│   └── shared/               native libraries, leases, digests, targets, and shared build mechanisms
 ├── docs/architecture/
-│   ├── ops-cli.md            本概要设计
-│   └── ops-cli-inventory.md  现状、映射与处置
+│   ├── ops-cli.md            this high-level design
+│   └── ops-cli-inventory.md  current state, mapping, and disposition
 └── package.json              scripts.ops = node scripts/ops-cli.cjs
 ```
 
@@ -250,68 +250,68 @@ The unified entry point is `pnpm ops`, with the task domains `pre/dev/ci/cd`. Or
 | cd | Locally runnable package by default; `build local/release` are specialized. | No formal signing/notarization/upload by default; retain necessary macOS ad-hoc signing. |
 
 ```text
-pnpm ops                                                 # 目标组织；可执行组合以源码登记为准
-├── help / version / list                                 # 查看用法、版本和已登记能力
-├── pre                                                   # 默认自动准备当前worktree开发环境
+pnpm ops                                                 # target organization; executable combinations are governed by the source registration
+├── help / version / list                                 # view usage, version, and registered capabilities
+├── pre                                                   # by default automatically prepares the current worktree's development environment
 │   ├── doctor [--scope environment|toolchain|interpreter|deps|links]
-│   │                                                     # 默认沿原doctor诊断；scope选择一个环境专项
-│   ├── install python [--mode environment|desktop] / deps # 显式准备Python开发环境或Desktop依赖
-│   ├── repair links                                      # 修复可确认的仓库链接，冲突不覆盖
-│   ├── config edit|template                              # 交互配置或写入配置模板，会影响用户配置
-│   └── clean                                             # 仅清理当前worktree开发环境及指定产物
-├── dev [--port <port>]                                    # 默认隔离完整产品：Electron + 真实后端
-│   ├── browser [--mock]                                   # 默认连接真实Serve；mock为浏览器模拟工作台
-│   ├── serve [--watch]                                    # 独立后端调试，不重启活跃对话实例
-│   ├── status [--wait [--timeout <ms>]]                    # 查看/等待当前隔离实例，不代表业务验收通过
-│   └── logs [--errors]                                    # 当前实例日志；可筛选告警/错误
-├── ci                                                    # 默认执行主流程核心冒烟
-│   ├── check [--profile python]                          # 无目标时帮助；python为原固定源码检查组合
-│   │   ├── types desktop|python                          # TypeScript或mypy检查，不诊断解释器
-│   │   ├── lint python|desktop [--fix]                    # 默认检查；仅Desktop支持原ESLint显式修复
+│   │                                                     # by default follows the original doctor diagnosis; scope selects one environment specialty
+│   ├── install python [--mode environment|desktop] / deps # explicitly prepare the Python development environment or Desktop dependencies
+│   ├── repair links                                      # repair confirmable repository links; conflicts are not overwritten
+│   ├── config edit|template                              # interactive configuration or writing a configuration template; affects user configuration
+│   └── clean                                             # only cleans the current worktree's development environment and specified artifacts
+├── dev [--port <port>]                                    # by default the isolated full product: Electron + real backend
+│   ├── browser [--mock]                                   # connects to the real Serve by default; mock is the browser mock workbench
+│   ├── serve [--watch]                                    # standalone backend debugging; does not restart active conversation instances
+│   ├── status [--wait [--timeout <ms>]]                    # view/wait for the current isolated instance; does not mean business acceptance passed
+│   └── logs [--errors]                                    # current instance logs; can filter warnings/errors
+├── ci                                                    # by default runs the main-flow core smoke
+│   ├── check [--profile python]                          # help when no target; python is the original fixed source-check combination
+│   │   ├── types desktop|python                          # TypeScript or mypy checks; does not diagnose the interpreter
+│   │   ├── lint python|desktop [--fix]                    # check by default; only Desktop supports the original ESLint explicit fix
 │   │   ├── docs workspace|desktop [--mode full|structure|report] [--write]
-│   │   │                                                 # 检查/报告；write仅Desktop原派生文档更新
-│   │   ├── i18n [--mode check|gaps] [--generate]           # 资源/调用检查、缺口报告或显式生成派生产物
-│   │   ├── ui                                            # 原生控件复用审计，不更新预算基线
+│   │   │                                                 # check/report; write only updates Desktop's original derived documents
+│   │   ├── i18n [--mode check|gaps] [--generate]           # resource/call checks, gap report, or explicit generation of derived artifacts
+│   │   ├── ui                                            # native control reuse audit; does not update the budget baseline
 │   │   ├── skills product [--mode source]
-│   │   │                                                 # 产品源码/清单或宿主Skill内容引用检查
-│   │   ├── preview-bundle                                # 检查生产产物未混入模拟工作台，不自动构建
-│   │   └── preview-report <报告文件|->                    # 读取模拟场景关联报告，不判定测试通过
-│   ├── format [paths...] [--check|--write]                # 默认只检查；write才修改Python源码
-│   └── test [类型] [--scope <子系统>] [--suite <已登记套件>]
-│       ├── smoke                                         # 固定快速核心集合，不能任意裁剪
-│       ├── unit                                          # 单元测试，隔离被测单元
-│       ├── integration                                   # 模块/数据/进程集成，保留契约测试
-│       ├── api                                           # HTTP/API接口测试，不等同全部后端测试
-│       ├── e2e                                           # 真实完整产品端到端测试，模式可能有费用/安装效果
-│       └── visual                                        # 视觉基准比较；普通截图不算视觉回归
-└── cd                                                    # 默认构建本地可运行安装包
+│   │   │                                                 # product source/inventory or host Skill content-reference checks
+│   │   ├── preview-bundle                                # checks that production artifacts contain no mock workbench; does not build automatically
+│   │   └── preview-report <report-file|->                # reads the report associated with mock scenarios; does not judge tests as passed
+│   ├── format [paths...] [--check|--write]                # check only by default; only write modifies Python source
+│   └── test [type] [--scope <subsystem>] [--suite <registered-suite>]
+│       ├── smoke                                         # fixed fast core set; cannot be trimmed arbitrarily
+│       ├── unit                                          # unit tests, isolating the unit under test
+│       ├── integration                                   # module/data/process integration, retaining contract tests
+│       ├── api                                           # HTTP/API interface tests; not equivalent to all backend tests
+│       ├── e2e                                           # real full-product end-to-end tests; modes may incur cost/installation effects
+│       └── visual                                        # visual baseline comparison; ordinary screenshots are not visual regression
+└── cd                                                    # by default builds a locally runnable installer
     └── build
         ├── local [--target desktop|web|backend|wheels|trace|skills] [--stage app|dir|installer]
         │             [--workflow direct|package-acceptance]
-        │                                                 # 默认本地Desktop安装包，无正式发行签名/公证
+        │                                                 # by default a local Desktop installer, without formal release signing/notarization
         └── release [--channel preview|release] [--stage dir|installer] [--candidate]
                     [--workflow direct|distribution]
-                                                          # 发布包构建；明确签名及完整交付链，不自动上传
+                                                          # release package build; explicit signing and the full delivery chain, no automatic upload
 ```
 
 In the tree, text after `#` is explanatory; `|` denotes alternatives and `[]` denotes optional arguments. Do not copy and run a whole line. The main help prioritizes the common tasks below; discover advanced combinations in the help for the relevant command:
 
 ```text
-pnpm ops pre doctor                            # 定位开发环境故障，不自动修复
-pnpm ops pre doctor --scope interpreter        # 仅核Python开发解释器来源
-pnpm ops dev                                   # 启动隔离的完整产品
-pnpm ops dev browser                           # 浏览器界面连接真实后端
-pnpm ops dev pdfe                              # 启动 PDFE 预览工作台（原浏览器模拟工作台已退役）
-pnpm ops ci format                             # 检查格式，不修改源码
-pnpm ops ci format --write                     # 显式格式化源码
-pnpm ops ci test smoke                         # 原固定核心冒烟集合
+pnpm ops pre doctor                            # locate development-environment faults; no automatic repair
+pnpm ops pre doctor --scope interpreter        # only verify the Python development interpreter's origin
+pnpm ops dev                                   # start the isolated full product
+pnpm ops dev browser                           # browser UI connected to the real backend
+pnpm ops dev pdfe                              # start the PDFE preview workbench (the old browser mock workbench is retired)
+pnpm ops ci format                             # check formatting without modifying source
+pnpm ops ci format --write                     # explicitly format source code
+pnpm ops ci test smoke                         # the original fixed core smoke set
 pnpm ops ci test unit --scope desktop --suite literature-search
-                                              # 已登记的Desktop专项单元集合，不冒充全部Desktop测试
-pnpm ops ci test --scope desktop --coverage    # 原Desktop覆盖率集合，不额外套普通pretest
+                                              # the registered Desktop specialized unit set; does not stand in for all Desktop tests
+pnpm ops ci test --scope desktop --coverage    # the original Desktop coverage set; does not add the ordinary pretest on top
 pnpm ops ci test api --scope serve --suite projects
-                                              # 真实项目与资源读取契约，不调用模型
-pnpm ops cd build local                        # 本地运行包；macOS保留必要ad-hoc签名
-pnpm ops cd build release --channel release    # 正式渠道发布包构建，不上传
+                                              # real project and resource-read contracts; does not call models
+pnpm ops cd build local                        # local runnable package; macOS keeps necessary ad-hoc signing
+pnpm ops cd build release --channel release    # formal-channel release package build; no upload
 ```
 
 #### Environment and Engineering Checks
@@ -424,9 +424,7 @@ Protect development-environment resources with shared leases. Python preparation
 
 The Desktop development host receives a read-lease completion capability over private IPC before starting resource users. Losing its launcher connection requests orderly shutdown. Only after verified process-family, renderer and publication cleanup may it persist completion. An overlapping writer may reclaim that completed read receipt only after both the original holder and completion host have exited; live/uncertain owners, legacy receipts without completion proof, and all interrupted write receipts remain protected. PID reuse may delay recovery and must never authorize it.
 
-开发宿主启动资源使用者前，通过私有 IPC 获取读租约完成凭据；与启动包装进程断连时执行有序退出。只有进程族、渲染服务和构建发布状态均完成清理确认，才能持久化完成记录。发生资源冲突时，仅在租约持有者和清理宿主均已退出后回收已确认完成的读租约。仍存活或状态不明的进程、没有完成凭据的旧租约、被中断的写租约继续受保护；PID 复用只会延迟回收，不能授权回收。
-
-<a id="执行context与准备语义"></a>
+<a id="execution-context-and-preparation-semantics"></a>
 ### Execution Context and Preparation Semantics
 
 Global `--context local|ci` defaults to `local` and selects a bounded, registered source recipe; do not switch automatically based on CI environment variables. `local` means the original root-wrapper semantics, not “a human-operated host,” and may also be used in CI; it preserves check/ensure, environment defaults, and hooks. Register `ci` only for leaves where existing CI consumers genuinely differ, exactly reproducing the original job's direct subpackage invocation and explicit prerequisites; it is not a skip-preparation switch. Both contexts share domain actions and test sets. Differences are limited to verified source-specific wrappers/preparation and are disclosed explicitly in help and JSON.
@@ -495,7 +493,7 @@ If the overall switch includes an actual consumer on a platform, do not release 
 
 Organize Desktop `package.json` by installation, preparation, development, checks, tests, and builds; keep hooks next to their main commands. ops does not inline Desktop details, and Desktop does not call ops in reverse. Long commands are handled by this Owner's `pretest.cjs`, `test.cjs`, and `e2e.cjs`: launch with Node argv, use a fixed package cwd, inherit stdio/env, and short-circuit on failure. Signal exits follow shared execution semantics; do not normalize interruption to ordinary failure.
 
-Only the Desktop test runner declares test-file inventories and bounded globs; local ordinary/coverage runs and root CI read the same source. Do not parse package command strings. CI still runs prerequisites independently and preserves the original concurrency quota, quarantine, stage ID, c8 coverage scope, and reports. Parameterize E2E build prerequisites and project selection; do not turn the general Playwright entry point into an automatic build. The [Desktop test Owner](../../apps/desktop/docs/quality/testing.md#工程脚本接口) maintains lifecycle and retained interfaces; see the [current-state inventory](ops-cli-inventory.md#86-desktop-engineering-interface-improvements-2026-10-26) for removal and consumer mapping.
+Only the Desktop test runner declares test-file inventories and bounded globs; local ordinary/coverage runs and root CI read the same source. Do not parse package command strings. CI still runs prerequisites independently and preserves the original concurrency quota, quarantine, stage ID, c8 coverage scope, and reports. Parameterize E2E build prerequisites and project selection; do not turn the general Playwright entry point into an automatic build. The [Desktop test Owner](../../apps/desktop/docs/quality/testing.md#engineering-script-interfaces) maintains lifecycle and retained interfaces; see the [current-state inventory](ops-cli-inventory.md#86-desktop-engineering-interface-improvements-2026-10-26) for removal and consumer mapping.
 
 The TypeScript solution's references are the project list for checks. The type runner and i18n checker read the same source; common strict-check options belong to the base configuration, while each project retains its runtime environment and target. Closures of real Programs may overlap. Do not remove environment checks for directory tidiness, mask errors with global Node/DOM types, or exclude newly discovered failing files. Complete type coverage does not mean Electron builds, installers, or cross-platform runtime acceptance are complete.
 
