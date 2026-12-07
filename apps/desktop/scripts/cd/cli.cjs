@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { performance } = require('node:perf_hooks')
 const { setTimeout: delay } = require('node:timers/promises')
-const { withCompiler, run } = require('./compiler.cjs')
+const { withCompiler, run, cleanup } = require('./compiler.cjs')
 const { cliExecutablePath, developmentBin } = require('../../distribution/runtime/cli.cjs')
 const { goModules } = require('./go-cache.cjs')
 const state = require('../shared/build-state.cjs')
@@ -16,7 +16,6 @@ const CHECK_DIRECTORY = 'cli-check'
 const CHECK_DIRECTORY_MODE = 0o700
 const CHECK_WAIT_MS = 30_000
 const CHECK_RETRY_MS = 100
-const CLEANUP_OPTIONS = {recursive: true, force: true, maxRetries: 6, retryDelay: 200}
 
 async function reserveCheckDirectory(directory) {
   const deadline = performance.now() + CHECK_WAIT_MS
@@ -61,15 +60,16 @@ async function prepareCLI({repo, bin, runDirectory, checkDirectory, goArchive, e
     run(go, ['mod', 'verify'], dependencyEnvironment, moduleDirectory)
     if (MODULE_FILES.some(name => state.hashFile(path.join(moduleDirectory, name)) !== locks[name]))
       throw new Error('Go dependency declarations changed during CLI preparation')
-    const candidate = checkDirectory ? cliExecutablePath(checkDirectory) : staged
-    if (checkDirectory) await reserveCheckDirectory(checkDirectory)
+    const verificationDirectory = checkDirectory || path.join(temporary, CHECK_DIRECTORY)
+    const candidate = cliExecutablePath(verificationDirectory)
+    await reserveCheckDirectory(verificationDirectory)
     try {
       // Windows can retain a handle to the executable used by the self-test.
-      if (checkDirectory) fs.copyFileSync(staged, candidate, fs.constants.COPYFILE_EXCL)
+      fs.copyFileSync(staged, candidate, fs.constants.COPYFILE_EXCL)
       console.log(`[cli] Verifying native CLI at ${candidate}`)
       run(candidate, ['history', 'list', '--help'], env, moduleDirectory)
       const verified = fs.readFileSync(candidate)
-      if (checkDirectory && !verified.equals(fs.readFileSync(staged))) {
+      if (!verified.equals(fs.readFileSync(staged))) {
         throw new Error('Native CLI staging differs from the verified executable')
       }
       if (!fs.existsSync(executable) || !verified.equals(fs.readFileSync(executable))) {
@@ -77,7 +77,7 @@ async function prepareCLI({repo, bin, runDirectory, checkDirectory, goArchive, e
       }
       return executable
     } finally {
-      if (checkDirectory) await fs.promises.rm(checkDirectory, CLEANUP_OPTIONS)
+      await cleanup(verificationDirectory)
     }
   })
 }
@@ -90,11 +90,11 @@ async function prepareDevelopmentCLI(repo, environment = process.env, check = fa
   try {
     return await prepareCLI({repo, bin, runDirectory, checkDirectory: path.join(output, CHECK_DIRECTORY), environment, check})
   } finally {
-    await fs.promises.rm(runDirectory, CLEANUP_OPTIONS)
+    await cleanup(runDirectory)
   }
 }
 
-module.exports = {prepareCLI, prepareDevelopmentCLI}
+module.exports = {prepareCLI, prepareDevelopmentCLI, CHECK_DIRECTORY}
 if (require.main === module) {
   prepareDevelopmentCLI(path.resolve(__dirname, '../../../..'), process.env, process.argv.includes('--check'))
     .then(executable => console.log(`[cli] ${executable}`))

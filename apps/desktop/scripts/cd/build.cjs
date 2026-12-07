@@ -35,7 +35,7 @@ const { buildShipIt } = require('./shipit.cjs')
 const { buildSquirrel } = require('./squirrel.cjs')
 const engine = require('./engine.cjs')
 const { prepareHandoff, policyFor } = require('./handoff.cjs')
-const { prepareCLI } = require('./cli.cjs')
+const { prepareCLI, CHECK_DIRECTORY } = require('./cli.cjs')
 const VERIFICATION_DIRECTORY = 'velopack-install'
 let dependencies
 
@@ -937,7 +937,12 @@ async function main(argv = process.argv.slice(2)) {
     const productFlags = args.platform === 'win32' ? ['-s', '-B'] : ['-I', '-B']
     const productBinDir = path.join(backend, 'bin')
     const productCLI = await timedAsync('cli.build', () => prepareCLI({
-      repo: REPO, bin: productBinDir, runDirectory, goArchive: args['go-archive'], environment,
+      repo: REPO,
+      bin: productBinDir,
+      runDirectory,
+      checkDirectory: path.join(runDirectory, CHECK_DIRECTORY),
+      goArchive: args['go-archive'],
+      environment,
     }))
     if (args.platform === 'win32' && args.signed) {
       const signing = require('./windows-sign.cjs')
