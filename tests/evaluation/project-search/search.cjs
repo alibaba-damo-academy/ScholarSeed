@@ -130,6 +130,7 @@ async function main() {
       await focus()
     }
     record('native-window', { step, ...os })
+    assert.ok(os.screenRecordingAllowed, 'Screen Recording permission is required for native window evidence')
     assert.equal(os.frontmostPID, identity.pid, 'Desktop lost foreground')
     const primary = os.windows[0]
     assert.ok(primary?.kCGWindowNumber, 'No visible macOS window')
@@ -292,7 +293,7 @@ main().catch(async error => {
       const timeout = setTimeout(() => processHandle.kill('SIGTERM'), 12000)
       try { await application.close() } catch (error) {
         record('close-error', { pid, error: String(error) })
-        process.exitCode = 1
+        if (processHandle.exitCode === null && processHandle.signalCode === null) processHandle.kill('SIGTERM')
       } finally { clearTimeout(timeout) }
     }
     record('closed', { pid, exitCode: processHandle.exitCode, signal: processHandle.signalCode })
