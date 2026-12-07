@@ -9,8 +9,9 @@ import ntpath
 import os
 import re
 import sys
+import sysconfig
 from contextlib import ExitStack, asynccontextmanager, closing
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from hashlib import sha256
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -19,8 +20,15 @@ from typing import Any, AsyncIterator, Mapping
 from uuid import uuid4
 from xml.etree.ElementTree import Element, SubElement, tostring
 
-from scholarseed_runtime.contract.sandbox import SandboxProbe
-from service.platform.access import RESOURCE_PRINCIPAL_CHANGED, prepare_tool_access
+from scholarseed_runtime.contract.sandbox import SANDBOX_USERS_GROUP, SandboxProbe
+from service.platform import windows
+from service.platform.access import (
+    RESOURCE_PRINCIPAL_CHANGED,
+    DirectoryKind,
+    local_group_sid,
+    prepare_tool_access,
+)
+from service.platform.executables import SKILL_PYTHON_COMMAND, SKILL_PYTHON_ENV
 from service.platform.pdf import pdf_document_text
 from service.platform.storage import (
     DIRECTORY_ACL_READ_ACCESS,
@@ -41,6 +49,15 @@ WINDOWS_PLATFORM = "win32"
 RESOURCE_LAUNCHERS = "launchers"
 RESOURCE_PYTHON = "python"
 RESOURCE_LIBRARIES = "libraries"
+DEVELOPMENT_PYTHON = "development_python"
+DEVELOPMENT_LAUNCHER = "development_launcher"
+DEVELOPMENT_SERVICE_PARTS = ("apps", "serve", "service")
+DEVELOPMENT_BIN_PARTS = ("output", "desktop-backend", "bin")
+DEVELOPMENT_DEPENDENCY_LOCK = "uv.lock"
+DEVELOPMENT_ADMISSION_PREFIX = ".scholarseed-tool-access-v1-"
+WINDOWS_SCHEME_SCRIPTS = "scripts"
+WINDOWS_BATCH_SUFFIX = ".cmd"
+PYTHON_EXECUTABLE = "python.exe"
 RESOURCE_POWERSHELL = "powershell"
 RESOURCE_ELECTRON = "electron"
 RESOURCE_TEXLIVE = "texlive"
@@ -107,6 +124,19 @@ for module in (pydantic,pydantic_core,_pydantic_core):
         raise SystemExit(1)
 TypeAdapter(int).validate_python(1)
 print(json.dumps({'event':'libraries_ready','root':root,'python':normalize(sys.base_prefix)}))
+"""
+PROBE_DEVELOPMENT_CODE = """import json,os,sys,sysconfig
+import service
+from pydantic_core import _pydantic_core
+
+def normalize(path):
+    return os.path.normcase(os.path.realpath(path).removeprefix(chr(92)*2+'?'+chr(92)))
+
+library=normalize(sysconfig.get_path('platlib'))
+if os.path.commonpath((library,normalize(_pydantic_core.__file__)))!=library:
+    raise SystemExit(1)
+print(json.dumps({'event':'development_python_ready','prefix':normalize(sys.prefix),
+                  'service':normalize(os.path.dirname(service.__file__))}))
 """
 PROBE_POWERSHELL_CODE = "$ErrorActionPreference='Stop'; Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Management/Microsoft.PowerShell.Management.psd1'); @{event='powershell_ready';root=$PSHOME.ToLowerInvariant()} | ConvertTo-Json -Compress"
 PROBE_ELECTRON_CODE = "const path=require('node:path');let root=path.dirname(process.execPath);const prefix=String.fromCharCode(92,92,63,92);if(root.startsWith(prefix))root=root.slice(prefix.length);console.log(JSON.stringify({event:'electron_ready',root:root.toLowerCase()}))"
@@ -370,21 +400,113 @@ class CompilerResources:
         return environment
 
 
+@dataclass
+class DevelopmentPython:
+    checkout: Path
+    prefix: Path
+    base_prefix: Path
+    executable: Path
+    launcher: Path
+    service: Path
+    ancestors: tuple[tuple[Path, DirectoryKind], ...]
+    principal: str | None = field(init=False, default=None)
+
+    def admission(self, local_group: str, *, prepare: bool) -> str | None:
+        sid = local_group_sid(local_group, missing_ok=prepare)
+        if sid is None:
+            # Native setup creates this machine-local group on a fresh host.
+            return None
+        principal = parse_tool_principal(windows.sid_text(sid))
+        lock_digest = sha256((self.checkout / DEVELOPMENT_DEPENDENCY_LOCK).read_bytes()).hexdigest()
+        with closing(open_directory(canonical_root(self.prefix), ())) as directory:
+            volume, file = directory.identity()
+            payload = f"{principal}\n{volume}:{file}\n{lock_digest}\n".encode("ascii")
+            receipt = DEVELOPMENT_ADMISSION_PREFIX + sha256(payload).hexdigest()
+            try:
+                with os.fdopen(directory.open_regular(receipt), "rb") as source:
+                    if source.read(len(payload) + 1) != payload:
+                        raise PermissionError("source sandbox admission receipt mismatch")
+                return principal
+            except FileNotFoundError:
+                if not prepare:
+                    raise PermissionError(
+                        "source sandbox tools require pnpm ops pre install python after native setup"
+                    ) from None
+            prepare_tool_access(
+                (ToolResource(DEVELOPMENT_PYTHON, self.prefix),),
+                local_group,
+                expected_principal=principal,
+                metadata_directories=self.ancestors,
+            )
+            publish_exact_bytes(self.prefix, (receipt,), payload, PRIVATE_FILE_MODE)
+        return principal
+
+
+def _source_launcher(checkout: PureWindowsPath) -> PureWindowsPath:
+    return checkout.joinpath(*DEVELOPMENT_BIN_PARTS, SKILL_PYTHON_COMMAND + WINDOWS_BATCH_SUFFIX)
+
+
+def _development_python(source: Mapping[str, str]) -> DevelopmentPython | None:
+    raw_launcher = source.get(SKILL_PYTHON_ENV)
+    if not raw_launcher or sys.prefix == sys.base_prefix:
+        return None
+    checkout = PureWindowsPath(str(Path.cwd()))
+    service = checkout.joinpath(*DEVELOPMENT_SERVICE_PARTS)
+    launcher = PureWindowsPath(raw_launcher.removeprefix(WINDOWS_EXTENDED_PREFIX))
+    module = PureWindowsPath(__file__.removeprefix(WINDOWS_EXTENDED_PREFIX))
+    if launcher != _source_launcher(checkout) or not module.is_relative_to(service):
+        return None
+    prefix = PureWindowsPath(sys.prefix.removeprefix(WINDOWS_EXTENDED_PREFIX))
+    executable = PureWindowsPath(sys.executable.removeprefix(WINDOWS_EXTENDED_PREFIX))
+    scripts = PureWindowsPath(
+        sysconfig.get_path(WINDOWS_SCHEME_SCRIPTS).removeprefix(WINDOWS_EXTENDED_PREFIX)
+    )
+    if (
+        not prefix.is_relative_to(checkout)
+        or prefix == checkout
+        or ".." in prefix.parts
+        or not scripts.is_relative_to(prefix)
+        or executable != scripts / PYTHON_EXECUTABLE
+    ):
+        return None
+    ancestors = tuple(
+        (Path(str(parent)), DirectoryKind.DEVELOPMENT_ENVIRONMENT_ANCESTOR)
+        for parent in reversed(prefix.parents)
+        if parent != checkout and parent.is_relative_to(checkout)
+    )
+    return DevelopmentPython(
+        Path(str(checkout)),
+        Path(str(prefix)),
+        Path(sys.base_prefix),
+        Path(str(executable)),
+        Path(str(launcher)),
+        Path(str(service)),
+        ancestors,
+    )
+
+
 @dataclass(frozen=True)
 class ToolResources:
     resources: tuple[ToolResource, ...]
     directories: tuple[Path, ...] = ()
     workspace: Path | None = None
     principal: str | None = None
-    metadata_directories: tuple[Path, ...] = ()
+    metadata_directories: tuple[tuple[Path, DirectoryKind], ...] = ()
     electron_executable: Path | None = None
     bridge_directory: Path | None = None
+    development: DevelopmentPython | None = None
+
+    async def verify_development(self, local_group: str) -> None:
+        if self.development is not None:
+            self.development.principal = await asyncio.to_thread(
+                self.development.admission, local_group, prepare=False
+            )
 
     def with_workspace(
         self,
         workspace: Path,
         *,
-        metadata_directories: tuple[Path, ...] = (),
+        metadata_directories: tuple[tuple[Path, DirectoryKind], ...] = (),
         bridge_directory: Path | None = None,
     ) -> "ToolResources":
         return replace(
@@ -412,15 +534,37 @@ class ToolResources:
     async def verification(
         self, cwd: Path, *, writable: bool
     ) -> AsyncIterator[tuple[SandboxProbe, ...]]:
+        def normalize(value: Path) -> str:
+            return ntpath.normcase(str(value).removeprefix(WINDOWS_EXTENDED_PREFIX))
+
+        if self.development is not None:
+            development = self.development
+            yield (
+                SandboxProbe(
+                    DEVELOPMENT_PYTHON,
+                    (str(development.executable), "-I", "-B", "-c", PROBE_DEVELOPMENT_CODE),
+                    expected=(
+                        ("event", "development_python_ready"),
+                        ("prefix", normalize(development.prefix)),
+                        ("service", normalize(development.service)),
+                    ),
+                ),
+                SandboxProbe(
+                    DEVELOPMENT_LAUNCHER,
+                    (str(development.launcher), DIAGNOSTIC_ARGUMENT),
+                    expected=(
+                        ("event", "launcher_ready"),
+                        ("root", normalize(development.base_prefix)),
+                        ("service", normalize(development.service)),
+                    ),
+                ),
+            )
+            return
         if not self.resources:
             yield ()
             return
         roots = {row.kind: row.path for row in self.resources}
-
-        def normalize(value: Path) -> str:
-            return ntpath.normcase(str(value).removeprefix(WINDOWS_EXTENDED_PREFIX))
-
-        python = roots[RESOURCE_PYTHON] / "python.exe"
+        python = roots[RESOURCE_PYTHON] / PYTHON_EXECUTABLE
         probes = [
             SandboxProbe(
                 RESOURCE_PYTHON,
@@ -609,6 +753,8 @@ class ToolResources:
         if self.principal is None and (self.resources or self.directories):
             raise PermissionError(RESOURCE_PRINCIPAL_MISSING)
         principal = parse_tool_principal(self.principal) if self.principal is not None else None
+        if self.development is not None:
+            principal = parse_tool_principal(self.development.principal or "")
         started = monotonic()
         principal = await _complete_preparation(
             asyncio.create_task(
@@ -676,7 +822,7 @@ def load_tool_resources(environment: Mapping[str, str] | None = None) -> ToolRes
         # composition root still binds the admitted workspace before bootstrap.
         # This also intentionally requires the reviewed Windows runtime version:
         # workspace-only grants must not bypass the resource compatibility gate.
-        return ToolResources(())
+        return ToolResources((), development=_development_python(source))
     resources = parse_tool_resources(raw)
     principal = parse_tool_principal(source.get(TOOL_PRINCIPAL_ENV, ""))
     roots = {resource.kind: PureWindowsPath(str(resource.path)) for resource in resources}
@@ -780,3 +926,13 @@ def _validate_probe_pdf(path: Path) -> None:
     text = "".join(pages[0].split())
     if any(expected not in text for expected in PROBE_TEX_TEXT):
         raise PermissionError("bundled_tool_probe_pdf_text_invalid")
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    checkout = PureWindowsPath(str(Path.cwd()))
+    development = _development_python({SKILL_PYTHON_ENV: str(_source_launcher(checkout))})
+    if sys.platform != WINDOWS_PLATFORM or development is None:
+        raise SystemExit("Windows tool preparation requires an owned source virtual environment")
+    if development.admission(SANDBOX_USERS_GROUP, prepare=True) is None:
+        LOGGER.warning("Source tool admission requires the native Windows sandbox group")

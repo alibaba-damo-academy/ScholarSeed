@@ -87,7 +87,7 @@ test('rootless layout is explicit; existing prefixed Python archives remain cons
 test('PowerShell runtime behavior does not invalidate content cache, but changed packaged bytes do', t => {
   const f = fixture(t, 'powershell')
   f.pack()
-  const behavior = path.join(f.inputs.repo, 'apps/desktop/runtime/powershell.cjs')
+  const behavior = path.join(f.inputs.repo, 'apps/desktop/distribution/runtime/powershell.cjs')
   fs.mkdirSync(path.dirname(behavior), {recursive: true})
   fs.writeFileSync(behavior, 'changed window visibility and probe behavior')
   f.pack()

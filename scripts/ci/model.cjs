@@ -4,7 +4,7 @@ const path = require('node:path')
 
 const CONFIG_NAME = 'config.json'
 const PROFILES_NAME = 'model_profiles.json'
-const BUNDLED_OFFICE_CORPUS = path.resolve(__dirname, '../../apps/desktop/e2e/fixtures/office-corpus')
+const BUNDLED_OFFICE_CORPUS = path.resolve(__dirname, '../../apps/desktop/tests/e2e/fixtures/office-corpus')
 const OFFICE_FIXTURES = [
   'doc/selection-multipage.doc',
   'docx/selection-large.docx',

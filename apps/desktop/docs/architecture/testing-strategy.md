@@ -17,9 +17,9 @@ Determine test scope from valid requirements for currently supported versions, s
 
 - Execution and selection: [Desktop scripts](../../package.json), [Playwright](../../playwright.config.ts), [ci:test](../../../../scripts/ci/test.cjs), and [gitlab jobs](../../../../.gitlab-ci.yml).
 - Acceptance minimum: [testing and acceptance standards](../quality/testing.md); profile, quarantine, quality.json, and L1–L4 follow the [development entry point](../../../../docs/runbooks/development.md#validation-layers-and-ci-orchestrator).
-- Preparation and isolation: [runtime](../../e2e/fixtures/runtime.ts), [Electron fixture](../../e2e/fixtures/electron.ts), and [project seeding](../../e2e/fixtures/workbench.ts); [c8](../../.c8rc.json) owns coverage.
+- Preparation and isolation: [runtime](../../tests/e2e/fixtures/runtime.ts), [Electron fixture](../../tests/e2e/fixtures/electron.ts), and [project seeding](../../tests/e2e/fixtures/workbench.ts); [c8](../../.c8rc.json) owns coverage.
 - The architecture, Skill, and scenario contracts for model-driven execution/review belong in [evaluation.md](evaluation.md).
-- UI scenarios and isolation belong to [PDFE](PDFE.md), the [preview architecture](preview.md), and [catalog](../../preview/catalog.ts); the current execution entry point is [native config](../../preview/native.config.ts).
+- UI scenarios and isolation belong to [PDFE](PDFE.md), the [preview architecture](preview.md), and [catalog](../../src/pdfe/catalog.ts); the current execution entry point is [native config](../../tests/pdfe/native.config.ts).
 - The existing API/data-flow inventory belongs to [Serve tests](../../../serve/tests/) and [run_all](../../../serve/tests/run_all.py); cross-package protocols belong to [root tests](../../../../tests/).
 
 ## Current / Required / Gap / Advisory
@@ -132,7 +132,7 @@ Source regex checks lock down semantic wiring only and follow the feature-level 
 **gap**: The current shared contract is not fully wired; do not infer completion from the name `preview-contract`.
 
 Map requirements to layers using the minimal handoff above; Mock definitions cannot approve product requirements on their own.
-[preview report](../../preview/report.ts) describes declared test associations only; it is not a run-pass or acceptance report.
+[preview report](../../scripts/ci/report.ts) describes declared test associations only; it is not a run-pass or acceptance report.
 
 <a id="稳定性与反馈时间"></a>
 ### Stability and Feedback Time

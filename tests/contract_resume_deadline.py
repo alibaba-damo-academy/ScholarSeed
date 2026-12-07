@@ -18,7 +18,7 @@ from scholarseed_codex.protocol.state import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-RENDERER_API = ROOT / "apps/desktop/src/renderer/src/api.ts"
+RENDERER_API = ROOT / "apps/desktop/src/web/api.ts"
 # open 与 history 两跳复用同一常量, 守卫常量即同时覆盖这两个失败点。
 RESUME_TIMEOUT = re.compile(r"RESUME_REQUEST_TIMEOUT_MS\s*=\s*(\d[\d_]*)")
 # 解析退化会让守卫假绿: 钉一个哨兵确认确实读到了一个合理的毫秒值。

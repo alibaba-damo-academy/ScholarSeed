@@ -5,15 +5,15 @@ const crypto = require('node:crypto')
 const { withCompiler, run } = require('./compiler.cjs')
 const windows = require('./windows-sign.cjs')
 const legacy = require('./legacy.json')
-const { texliveCacheRelativePaths } = require('../../runtime/texlive.cjs')
-const MODULE = path.resolve(__dirname, '../../updater')
+const { texliveCacheRelativePaths } = require('../../distribution/runtime/texlive.cjs')
+const MODULE = path.resolve(__dirname, '../../distribution/updater')
 const PATH_LIMIT = 259
 const SETUP_PACKAGE = './cmd/setup'
 const SETUP_DEPENDENCIES = ['scholarseed.local/desktop/updater/cmd/setup', 'scholarseed.local/desktop/updater/handoff', 'scholarseed.local/desktop/updater/internal/security']
 const digest = data => crypto.createHash('sha256').update(data).digest('hex')
 function messages() {
   return Object.fromEntries(['en', 'zh'].map(language => [language,
-    JSON.parse(fs.readFileSync(path.join(__dirname, '../../src/localization/locales', language, 'native.json'))).installer]))
+    JSON.parse(fs.readFileSync(path.join(__dirname, '../../src/common/localization/locales', language, 'native.json'))).installer]))
 }
 function rootBudget(files, components, packageName) {
   const paths = ['packages/' + packageName]

@@ -6,7 +6,7 @@
  * SSE 与会话 cookie 因此不需要跨源特例。
  *
  * 与 Electron 的唯一差别是没有 preload，所以这里把浏览器版 `window.scholarseed` 桥
- * （src/renderer/src/browser.ts）注入到 index.html，且必须排在 main.tsx 之前。
+ * （src/web/browser.ts）注入到 index.html，且必须排在 main.tsx 之前。
  */
 
 import { resolve } from 'path'
@@ -14,13 +14,14 @@ import { defineConfig } from 'vite'
 import type { PluginOption } from 'vite'
 import react from '@vitejs/plugin-react'
 import { developmentLocalization } from './scripts/ci/localization/dom.mjs'
-import { DEFAULT_SERVE_URL, RENDERER_DEV_PORT } from './endpoints'
-import { RENDERER_OPTIMIZE_DEPS, RENDERER_SHARED_DEPENDENCIES, supportedFontSources } from './renderer'
+import { DEFAULT_SERVE_URL, RENDERER_DEV_PORT } from './src/common/config/endpoints'
+import { RENDERER_OPTIMIZE_DEPS, RENDERER_SHARED_DEPENDENCIES, supportedFontSources } from './scripts/shared/renderer'
 
 // 指向任意已在运行的 serve，与 `scholarseed-desktop --attach` 共用同一个环境变量。
 const SERVE_URL = process.env.SCHOLARSEED_SERVE_URL || DEFAULT_SERVE_URL
-const API_PREFIX = '/api'
-const BRIDGE_ENTRY = '/src/browser.ts'
+// Keep the /api.ts renderer module on Vite while proxying backend routes.
+const API_ROUTE = '^/api(?:/|\\?|$)'
+const BRIDGE_ENTRY = '/browser.ts'
 const WEB_OUT_DIR = 'out/web'
 // 运行在 npm/pnpm script 下时由包管理器注入；直接调 vite 时退化成占位符。
 const WEB_VERSION = process.env.npm_package_version || 'dev'
@@ -44,7 +45,7 @@ function browserBridge(): PluginOption {
 }
 
 export default defineConfig(({ command }) => ({
-  root: 'src/renderer',
+  root: 'src/web',
   base: './',
   plugins: [react({ babel: developmentLocalization(command) }), supportedFontSources(), browserBridge()],
   optimizeDeps: RENDERER_OPTIMIZE_DEPS,
@@ -59,6 +60,6 @@ export default defineConfig(({ command }) => ({
       'Cross-Origin-Opener-Policy': 'same-origin',
       'Cross-Origin-Embedder-Policy': 'require-corp'
     },
-    proxy: { [API_PREFIX]: { target: SERVE_URL, changeOrigin: true, ws: true } }
+    proxy: { [API_ROUTE]: { target: SERVE_URL, changeOrigin: true, ws: true } }
   }
 }))

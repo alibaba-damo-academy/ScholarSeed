@@ -14,10 +14,11 @@ REMOVED_PATHS = (
     "apps/serve/service/workbench/redline",
     "apps/serve/service/workbench/api/redline.py",
     "apps/serve/service/cli/redline.py",
-    "apps/desktop/src/renderer/src/features/workbench/redline.ts",
-    "apps/desktop/src/renderer/src/contracts/documents.ts",
-    "apps/desktop/src/renderer/src/features/changes",
+    "apps/desktop/src/web/features/workbench/redline.ts",
+    "apps/desktop/src/web/contracts/documents.ts",
+    "apps/desktop/src/web/features/changes",
     "apps/desktop/e2e/workbench-redline.spec.ts",
+    "apps/desktop/tests/e2e/workbench-redline.spec.ts",
 )
 REMOVED_REFERENCES = (
     "service.documents",
@@ -58,7 +59,7 @@ class ReviewBoundaryTests(unittest.TestCase):
     def test_product_sources_have_no_legacy_import_or_route_references(self) -> None:
         sources = tuple((ROOT / "apps/serve/service").rglob("*.py")) + tuple(
             path
-            for path in (ROOT / "apps/desktop/src/renderer/src").rglob("*")
+            for path in (ROOT / "apps/desktop/src/web").rglob("*")
             if path.suffix in RENDERER_EXTENSIONS
         )
         for path in sources:
@@ -72,8 +73,8 @@ class ReviewBoundaryTests(unittest.TestCase):
             ROOT / "apps/desktop/package.json",
             ROOT / "apps/desktop/playwright.config.ts",
             ROOT / "apps/serve/tests/run_all.py",
-            *(ROOT / "apps/desktop/src/renderer/src/features/workbench").rglob("*.ts"),
-            *(ROOT / "apps/desktop/src/renderer/src/features/workbench").rglob("*.tsx"),
+            *(ROOT / "apps/desktop/src/web/features/workbench").rglob("*.ts"),
+            *(ROOT / "apps/desktop/src/web/features/workbench").rglob("*.tsx"),
         )
         for path in sources:
             with self.subTest(path=str(path.relative_to(ROOT))):

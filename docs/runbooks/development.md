@@ -87,7 +87,7 @@ The four-layer verification governance is organized by **when verification occur
   Real Trace source comparisons run only with explicit `--integration`; missing data fails, and user sources are not read automatically in the deterministic set.
 - **Explicit collection and cleanup for desktop-unit**: `desktopCoverageArgs` expands globs from the same bounded list into actual files,
   avoiding a different collection scope from passing them directly to spawn; do not use `--test-force-exit`.
-  The [render fixture](../../apps/desktop/src/test-helpers/render.ts) actually closes the browser, page context,
+  The [render fixture](../../apps/desktop/tests/helpers/render.ts) actually closes the browser, page context,
   and Vite server; cleanup failures remain failures. Handles left open after a test ends are investigated as leaks, not force-closed as a fallback to get green.
 
 ### Known Gaps (quality.json and defect tracking are authoritative; specific counts are not mirrored here)
@@ -285,13 +285,13 @@ Set `SCHOLARSEED_SERVE_WORKSPACE=remote` alongside an explicit Serve attachment 
 Serve authorizes session workspaces and executes tasks over its API. Desktop keeps remote paths out of the native file authorization list.
 Local attachments retain desktop-local workspace authorization by default.
 
-[shoot.ts](../../apps/desktop/src/main/shoot.ts) writes development screenshots to this Worktree's
+[shoot.ts](../../apps/desktop/src/electron/main/shoot.ts) writes development screenshots to this Worktree's
 `tmp/test_snapshot/desktop/`; packaged mode instead uses `scholarseed-desktop-snapshot/` in Electron's temporary directory.
-The `shot` action in [drive.ts](../../apps/desktop/src/main/drive.ts)
+The `shot` action in [drive.ts](../../apps/desktop/src/electron/main/drive.ts)
 writes `<dir>/shots/<name>.png`, not to the default screenshot directory above. Open each image at its actual output path
 and inspect the final state, stating what behavior each proves; the existence of a screenshot path or generation of a scene image does not prove the session passed.
 
-The current managed startup uses the selected Python in [backend.ts](../../apps/desktop/src/main/backend.ts)
+The current managed startup uses the selected Python in [backend.ts](../../apps/desktop/src/electron/main/backend.ts)
 to execute `-m service.cli.serve --parent-stdin --host 127.0.0.1 --port <实际端口>
 --auth-mode off --log-level <实际级别>` (the actual port and log level); when a built renderer exists,
 it also passes `--renderer-dist <目录>` (the renderer directory). Normal and harness startup both use these two fixed authentication/ownership parameters;
@@ -551,6 +551,7 @@ requiring a separate Owner solution and native exit/restart/descendant-lifecycle
 | --- | --- |
 | Python formatting, lint, types | `pnpm ops ci check --profile python` combines formatting, lint, and Python typing; for Desktop types use `pnpm ops ci check types desktop`. Each tool's scope is defined by its own script/configuration, not uniformly across the repository |
 | Desktop types and interaction | `pnpm ops ci check types desktop` / `pnpm ops ci test --scope desktop` follow the Desktop Owner; accept product interactions separately under the local testing guide. Python checks do not establish that the renderer passed |
+| New Desktop Feature or PDFE scene | Start with [Feature development](../../apps/desktop/docs/architecture/feature.md) and the [assembly exercise](../../apps/desktop/docs/quality/testing.md#feature-assembly-exercise). Use the Desktop docs check for ownership rules and the preview-bundle check for production exclusion |
 | Serve domain and cross-package contracts | [run_all.py](../../apps/serve/tests/run_all.py) determines registered, excluded, and serial suites; a reduced plan must state omissions. Suite names or old docstrings do not prove actual coverage |
 | Installer and dependency boundary | `package:check` and the build guide verify the actual packaging path; the presence of a normal build or wheel does not prove installer closure, signing, or a real upgrade passed |
 | Documentation and Skills | `pnpm ops ci check docs workspace` discovers current knowledge and outputs the actual inventory without scanning the old root Wiki; use `pnpm ops ci check docs desktop` for Desktop docs. See [knowledge rules](../architecture/knowledge.md#current-check-scope) for complete scope, exclusions, and named work-record prerequisites. Instruction Skills still require real invocation in their owning host; structural success does not prove semantics or acceptance |
@@ -568,11 +569,11 @@ Desktop E2E project and spec selection is determined by
 smoke/live groups: the current configuration also has workbench and update; package is registered only when
 `SCHOLARSEED_CI_INSTALLER` is set. Selecting a project does not prove that a spec is included in its testMatch;
 check both before running. Zero tests or skipped tests do not count as that feature passing.
-The live seed for the [runtime fixture](../../apps/desktop/e2e/fixtures/runtime.ts) reads
+The live seed for the [runtime fixture](../../apps/desktop/tests/e2e/fixtures/runtime.ts) reads
 `SCHOLARSEED_REAL_HOME`; if configuration or a model connection is missing, it returns a specific reason. What is copied is configuration and model profiles,
 which does not prove runtime authentication succeeded. Continue to verify authorization, authentication, and initialization prerequisites for real turns according to the debugging Skill;
 do not report a skip for missing prerequisites as a success. Do not commit configuration or credentials or include them in evidence attachments.
-The [Electron fixture](../../apps/desktop/e2e/fixtures/electron.ts) uses `--drive` by default;
+The [Electron fixture](../../apps/desktop/tests/e2e/fixtures/electron.ts) uses `--drive` by default;
 only `nativeWindowLifecycle` omits that argument. For window-close/tray paths, choose a real native lifecycle;
 a harness that keeps the window alive cannot prove user close behavior.
 
@@ -603,7 +604,7 @@ Running a4 additionally requires explicitly configuring `SCHOLARSEED_ACTION_MODE
 that path both before running and in `finally`, and creating/using a test directory there. A temporary `SCHOLARSEED_HOME` does not isolate this real user
 path. Before running, verify the actual target, pre-existing data, and exact deletion authorization; model/product authorization does not automatically grant deletion
 permission. Do not run if target or authorization safety prerequisites are unmet, and do not bypass protection by cleaning the directory first.
-`apps/desktop/e2e/`, root acceptance, and package e2e may use a real LLM, Electron, Docker, or
+`apps/desktop/tests/e2e/`, root acceptance, and package e2e may use a real LLM, Electron, Docker, or
 OpenSandbox. Read their entry points and side effects first; test names do not automatically authorize running them. The actual module list for root Trace commands
 `pnpm ops ci test --scope trace` / `pnpm ops ci test --scope trace --with-format-check` is in `scripts/shared/workspace.cjs`;
 the former runs installation first, and the latter also runs formatting checks. Do not invoke them automatically just to check documentation.
@@ -647,7 +648,7 @@ the login dialog is closed, onboarding has been skipped or completed, at least o
 Closing the login dialog does not require logging into an account; model authorization must still be verified independently. If a fresh Home lacks these prerequisites, first attribute the
 specific blocker; do not directly classify an unmounted Composer as a product regression, and do not skip actual first-launch acceptance.
 
-The current `harnessBlocker` and `onSay` submission-failure branch in [App.tsx](../../apps/desktop/src/renderer/src/App.tsx)
+The current `harnessBlocker` and `onSay` submission-failure branch in [App.tsx](../../apps/desktop/src/web/App.tsx)
 provide the following foreground feedback keys:
 
 | Feedback key | Unsatisfied prerequisite indicated |
@@ -663,7 +664,7 @@ message or `foreground.runtimeNotReady` takes precedence; other unrecognized blo
 Do not claim that all three harnesses currently use this classification consistently: `--mode-check` also has runtime preflight /
 AI panel-not-ready failures, while `say` in `--drive` returns `typed` / `sent` acknowledgments through input/click actions.
 The Skill summarizes a missing model profile as `runtimeNotReady`, but the current
-[Composer](../../apps/desktop/src/renderer/src/components/business/Composer.tsx) also distinguishes
+[Composer](../../apps/desktop/src/web/components/business/Composer.tsx) also distinguishes
 the notice that no model is available from submission being blocked; do not classify every missing-model case under one foreground key. Retain the prerequisites and
 requirement to name the diagnosis; verify the specific error against the actual UI, ack, and logs, and do not treat implementation differences as grounds to relax the requirement.
 
@@ -674,7 +675,7 @@ Choose normal UI/CDP when visible UI or login steps are required. Use the harnes
 and the prerequisites are met. Command descriptions do not authorize initialization, login, model requests, or product startup.
 
 For a Vite blank window, first check the actual renderer URL, listening process, and failed requests; do not diagnose it solely from DevTools
-Autofill logs. `apps/desktop/endpoints.ts` owns the explicit loopback host, port, and cache directory;
+Autofill logs. `apps/desktop/src/common/config/endpoints.ts` owns the explicit loopback host, port, and cache directory;
 `electron.vite.config.ts` uses these values and permits the listening port to increment. Before loading the development URL, the main process's `prepareRendererLoad`
 clears the corresponding Chromium HTTP cache to prevent stale same-origin module graphs from persisting across instances.
 These mechanisms address stale chunks/double listeners; they do not mean every blank window is caused by cache. Do not weaken update identity checks,
@@ -816,16 +817,16 @@ incident has been reproduced; record actual versions, conditions, results, and e
 
 ## Feedback Evidence and Screenshot Privacy
 
-[The feedback recording probe](../../apps/desktop/src/renderer/src/features/feedback-recorder/probe.ts)
+[The feedback recording probe](../../apps/desktop/src/web/features/feedback-recorder/probe.ts)
 installs under a single lease. dispose removes listeners and restores fetch/XHR only if the wrapper still belongs to this probe,
 avoiding overwriting a later installer. Keep raw recorded steps separate from the user's description; network redaction is not screenshot redaction.
 
-[Open feedback](../../apps/desktop/src/renderer/src/store.tsx) attempts a screenshot before mounting the dialog;
-feedback still opens if capture fails. The [feedback form](../../apps/desktop/src/renderer/src/components/business/Feedback.tsx)
+[Open feedback](../../apps/desktop/src/web/store.tsx) attempts a screenshot before mounting the dialog;
+feedback still opens if capture fails. The [feedback form](../../apps/desktop/src/web/components/business/Feedback.tsx)
 shows the screenshot as a prominent, independently removable pre-attachment, and merges it with manually added images on submission. The recording-entry toggle is separate from
 the screenshot bridge; turning off the recording entry does not prove screenshots are disabled.
 
-[The Main screenshot entry point](../../apps/desktop/src/main/index.ts) validates the sender and composites the visible native
+[The Main screenshot entry point](../../apps/desktop/src/electron/main/index.ts) validates the sender and composites the visible native
 WebContentsView layer; it is no longer merely the main renderer capturePage described in the old draft. This composite may include
 sensitive content from web pages or trusted hosts; sender checks, password-input filtering, or body redaction do not establish pixel-level safety.
 Inspect and remove sensitive attachments before submission; changing the capture policy additionally requires authorization and security review. This section does not prove that automatic
@@ -847,7 +848,7 @@ feedback-package upload. Use the final composite image from the real product, no
 ### Built-in Codex Artifact Resolution and Cache Troubleshooting
 
 Artifact versions, platforms, and integrity are maintained by the [vendor manifest](../../scripts/vendor/codex/README.md);
-actual resolution belongs to [Desktop runtime/codex.cjs](../../apps/desktop/runtime/codex.cjs), not
+actual resolution belongs to [Desktop runtime/codex.cjs](../../apps/desktop/distribution/runtime/codex.cjs), not
 Adapter session execution or generic app components. Cold resolution verifies the archive's SHA256/SHA512, extracts the
 complete platform runtime, publishes it to the final cache and compares file hashes, then performs an exact version probe, rechecks inventory, and writes a receipt.
 Do not continue moving directories in an already executed staging area or assume resolution succeeded because “the final directory exists.”
@@ -863,7 +864,7 @@ and repairs mode; it rebuilds only on failure. This source fact about the fast p
 detection for every possible cache tampering. Do not describe it using the old claim of “hash verification on every run.” Do not delete user or other-instance caches to reverify it.
 
 `publishRuntime` performs bounded retries only for Windows EPERM/EACCES/EBUSY; macOS and permanent
-errors fail immediately. The [contract tests](../../apps/desktop/runtime/codex.test.cjs) for final-cache probe ordering and retry behavior
+errors fail immediately. The [contract tests](../../apps/desktop/distribution/runtime/codex.test.cjs) for final-cache probe ordering and retry behavior
 include simulated rename and source-order assertions; they are not real measurements of Defender/file-handle contention. Real distribution, cold startup, and cross-platform product acceptance remain owned by the build Owner;
 Adapter readiness probes, this development artifact cache, and upgrade checks do not substitute for one another.
 

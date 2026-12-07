@@ -4,7 +4,7 @@
 
 ## Product decision and source boundary
 
-From Paper Discovery, open Quick Read on a known paper. Evaluate the text actually shown to the reader, whether curated, cached or generated. The [discovery entry](../../../apps/desktop/src/renderer/src/features/literature/Discovery.tsx) selects a paper; the [curated catalogue](../../../apps/desktop/src/renderer/src/features/literature/papers.json) contains reading content. Its prose is the subject of evaluation and cannot supply its own reference answer.
+From Paper Discovery, open Quick Read on a known paper. Evaluate the text actually shown to the reader, whether curated, cached or generated. The [discovery entry](../../../apps/desktop/src/web/features/literature/Discovery.tsx) selects a paper; the [curated catalogue](../../../apps/desktop/src/web/features/literature/papers.json) contains reading content. Its prose is the subject of evaluation and cannot supply its own reference answer.
 
 Confirm with Product before adoption:
 

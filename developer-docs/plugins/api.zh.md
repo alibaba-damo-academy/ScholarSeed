@@ -172,7 +172,7 @@ mount(state => React.createElement(Notes, { state }));
 - [描述符与 schema](../../apps/serve/service/capabilities/service/descriptor.py)、[离线工具](../../apps/serve/service/capabilities/README.md)
 - [官方 UI 导出](../../packages/ui/manifest.json)、[组件目录](../../packages/ui/catalog.ts)
 - [SDK 类型](../../packages/ui/contract.ts)、[Conversation 导出](../../packages/ui/conversation.ts)
-- [书深动作处理](../../apps/serve/service/capabilities/api/routes.py)、[科研卡片端口](../../apps/desktop/src/renderer/src/features/literature/ports.ts)
+- [书深动作处理](../../apps/serve/service/capabilities/api/routes.py)、[科研卡片端口](../../apps/desktop/src/web/features/literature/ports.ts)
 - [命令行子命令](../../apps/serve/service/cli/bridge.py)、[后端操作注册与副作用说明](../../apps/serve/service/platform/bridge.py)
 
 升级出现不兼容时，修改源码并重新检查；不要只扩大 host 范围或略过校验。
