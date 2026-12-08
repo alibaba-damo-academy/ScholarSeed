@@ -139,7 +139,7 @@
       "selection_too_large": "The selection and its paragraph are too long. Select less text and try again.",
       "literature_missing": "The literature item is unavailable. Reopen it and try again.",
       "document_too_large": "Document processing exceeded a limit. Retry to obtain the specific cause.",
-      "file_too_large": "This document-level operation supports PDFs up to 30 MiB. Use a smaller document; figure explanations are not subject to this file-size limit.",
+      "file_too_large": "This document-level operation supports PDFs up to 100 MiB. Use a smaller document; figure explanations are not subject to this file-size limit.",
       "input_too_large": "The analysis input exceeds the processing budget. Reduce the selection or input; for full-document interpretation, try a longer-context model.",
       "source_changed": "The source PDF has changed. Reopen it and try again.",
       "page_out_of_range": "The page number is outside the document.",
