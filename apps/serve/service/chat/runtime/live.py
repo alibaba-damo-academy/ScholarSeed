@@ -1695,6 +1695,8 @@ class LiveSession:
                     idempotency_key=f"queue:{queued.queued_message_id}:started",
                 )
             await self.ledger.started(event)
+            if self.cli_context is not None:
+                self.cli_context.mark_turn_ready()
             approval_turn = (turn_id, self.attachment_generation)
             if self._command_approval_turn != approval_turn:
                 self._command_approval_turn = approval_turn
