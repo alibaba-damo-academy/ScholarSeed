@@ -1337,7 +1337,7 @@ BRIDGE_REQUESTS[(PLUGIN_INSTALL_CAPABILITY, PLUGIN_INSTALL_OPERATION)] = BridgeO
     PLUGIN_INSTALL_ROUTE,
     "Inspect a generated workspace ZIP and publish an independent installation card without waiting. Never installs automatically.",
     requires_turn_context=True,
-    guidance="Pass a workspace-relative ZIP path and its checked SHA256. Publication is not installation. Continue or finish creation without waiting for card actions. Keep each revision at a distinct path and request_id; the host provides preview, consent and installation results for that exact package.",
+    guidance="Pass a workspace-relative ZIP path and its checked SHA256. Publication is not installation. Continue or finish creation without waiting for card actions. Keep each revision at a distinct path and request_id; the host provides package review, consent and installation results for that exact package; interactive component use requires installation and enablement.",
 )
 BRIDGE_REQUESTS[(COMPONENT_CAPABILITY, COMPONENT_CATALOG_OPERATION)] = BridgeOperation(
     ComponentCatalog,

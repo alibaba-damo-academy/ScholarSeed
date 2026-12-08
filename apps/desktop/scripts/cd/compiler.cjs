@@ -79,4 +79,4 @@ async function withCompiler({runDirectory, goArchive, environment, hostSDK = fal
     }
   }
 }
-module.exports = {withCompiler, run}
+module.exports = {withCompiler, run, cleanup}

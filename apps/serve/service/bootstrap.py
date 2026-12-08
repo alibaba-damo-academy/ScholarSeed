@@ -219,6 +219,7 @@ from service.literature.service.attachment import LiteratureAttachmentContent
 from service.literature.service.candidates import complete_candidates, prepare_candidates
 from service.literature.service.confirmation import require_search_plan
 from service.literature.service.context import LiteratureContextProvider
+from service.literature.service.discovery import DiscoverySearch
 from service.literature.service.evidence import LiteratureEvidenceService
 from service.literature.service.fulltexts import ManagedFulltexts, task_documents
 from service.literature.service.materials import prepare_index_materials
@@ -4090,23 +4091,19 @@ def _compose_app(
         credential = app.state.account_tokens.current(owner_id)
         return await app.state.skill_credentials.environment(owner_id, credential)
 
+    invocation_skills = InvocationSkillResolver(
+        app.state.runtime_service, app.state.settings_service, app.state.skill_catalog
+    )
     invocation_service = InvocationService(
         activities=activities,
         runtime=app.state.runtime_service,
         settings=app.state.settings_service,
-        skills=InvocationSkillResolver(
-            app.state.runtime_service,
-            app.state.settings_service,
-            app.state.skill_catalog,
-        ),
+        skills=invocation_skills,
         environment=one_shot_environment,
     )
     app.state.invocations = invocation_service
     browser_search_router = register_browser_search_routes(
         app, invocation_service, browser_host_client, activities=activities
-    )
-    app.state.literature_searches = LiteratureSearchService(
-        invocation_service, activities=activities
     )
 
     def resolve_artifact_caller(scope_id: str) -> ArtifactPublisher | None:
@@ -4936,6 +4933,16 @@ def _compose_app(
     register_resource_routes(app)
     app.state.resource_search = ResourceSearchService(
         app.state.skill_credentials, activities, OfficialSearchClient()
+    )
+    app.state.literature_searches = LiteratureSearchService(
+        invocation_service,
+        activities=activities,
+        discovery=DiscoverySearch(
+            direct_model,
+            invocation_skills,
+            app.state.skill_credentials,
+            app.state.resource_search.search,
+        ),
     )
     app.state.resource_search_fallback = ResourceSearchFallback(
         invocation_service,

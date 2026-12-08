@@ -13,7 +13,7 @@ function fixture(t) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cli modules 中文 ')))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
   const source = require.resolve('../cli.cjs'), realRequire = createRequire(source)
-  const calls = [], failure = { verify: false, help: false, lockCheckedImage: false }
+  const calls = [], cleanups = [], failure = { verify: false, help: false, lockCheckedImage: false, tamperStaged: false }
   const module = { exports: {} }
   vm.runInNewContext(fs.readFileSync(source, 'utf8'), { module, process, console,
     __dirname: path.dirname(source), require(name) {
@@ -26,20 +26,34 @@ function fixture(t) {
           return fs.renameSync(from, to)
         },
       }
-      if (name === './compiler.cjs') return {
-        async withCompiler(options, operation) {
-          const temporary = fs.mkdtempSync(path.join(root, 'compile-'))
-          try { return await operation({ go: 'reviewed-go', temporary,
-            selected: { sha256: '1'.repeat(64) }, env: { GOOS: 'windows', GOARCH: 'amd64' } }) }
-          finally { fs.rmSync(temporary, { recursive: true }) }
-        },
-        run(command, args, env, cwd) {
-          calls.push({ command, args: [...args], env, cwd })
-          if (args[0] === 'mod' && failure.verify) throw new Error('cached module was modified')
-          if (args[0] === 'build') fs.copyFileSync(path.join(cwd, 'go.sum'), args[args.indexOf('-o') + 1])
-          if (args[0] === 'history' && failure.help) throw new Error('CLI help check failed')
-          return ''
-        },
+      if (name === './compiler.cjs') {
+        const actualCompiler = realRequire('./compiler.cjs')
+        return {
+          ...actualCompiler,
+          async cleanup(directory) {
+            cleanups.push(directory)
+            return actualCompiler.cleanup(directory)
+          },
+          async withCompiler(options, operation) {
+            const temporary = fs.mkdtempSync(path.join(root, 'compile-'))
+            try { return await operation({ go: 'reviewed-go', temporary,
+              selected: { sha256: '1'.repeat(64) }, env: { GOOS: 'windows', GOARCH: 'amd64' } }) }
+            finally { fs.rmSync(temporary, { recursive: true, force: true }) }
+          },
+          run(command, args, env, cwd) {
+            calls.push({ command, args: [...args], env, cwd })
+            if (args[0] === 'mod' && failure.verify) throw new Error('cached module was modified')
+            if (args[0] === 'build') fs.copyFileSync(path.join(cwd, 'go.sum'), args[args.indexOf('-o') + 1])
+            if (args[0] === 'history') {
+              if (failure.help) throw new Error('CLI help check failed')
+              if (failure.tamperStaged) {
+                const buildArgs = calls.findLast(call => call.args[0] === 'build').args
+                fs.writeFileSync(buildArgs[buildArgs.indexOf('-o') + 1], 'tampered after copy')
+              }
+            }
+            return ''
+          },
+        }
       }
       return realRequire(name)
     } })
@@ -56,7 +70,7 @@ function fixture(t) {
     return module.exports.prepareCLI({ repo, bin: path.join(repo, 'bin'), runDirectory: root, environment: { ...environment, ...extra } })
   }
   const prepareDevelopment = (name, lock) => module.exports.prepareDevelopmentCLI(checkout(name, lock), environment)
-  return { root, calls, failure, environment, prepare, prepareDevelopment }
+  return { root, calls, cleanups, failure, environment, prepare, prepareDevelopment }
 }
 
 test('identical checkouts reuse a retained module cache and verify around compilation', async t => {
@@ -132,4 +146,26 @@ test('development publishes the verified CLI while Windows still holds the execu
   assert.equal(fs.readFileSync(executable, 'utf8'), 'verified build')
   const check = f.calls.find(call => call.args[0] === 'history')
   assert.equal(fs.existsSync(check.command), false)
+})
+
+test('release CLI preparation isolates self-test execution and survives locked checked image', async t => {
+  const f = fixture(t)
+  f.failure.lockCheckedImage = true
+  const executable = cliExecutablePath(path.join(f.root, 'release/bin'))
+  assert.equal(await f.prepare('release', 'verified release build'), executable)
+  assert.equal(fs.readFileSync(executable, 'utf8'), 'verified release build')
+  const built = f.calls.find(call => call.args[0] === 'build')
+  const staged = built.args[built.args.indexOf('-o') + 1]
+  const check = f.calls.find(call => call.args[0] === 'history')
+  assert.notEqual(check.command, staged)
+  assert.notEqual(check.command, executable)
+  assert.deepEqual(f.cleanups, [path.dirname(check.command)])
+  assert.equal(fs.existsSync(check.command), false)
+})
+
+test('release CLI preparation rejects staging divergence after isolated verification', async t => {
+  const f = fixture(t)
+  f.failure.tamperStaged = true
+  await assert.rejects(f.prepare('tampered', 'verified release build'), /Native CLI staging differs from the verified executable/)
+  assert.deepEqual(fs.readdirSync(path.join(f.root, 'tampered/bin')), [])
 })
