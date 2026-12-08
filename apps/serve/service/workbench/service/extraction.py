@@ -10,11 +10,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, replace
 from io import BytesIO
 from itertools import groupby
+from operator import itemgetter
 from statistics import median
 from typing import cast
 
 import pdfplumber
 from pdfplumber.page import Page
+from pdfplumber.utils import cluster_objects
 
 from service.platform.citations import (
     PDF_CAPTION,
@@ -26,18 +28,19 @@ from service.platform.citations import (
     PdfSpan,
     PdfVisualRegion,
 )
-from service.platform.pdf import PdfRect, pdf_image_bounds
+from service.platform.pdf import PDF_DOCUMENT_ANALYSIS_MAX_BYTES, PdfRect, pdf_image_bounds
 from service.workbench.service.fonts import GlyphResourceManager
 from service.workbench.service.layout import classify
 from service.workbench.service.sentences import TRUNCATED, SentenceBlock, assemble, sentence_ends
 
 EXTRACTOR_VERSION = f"pdfplumber-{pdfplumber.__version__}/pdfium-images/visual-regions-v15"
 MAX_DOCUMENT_FRAGMENTS = 100_000
+CHARACTER_DEDUPLICATION_TOLERANCE = 1
 QUARTER_TURN = 90
 FULL_TURN = 360
 LAYOUT_WORD_MARGIN = 0.1
 LAYOUT_PARAMETERS = {"boxes_flow": 0.5, "word_margin": LAYOUT_WORD_MARGIN, "all_texts": True}
-MAX_DOCUMENT_BYTES = 100_000_000
+MAX_DOCUMENT_BYTES = PDF_DOCUMENT_ANALYSIS_MAX_BYTES
 MAX_DOCUMENT_PAGES = 2_000
 MAX_DOCUMENT_CHARACTERS = 4_000_000
 MAX_FRAGMENT_CHARACTERS = 1_200
@@ -216,6 +219,22 @@ def _fragment(
     )
 
 
+def _deduplicate_characters(characters: list[dict]) -> list[dict]:
+    """Keep pdfplumber's clustering and restore source order in linear lookup time."""
+    style = itemgetter("upright", "text", "fontname", "size")
+    vertical = itemgetter("doctop")
+    horizontal = itemgetter("x0")
+    position = itemgetter("doctop", "x0")
+    source_order = {id(character): index for index, character in enumerate(characters)}
+    representatives = []
+    for _, same_style in groupby(sorted(characters, key=style), key=style):
+        rows = cluster_objects(list(same_style), vertical, CHARACTER_DEDUPLICATION_TOLERANCE)
+        for row in rows:
+            for cluster in cluster_objects(row, horizontal, CHARACTER_DEDUPLICATION_TOLERANCE):
+                representatives.append(min(cluster, key=position))
+    return sorted(representatives, key=lambda character: source_order[id(character)])
+
+
 def extract(
     payload: bytes,
     start_page: int = 0,
@@ -255,7 +274,7 @@ def extract(
             original.page_obj.rotate = 0
             page = Page(pdf, original.page_obj, original.page_number)
             bounds = tuple(page.cropbox or page.bbox)
-            all_chars = page.dedupe_chars().chars
+            all_chars = _deduplicate_characters(page.chars)
             chars = [
                 char
                 for char in all_chars

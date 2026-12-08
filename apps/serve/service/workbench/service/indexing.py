@@ -247,15 +247,19 @@ class PdfIndexService:
             finally:
                 connection.close()
 
-    def index(self, document: CitationDocument, *, wait: bool = False) -> PdfIndex | None:
+    def index(
+        self, document: CitationDocument, *, wait: bool = False, retry: bool = False
+    ) -> PdfIndex | None:
         with self._operation():
             if wait and self.status(document)["state"] != READY:
-                self.prepare(document)
+                self.prepare(document, retry=retry)
                 key = (document.project_id or document.session_id, self._index_key(document))
+                # An explicit analysis request can wait for the bounded parse it starts.
+                timeout = PARSER_TIMEOUT_SECONDS if retry else NAVIGATION_INDEX_WAIT_SECONDS
                 with self._condition:
                     self._condition.wait_for(
                         lambda: key not in self._jobs or self.status(document)["state"] == READY,
-                        timeout=NAVIGATION_INDEX_WAIT_SECONDS,
+                        timeout=timeout,
                     )
             database = self._database(document)
             connection = connect(database)
