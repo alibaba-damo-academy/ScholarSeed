@@ -22,6 +22,8 @@ Data-bearing entries also retain the small/medium/large presets from `preview/sa
 
 The upstream OpenUI Renderer admits registered literal display components only: Markdown narrative, tags and charts. Worker preflight enforces source/tree budgets and rejects actions. It never evaluates generated JavaScript or exposes network, files, MCP or native APIs. Desktop supplies its theme. Code fences and section breaks belong in `TextContent`; standalone `CodeBlock`, `Separator`, `Citation` and resource-reference `Artifact` are not registered.
 
+The `Conversation` root is a single shrinkable grid column, so wide content cannot widen the narrative beyond the host reading column. `Table`/`Col` keep the upstream language contract, but Desktop renders them through the shared conversation table frame (`Tabulation`) via `ConversationTableContext`: bounded column widths, wrapped cells, in-frame scrolling and the copy control for literal cells. Without a host table the upstream table remains the fallback.
+
 For fixed-target radial progress, use `RadialChart(labels, values, title, maximum)`,
 for example `RadialChart(["Progress"], [60], "Progress", 100)`. The arc and label
 both show 60%, and the source table retains 60 and 100. The maximum must be positive
