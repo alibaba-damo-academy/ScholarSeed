@@ -254,7 +254,7 @@ class PdfAnalysisContracts(unittest.TestCase):
         for text in ("Unrelated first page", "Figure 1: selected chart", "Unrelated last page"):
             page = document.new_page()
             page.insert_text((72, 72), text)
-        payload = document.tobytes() + b"\n%" + b"x" * MAX_PDF_BYTES
+        payload = document.tobytes()
         document.close()
         repository = Mock()
         repository.get.return_value = Mock(title="Large paper")
@@ -263,6 +263,7 @@ class PdfAnalysisContracts(unittest.TestCase):
         for kind in (ActionKind.FIGURE, ActionKind.FORMULA_LATEX):
             with (
                 self.subTest(kind=kind),
+                patch("service.literature.service.analysis.MAX_PDF_BYTES", len(payload) - 1),
                 patch(
                     "service.literature.service.analysis.pdf_document_text",
                     side_effect=AssertionError("Visual actions must not extract the document"),
@@ -295,6 +296,7 @@ class PdfAnalysisContracts(unittest.TestCase):
                 self.assertEqual(len(prepared.compiled.attachments), 1)
 
     def test_document_file_limit_has_a_distinct_code(self):
+        self.assertEqual(MAX_PDF_BYTES, 100 * 1024 * 1024)
         repository = Mock()
         repository.get.return_value = Mock(title="Paper")
         pdf = Mock()

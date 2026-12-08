@@ -411,9 +411,8 @@ def _horizontal_overlap(left: Bounds, right: Bounds) -> float:
 
 
 def _line_chars(line: dict, chars: list[dict]) -> list[dict]:
-    return sorted(
-        (char for char in chars if contains(bounds_of(line), char)), key=lambda char: char["x0"]
-    )
+    bounds = bounds_of(line)
+    return sorted((char for char in chars if contains(bounds, char)), key=lambda char: char["x0"])
 
 
 def _line_text(chars: list[dict]) -> str:
