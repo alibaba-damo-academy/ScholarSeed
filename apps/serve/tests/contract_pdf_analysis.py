@@ -79,7 +79,7 @@ TASK_TEST_TIMEOUT_SECONDS = 2
 
 
 class PdfAnalysisContracts(unittest.TestCase):
-    def test_artifact_selection_requires_exact_owner_source_and_readonly_action(self):
+    def test_artifact_pdf_requires_exact_owner_source_and_readonly_action(self):
         reference = {"session_id": "session", "artifact_id": "publication", "member": "report.pdf"}
         request = AnalysisRequest(
             artifact=reference,
@@ -91,7 +91,7 @@ class PdfAnalysisContracts(unittest.TestCase):
         )
         reader = Mock(return_value=(b"pdf", "report.pdf"))
         repository, pdf = Mock(), Mock()
-        for kind in (ActionKind.EXPLANATION, ActionKind.WORD_TRANSLATION):
+        for kind in (ActionKind.TRANSLATION, ActionKind.EXPLANATION, ActionKind.WORD_TRANSLATION):
             selected = request.model_copy(update={"kind": kind})
             self.assertEqual(
                 read_source(selected, repository, pdf, artifact_reader=reader),
@@ -135,6 +135,35 @@ class PdfAnalysisContracts(unittest.TestCase):
         result = prepare(request, Mock(), Mock(), artifact_reader=reader)
         self.assertEqual(result.revision, revision)
         self.assertIn(request.text, result.pages[0])
+        with self.assertRaisesRegex(AnalysisError, AnalysisErrorCode.SOURCE_CHANGED.value):
+            prepare(
+                request.model_copy(update={"revision": "sha256:stale"}),
+                Mock(),
+                Mock(),
+                artifact_reader=reader,
+            )
+
+    def test_artifact_document_translation_prepares_only_the_requested_page(self):
+        with pdf_fixture.open() as document:
+            document.new_page().insert_text((72, 72), "First page text")
+            document.new_page().insert_text((72, 72), "Second page text")
+            payload = document.tobytes()
+        revision = hashlib.sha256(payload).hexdigest()
+        request = AnalysisRequest(
+            artifact={"session_id": "session", "artifact_id": "publication"},
+            revision=f"sha256:{revision}",
+            model_key="model",
+            kind=ActionKind.TRANSLATION,
+            page=2,
+            client_action_id="action",
+            client_attempt_id="attempt",
+        )
+        reader = Mock(return_value=(payload, "report.pdf"))
+        result = prepare(request, Mock(), Mock(), artifact_reader=reader)
+        self.assertEqual(result.revision, revision)
+        self.assertEqual(result.pages[0], "")
+        self.assertIn("Second page text", result.pages[1])
+        self.assertTrue(result.translation_structure)
         with self.assertRaisesRegex(AnalysisError, AnalysisErrorCode.SOURCE_CHANGED.value):
             prepare(
                 request.model_copy(update={"revision": "sha256:stale"}),
