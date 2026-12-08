@@ -24,10 +24,16 @@ export function isFeedbackQuestion(questions: readonly HilQuestion[] = []): bool
   return questions.length === 1 && questions[0].presentation?.kind === FEEDBACK_INTERACTION
 }
 
-export function submittedPluginValues(
+export interface SubmittedPluginReceipt {
+  action: string
+  values: Record<string, unknown>
+  status: 'resolved' | 'cancelled'
+}
+
+export function submittedPluginReceipt(
   question: HilQuestion,
   answer: string | undefined
-): Record<string, unknown> | undefined {
+): SubmittedPluginReceipt | undefined {
   if (!question.component || question.component.plugin === PUBLIC_COMPONENT_PLUGIN || !answer)
     return undefined
   try {
@@ -38,16 +44,27 @@ export function submittedPluginValues(
     if (
       typeof action !== 'string' ||
       !action ||
-      action === 'cancel' ||
       !values ||
       typeof values !== 'object' ||
       Array.isArray(values)
     )
       return undefined
-    return values as Record<string, unknown>
+    return {
+      action,
+      values: values as Record<string, unknown>,
+      status: action === 'cancel' ? 'cancelled' : 'resolved',
+    }
   } catch {
     return undefined
   }
+}
+
+export function submittedPluginValues(
+  question: HilQuestion,
+  answer: string | undefined
+): Record<string, unknown> | undefined {
+  const receipt = submittedPluginReceipt(question, answer)
+  return receipt && receipt.status === 'resolved' ? receipt.values : undefined
 }
 
 export function declarativeAnswer(

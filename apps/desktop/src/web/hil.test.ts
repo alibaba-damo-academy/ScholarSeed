@@ -11,6 +11,7 @@ import { FEEDBACK_INTERACTION } from '../common/contracts/feedback.ts'
 import { projectActivityEvents, resolveHilItem } from './transcript.ts'
 import {
   componentOptionAnswers,
+  submittedPluginReceipt,
   submittedPluginValues,
   declarativeAnswer,
   browserApprovalBody,
@@ -56,6 +57,18 @@ test('custom component history restores submitted values and tolerates older rec
   )
   assert.deepEqual(submittedPluginValues(question, '{"action":"confirm","values":{}}'), {})
   assert.equal(submittedPluginValues(question, '{"action":"cancel","values":{}}'), undefined)
+  assert.deepEqual(
+    submittedPluginReceipt(
+      question,
+      JSON.stringify({ action: 'cancel', values: { selected_ids: ['P01', 'P03'] } })
+    ),
+    { action: 'cancel', values: { selected_ids: ['P01', 'P03'] }, status: 'cancelled' }
+  )
+  assert.deepEqual(
+    submittedPluginReceipt(question, JSON.stringify({ action: 'confirm', values })),
+    { action: 'confirm', values, status: 'resolved' }
+  )
+  assert.equal(submittedPluginReceipt(question, '{"action":"cancel","values":[]}'), undefined)
   assert.equal(submittedPluginValues(question, '{"action":"confirm","values":[]}'), undefined)
   assert.equal(submittedPluginValues(question, 'Legacy receipt'), undefined)
   assert.equal(submittedPluginValues({ ...question, component: undefined }, undefined), undefined)

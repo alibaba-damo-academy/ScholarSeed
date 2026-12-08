@@ -8221,6 +8221,93 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
             )
             owner.close()
 
+    async def test_component_request_accepts_declared_cancel_action_with_values(self) -> None:
+        gate = Activities()
+        runtime, _ = self.runtime_service()
+        service = self.session_service(runtime, activities=gate)
+        owner = gate.enter(ActivityDomain.TURN)
+        self.live.turn_activity = owner
+        reference = {
+            "plugin": "interview-excerpt-review",
+            "component": "review",
+            "fingerprint": "version-one",
+            "binding": "review-binding",
+        }
+        selected_schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["selected_ids"],
+            "properties": {"selected_ids": {"type": "array", "items": {"type": "string"}}},
+        }
+        components = Mock()
+        components.resolve.return_value = reference
+        components.snapshot.return_value = {
+            "descriptor": {
+                "capabilities": ["interaction.answer"],
+                "components": [
+                    {
+                        "id": "review",
+                        "input_schema": {"type": "object"},
+                        "output_schema": selected_schema,
+                        "actions": [
+                            {
+                                "id": "export",
+                                "capability": "interaction.answer",
+                                "input_schema": selected_schema,
+                            },
+                            {
+                                "id": "cancel",
+                                "capability": "interaction.answer",
+                                "input_schema": selected_schema,
+                            },
+                        ],
+                    }
+                ],
+            },
+        }
+        self.live._skills = SimpleNamespace(components=components)
+        command = ComponentInvocation(
+            request_id="review-step-1",
+            slot="interview-excerpt-review.review",
+            data={"topics": ["time-pressure", "team-comm"]},
+            title="Interview review",
+        )
+        waiter = asyncio.create_task(
+            self.live.component_interaction(command, turn_id="review-turn", waiting=True)
+        )
+        try:
+            while not self.catalog.pending_hil(PRODUCT_SESSION_ID):
+                await asyncio.sleep(0)
+            record = self.catalog.pending_hil(PRODUCT_SESSION_ID)[0]
+            invalid_result, invalid_status = await service.respond_hil(
+                PRODUCT_SESSION_ID,
+                record.product_request_id,
+                {
+                    "answers": {
+                        record.product_request_id: json.dumps({"action": "cancel", "values": {}})
+                    }
+                },
+            )
+            self.assertEqual(invalid_status, 409, invalid_result)
+            self.assertFalse(waiter.done())
+            values = {
+                "answers": {
+                    record.product_request_id: json.dumps(
+                        {"action": "cancel", "values": {"selected_ids": ["P01", "P03"]}}
+                    )
+                }
+            }
+            result, status = await service.respond_hil(
+                PRODUCT_SESSION_ID, record.product_request_id, values
+            )
+            self.assertEqual(status, 200, result)
+            self.assertEqual(await waiter, values)
+            components.finish.assert_called_once_with(reference)
+        finally:
+            waiter.cancel()
+            await asyncio.gather(waiter, return_exceptions=True)
+            owner.close()
+
     async def test_independent_installation_still_requires_exact_host_receipt(self) -> None:
         gate = Activities()
         runtime, _ = self.runtime_service()
