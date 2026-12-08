@@ -1136,7 +1136,8 @@ class CodexRuntimeSession:
             config[CODEX_WEB_SEARCH_MODE_KEY] = CODEX_WEB_SEARCH_DISABLED_MODE
         if intent.capabilities.native_agent_messages is False:
             config[CODEX_MULTI_AGENT_V2_ENABLED_CONFIG] = False
-        config.update(session_skill_config(self._skill_configurations))
+        if self._skill_configurations:
+            config.update(await asyncio.to_thread(session_skill_config, self._skill_configurations))
         config.update(self._permission_config)
         if self._generation_only:
             config.update(CODEX_GENERATION_ONLY_CONFIG)
@@ -2022,7 +2023,10 @@ class CodexRuntimeSession:
                         cwd=self._request.cwd,
                         force_reload=request.refresh,
                     )
-                    skills = session_skill_inventory(skills, self._skill_configurations)
+                    if self._skill_configurations:
+                        skills = await asyncio.to_thread(
+                            session_skill_inventory, skills, self._skill_configurations
+                        )
                     values[kind.value] = json_value(skills)
                     revisions.append(skills.revision)
                 elif kind is InventoryKind.MCP:

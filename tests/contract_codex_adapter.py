@@ -10,6 +10,7 @@ import os
 import stat
 import sys
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -3764,9 +3765,55 @@ def test_session_skill_configuration() -> None:
                 ),
             )
         )
-        configured = await session._configure_model_connection(
-            session._request.model, session._native.request, session._request.credential_port
+        loop_thread = threading.get_ident()
+        resolve = Path.resolve
+        resolve_threads: list[int] = []
+
+        def observed_resolve(path: Path, *args, **kwargs) -> Path:
+            if path.name == "SKILL.md":
+                resolve_threads.append(threading.get_ident())
+            return resolve(path, *args, **kwargs)
+
+        native_inventory = SkillInventory(
+            cwd=ROOT,
+            skills=(
+                SkillView("restricted", restricted_path, "", SkillAvailability.AVAILABLE, True),
+            ),
         )
+
+        @asynccontextmanager
+        async def inventory_control():
+            yield SimpleNamespace(
+                identity="fixture-host:1",
+                skill_control=SimpleNamespace(list_skills=AsyncMock(return_value=native_inventory)),
+            )
+
+        with patch.object(Path, "resolve", observed_resolve):
+            configured = await session._configure_model_connection(
+                session._request.model, session._native.request, session._request.credential_port
+            )
+            check(
+                "skill configuration resolves outside the event loop",
+                bool(resolve_threads) and loop_thread not in resolve_threads,
+            )
+            with patch.object(session._native, "inventory_control", inventory_control):
+                for refresh in (False, True):
+                    resolve_threads.clear()
+                    result = await session.inventory(
+                        InventoryRequest((InventoryKind.SKILLS,), refresh=refresh)
+                    )
+                    check(
+                        "inventory applies the current disable",
+                        not result.values["skills"]["skills"][0]["enabled"],
+                    )
+                    check(
+                        "inventory resolves outside the event loop",
+                        bool(resolve_threads) and loop_thread not in resolve_threads,
+                    )
+                    check(
+                        "matching a reported skill reuses its configured path identity",
+                        len(resolve_threads) <= 2 * len(configurations),
+                    )
         return dict(configured.thread_config)
 
     config = asyncio.run(configure())
