@@ -91,6 +91,7 @@ export type TabKind =
 export interface WorkbenchTab {
   literatureReview?: Record<string, unknown>
   libraryCategory?: 'materials' | 'literature' | 'outputs'
+  explorerDirectory?: { path: string; revision: number }
   /** 稳定标识：overview/literature/review 用种类名，file 用相对路径。 */
   id: string
   kind: TabKind
@@ -369,6 +370,28 @@ export function projectExplorerTab(projectId: string | null, title: string): Wor
     title,
     closable: true,
     projectId,
+  }
+}
+
+export function projectExplorerNavigation(
+  tabs: WorkbenchTab[],
+  projectId: string | null,
+  directoryPath: string,
+  revision: number
+): { mainView: 'resource'; tabs: WorkbenchTab[]; activeTab: string } {
+  const existing = tabs.find((tab) => tab.kind === 'explorer' && tabMatchesProject(tab, projectId))
+  const target: WorkbenchTab = {
+    ...(existing ?? projectExplorerTab(projectId, '')),
+    titleFallback: existing?.title ? existing.titleFallback : 'projectExplorer',
+    projectId,
+    navigationView: 'resource',
+    keepVisibleWhenNarrow: true,
+    explorerDirectory: { path: directoryPath, revision },
+  }
+  return {
+    mainView: 'resource',
+    tabs: existing ? tabs.map((tab) => (tab.id === existing.id ? target : tab)) : [...tabs, target],
+    activeTab: target.id,
   }
 }
 

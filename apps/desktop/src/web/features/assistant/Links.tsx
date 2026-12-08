@@ -11,6 +11,7 @@ import {
   type OpenWithApp,
 } from '../../api'
 import { absoluteSessionFilePath } from '../../components/markdown/links'
+import { describeChatFileLink, type ChatFileLinkKind } from './api'
 import { writeClipboard } from '../../components/primitive/clipboard'
 import { PRODUCT_MENU_CONTENT_CLASS } from '../../components/primitive/menu'
 import { FileFormatIcon } from '../../components/primitive/FileIcon'
@@ -92,9 +93,9 @@ export function SessionFileLink({
   const [apps, setApps] = React.useState<OpenWithApp[] | null>(null)
   const [appsLoading, setAppsLoading] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
+  const [targetKind, setTargetKind] = React.useState<ChatFileLinkKind | 'unknown'>('unknown')
   const segments = path.split('/')
   const name = segments.at(-1) ?? path
-  const parent = segments.slice(0, -1).join('/')
   const Menu = mode === 'actions' ? DropdownMenu : ContextMenu
   const Content = mode === 'actions' ? DropdownMenuContent : ContextMenuContent
   const Item = mode === 'actions' ? DropdownMenuItem : ContextMenuItem
@@ -103,11 +104,48 @@ export function SessionFileLink({
   const SubContent = mode === 'actions' ? DropdownMenuSubContent : ContextMenuSubContent
   const SubTrigger = mode === 'actions' ? DropdownMenuSubTrigger : ContextMenuSubTrigger
 
-  const resolvePath = async (): Promise<string | null> => {
-    const directory = await getSessionFiles(sessionId, parent)
-    if (!directory?.root || !directory.items.some((item) => item.name === name && !item.dir))
+  const resolveEntry = async (): Promise<{
+    kind: 'file' | 'directory'
+    path: string
+    absolute: string
+  } | null> => {
+    const described = await describeChatFileLink(sessionId, path)
+    const resolvedPath = described.path || path
+    if ((described.kind === 'file' || described.kind === 'directory') && described.root) {
+      setTargetKind(described.kind)
+      return {
+        kind: described.kind,
+        path: resolvedPath,
+        absolute: absoluteSessionFilePath(described.root, resolvedPath),
+      }
+    }
+    if (described.kind === 'missing') {
+      setTargetKind('missing')
       return null
-    return absoluteSessionFilePath(directory.root, path)
+    }
+    const resolvedSegments = resolvedPath.split('/')
+    const resolvedName = resolvedSegments.at(-1) ?? resolvedPath
+    const resolvedParent = resolvedSegments.slice(0, -1).join('/')
+    const directory = await getSessionFiles(sessionId, resolvedParent)
+    const entry = directory?.root
+      ? directory.items.find((item) => item.name === resolvedName)
+      : undefined
+    if (!directory?.root || !entry) {
+      setTargetKind('missing')
+      return null
+    }
+    const kind = entry.dir ? 'directory' : 'file'
+    setTargetKind(kind)
+    return {
+      kind,
+      path: resolvedPath,
+      absolute: absoluteSessionFilePath(directory.root, resolvedPath),
+    }
+  }
+
+  const resolvePath = async (): Promise<string | null> => {
+    const entry = await resolveEntry()
+    return entry?.absolute ?? null
   }
 
   const withPath = async (action: (absolute: string) => Promise<void>): Promise<void> => {
@@ -131,13 +169,20 @@ export function SessionFileLink({
     if (saving) return
     setSaving(true)
     try {
-      const file = await downloadSessionFile(sessionId, path)
+      const described = await describeChatFileLink(sessionId, path)
+      if (described.kind === 'directory') {
+        toast({ title: t('artifactEntry.readFailed'), tone: 'error' })
+        return
+      }
+      const resolvedPath = described.path || path
+      const suggestedName = resolvedPath.split('/').at(-1) ?? name
+      const file = await downloadSessionFile(sessionId, resolvedPath)
       if (!file) {
         toast({ title: t('artifactEntry.readFailed'), tone: 'error' })
         return
       }
       const result = await window.scholarseed?.saveFileCopy({
-        suggestedName: name,
+        suggestedName,
         bytes: file.bytes,
       })
       if (!result?.ok && !result?.canceled)
@@ -152,7 +197,8 @@ export function SessionFileLink({
   return (
     <Menu
       onOpenChange={(open) => {
-        if (!open) setApps(null)
+        if (open) void resolveEntry()
+        else setApps(null)
       }}
     >
       {mode === 'actions' ? (
@@ -182,56 +228,61 @@ export function SessionFileLink({
           {t('artifactEntry.open')}
         </Item>
         {actions}
-        <Sub>
-          <SubTrigger
-            openOnHover
-            data-testid="session-file-link-open-with"
-            onClick={loadApps}
-            onMouseEnter={loadApps}
-            onFocus={loadApps}
-          >
-            {t('artifactEntry.openWith')}
-          </SubTrigger>
-          <SubContent className={SUBMENU_CLASS_NAME}>
-            {appsLoading && (
-              <div className={MENU_HINT_CLASS_NAME}>{t('artifactEntry.loadingApps')}</div>
-            )}
-            {!appsLoading && apps?.length === 0 && (
-              <div className={MENU_HINT_CLASS_NAME}>{t('artifactEntry.noApps')}</div>
-            )}
-            {apps?.map((app) => (
-              <Item
-                key={app.path}
-                onSelect={() =>
-                  void withPath(async (absolute) => {
-                    const result = await openPathWith(absolute, app.path)
-                    if (!result.ok)
-                      toast({
-                        title: t('artifactEntry.openWithFailed', { app: app.name }),
-                        description: result.error,
-                        tone: 'error',
-                      })
-                  })
-                }
+        {targetKind !== 'directory' && (
+          <>
+            <Sub>
+              <SubTrigger
+                openOnHover
+                data-testid="session-file-link-open-with"
+                onClick={loadApps}
+                onMouseEnter={loadApps}
+                onFocus={loadApps}
               >
-                <span className="min-w-0 flex-1 truncate">{app.name}</span>
-                {app.isDefault && (
-                  <span className="ml-auto text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
-                    {t('artifactEntry.defaultApp')}
-                  </span>
+                {t('artifactEntry.openWith')}
+              </SubTrigger>
+              <SubContent className={SUBMENU_CLASS_NAME}>
+                {appsLoading && (
+                  <div className={MENU_HINT_CLASS_NAME}>{t('artifactEntry.loadingApps')}</div>
                 )}
-              </Item>
-            ))}
-          </SubContent>
-        </Sub>
-        <Separator />
-        <Item
-          data-testid="session-file-link-save-as"
-          disabled={saving}
-          onSelect={() => void saveAs()}
-        >
-          {t('artifactEntry.saveAs')}
-        </Item>
+                {!appsLoading && apps?.length === 0 && (
+                  <div className={MENU_HINT_CLASS_NAME}>{t('artifactEntry.noApps')}</div>
+                )}
+                {apps?.map((app) => (
+                  <Item
+                    key={app.path}
+                    onSelect={() =>
+                      void withPath(async (absolute) => {
+                        const result = await openPathWith(absolute, app.path)
+                        if (!result.ok)
+                          toast({
+                            title: t('artifactEntry.openWithFailed', { app: app.name }),
+                            description: result.error,
+                            tone: 'error',
+                          })
+                      })
+                    }
+                  >
+                    <span className="min-w-0 flex-1 truncate">{app.name}</span>
+                    {app.isDefault && (
+                      <span className="ml-auto text-[length:var(--font-body-lv1)] text-[var(--text-tertiary)]">
+                        {t('artifactEntry.defaultApp')}
+                      </span>
+                    )}
+                  </Item>
+                ))}
+              </SubContent>
+            </Sub>
+            <Separator />
+            <Item
+              data-testid="session-file-link-save-as"
+              disabled={saving}
+              onSelect={() => void saveAs()}
+            >
+              {t('artifactEntry.saveAs')}
+            </Item>
+          </>
+        )}
+        {targetKind === 'directory' && <Separator />}
         <Item
           data-testid="session-file-link-copy-path"
           onSelect={() =>
