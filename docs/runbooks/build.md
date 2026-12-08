@@ -1117,6 +1117,10 @@ installed PE library. Runtime staging options such as window visibility are outs
 these keys.
 Application version bumps and unrelated development dependencies can reuse both caches.
 Each build still runs its tests, signature verification and installer acceptance.
+Windows build-side defaults for revised recipes are keyed by component and reviewed
+version in `apps/desktop/scripts/shared/component-cache.cjs`. For a recipe change,
+select an unused private revision, or reuse one whose receipt matches the full input
+fingerprint. CI can override the default with `SCHOLARSEED_CI_CACHE_VERSION_WIN32_X86_64_<KIND>`.
 Before publishing under the default private cache version, Windows checks the file tree
 and ZIP against the hashes in `versions.json`. If only the ZIP encoding differs, CI
 retrieves the reviewed archive and verifies its file inventory before caching it.

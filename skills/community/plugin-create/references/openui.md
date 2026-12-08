@@ -37,9 +37,9 @@ resultSummary = ""
 
 The binding key `resultSummary` is a literal placeholder in the layout. The value `summary` is a required top-level field in `input.schema.json`; give it a concrete scalar or array-of-literals type. The placeholder is not a fallback. Use schema descriptions for units and meaning where the type is not enough. For tables with parallel columns, derive the arrays from the same ordered rows and check alignment in the workflow.
 
-## Preview and publish
+## Sample scenario and publish
 
-Name new previews `example.json` and reference them via `preview`. Example: `{"data":{"summary":"Review period changed from 7 to 12 days (§2.1)."},"responses":{}}`. Try a second case with meaningfully different data, such as a long label, a valid empty result or a change in ordering. For charts, specify the expected units, series and order before previewing.
+Name the component's sample scenario `example.json` and reference it via the descriptor's `preview` field for package schema validation. Example: `{"data":{"summary":"Review period changed from 7 to 12 days (§2.1)."},"responses":{}}`. Try a second case with meaningfully different data, such as a long label, a valid empty result or a change in ordering. For charts, specify the expected units, series and order before validating.
 
 The request example contains the inner request object. Call `scholarseed-cli component display --json '<request JSON>'` with `{request_id, slot, title, data}`. Use the installed private slot, a fresh ID for a new result, and business JSON that matches the input schema. `conversation.ui` is the separate slot for complete OpenUI documents.
 

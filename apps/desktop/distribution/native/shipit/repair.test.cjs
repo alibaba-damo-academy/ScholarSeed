@@ -285,7 +285,7 @@ contract('retry needs terminal publication and an idle ShipIt while the restored
   fs.renameSync(acknowledgement, acknowledgement + '.retained')
   assert.throws(() => qualify(restored), { code: 'ERR_TERMINAL_OBSERVATION' })
   fs.renameSync(acknowledgement + '.retained', acknowledgement)
-  await withProbeImage(path.join(retry.target, 'Contents', 'MacOS'), async (application) => {
+  await withNodeImage(path.join(retry.target, 'Contents', 'MacOS'), 'ScholarSeed', async (application) => {
     repair.processScope([application.pid], 0)
     assert.throws(() => qualify(restored), { code: 'ERR_TERMINAL_OBSERVATION' })
     const holder = qualify(retry)
@@ -298,11 +298,11 @@ contract('retry needs terminal publication and an idle ShipIt while the restored
     } finally {
       holder.close()
     }
-    await withProbeImage(path.join(record.candidate.path, 'Contents', 'MacOS'), (helper) => {
+    await withNodeImage(path.join(record.candidate.path, 'Contents', 'MacOS'), 'ShipIt', (helper) => {
       repair.processScope([application.pid, helper.pid], 0)
       assert.throws(() => qualify(retry), { code: 'ERR_TERMINAL_OBSERVATION' })
-    }, { name: 'ShipIt', remove: false })
-  }, { name: 'ScholarSeed', remove: false })
+    })
+  })
   assert.throws(() => qualify(restored, production), { code: 'ERR_TERMINAL_OBSERVATION' })
 })
 
@@ -617,13 +617,17 @@ contract('native handoff-only selection uses real persistent directory identitie
   assert.match(proof.selection.sha256, /^[a-f0-9]{64}$/)
 })
 
-async function withProbeImage(
-  directory,
-  inspect,
-  { name = 'mapped-sleep', remove = true, anonymousExecutable = false } = {}
-) {
+function withNodeImage(directory, name, inspect) {
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
   const executable = path.join(directory, name)
+  // Match the legacy repair fixture: the test runner's image is already executable on this host.
+  fs.copyFileSync(process.execPath, executable)
+  return withProbeProcess(executable, ['-e', 'process.stdin.resume(); console.log("ready")'], inspect)
+}
+
+function withProbeImage(directory, inspect, { anonymousExecutable = false } = {}) {
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
+  const executable = path.join(directory, 'mapped-sleep')
   execFileSync('/usr/bin/xcrun', ['clang', '-arch', process.arch === 'x64' ? 'x86_64' : 'arm64', '-x', 'c', '-', '-o', executable], {
     input: '#include <stdio.h>\n#include <unistd.h>\n#include <sys/mman.h>\n' +
       `int main(void) { ${anonymousExecutable ? 'if (mmap(0, getpagesize(), PROT_READ | PROT_EXEC, MAP_PRIVATE | MAP_ANON, -1, 0) == MAP_FAILED) return 2;' : ''} puts("ready"); fflush(stdout); for (;;) pause(); }\n`,
@@ -631,7 +635,11 @@ async function withProbeImage(
   // Local fixture only, following the native contract executable recipe.
   execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', executable])
   execFileSync('/usr/bin/codesign', ['--verify', '--strict', executable])
-  const child = spawn(executable, [], { stdio: ['ignore', 'pipe', 'pipe'] })
+  return withProbeProcess(executable, [], inspect, true)
+}
+
+async function withProbeProcess(executable, args, inspect, remove = false) {
+  const child = spawn(executable, args, { stdio: ['pipe', 'pipe', 'pipe'] })
   const finished = once(child, 'exit')
   const ready = once(child.stdout, 'data')
   try {

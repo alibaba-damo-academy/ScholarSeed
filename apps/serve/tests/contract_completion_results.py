@@ -35,6 +35,7 @@ from service.chat.service.streams import (
 )
 from service.chat.service.transport import transport_diagnostics
 from service.identity.service.account_token import AccountTokenHolder
+from service.inference.auto import GuideDecision
 
 
 class CompletionRenewalContracts(unittest.IsolatedAsyncioTestCase):
@@ -963,6 +964,7 @@ class CompletionBridgeContract(unittest.TestCase):
         tools=None,
         model_config=None,
         output_budget=None,
+        auto_route=None,
     ):
         observed = []
         self.diagnostics = []
@@ -973,6 +975,7 @@ class CompletionBridgeContract(unittest.TestCase):
             on_model=lambda *values: observed.append(values),
             turn_ids=lambda session: turn[0],
             on_diagnostic=lambda session, fields: self.diagnostics.append((session, fields)),
+            auto_route=auto_route,
         )
         if model_config is None:
             registration = bridge.register(
@@ -1533,6 +1536,113 @@ class CompletionBridgeContract(unittest.TestCase):
             {"sha256": sha256("最新提问".encode()).hexdigest(), "chars": 4},
         )
         self.assertNotIn("最新提问", json.dumps(diagnostic.user_input_fingerprints))
+
+    def test_guide_projection_diagnostic_records_safe_routing_summary(self):
+        observed = []
+        diagnostic = CompletionDiagnostic(
+            "session", "model", notify=lambda _sid, fields: observed.append(fields)
+        )
+        diagnostic.observe_guide_projection(
+            applied=True,
+            discover_skills=False,
+            selected_guides=("evidence",),
+            candidate_skills=("scholarseed-product-operations", "academic-research-guidance"),
+            hidden_skills=(),
+        )
+        diagnostic.emit("headers")
+        self.assertEqual(
+            observed[-1]["guide_projection"],
+            {
+                "applied": True,
+                "discover_skills": False,
+                "selected_guides": ["evidence"],
+                "candidate_skills": [
+                    "academic-research-guidance",
+                    "scholarseed-product-operations",
+                ],
+                "hidden_skills": [],
+            },
+        )
+
+    def test_bridge_forward_records_guide_projection_and_preserves_external_skill_locators(self):
+        inventory = {
+            "type": "message",
+            "role": "developer",
+            "content": [
+                {
+                    "type": "input_text",
+                    "text": "\n".join(
+                        (
+                            "<skills_instructions>",
+                            "### Available skills",
+                            "- academic-research-guidance: Research (file: r1/academic-research-guidance/SKILL.md)",
+                            "- scholarseed-product-operations: Product (file: r1/scholarseed-product-operations/SKILL.md)",
+                            "- v040-g6-revision: Revision (file: r2/v040-g6-revision/SKILL.md)",
+                            "</skills_instructions>",
+                        )
+                    ),
+                }
+            ],
+        }
+        closed_route = GuideDecision(
+            turn="original-turn",
+            guidance="",
+            discover_skills=False,
+            context={"route": {"selected_guides": ["evidence"]}},
+        )
+        sse_body = b'event: response.completed\ndata: {"type":"response.completed","response":{"id":"r1","status":"completed","output":[]}}\n\n'
+        # With external skill block: routed skill locators stay in outbound payload and hidden_skills is empty.
+        external_skill_msg = {
+            "type": "message",
+            "role": "user",
+            "content": [
+                {
+                    "type": "input_text",
+                    "text": "<skill>\n<name>v040-g6-revision</name>\n<path>/tmp/v040-g6-revision/SKILL.md</path>\n</skill>",
+                }
+            ],
+        }
+        self.model_response(
+            sse_body,
+            native=True,
+            streaming=True,
+            inputs=[inventory, external_skill_msg],
+            auto_route=lambda _sid, _tid: closed_route,
+        )
+        outbound_text = self.requests[-1]["input"][0]["content"][0]["text"]
+        self.assertIn("r1/academic-research-guidance/SKILL.md", outbound_text)
+        self.assertIn("r1/scholarseed-product-operations/SKILL.md", outbound_text)
+        self.assertEqual(
+            self.diagnostics[-1][1]["guide_projection"],
+            {
+                "applied": True,
+                "discover_skills": False,
+                "selected_guides": ["evidence"],
+                "candidate_skills": [],
+                "hidden_skills": [],
+            },
+        )
+
+        # Without external skill block: routed skill locators are hidden and reported in diagnostics.
+        plain_user_msg = {
+            "type": "message",
+            "role": "user",
+            "content": [{"type": "input_text", "text": "Plain question"}],
+        }
+        self.model_response(
+            sse_body,
+            native=True,
+            streaming=True,
+            inputs=[inventory, plain_user_msg],
+            auto_route=lambda _sid, _tid: closed_route,
+        )
+        outbound_plain = self.requests[-1]["input"][0]["content"][0]["text"]
+        self.assertNotIn("r1/academic-research-guidance/SKILL.md", outbound_plain)
+        self.assertNotIn("r1/scholarseed-product-operations/SKILL.md", outbound_plain)
+        self.assertEqual(
+            self.diagnostics[-1][1]["guide_projection"]["hidden_skills"],
+            ["academic-research-guidance", "scholarseed-product-operations"],
+        )
 
     def test_tool_prefix_is_projected_without_mutating_messages_or_tool_schemas(self):
         tools = [{"type": "function", "name": "exec", "parameters": {"type": "object"}}]

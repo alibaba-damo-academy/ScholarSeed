@@ -44,7 +44,7 @@ node --check entry.js
 }
 ```
 
-## 预览和运行
+## 校验和运行
 
-- 在[预览样例](../templates/custom-openui/example.json)中填入易识别的值（模板用 7）。将[请求示例](../templates/custom-openui/requests/display.json)的槽位改为登记值后做请求校验。安装启用后，通过 `component/display` 发送不同数量并核对渲染结果。覆盖错误类型、长标签和可见的解析提示。
-- 参数或引用报错时，用插件自己的组件库重放完整 Lang。解析通过但预览空白时，核对入口是否在预览中执行、是否从 `window.plugin` 收到状态。参照[测试指南](testing.md)完成打包和运行核验。
+- 在由 `preview` 引用的[校验样例](../templates/custom-openui/example.json)中填入易识别的值（模板用 7）。将[请求示例](../templates/custom-openui/requests/display.json)的槽位改为登记值后做请求校验。安装启用后，通过 `component/display` 发送不同数量并核对渲染结果。覆盖错误类型、长标签和可见的解析提示。
+- 参数或引用报错时，用插件自己的组件库重放完整 Lang。解析通过但后台渲染或安装后界面空白时，核对入口是否在隔离沙箱中执行、是否从 `window.plugin` 收到状态。参照[测试指南](testing.md)完成打包和运行核验。
