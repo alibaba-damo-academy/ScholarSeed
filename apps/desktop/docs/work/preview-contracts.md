@@ -1,4 +1,4 @@
-<a id="预览场景的后端契约与适配边界"></a>
+<a id="preview-backend-contracts-and-adaptation-boundaries"></a>
 # Backend Contracts and Adaptation Boundaries for Preview Scenarios
 
 ## Scope / Non-goals
@@ -15,7 +15,7 @@ layout, copy, or components as “backend adaptation required.” No new backend
 when there is no new business meaning or data requirement; visual, interaction, and side-effect
 evidence must still be checked separately for simulated scenarios and the real service/Electron.
 
-<a id="文献库存切片"></a>
+<a id="literature-inventory-slice"></a>
 ## Literature Inventory Slice
 
 **current**: `page-literature` retains the old empty inventory and adds non-empty, read-wait/failure,
@@ -50,7 +50,7 @@ Missing full text returns 404; user-local paths are not mapped and the authoriza
 expanded. These mock contracts and UI checks cannot replace acceptance against real Serve, models,
 native platforms, or Windows.
 
-<a id="回答注释引用移除"></a>
+<a id="removing-references-from-answer-annotations"></a>
 ## Removing References from Answer Annotations
 
 Context removal from answer annotations reuses `DELETE /api/assistant/sessions/{id}/annotations/{annotation}/context`
@@ -61,7 +61,7 @@ unknown sessions return 404 and invalid revisions return 422. The mock does not 
 lifecycle or allow permanent annotation deletion or other undeclared annotation changes. The Serve
 Owner verifies real storage, security, and concurrency semantics.
 
-<a id="归档项目错误与显式恢复"></a>
+<a id="archived-project-errors-and-explicit-recovery"></a>
 ## Archived Project Errors and Explicit Recovery
 
 **current (target integration)**: Task archives reuse the target flow `ArchivedConversation → AiPanel → Stream / Composer`,
@@ -107,7 +107,7 @@ verified isolated project archiving, recovery, and persistence across reload; re
 the final build passed. Real backend 503 and long-delay cases have not run, and simulated results do
 not substitute for them. Current acceptance prioritizes macOS; Windows remains unverified.
 
-<a id="浏览器设置切片"></a>
+<a id="browser-settings-slice"></a>
 ## Browser Settings Slice
 
 **current**: The standalone preview host directly reuses the original `BrowserSettings`; it does not
@@ -156,7 +156,7 @@ contract; the latter does not prove real rule writes, history clearing, security
 complete browser operation. The standalone Web settings host and production settings modal have
 different available widths, so their screenshots do not prove identical host layout.
 
-<a id="浏览器共享引导与模拟快照"></a>
+<a id="shared-browser-guidance-and-simulated-snapshots"></a>
 ## Shared Browser Guidance and Simulated Snapshots
 
 **current (contract, not product acceptance for this round)**: `page-browser` and `viewer-browser`
@@ -209,7 +209,7 @@ start-page acceptance. Read-only evidence from real settings does not replace Br
 evidence. Native content, frames, CDP, real navigation, and Windows still require the applicable
 environment and separate acceptance.
 
-<a id="会话产物与模拟发布"></a>
+<a id="session-artifacts-and-simulated-publication"></a>
 ## Session Artifacts and Simulated Publication
 
 **current / the artifact slice is consumed, not acceptance of all states**: `viewer-outputs` retains
@@ -307,7 +307,7 @@ add a real Serve protocol.
 | Skill settings | `GET /api/capabilities/skills`, `GET .../{name}/document`, `POST/DELETE .../{name}/activate`, `DELETE .../{name}`; catalog, document, activation, and deletion receipts | Three isolated skill records show a user skill, a built-in skill that cannot be disabled, and a skill with missing dependencies; normal changes and unknown-name/immutable-item errors update the same in-memory catalog | Skills are not executed. Upload, creation, and GitHub import explicitly return `501`; installation success is not faked. Contract regression alone does not prove the real skill lifecycle or all settings UI acceptance |
 | Literature and account | List/count/facets for `/api/v1/literatures`, collections/tags, `/api/auth/status/me` | Empty literature collection; default scenario has no account credentials. See the read-only profile contract below for explicit account scenarios | Non-empty literature, attachments, sync, credits, and real login are not covered; a standalone search-results scenario does not prove real search. An empty response proves only the initial state; native login and account security still use the real product path |
 
-<a id="会话执行与传输政策"></a>
+<a id="session-execution-and-transport-policies"></a>
 ### Session Execution and Transport Policies
 
 The catalog declares execution mode, streaming samples, and a one-time transport disconnect
@@ -348,7 +348,7 @@ waiting handshake hanging. reset/dispose cancels the old handshake (410), closes
 clears heartbeat/domain timers. A new instance does not inherit the first-attempt failure or a
 consumed one-time disconnect.
 
-<a id="开发者设置模拟凭据合同"></a>
+<a id="developer-settings-simulated-credential-contract"></a>
 ### Developer Settings: Simulated Credential Contract
 
 Reuse `account.ts` `ApiKeySummary` / `ApiKeyCreated`; ordinary and managed records share the
@@ -377,7 +377,7 @@ Owner. Simulated results cannot stand in for authentication acceptance. Nothing 
 the real clipboard, and no model, external command, or personal configuration is used; an in-memory
 browser receipt does not imply persistence.
 
-<a id="文档内容读取与-pdf-区域清单"></a>
+<a id="document-content-reads-and-pdf-region-manifest"></a>
 ### Document Content Reads and PDF Region Manifest
 
 **current (source)**: Explicit `simulation.contentRead.mode` supports `delayed / failed / fail-once`
@@ -446,7 +446,7 @@ tests is not final UI acceptance of the scenario. Browser consumption and screen
 separately on the final version; they also do not replace real Serve/Electron and cross-platform
 acceptance.
 
-<a id="账号只读场景合同"></a>
+<a id="read-only-account-scenario-contract"></a>
 ### Read-Only Account Scenario Contract
 
 **current**: The declared policies for `settings-account-states / ready / pending / failed / anonymous`
@@ -486,7 +486,7 @@ semantics are unchanged. Simulated authentication does not use cookies or proxy 
 and diagnostics do not record the capability. Backend and Electron continue to use the original
 account contract and credential boundary; no preview branch is needed in the page.
 
-<a id="反馈消费边界"></a>
+<a id="feedback-consumption-boundary"></a>
 ### Feedback Consumption Boundary
 
 **current**: `POST /api/serve/feedback` uses the real `submitFeedback` multipart fields. Normal
@@ -502,7 +502,7 @@ occurred; they do not retain body text, email, filenames, or attachment bytes. r
 and changes epoch. This consumer flow is not acceptance of real feedback reporting or native
 screenshot functionality.
 
-<a id="诊断与隐藏设置消费边界"></a>
+<a id="diagnostics-and-hidden-settings-consumption-boundary"></a>
 ### Diagnostics and Hidden Settings Consumption Boundary
 
 Diagnostics from `/__preview/state` are development-preview data; they do not require a corresponding
@@ -525,7 +525,7 @@ Three real UI-consumption cases passed. System permissions are not changed, auth
 simulated, and the bridge contract is not misrepresented as a new HTTP interface for backend
 adaptation.
 
-<a id="版本读取与封存"></a>
+<a id="version-reads-and-sealing"></a>
 ### Version Reads and Sealing
 
 **current**: `GET /api/resource/capability`, `GET /api/resource/files/{file_id}/versions`,
@@ -544,7 +544,7 @@ preview budgets, not real service limits or disk persistence. restore, alias, de
 unified diff are not integrated; comparison support is not described as full version-lifecycle
 coverage.
 
-<a id="批次审阅与文件冲突"></a>
+<a id="batch-reviews-and-file-conflicts"></a>
 ### Batch Reviews and File Conflicts
 
 **current (HTTP client contract)**: Each project within an instance uses `PreviewReviews` with the
@@ -565,7 +565,7 @@ drift through external VFS writes. If the user has read the latest revision and 
 the contract allows the candidate to be restored; an expired commit must not be fabricated merely to
 show an error. The real backend interface already exists; preview adds no product protocol.
 
-<a id="隐藏资料模块与检索结果"></a>
+<a id="hidden-literature-module-and-search-results"></a>
 ### Hidden Literature Module and Search Results
 
 **current**: The literature module reuses the real registry contribution. File rows always reserve
@@ -591,7 +591,7 @@ Five batch-review and two search real-UI consumer cases passed, but multi-file/O
 single-file snapshots, and the real Agent disk lifecycle still need separate acceptance. Samples are
 not published papers; real DOI or arXiv identities are not invented.
 
-<a id="最小文件读写契约"></a>
+<a id="minimal-file-read-write-contract"></a>
 ### Minimal File Read/Write Contract
 
 The single sample inventory is the [reviewed registry](../../src/web/features/workbench/scenarios/documents.ts). It includes
@@ -616,11 +616,11 @@ inventory.
 GET /api/workbench/open?project=<id>&path=readme.md
   → OpenDocumentResult {revision, content_url, asset_id, capabilities, ...}
 GET /api/workbench/content?project=<id>&path=readme.md
-  → 原始字节；ETag: "sha256:<current>"
+  → raw bytes; ETag: "sha256:<current>"
 PUT /api/workbench/content?project=<id>&path=readme.md
   Content-Type: application/octet-stream
   If-Match: "sha256:<current>"
-  → 成功后读取新 ETag，再次 GET 必须得到同源新字节
+  → after success, read the new ETag; a subsequent GET must return the new bytes from the same source
 ```
 
 The comments above indicate that GET returns raw bytes with an ETag, and that a successful PUT must be followed by reading the new ETag and verifying that a subsequent GET returns the new bytes from the same source.
@@ -660,7 +660,7 @@ validation, events, errors, and compatibility semantics be proposed, with both r
 implementations updated together. Native pickers, WebContentsView, system permissions, and
 installation/update cannot be replaced by a browser mock.
 
-<a id="mcp-设置配置"></a>
+<a id="mcp-settings-configuration"></a>
 ### MCP Settings Configuration
 
 **History (retired on 2026-10-29)**: The standalone MCP settings page and its preview catalog,
@@ -705,7 +705,7 @@ Browser configuration interactions in this batch use HTTP samples. The stdio for
 branches such as auth_required have no corresponding consumer scenarios yet, so the current five
 scenarios cannot be said to cover every key MCP state.
 
-<a id="模型服务只读合同"></a>
+<a id="model-service-read-only-contract"></a>
 ## Model Service Read-Only Contract
 
 **current**: The normal settings entry reuses the model-service tab in `AccountPanel` and reads
@@ -729,7 +729,7 @@ editing/saving, connection availability, OAuth, refreshing the real model catalo
 Electron can verify page reads under natural configuration only; browser-injected errors, samples,
 and delays are not treated as equivalent validation of the real service.
 
-<a id="文件设置配置合同"></a>
+<a id="file-settings-configuration-contract"></a>
 ## File Settings Configuration Contract
 
 **current (integrated in this round)**: File settings reuse the original `FileVersionPage` and read
@@ -762,7 +762,7 @@ and the existing surface has no separate read loading/error state. Any improveme
 delivered across shared UI, mock, and real Electron; an error message must not be created only for
 preview.
 
-<a id="数据存储与虚拟目录"></a>
+<a id="data-storage-and-virtual-directories"></a>
 ## Data Storage and Virtual Directories
 
 **current (integrated in this round)**: The original data-storage page reads the host `StorageConfig`
@@ -825,7 +825,7 @@ authorization-root synchronization in the catalog GET client and HTTP business c
 be observed separately. The absence of HTTP writes or an unchanged configuration hash alone cannot
 prove there were no host side effects.
 
-<a id="归档与模拟授权根合同"></a>
+<a id="archive-and-simulated-authorization-root-contract"></a>
 ## Archive and Simulated Authorization-Root Contract
 
 **current (integrated in the target)**: Archive settings directly consume the same instance project
@@ -884,7 +884,7 @@ recovery. Tasks have no multi-select, and archive settings and task navigation h
 controls; those interactions are not fabricated. Web-simulated root synchronization does not prove
 native realpath/permissions; applicable real Electron and Windows acceptance is recorded separately.
 
-<a id="目录浏览增量合同"></a>
+<a id="catalog-browsing-incremental-contract"></a>
 ## Catalog Browsing Incremental Contract
 
 `GET /api/content/projects/{id}/tree` follows the real DTO and returns `root,path,total,offset,nodes`,
@@ -916,7 +916,7 @@ protocols. Simulated failure/recovery does not prove acceptance of real disk fai
 permissions. Persistence of an independent empty directory, symlinks, and mounts are outside the
 current VFS capability.
 
-<a id="正反例"></a>
+<a id="examples-and-anti-patterns"></a>
 ## Examples and anti-patterns
 
 - Positive: Adjust the real Composer/tool-card styling, reuse existing events, add a simulated branch, and collect separate Web and Electron evidence; no backend interface is needed.

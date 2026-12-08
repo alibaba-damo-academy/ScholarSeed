@@ -29,7 +29,7 @@ test('independent resources publish a discoverable catalog matching the exact de
       assert.ok(family.exports.every(name => manifest.exports.includes(name)))
     }
     assert.deepEqual(catalog.components, manifest.components)
-    assert.deepEqual(Object.keys(catalog.composition.Conversation).sort(), ['Artifact', 'ArtifactDestination', 'ArtifactGroup', 'ArtifactMenuItems', 'Canvas', 'CitationLink', 'CitationSources', 'Delivery', 'Details', 'Downloads', 'FileFormatIcon', 'FileMenuItems', 'Formula', 'Markdown', 'Results', 'Review', 'Tabulation', 'Plot', 'BarChart', 'GroupedBarChart', 'StackedBarChart', 'LineChart', 'ScatterChart', 'PieChart', 'DonutChart', 'Histogram', 'BoxPlot', 'Heatmap', 'DataTable'].sort())
+    assert.deepEqual(Object.keys(catalog.composition.Conversation).sort(), ['Artifact', 'ArtifactDestination', 'ArtifactGroup', 'ArtifactMenuItems', 'Canvas', 'CitationLink', 'CitationSources', 'Details', 'FileFormatIcon', 'FileMenuItems', 'Formula', 'Markdown', 'Results', 'Review', 'Tabulation', 'Plot', 'BarChart', 'GroupedBarChart', 'StackedBarChart', 'LineChart', 'ScatterChart', 'PieChart', 'DonutChart', 'Histogram', 'BoxPlot', 'Heatmap', 'DataTable'].sort())
     assert.ok(Buffer.byteLength(JSON.stringify(catalog)) <= 64 * 1024)
     assert.ok(catalog.schemas.$defs.chart)
     assert.deepEqual(catalog.composition.Conversation.Markdown.inputs, ['text', 'onOpenExternal', 'onCopy', 'citationGroupKeys', 'renderCitationGroup'])

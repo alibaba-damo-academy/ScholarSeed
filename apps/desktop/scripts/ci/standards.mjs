@@ -1,4 +1,4 @@
-/** Desktop 规范、派生库存与防漂移门禁的单一实现。 */
+/** Single implementation of Desktop standards, derived inventories, and anti-drift gates. */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { isBuiltin } from 'node:module'
@@ -283,9 +283,9 @@ function generateComponents() {
       const imports = moduleSpecifiers(sourceFile.text, path)
       return [`| [${file}](${sourceRoot}/${file}) | ${names.map((name) => `\`${name}\``).join(', ')} | ${[...new Set(imports)].map((name) => `\`${name}\``).join(', ')} |`]
     })
-    return `<a id="${owner}-模块资产"></a>\n## ${owner} Module Assets\n\n${modules.length} modules with exports. Exports include components, providers, hooks, types, and utilities; not every export is a JSX component. Direct dependencies come from imports, re-exports, and dynamic imports. Check required props, context, and APIs in source before use.\n\n| Source / module | Exports (including types) | Direct dependencies |\n| --- | --- | --- |\n${modules.join('\n')}`
+    return `<a id="${owner}-module-assets"></a>\n## ${owner} Module Assets\n\n${modules.length} modules with exports. Exports include components, providers, hooks, types, and utilities; not every export is a JSX component. Direct dependencies come from imports, re-exports, and dynamic imports. Check required props, context, and APIs in source before use.\n\n| Source / module | Exports (including types) | Direct dependencies |\n| --- | --- | --- |\n${modules.join('\n')}`
   })
-  return `${GENERATED_NOTICE}\n<a id="组件资产列表"></a>\n# Component Asset Inventory\n\nIf you are new to Desktop page development, start with the [reuse guide](../design/assets.md).\n\n<a id="ui-组件族"></a>\n## UI Component Families\n\n${Object.keys(UI_REGISTRY).length} component families. Source: [intent registry](${sourceRoot}/ui/registry.ts). See the [UI barrel](${sourceRoot}/ui/index.ts) for import and implementation mappings and [ComponentsPage](${sourceRoot}/examples/ComponentsPage.tsx) for examples. Follow each export to its implementation to inspect its actual props.\n\n| Family | Importable names | Search intents | When to use | Limits / misuse to avoid |\n| --- | --- | --- | --- | --- |\n${rows.join('\n')}\n\n${sections.join('\n\n')}\n`
+  return `${GENERATED_NOTICE}\n<a id="component-asset-inventory"></a>\n# Component Asset Inventory\n\nIf you are new to Desktop page development, start with the [reuse guide](../design/assets.md).\n\n<a id="ui-component-families"></a>\n## UI Component Families\n\n${Object.keys(UI_REGISTRY).length} component families. Source: [intent registry](${sourceRoot}/ui/registry.ts). See the [UI barrel](${sourceRoot}/ui/index.ts) for import and implementation mappings and [ComponentsPage](${sourceRoot}/examples/ComponentsPage.tsx) for examples. Follow each export to its implementation to inspect its actual props.\n\n| Family | Importable names | Search intents | When to use | Limits / misuse to avoid |\n| --- | --- | --- | --- | --- |\n${rows.join('\n')}\n\n${sections.join('\n\n')}\n`
 }
 
 function generateTokens() {
@@ -303,7 +303,7 @@ function generateTokens() {
   const rows = [...definitions.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, items]) =>
     `| \`${name}\` | ${items.map((item) => `\`${item.path}\` · \`${item.selector}\``).join('<br>')} | ${items.length > 1 ? `variants (${items.length})` : 'single'} |`
   )
-  return `${GENERATED_NOTICE}\n<a id="token-库存"></a>\n# Token Inventory\n\nSources: \`src/web/design/*.css\` and the compatibility entry \`src/web/styles.css\`. A token may have multiple variants under theme selectors; duplication across compatibility entries still warrants review.\n\n| Token | Definition contexts | Definitions |\n| --- | --- | --- |\n${rows.join('\n')}\n`
+  return `${GENERATED_NOTICE}\n<a id="token-inventory"></a>\n# Token Inventory\n\nSources: \`src/web/design/*.css\` and the compatibility entry \`src/web/styles.css\`. A token may have multiple variants under theme selectors; duplication across compatibility entries still warrants review.\n\n| Token | Definition contexts | Definitions |\n| --- | --- | --- |\n${rows.join('\n')}\n`
 }
 
 function totalStyle(counts) {
@@ -316,7 +316,7 @@ function generateDebt() {
   const architecture = scanArchitecture()
   const nativeRows = Object.entries(native.counts).sort(([a], [b]) => a.localeCompare(b)).map(([path, count]) => `| \`${path}\` | ${count} |`)
   const styleRows = Object.entries(styles.counts).sort(([a], [b]) => a.localeCompare(b)).map(([path, count]) => `| \`${path}\` | ${count.rawColor} | ${count.fixedTailwindColor} | ${count.visualInlineStyle} |`)
-  return `${GENERATED_NOTICE}\n<a id="desktop-债务库存"></a>\n# Desktop Debt Inventory\n\nSource: source scans by \`reuse.mjs\` and \`standards.mjs\`. The baseline is a migration allowance, not permission to add debt.\n\n## Native controls\n\nTotal: ${native.hits.length}.\n\n| File | Count |\n| --- | ---: |\n${nativeRows.join('\n')}\n\n## Style debt\n\nTotal: ${totalStyle(styles.counts)}.\n\n| File | Raw color | Fixed Tailwind color | Visual inline style |\n| --- | ---: | ---: | ---: |\n${styleRows.join('\n')}\n\n## Architecture debt\n\n- UI deep imports: ${architecture.deepImports.length}\n- UI reverse dependencies: ${architecture.reverseDependencies.length}\n`
+  return `${GENERATED_NOTICE}\n<a id="desktop-debt-inventory"></a>\n# Desktop Debt Inventory\n\nSource: source scans by \`reuse.mjs\` and \`standards.mjs\`. The baseline is a migration allowance, not permission to add debt.\n\n## Native controls\n\nTotal: ${native.hits.length}.\n\n| File | Count |\n| --- | ---: |\n${nativeRows.join('\n')}\n\n## Style debt\n\nTotal: ${totalStyle(styles.counts)}.\n\n| File | Raw color | Fixed Tailwind color | Visual inline style |\n| --- | ---: | ---: | ---: |\n${styleRows.join('\n')}\n\n## Architecture debt\n\n- UI deep imports: ${architecture.deepImports.length}\n- UI reverse dependencies: ${architecture.reverseDependencies.length}\n`
 }
 
 export function generatedDocuments() {
@@ -420,7 +420,7 @@ export function checkStandards() {
     if (!existsSync(path)) { errors.push(`missing document: ${document.path}`); continue }
     const source = readFileSync(path, 'utf8')
     for (const section of REQUIRED_SECTIONS) if (!source.includes(section)) errors.push(`${document.path}: missing ${section}`)
-    if (!/^## (?:Examples and anti-patterns|正反例)[ 	]*$/m.test(source)) errors.push(`${document.path}: missing examples and anti-patterns section`)
+    if (!/^## Examples and anti-patterns[ 	]*$/m.test(source)) errors.push(`${document.path}: missing examples and anti-patterns section`)
     for (const status of ['current', 'required', 'gap', 'advisory']) if (!source.includes(`**${status}**`)) errors.push(`${document.path}: missing status ${status}`)
     for (const sourcePath of document.sources) if (!existsSync(join(DESKTOP_DIR, sourcePath))) errors.push(`${document.path}: missing source ${sourcePath}`)
     validateLinks(path, source, errors)
@@ -448,7 +448,7 @@ export function writeGenerated() {
 }
 
 export function writeStyleBaseline() {
-  writeFileSync(STYLE_BASELINE_PATH, `${JSON.stringify({ $comment: '由 standards.mjs 生成的样式债务棘轮；不得手改或用重写掩盖新增债务。', ...scanStyles().counts }, null, 2)}\n`)
+  writeFileSync(STYLE_BASELINE_PATH, `${JSON.stringify({ $comment: 'Style-debt ratchet generated by standards.mjs; do not hand-edit or mask new debt by rewriting.', ...scanStyles().counts }, null, 2)}\n`)
 }
 
 if (process.argv.includes('--write')) writeGenerated()

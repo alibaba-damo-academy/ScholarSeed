@@ -88,12 +88,12 @@ PDF_URL_FIELD = "pdf_url"
 LANDING_PAGE_URL_FIELD = "landing_page_url"
 
 DOI_USER_AGENT = "ScholarSeed/1.0"
-# 本腿不携带任何凭据, 所以跟随重定向不会把秘密送给未经审核的 origin。
+# This leg carries no credentials, so following redirects cannot leak secrets to unreviewed origins.
 FOLLOW_REDIRECTS = True
 PDF_CONTENT_TYPE = "application/pdf"
 PDF_MAGIC = b"%PDF-"
-# HTML 落地页直接判负; 这几个「可能是 PDF 也可能不是」的类型继续下载, 但要求正文以魔数
-# 开头, 既不把出版商落地页当全文收进库, 也不因为 CDN 标错类型而丢掉真 PDF。
+# An HTML landing page fails outright; these "maybe-PDF" types keep downloading but require the body to start with the magic
+# number, so neither publisher landing pages are ingested as full text nor real PDFs lost to CDN type errors.
 PDF_MEDIA_TYPES = frozenset({PDF_CONTENT_TYPE, "application/octet-stream", "application/x-pdf"})
 TRUSTED_SCHEMES = frozenset({"http", "https"})
 
@@ -263,16 +263,16 @@ async def _read_pdf(
     trusted = media_type == PDF_CONTENT_TYPE
     async for chunk in response.aiter_bytes():
         if expired(deadline_at):
-            # 总预算用完与「没回应」同类: 用户能采取的行动一样, 归未找到全文。
+            # Budget exhaustion behaves like "no response": the user's possible actions are the same, so classify as full text not found.
             LOGGER.warning("fulltext pdf exceeded total budget: doi=%s bytes=%s", doi, len(content))
             raise FulltextDownloadError(FULLTEXT_TIMEOUT)
         content.extend(chunk)
         if len(content) > MAX_IMPORT_BYTES:
-            # 取得到但收不进库: 归「无法访问」, 不谎报成没有全文。
+            # Fetchable but not ingestible: classify as "inaccessible", not as missing full text.
             LOGGER.warning("fulltext pdf exceeded size limit: doi=%s bytes=%s", doi, len(content))
             raise FulltextDownloadError(FULLTEXT_NO_ACCESS)
-        # content-type 不是 PDF 时只给它一个魔数长度的自证机会: 落地页第一个包就露馅,
-        # 不必把整页 HTML 读完。
+        # When content-type is not PDF, give it only a magic-number-length chance to prove itself: a landing page fails in the first packet,
+        # so the whole HTML page need not be read.
         if not trusted and len(content) >= len(PDF_MAGIC) and not content.startswith(PDF_MAGIC):
             break
     check_deadline(deadline_at)
@@ -327,8 +327,8 @@ async def _download(
                 raise FulltextDownloadError(outcome)
             media_type = _media_type(response.headers.get("content-type", ""))
             if media_type not in PDF_MEDIA_TYPES:
-                # 注册库标了 pdf_url 但实际给的是文章落地页: 这是「要登录/要付费」的常态,
-                # 归无法访问, 不归网络故障。
+                # A registry marking pdf_url but actually serving an article landing page is the usual "login/pay required" case,
+                # so classify as inaccessible, not a network fault.
                 LOGGER.info(
                     "fulltext pdf url is not a PDF: doi=%s content_type=%r", doi, media_type
                 )
@@ -412,7 +412,7 @@ async def _fetch_doi_pdf(
 ) -> tuple[str, bytes]:
     contact = _contact(environ)
     async with httpx.AsyncClient(
-        # 客户端级默认只是兜底: 两次外呼各自显式带自己那一类的相位超时。
+        # The client-level default is only a fallback: each outbound call explicitly passes its own phase timeouts.
         timeout=plain_data_timeout(),
         follow_redirects=FOLLOW_REDIRECTS,
         headers={"User-Agent": DOI_USER_AGENT},

@@ -84,8 +84,8 @@ SEARCH_STATUS_COMPLETED = "completed"
 SEARCH_STATUS_FAILED = "failed"
 SEARCH_STATUS_INTERRUPTED = "interrupted"
 SEARCH_STATUS_UNKNOWN = "unknown"
-# 磁盘上还在、却不是成功终态的任务: 本进程既没有它的内存态, 也无法恢复执行。读侧统一投影
-# 成这个只读状态, 而不是把内部错误码或"状态未知"抛给用户。
+# A job still on disk but not in a success terminal state: this process has neither its in-memory state nor a way to resume it. The read side projects it uniformly
+# into this read-only state instead of surfacing internal error codes or "unknown status" to users.
 SEARCH_STATUS_UNRECOVERED = "search_interrupted"
 SEARCH_COMPLETED_EVENT = "result.completed"
 SEARCH_TERMINAL_STATUSES = {
@@ -96,17 +96,17 @@ SEARCH_TERMINAL_STATUSES = {
 }
 SEARCH_TERMINAL_EVENTS = frozenset(SEARCH_TERMINAL_STATUSES)
 SEARCH_RUNTIME_LOST = "literature_search_runtime_lost"
-# 运行期事件只活在内存里: Windows 上每事件一次 CreateFile/fsync/rename 会被实时扫描、索引器
-# 或同步客户端的句柄挡下(共享冲突), 而一次瞬时 IO 失败不该终结整场检索。落盘只剩两次 ——
-# 创建时写已确定的信息, 成功终态写结果快照。
+# Runtime events live only in memory: on Windows, a CreateFile/fsync/rename per event is intercepted by real-time scanning, indexers
+# or sync-client handles (sharing violation), and one transient IO failure must not end the whole search. Persistence happens only twice —
+# write known information at creation and the result snapshot at the success terminal state.
 SEARCH_REPLAY_EVENT_LIMIT = 512
 SEARCH_STATE_WRITE_ATTEMPTS = 4
 SEARCH_STATE_WRITE_BACKOFF_SECONDS = 0.05
-# 删除标记是普通空文件; 0600 与其它任务产物一致, 不给同机其它用户读写。
+# The delete marker is a plain empty file; 0600 matches other job artifacts and keeps other local users out.
 SEARCH_DELETE_FLAG_MODE = 0o600
-# content.delta 同时承载推理与用户可见两条通道, 适配器用 data.role 区分
-# (packages/adapters/codex/scholarseed_codex/events.py)。推理文本里会出现字面 <<< >>>,
-# 混进 output 会污染前端按定界符裁出的用户可见进度, 所以只累加非推理通道。
+# content.delta carries both reasoning and user-visible channels, and the adapter distinguishes them via data.role
+# (packages/adapters/codex/scholarseed_codex/events.py). Reasoning text can contain literal <<< >>>,
+# and mixing it into output pollutes the delimiter-based user-visible progress, so accumulate only the non-reasoning channel.
 SEARCH_OUTPUT_EVENT_KIND = RuntimeEventKind.CONTENT_DELTA
 SEARCH_REASONING_ROLE = "reasoning"
 
@@ -139,8 +139,8 @@ class LiveSearch:
             del self.events[:overflow]
 
     def broadcast(self, event: dict[str, Any] | None) -> None:
-        # 订阅队列不设上限: 单场检索的事件总量已被 SEARCH_REPLAY_EVENT_LIMIT 约束,
-        # 有界队列只会在慢消费者上换来丢事件或挂起。
+        # The subscription queue is unbounded: total events per search are already bounded by SEARCH_REPLAY_EVENT_LIMIT,
+        # and a bounded queue would only drop events or hang on slow consumers.
         for subscriber in tuple(self.subscribers):
             subscriber.put_nowait(event)
 
@@ -198,8 +198,8 @@ class LiteratureSearchService:
             except Exception:
                 self._remove(workspace)
                 raise
-            # 创建即落盘一次已经确定的信息: 进程被杀后 query / owner / invocation_id 仍可恢复,
-            # invocation_id 也是回到 trace 账本继续归因的唯一线索。运行期不再逐事件写盘。
+            # Persist known information once at creation so query / owner / invocation_id survive a killed process,
+            # and invocation_id remains the only clue to rejoin the trace ledger. Runtime events are no longer written per event.
             state = self._initial_state(task_id, cleaned, owner_id)
             if origin is not None:
                 state["origin"] = origin
@@ -207,7 +207,7 @@ class LiteratureSearchService:
             try:
                 await self._publish_state(workspace, state)
             except Exception:
-                # 连创建记录都写不下去时不要留下无主目录; 上层按运行时不可用回 503。
+                # Do not leave an ownerless directory when even the creation record cannot be written; the caller returns 503 as runtime-unavailable.
                 self._remove(workspace)
                 raise
             live = LiveSearch(state=state)
@@ -224,7 +224,7 @@ class LiteratureSearchService:
         items: builtins.list[dict[str, Any]] = []
         for workspace in self._workspaces():
             if self._flagged(workspace):
-                # 已标记删除: 对用户等价于已经不存在, 真正的删除交给下次启动清扫。
+                # Marked deleted: equivalent to nonexistent for users, and real deletion is left to the next startup sweep.
                 continue
             live = self._live.get(workspace.name)
             if live is not None and live.state.get("owner_id") == owner_id:
@@ -241,11 +241,11 @@ class LiteratureSearchService:
     ) -> AsyncGenerator[dict[str, Any] | None, None]:
         live = self._live.get(task_id)
         if live is None or live.state.get("owner_id") != owner_id:
-            # 已落盘的历史任务没有可订阅的实时流; 校验归属后直接结束, 前端按终态快照渲染。
+            # A persisted historical job has no live stream to subscribe to; finish after ownership validation and let the frontend render the terminal snapshot.
             self._owned(task_id, owner_id)
             return
         subscriber: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
-        # 先订阅再重放: 重放期间的 yield 会让消费者运行, 否则中间事件会被漏掉。
+        # Subscribe before replay: yields during replay let the consumer run, otherwise intermediate events are missed.
         live.subscribers.add(subscriber)
         try:
             next_seq = max(0, after_seq)
@@ -336,7 +336,7 @@ class LiteratureSearchService:
                         state["error"] = str(data.get("error", ""))
                         if event_type == SEARCH_COMPLETED_EVENT:
                             self._resolve_result(workspace, state)
-                            # 保存业务结果判定，模型 completed 不等于检索产物成功。
+                            # Persist the validated search result before broadcasting the terminal event.
                             await self._publish_state(workspace, state)
                             if state["status"] == SEARCH_STATUS_FAILED:
                                 # Publish the literature result, not a misleading
@@ -353,7 +353,7 @@ class LiteratureSearchService:
             state["completed_at"] = int(time.time() * 1000)
             raise
         except Exception as error:
-            # 兜底不再静默: 出错位置、异常类型与 Windows 共享冲突码必须可追。
+            # The fallback is no longer silent: the failure site, exception type and Windows sharing-violation code must be traceable.
             logger.error(
                 "literature_search_runtime_lost task=%s invocation_id=%s last_seq=%s "
                 "failure_type=%s errno=%s winerror=%s",
@@ -496,7 +496,7 @@ class LiteratureSearchService:
 
     def _flagged(self, workspace: Path) -> bool:
         flag = self._delete_flag(workspace)
-        # 只认普通文件: 目录或符号链接/junction 都不是合法的删除标记。
+        # Accept only regular files: directories or symlinks/junctions are not valid delete markers.
         return flag.is_file() and not flag.is_symlink()
 
     def _mark_deleted(self, workspace: Path) -> None:
@@ -507,13 +507,13 @@ class LiteratureSearchService:
         """
         flag = self._delete_flag(workspace)
         try:
-            # 任务目录是 skill 的可写 cwd, 同名条目可能是指向别处的符号链接/junction。
-            # 先摘掉链接本身, 再用 O_EXCL 建普通空文件: 窗口期里被塞进链接就直接失败,
-            # 绝不顺着它写到工作区之外。O_NOFOLLOW 是 POSIX 专有, 不能用作 Windows 实现。
+            # The job directory is the skill's writable cwd, so a same-named entry may be a symlink/junction pointing elsewhere.
+            # Remove the link itself first, then create a plain empty file with O_EXCL: a link slipped in during the window fails outright,
+            # never writing outside the workspace through it. O_NOFOLLOW is POSIX-only and cannot implement Windows.
             flag.unlink(missing_ok=True)
             os.close(os.open(flag, os.O_CREAT | os.O_EXCL | os.O_WRONLY, SEARCH_DELETE_FLAG_MODE))
         except FileNotFoundError:
-            # 目录已在并发中消失: 与删除成功等价。
+            # The directory vanished concurrently: equivalent to a successful delete.
             return
         except OSError as error:
             logger.error(
@@ -569,7 +569,7 @@ class LiteratureSearchService:
         if workspace.parent != self._root or workspace.is_symlink():
             raise LiteratureSearchError("literature_search_not_found")
         if self._flagged(workspace):
-            # 已标记删除的任务对外一律是"不存在", 不能再被读取、订阅或重复删除。
+            # A deleted-marked job is uniformly "nonexistent" externally and can no longer be read, subscribed to or deleted again.
             raise LiteratureSearchError("literature_search_not_found")
         state = self._read_state(workspace)
         if state is None or state.get("task_id") != task_id or state.get("owner_id") != owner_id:

@@ -220,7 +220,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
           </div>
         )}
         {verticalControls && orientation !== 'horizontal' && edges.top && (
-          <div className="pointer-events-none absolute inset-x-0 top-[var(--scroll-area-vertical-control-inset,0px)] z-[var(--z-local-control)] flex justify-center">
+          <div className="pointer-events-none absolute inset-x-0 top-[var(--scroll-area-vertical-control-inset,var(--scroll-area-vertical-control-inset-default))] z-[var(--z-local-control)] flex justify-center">
             <IconButton
               label={verticalControls.previous}
               icon={<ChevronUp />}
@@ -230,7 +230,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(
           </div>
         )}
         {verticalControls && orientation !== 'horizontal' && edges.bottom && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-[var(--scroll-area-vertical-control-inset,0px)] z-[var(--z-local-control)] flex justify-center">
+          <div className="pointer-events-none absolute inset-x-0 bottom-[var(--scroll-area-vertical-control-inset,var(--scroll-area-vertical-control-inset-default))] z-[var(--z-local-control)] flex justify-center">
             <IconButton
               label={verticalControls.next}
               icon={<ChevronDown />}

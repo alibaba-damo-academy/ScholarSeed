@@ -1,4 +1,4 @@
-<a id="vibe-coding-页面视觉契约"></a>
+<a id="vibe-coding-page-visual-contract"></a>
 
 # Vibe Coding Page Visual Contract
 
@@ -21,7 +21,7 @@ Detailed visual values remain with the design owner and are not copied into AGEN
 - **gap**: On 2026-09-15, the MasterGo CLI lacked `MASTERGO_TOKEN`, and MCP node reads returned `Network Error`. The repository's per-design evidence dates from 2026-09-09; new page types, reading width, and responsive behavior are inferred and must not be described as reproductions of the latest design.
 - **advisory**: Prefer the same composition for similar pages. When a real new need arises, extend its owning component instead of adding template branches named after business areas.
 
-<a id="业务无关的页面类型"></a>
+<a id="business-agnostic-page-types"></a>
 
 ## Business-Agnostic Page Types
 
@@ -40,7 +40,7 @@ These are information-architecture types, **not names of eight importable React 
 
 For an unfamiliar business area, choose the closest composition by asking whether it is a list, must preserve selection context, or supports side-by-side editing. Do not invent spacing, headings, or dialogs just because there is no artboard with a matching business name. Business determines state complexity; UI determines layout rules.
 
-<a id="默认视觉决策"></a>
+<a id="default-visual-decisions"></a>
 
 ## Default Visual Decisions
 
@@ -54,7 +54,7 @@ For an unfamiliar business area, choose the closest composition by asking whethe
 - Keep using Card's padding/variant and existing radius tokens; PageSection does not duplicate card styling. Prefer the control's size/variant props; use `size=standard` for Button/Input/Select when standard form-control height is needed.
 - New fixed visual values must be added to the design owner's semantic definitions, checked for duplicates, and verified in explicit light/dark and system themes. `0` (except for z-index), `auto`, `full`, and fractional ratios are structural expressions. Document the actual source of values such as coordinates, drag positions, and progress.
 
-<a id="滚动响应式和状态"></a>
+<a id="scrolling-responsiveness-and-state"></a>
 
 ## Scrolling, Responsiveness, and State
 
@@ -68,7 +68,7 @@ The Skills page keeps its existing layout and scroll ownership. Hidden account, 
 
 For responsive behavior, first use flex-wrap, min-width: 0, content sizing, and existing Resizable components. When conditional switching is needed, the owning component maintains a named breakpoint. Narrow-window acceptance must include the actual minimum supported window, text zoom, and long content; do not treat an arbitrary mobile breakpoint as a Desktop product requirement.
 
-<a id="desktop-窗口布局边界"></a>
+<a id="desktop-window-layout-boundaries"></a>
 
 ### Desktop Window Layout Boundaries
 
@@ -85,9 +85,8 @@ Forms preserve labels, descriptions, and error associations. Keep Save and Cance
 
 Full-screen replacement workspaces (for example, opening a file browser over a conversation) retain their toolbar and breadcrumbs in the business surface; do not duplicate the title or change the host landmark merely to reuse `PageHeader`. They must still reuse existing UI capabilities such as `Spinner`, `EmptyState`, `Button`, and `IconButton`. Use semantic `zindex.css` tokens for layering these surfaces; never use bare numbers. Provide a retry button when the failure can actually be retried. A screenshot of an unreadable-data failure proves only that state; it does not replace acceptance of a successful list, context menu, file preview, or narrow window.
 
-<a id="浮层与z-index"></a>
+<a id="overlays-and-z-index"></a>
 
-<a id="浮层与-z-index"></a>
 ## Overlays and z-index
 
 Use Select for value selection and DropdownMenu for actions; Tooltip for brief hints and Popover for interactive explanations; Dialog for modal flows, Sheet for side details, and AlertDialog for dangerous actions. Follow the [interaction rules](interaction.md) to verify Escape, initial focus, Tab navigation, and focus restoration after dismissal. Pages must not duplicate overlay mechanisms.
@@ -104,14 +103,14 @@ Use `--z-surface-panel` for persistent sibling panels in a workspace, `--z-scrol
 
 `feature/shell/business → components/ui → design`. Page does not read API/store, create a second main landmark, or wrap business copy. The existing application shell owns navigation, assistant, and document slots; login, standalone Settings, and full-screen editors are not forced into one WorkbenchShell.
 
-<a id="正反例"></a>
+<a id="examples-and-counterexamples"></a>
 
 ## Examples and anti-patterns
 
 ```tsx
 import { Page, PageHeader, PageBody, PageSection, Input, Button } from '../../components/ui'
 
-// labels 和动作由业务 owner 提供；默认布局不依赖具体业务画板。
+// Labels and actions are provided by the business owner; the default layout does not depend on a business-specific artboard.
 <Page width="reading">
   <PageHeader title={labels.title} description={labels.description} />
   <PageBody>
@@ -132,7 +131,6 @@ Counterexamples: importing a nonexistent FormPage; copying SettingsPageHeader an
 [The new-visual-value gate](visual-gate.md) is wired into docs:check and npm test. It rejects new fixed styles by owner, full value, and count; the registry, barrel, preview, and type checks constrain discoverable APIs. These checks do not prove component choice or visual quality.
 **required**: New fixed visual values and numeric layers must pass the Desktop standards gate. Passing the gate does not replace real-theme, narrow-window, keyboard, and interaction verification.
 When the audited historical Git commit is unavailable, the visual gate uses its checked-in, integrity-verified finding snapshot; a missing or detector-incompatible snapshot fails closed. It never substitutes the current revision as the baseline.
-历史审计提交不可用时，视觉门禁使用经过完整性和检测规则校验的原始结果快照，不以当前版本替代基线。
 After a detector change, regenerate it from the exact audited commit with `node apps/desktop/scripts/ci/visualsnapshot.mjs`, review the result, and update its checksum in `visual.mjs`.
 Before delivery, run docs:write, docs:check, npm test, typecheck, and relevant real-product flows, and inspect the screenshots.
 
