@@ -1,4 +1,4 @@
-<a id="serve-工作约定"></a>
+<a id="serve-working-conventions"></a>
 # Serve Working Conventions
 
 This directory owns the `scholarseed` distribution and the `service` namespace. Read

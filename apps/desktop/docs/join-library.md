@@ -1,10 +1,10 @@
-<a id="检索结果加入文献库"></a>
+<a id="add-search-results-to-library"></a>
 
 # Add Search Results to the Literature Library
 
 Status: current, 2026-09-18, branch `guide_subu`.
 
-<a id="最终交互"></a>
+<a id="final-interaction"></a>
 ## Final Interaction
 
 The single-result action, bulk action, and AI conversation match card share the “Add to literature library” menu and call `pushLibItem()` through one path. In the all-library view, the menu order is Add directly, Add to my collections, then Add to project; the project option is hidden when there are no projects. In a project context, only Add directly and Add to my collections are shown, and the current project is linked automatically.
@@ -14,7 +14,7 @@ After creation, refresh the sidebar, expand ancestors, and highlight the new col
 After success, the row displays only “✓ 已加入”. The toast reports the count, such as “已添加1篇文献”, without showing the destination or a navigation action.
 Submenus use the shared component's edge flipping and height limits. They support Esc, outside clicks, and closing through the dialog overlay. When the dropdown is open, Esc closes the dropdown first and leaves the dialog open.
 
-<a id="工程映射与共享改动"></a>
+<a id="engineering-mapping-and-shared-changes"></a>
 ## Engineering Mapping and Shared Changes
 
 This project uses React. The prototype files `literature-library.js`, `ai.js`, `styles/app.css`, and `scripts/check-demo.mjs` are not entry points in this project; no same-named replacements were created.
@@ -30,7 +30,7 @@ This project uses React. The prototype files `literature-library.js`, `ai.js`, `
 
 Reuse the existing DropdownMenu, Dialog, Input, Select, Button, Toast, and semantic tokens. The local-file/Zotero/BibTeX import flow, reader, and literature-detail layout were not changed. The check baseline was not adjusted.
 
-<a id="验证"></a>
+<a id="verification"></a>
 ## Verification
 
 - `npm run build` and `git diff --check` passed.
@@ -39,7 +39,7 @@ Reuse the existing DropdownMenu, Dialog, Input, Select, Button, Toast, and seman
 - AI consumer synchronization also passed using a component fixture in Electron, confirming real backend writes and the added state in both locations. This was not acceptance of the complete AI conversation flow.
 - Reviewed the actual product screenshot of the white dropdown: `tmp/test_snapshot/desktop/join-library/create-parent-dropdown.png`. Other screenshots and check records are in the same directory. These screenshots are ignored local verification artifacts and are not included in commits.
 
-<a id="已有检查阻塞及验证边界"></a>
+<a id="existing-check-blockers-and-verification-boundaries"></a>
 ## Existing Check Blockers and Verification Boundaries
 
 - The project has no `scripts/check-demo.mjs`; project build, unit tests, and Electron acceptance were used instead. Do not claim that the missing command passed.

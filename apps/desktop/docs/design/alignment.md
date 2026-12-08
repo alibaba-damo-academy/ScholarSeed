@@ -1,4 +1,4 @@
-<a id="基础组件设计对齐矩阵"></a>
+<a id="foundational-component-design-alignment-matrix"></a>
 # Foundational Component Design Alignment Matrix
 
 ## Scope / Non-goals
@@ -46,7 +46,7 @@ Runtime screenshots are stored in the repository-ignored directory `tmp/test_sna
 
 design owns semantics and foundational values; ui owns shared states and styles; examples host runnable compositions. The original owners migrate specific project-card, authentication, literature-detail, and other pages within the relevant UI scope during later development. Do not change business pages just to clear this table.
 
-<a id="正反例"></a>
+<a id="examples-and-counterexamples"></a>
 ## Examples and anti-patterns
 
 Good example: Use standard Input in an API Key form and compare it with 25:36288 and the actual 36px height; the form owner handles layout width.

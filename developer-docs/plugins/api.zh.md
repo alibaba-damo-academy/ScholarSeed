@@ -33,7 +33,7 @@ scholarseed-cli --help
 scholarseed-cli component request --help
 ```
 
-本页用 `{capability, operation, request}` 表示操作。调用 CLI 时，将 `capability` 和 `operation` 作为位置参数，内部 `request` 对象通过 `--json` 传入。
+本页用 `{capability, operation, request}` 表示操作。调用 CLI 操作时，将 `capability` 和 `operation` 作为位置参数，内部 `request` 对象通过 `--json` 传入。并非所有示例都是 CLI 命令，各节会说明操作的调用方式。
 
 ## 查询实际契约
 
@@ -63,13 +63,13 @@ python -m service.cli.plugins describe
 
 在界面状态更新后登记文本，书深会在“复制消息”中按顺序合并本轮正文与卡片。公共卡片由书深根据业务数据生成，无需重复登记。
 
-官方 UI 的 `Conversation.Results`、`Details`、`References`、`Downloads`、`Delivery` 和 `Review` 在 `mount()` 内使用时会自动登记文本。组合多个组件时会合并内容；综述的折叠章节、引用、检查和问题不会因未展开而遗漏。产物保留标题和路径，不会自动读取文件正文。
+官方 UI 的 `Conversation.Results`、`Details` 和 `Review` 在 `mount()` 内使用时会自动登记文本。组合多个组件时会合并内容；综述的折叠章节、引用、检查和问题不会因未展开而遗漏。
 
-`Markdown`、`Code`、`Formula` 和 `Artifact` 也会自动登记；代码保留未展开的完整源码，公式保留 LaTeX、说明和注释。`Tabulation` 需要提供 `copyText` 或 `invalidSource`，不会从表格 DOM 推断数据。
+`Markdown`、`Formula` 和 `Artifact` 也会自动登记；Markdown 保留可见源码（含代码块），公式保留 LaTeX、说明和注释，产物保留标题和路径、不自动读取文件正文。`Tabulation` 需要提供 `copyText` 或 `invalidSource`，不会从表格 DOM 推断数据。
 
 用户输入、上下文、执行过程与计划、确认与澄清、下一步建议、异常与空回答使用书深原生 UI，不从官方 UI 包导出。`interaction.question` 和 `literature.authorization` 保留宿主原生入口；综述 iframe 仅展示内容，不重复提供大纲确认选项。回答与产物需要的图片、菜单及内容组件继续保留，其自身的加载、复制和渲染错误处理不受影响。
 
-`Plot` 及十种具体图表、`DataTable`、`Content` 同样自动登记。图表与数据表使用完整原始行和单位，不因折叠、筛选或分页遗漏数据，不把缺失值填成零；证据包含完整摘录与定位；产物包含已提供的预览，不自动读文件。三个统一技能组合会登记标题、内容和已保存选择，不登记提交/取消等按钮。
+`Plot` 及十种具体图表、`DataTable` 同样自动登记。图表与数据表使用完整原始行和单位，不因折叠、筛选或分页遗漏数据，不把缺失值填成零。组合卡片登记标题、内容和已保存选择，不登记提交/取消等按钮。
 
 这些组件的文本进入消息下方的整轮复制入口；卡片没有独立复制按钮。任意布局、图标或菜单不会自动变成业务文本。普通插件继续使用隔离桥，不调用 `navigator.clipboard`，也不获得宿主 DOM 或文件访问权。
 
@@ -100,7 +100,7 @@ function Notes({ state }) {
 mount(state => React.createElement(Notes, { state }));
 ```
 
-`text` 必填，包含标题、正文、当前选择以及需要保留的引用或链接，不要加入提交、展开等操作按钮。可附 `markdown` 源码；当前复制使用 `text`，不接受 HTML。登记内容最多 64 KiB，并受消息总大小限制。
+`text` 必填，包含标题、正文、当前选择以及需要保留的引用或链接，不要加入提交、展开等操作按钮。可附 `markdown` 源码；当前复制使用 `text`，不接受 HTML。登记内容没有字节上限：宿主完整保存 `text` 与 `markdown`，不做截断。64 KiB 上限适用于展示卡片文本字段与 bridge 响应，不适用于复制登记。
 
 先等待 `save()` 完成，再根据 `onState` 返回的新状态登记文本。草稿更新会使旧文本失效，旧版本登记会被拒绝。已登记文本保留在会话卡片绑定中，历史复制无需重新运行 iframe；没有文本的卡片会明确提示。登记本身不推进 AI，也不授予插件读取或写入剪贴板的权限。
 
@@ -122,7 +122,7 @@ mount(state => React.createElement(Notes, { state }));
 
 ## 查询后端操作
 
-让 AI 通过模型工具查询操作列表，再查看需要的参数定义。下面两项是模型工具操作：
+让 AI 通过模型工具查询操作列表，再查看需要的参数定义。下面两项是模型工具（agent bridge）操作，不是 `scholarseed-cli` 子命令：
 
 ```json
 {"capability":"contract","operation":"list","request":{}}
@@ -131,6 +131,8 @@ mount(state => React.createElement(Notes, { state }));
 ```json
 {"capability":"contract","operation":"describe","request":{"target_capability":"literature","target_operation":"read"}}
 ```
+
+查询 CLI 实际公开的操作时，运行 `scholarseed-cli --help`、`scholarseed-cli <能力组> --help` 和 `scholarseed-cli <能力组> <操作> --help`；插件编写契约用上文的 `python -m service.cli.plugins describe`。
 
 ### 当前 CLI 工具列表
 
@@ -161,7 +163,7 @@ mount(state => React.createElement(Notes, { state }));
 | `plan get` | 读取当前计划 | 返回计划、步骤 ID 和 revision。 |
 | `plan write / structure / action` | 写计划、调整结构、记录执行动作 | 修改计划状态；提交当前 revision 和该次操作的请求 ID。 |
 | `task activate` | 激活当前任务身份 | 修改当前轮次的任务绑定，由 Skill launcher 调用。 |
-| `display-card` | 展示业务卡片 | 创建可恢复的对话卡片；此命令直接接 `--json`。 |
+| `display-card publish` | 展示业务卡片 | 创建可恢复的对话卡片；`--json` 绑定在 `publish` 操作上。 |
 | `component catalog / preflight` | 查询组件、UI 导出或 slot 冲突 | 只读。 |
 | `component request / display` | 请求用户交互或展示自定义卡片 | 创建卡片；`request` 等待用户回答，`display` 仅展示。 |
 

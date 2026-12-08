@@ -149,7 +149,7 @@ Diagnostic logs previously added for Bug 87807033 remain on a separate diagnosti
 
 ## 5. Adding Future Cases
 
-Give each new case its own identifier and record the following; mark unknown items as “待确认” (pending confirmation) instead of inventing a root cause.
+Give each new case its own identifier and record the following; mark unknown items as “pending confirmation” instead of inventing a root cause.
 
 | Item | Required content |
 | --- | --- |
@@ -167,7 +167,7 @@ Maintain reusable long-term conclusions on this page. Do not commit detailed raw
 
 **Distinguish two permission layers**: A Windows development instance without a bundled tool manifest still needs non-inherited `FILE_READ_ATTRIBUTES` on its admitted workspace itself. Fixed-tool installation-admission SID checks must not wrongly block this preparation of an empty asset. At the same time, private ancestors outside the workspace may still prevent the sandbox from reading attributes. Both problems can appear as an OS cwd that is correct while `Get-Location` returns `C:\`, along with relative-path write, `Rename-Item`, or `Remove-Item` access-denied errors. Initialization readiness does not prove these operations work.
 
-**Diagnosis**: In the same real sandbox and session, first compare `Get-Location` with `[Environment]::CurrentDirectory`. If they differ, stop relative-path writes. For each authorized directory chain, read attributes level by level using `Get-Item -LiteralPath <目录> -Force -ErrorAction Stop` (`目录` means “directory”) and record the first denied directory. Do not substitute results accessible from an administrator terminal for sandbox evidence; do not recursively enumerate directories or read file contents. Replay actual tool output through the Trace CLI and distinguish a working-directory error from an initialization race.
+**Diagnosis**: In the same real sandbox and session, first compare `Get-Location` with `[Environment]::CurrentDirectory`. If they differ, stop relative-path writes. For each authorized directory chain, read attributes level by level using `Get-Item -LiteralPath <directory> -Force -ErrorAction Stop` and record the first denied directory. Do not substitute results accessible from an administrator terminal for sandbox evidence; do not recursively enumerate directories or read file contents. Replay actual tool output through the Trace CLI and distinguish a working-directory error from an initialization race.
 
 **Handling boundary**: Serve prepares workspace metadata itself; this does not automatically authorize its ancestors. For private-ancestor layouts, use a product-supported workspace setting or set `SCHOLARSEED_DEFAULT_WORKSPACE` for a new process to choose a location whose ancestors can be resolved. An existing product setting takes precedence; the environment variable does not override it. Do not change resolution precedence, migrate historical projects, copy credentials, or conceal failures by changing ACLs, using absolute paths, or replacing file APIs.
 

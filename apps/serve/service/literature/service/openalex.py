@@ -75,20 +75,20 @@ DEFAULT_SEARCH_URL = "https://api.openalex.org/works"
 WORKS_PATH = "/works"
 WORKS_PATH_SUFFIX = "/works"
 SEARCH_URL_ENV = "OPENALEX_SEARCH_URL"
-# polite pool: 带联系方式的请求走 OpenAlex 的快车道; 没有配置就不带, 不编造邮箱。
+# polite pool: requests with contact details use OpenAlex's fast lane; without configuration send none and never invent an email.
 MAILTO_ENV = "OPENALEX_MAILTO"
 USER_AGENT = "ScholarSeed/1.0"
 TRUSTED_SCHEMES = ("http", "https")
-# 本腿不携带任何凭据, 所以跟随重定向不会把秘密送给未经审核的 origin。
+# This leg carries no credentials, so following redirects cannot leak secrets to unreviewed origins.
 FOLLOW_REDIRECTS = True
 HTTP_INTERNAL_ERROR = 500
 ENDPOINT_INVALID = "PAPER_META_ENDPOINT_INVALID"
 
 TITLE_FILTER = "title.search"
 SELECT_SEPARATOR = ","
-# OpenAlex 的 filter 语法字符: 逗号分隔多个 filter、竖线是 OR、叹号是否定、尖括号是范围。
-# title.search 是分词匹配, 这些符号本身不是词, 去掉不改变命中语义, 却能免掉「上游是先
-# 解码还是先切分」这个无法离线验证的歧义 (httpx 会把它们百分号编码后发出去)。
+# OpenAlex filter syntax characters: commas separate filters, pipes are OR, exclamation is negation and angle brackets are ranges.
+# title.search is tokenized matching, so these symbols are not words; removing them keeps hit semantics while avoiding the unverifiable
+# "decode-then-split or split-then-decode" ambiguity (httpx percent-encodes them before sending).
 FILTER_UNSAFE_CHARACTERS = re.compile(r"[,|!<>]")
 WHITESPACE = re.compile(r"\s+")
 
@@ -98,7 +98,7 @@ PER_PAGE_PARAM = "per-page"
 MAILTO_PARAM = "mailto"
 SINGLE_RESULT_LIMIT = 1
 
-# 14 项都是实测过的合法顶层 select 字段; 增删都要重新核对单条载荷体积。
+# All 14 entries are verified-legal top-level select fields; additions or removals require rechecking single-record payload size.
 SELECT_FIELDS = (
     "id",
     "title",
@@ -147,8 +147,8 @@ ISSUE_FIELD = "issue"
 FIRST_PAGE_FIELD = "first_page"
 LAST_PAGE_FIELD = "last_page"
 
-# 更新体 (catalogue.EDITABLE_FIELDS) 的键, 与上游响应键分开命名: 两边有同名不同义的
-# 字段 (上游 publication_date vs 库内 published_date), 混用会被 PATCH 校验直接 400 掉。
+# Keys of the update body (catalogue.EDITABLE_FIELDS), named apart from upstream response keys: both sides have same-name, different-meaning
+# fields (upstream publication_date vs library published_date), and mixing them makes PATCH validation return 400.
 FIELD_TITLE = "title"
 FIELD_AUTHORS = "authors"
 FIELD_PUBLICATION = "publication"
@@ -169,8 +169,8 @@ PREPRINT_TYPES = frozenset({"preprint"})
 PAGE_SEPARATOR = "-"
 ABSTRACT_LEADING_LABEL = re.compile(r"^\s*abstract\s*[:.\-]\s*", re.IGNORECASE)
 
-# OpenAlex type → 本库 bib_type。映射不到就不写 bib_type (保留文献现值), 与 BibTeX 腿
-# 「只在值合法时覆盖」同一策略; 宁可留空也不猜 (例如 dissertation 分不清硕博)。
+# OpenAlex type → local bib_type. If unmapped, write no bib_type (keep the current value), matching the BibTeX leg's
+# "overwrite only with a valid value" policy; prefer blank over guessing (for example, dissertation cannot distinguish master/doctor).
 BIB_TYPE_BY_OPENALEX_TYPE: Mapping[str, PublicationType] = {
     "article": PublicationType.ARTICLE,
     "journal-article": PublicationType.ARTICLE,
@@ -408,13 +408,13 @@ async def search_by_title(
             follow_redirects=FOLLOW_REDIRECTS,
             transport=transport,
         ) as client:
-            # connect/read 由 httpx 执行, total 只能由调用方执行 —— httpx 没有总时钟。
+            # httpx enforces connect/read; only the caller can enforce total — httpx has no total clock.
             async with asyncio.timeout(timeout):
                 response = await client.get(
                     url, params=_params(title, environ), headers={"User-Agent": USER_AGENT}
                 )
     except TimeoutError as error:
-        # 超时与「没回应」同类: 用户能采取的行动一样, 折进既有的网络失败码。
+        # Timeout behaves like "no response": the user's possible actions are the same, so fold into the existing network-failure code.
         LOGGER.warning("openalex timed out: total=%s", timeout)
         raise BibliographyError(NETWORK_FAILED, HTTP_BAD_GATEWAY) from error
     except httpx.HTTPError as error:
@@ -433,7 +433,7 @@ async def search_by_title(
     if not isinstance(results, list):
         raise BibliographyError(UPSTREAM_FAILED, HTTP_BAD_GATEWAY)
     if not results:
-        # 空结果才是「没这篇」; 结果非空但首条不是对象属于上游形状违约, 折成 502。
+        # Only an empty result means "not found"; a non-empty result whose first item is not an object violates upstream shape and becomes 502.
         raise BibliographyError(NOT_FOUND, HTTP_NOT_FOUND)
     if require_unique and _mapping(payload.get(META_FIELD)).get(COUNT_FIELD) != 1:
         return {"success": False, "reason": "title_identity_ambiguous"}

@@ -59,8 +59,8 @@ def register_attachment_import(
     catalog: AttachmentRecordCatalog,
 ) -> None:
     @app.post(IMPORT_ROUTE)
-    # 链接模式移除后这条路由全程同步 (读附件字节、写项目资源、写记录台账),
-    # 交给 FastAPI 的线程池跑, 不要占着事件循环做阻塞 IO。
+    # Since the link mode was removed this route is fully synchronous (read attachment bytes, write project resource, write the ledger),
+    # so run it on FastAPI's thread pool rather than blocking the event loop with IO.
     def import_to_project(
         literature_id: str, attachment_id: str, body: AttachmentImportRequest, request: Request
     ) -> dict:

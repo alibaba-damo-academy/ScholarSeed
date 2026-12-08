@@ -127,9 +127,9 @@ LITERATURE_NOT_FOUND = "LITERATURE_NOT_FOUND"
 LITERATURE_REFERENCED = "LITERATURE_REFERENCED_BY_PROJECTS"
 UNSUPPORTED_EXPORT_FORMAT = "UNSUPPORTED_EXPORT_FORMAT"
 EXPORT_TOO_MANY_ITEMS = "EXPORT_TOO_MANY_ITEMS"
-#: 导出条数上限, 与导入 (MAX_BATCH_RECORDS) 同一个口径。
+#: Export record cap, using the same basis as import (MAX_BATCH_RECORDS).
 EXPORT_TOO_MANY_MESSAGE = f"一次最多导出 {MAX_BATCH_RECORDS} 条文献, 请分批导出"
-#: 每个 facet 维度最多回多少个条目; 超出只保留计数最大的一批, 并如实报 total/truncated。
+#: Maximum entries returned per facet dimension; beyond it keep only the largest counts and report total/truncated honestly.
 FACET_ENTRIES_LIMIT = 50
 TERMINAL_FAILED = "failed"
 TERMINAL_COMPLETED = "completed"
@@ -138,7 +138,7 @@ IMPORT_KIND = "import"
 ZOTERO_SOURCE = "zotero"
 ZOTERO_IMPORT_FAILED = "ZOTERO_IMPORT_FAILED"
 UNSUPPORTED_IMPORT_SOURCE = "UNSUPPORTED_IMPORT_SOURCE"
-#: 受理幂等头, 与 resources 导入任务用的是同一个约定。
+#: Idempotency header for acceptance, following the same convention as resource import jobs.
 IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 PDF_KIND = "pdf"
 PDF_SUFFIX = ".pdf"
@@ -146,11 +146,11 @@ AVAILABLE = "available"
 MISSING = "missing"
 NOTE_INVALID_STATUS = 422
 NOTE_CONFLICT_STATUS = 409
-#: 库文件本身坏了 / 导入撞了同一份身份 → 冲突; 其余库错误是不可用。
+#: A corrupt library file / an import colliding with the same identity → conflict; other library errors mean unavailable.
 LIBRARY_CONFLICT_STATUS = 409
 LIBRARY_UNAVAILABLE_STATUS = 503
 BIBTEX_FORMAT = "bibtex"
-#: 导出超限用 422: 请求本身语义清楚, 只是超出了单次批量上限, 不是服务端故障。
+#: Export overflow uses 422: the request is semantically clear and only exceeds the per-batch cap, not a server fault.
 EXPORT_LIMIT_STATUS = 422
 PDF_FIELD = "file"
 BIBLIOGRAPHY_FIELD = "files"
@@ -164,20 +164,20 @@ BIBLIOGRAPHY_ENTRY_INCOMPLETE = "BIBLIOGRAPHY_ENTRY_INCOMPLETE"
 IDENTIFIER_FIELD = "identifier"
 PROJECT_FIELD = "project_id"
 COLLECTION_FIELD = "collection_id"
-#: 标识符导入没有上传文件名, 而准入腿按扩展名挑解析器, 所以给它一个 .bib 名字。
+#: Identifier import has no upload filename, and the admission leg picks a parser by extension, so give it a .bib name.
 IDENTIFIER_BIBLIOGRAPHY_NAME = "identifier.bib"
 IDENTIFIER_REQUIRED = "IDENTIFIER_REQUIRED"
 IDENTIFIER_ENTRY_INCOMPLETE = "IDENTIFIER_ENTRY_INCOMPLETE"
-#: 上传没有文件名时的附件展示名 (路由已经先挡掉空文件名, 这里只为类型收窄兜底)。
+#: Attachment display name when the upload has no filename (the route already rejects empty names; this only narrows the type).
 ATTACHMENT_FALLBACK_NAME = "附件"
 BULK_ADD_TAGS = "add_tags"
 BULK_REMOVE_TAGS = "remove_tags"
 BULK_MARK_READ = "mark_read"
 BULK_LINK_PROJECT = "link_project"
 BULK_UNLINK_PROJECT = "unlink_project"
-# 获取全文区分未找到、无法访问、限流与超时，文案与前端 i18n 的
-# detail.fulltext* 逐字一致; 这份中文是给 API 消费方与日志看的, 渲染层用自己的双语 key。
-# 获取结果之外只剩前置校验问题, 它们不是「获取失败」, 各自保留可行动的提示。
+# Full-text acquisition distinguishes not found, inaccessible, rate limited and timeout; the copy matches the frontend i18n
+# detail.fulltext* keys verbatim; this text is for API consumers and logs, while the renderer uses its own bilingual keys.
+# Beyond the acquisition result only precondition problems remain; they are not "acquisition failures" and keep their own actionable messages.
 FULLTEXT_ERROR_MESSAGES = {
     FULLTEXT_NOT_FOUND: "未找到全文",
     FULLTEXT_NO_ACCESS: "无法访问",
@@ -223,7 +223,7 @@ BIBLIOGRAPHY_ERROR_MESSAGES = {
     BIBLIOGRAPHY_TOO_LARGE: "导入文件总大小过大",
     BIBLIOGRAPHY_ENTRY_INCOMPLETE: "文件中存在缺少标题的条目",
 }
-#: 上游失败码沿用题录代理那一套 (PAPER_META_*), 渲染层因此能复用同一份分类与文案。
+#: Upstream failure codes reuse the bibliography-proxy set (PAPER_META_*), so the renderer can reuse one classification and copy.
 IDENTIFIER_ERROR_MESSAGES = {
     IDENTIFIER_REQUIRED: "请输入 ArXiv ID 或 DOI",
     IDENTIFIER_ENTRY_INCOMPLETE: "上游题录缺少标题，无法导入",
@@ -259,7 +259,7 @@ def project_scope(content: Any, project_id: str) -> str:
         ref = content.project(project_id)
     except ContentError as error:
         raise HTTPException(status_code=400, detail=error.code) from error
-    # 归档项目在全库面按隐藏处理, 与名称表/facet 同一语义; 取消归档即恢复。
+    # Archived projects are hidden from the library-wide view, matching name tables/facets; unarchiving restores them.
     if ref.archived_at is not None:
         raise HTTPException(status_code=400, detail="unknown_project")
     return ref.id
@@ -336,8 +336,8 @@ def _zotero_error(status_code: int, code: str) -> HTTPException:
     )
 
 
-#: 决定一次 Zotero 受理"做什么"的选项字段。同一份字段值就是同一次导入意图,
-#: 因此可以复用还在跑的任务; 少一个字段都会把不同意图误判成重复。
+#: Option fields that decide what a Zotero acceptance does. The same field values mean the same import intent,
+#: so a still-running job can be reused; missing one field would misjudge different intents as duplicates.
 ZOTERO_IDENTITY_FIELDS = (
     "collection_id",
     "import_collections",
@@ -787,8 +787,8 @@ def fetch_arxiv_fulltext(
     try:
         fulltext = fetch_identifier_pdf(item)
     except (ArxivDownloadError, FulltextDownloadError) as error:
-        # 获取失败各有确定状态 (404 没找到 / 403 有但不给 / 429 限流 / 504 超时); 落到默认
-        # 分支的只可能是前置校验问题 (标识无效、缺标识), 一律 400。
+        # Acquisition failures have definite statuses (404 not found / 403 exists but denied / 429 rate limited / 504 timeout); only
+        # precondition problems (invalid identifier, missing identifier) reach the default branch, always 400.
         status = OUTCOME_STATUS.get(error.code, PRECONDITION_STATUS)
         raise HTTPException(
             status_code=status,
@@ -806,7 +806,7 @@ def fetch_arxiv_fulltext(
             fulltext.content,
             repository=repository,
             pdf_indexes=pdf_indexes,
-            # 下载顺带确认的标识要与附件行同一个批次落库。
+            # The identifier confirmed during download must be persisted in the same batch as the attachment row.
             items=(
                 replace(
                     item,
@@ -817,7 +817,7 @@ def fetch_arxiv_fulltext(
             ),
         )
     except AttachmentConflictError as error:
-        # 下载期间另一个入口挂上了主附件: 与提前判据同一个码, 只是晚了一步。
+        # Another entry attached a primary file during the download: the same code as the early check, just one step later.
         raise _primary_conflict(error.code) from error
     LiteratureAttachmentContent(repository).prewarm(pdf_indexes, item_id, attached.attachment["id"])
     return attached.item
@@ -834,7 +834,7 @@ def purge_literatures(
         files = repository.attachment_files(identifier)
         removed, _projects = repository.delete(identifier, True)
         if removed:
-            # 附件随文献走: 行删掉之后, 它独占的文件与它派生的全文索引一起清。
+            # Attachments follow the paper: once the row is deleted, its exclusive file and derived full-text index are cleared too.
             delete_attachments(tuple(path for path, _revision in files))
             forget_removed_indexes(pdf_indexes, tuple(revision for _path, revision in files))
             deleted.append(identifier)
@@ -891,8 +891,8 @@ def register_global_routes(
 ) -> None:
     """Register the catalogue API consumed by the refactored Desktop feature."""
 
-    # 仓储层用领域异常表达「库文件不可用」, 不由每个路由各自转 HTTP; 在这里统一
-    # 兜住, 泄漏出来的 LiteratureError 才有稳定状态码而不是 500。
+    # The repository layer expresses "library file unavailable" with a domain error instead of each route mapping HTTP; unify it here
+    # so a leaked LiteratureError gets a stable status instead of 500.
     @app.exception_handler(LiteratureError)
     async def literature_error(request: Request, error: LiteratureError) -> JSONResponse:
         return JSONResponse(
@@ -907,8 +907,8 @@ def register_global_routes(
     register_version_routes(app, API_PREFIX, model=preview_model, activities=preview_activities)
 
     tasks: dict[str, dict[str, Any]] = {}
-    #: Zotero 导入意图 → 还在跑的任务 id。路由是同步的、跑在线程池里, 两个并发
-    #: 点击都能各自通过检查, 所以查改必须在同一把锁下完成。
+    #: Zotero import intent → running job id. The route is synchronous and runs on a thread pool, so two concurrent
+    #: clicks can each pass the check, so lookup-and-update must happen under one lock.
     zotero_imports: dict[str, str] = {}
     zotero_imports_lock = threading.Lock()
 
@@ -1157,9 +1157,9 @@ def register_global_routes(
         finally:
             await upload.close()
         if primary:
-            # 主附件走附件域 owner: 与 bridge 的 literature/fulltext-attach 共用同一条
-            # 不变式 —— 已有可用主附件就 409, 不留替换开关; 旧行不可用 (字节丢了) 才
-            # 允许补挂, 且旧行连带独占字节与派生索引一起清掉, 不降级成 missing 补充材料。
+            # Primary attachments go through the attachment-domain owner, sharing the same
+            # invariant as the bridge literature/fulltext-attach — an existing usable primary returns 409 with no replace switch; only an unusable old row (bytes lost)
+            # may be attached, and the old row's exclusive bytes and derived index are cleared too, never degraded into missing supplementary material.
             try:
                 attached = attach_primary_pdf(
                     item,
@@ -1444,14 +1444,14 @@ def register_global_routes(
             options = {
                 **options,
                 "project_id": scoped_project,
-                # 落点在受理时就校验: 导入跑在后台线程里, 那里抛错只能变成一条
-                # 失败任务, 调用方拿不到「分类不可用」这个真实原因。
+                # Validate the destination at acceptance: imports run on a background thread where a raised error only becomes a
+                # failed job, and the caller never sees the real "category unavailable" reason.
                 "collection_id": _import_collection(
                     scoped_project, str(options.get("collection_id") or "")
                 ),
             }
-            # 调用方给了幂等键就用它 (一次导入意图一个键, 重试复用); 没给就退回按
-            # 受理参数取指纹, 让不带键的调用方也不会把同一批文献导两遍。
+            # Use the caller's idempotency key when given (one key per import intent, reused on retry); otherwise fall back to
+            # fingerprinting the acceptance parameters so keyless callers still cannot import the same batch twice.
             identity = (idempotency_key or "").strip() or _zotero_import_identity(options)
         task: dict[str, Any] = {
             "id": identifier,
@@ -1474,8 +1474,8 @@ def register_global_routes(
                     del zotero_imports[key]
                 running = tasks.get(zotero_imports.get(identity, ""))
                 if running is not None:
-                    # 同一份受理参数的导入还在跑: 交回同一个任务, 不再起第二个后台
-                    # 线程 —— 文献是追加语义, 第二次执行就是第二份条目。
+                    # An import with the same acceptance parameters is still running: hand back the same job instead of starting a second background
+                    # thread — literature is append-only, so a second run would create a second set of entries.
                     return running
                 zotero_imports[identity] = identifier
             tasks[identifier] = task
@@ -1571,8 +1571,8 @@ def register_global_routes(
                 raise _pdf_error(400, PDF_INVALID) from error
         finally:
             await upload.close()
-        # 同一份 PDF 再导一次就是一条新文献（proposal 91），也各存一份自己的字节:
-        # 文件名带上新条目自己的 id, 删除任何一条都不会动到另一条的全文。
+        # Importing the same PDF again creates a new paper (proposal 91), each storing its own bytes:
+        # the filename carries the new entry's id, so deleting either one never touches the other's full text.
         admitted = LiteratureItem(
             id=new_item_id(),
             title=metadata.title.strip() or PurePath(upload.filename).stem,
@@ -1595,7 +1595,7 @@ def register_global_routes(
                         status_code=400,
                         detail={"code": error.code, "message": IMPORT_COLLECTION_MESSAGE},
                     ) from error
-                # 同 arXiv 分支: 附件行与文件搬运要么一起成, 要么一起回滚。
+                # Same as the arXiv branch: the attachment row and file move either both succeed or both roll back.
                 repository.add_attachment(
                     saved[0].id,
                     upload.filename or ATTACHMENT_FALLBACK_NAME,
@@ -1641,7 +1641,7 @@ def register_global_routes(
             for upload in uploads:
                 await upload.close()
         repository = catalogue_repository or LiteratureRepository()
-        # 每次导入都是追加：不探测既存条目、不合并（proposal 91）。
+        # Every import appends: no existing-entry probing and no merging (proposal 91).
         try:
             imported = repository.save_all(
                 tuple(items),
@@ -1674,7 +1674,7 @@ def register_global_routes(
         identifier = str(payload.get(IDENTIFIER_FIELD) or "").strip()
         if not identifier:
             raise _identifier_error(400, IDENTIFIER_REQUIRED)
-        # 落点与文件导入同一套受理期校验: 分类不可用要立刻 400, 而不是落库时才炸。
+        # Destinations use the same acceptance-time validation as file import: an unavailable category must 400 immediately rather than failing at persist time.
         project_id = _project_scope(request, str(payload.get(PROJECT_FIELD) or ""))
         collection_id = _import_collection(project_id, str(payload.get(COLLECTION_FIELD) or ""))
         try:

@@ -156,7 +156,7 @@ Each Worktree retains its own directory and development identity. Windows, expli
 downloads still use the original installer. If the filesystem does not support cloning, it warns explicitly and falls back to the original independent installation; space savings are not guaranteed.
 New Worktree dependency installation uses this path automatically; existing installations are retained by default and are not migrated in bulk. If an individual migration is necessary,
 first stop Electron for the target Worktree, then run the following from the repository root:
-`node apps/desktop/scripts/pre/electron.cjs --refresh [目标 Electron 包目录]` (the target Electron package directory). The command refuses a runtime that is still in use and
+`node apps/desktop/scripts/pre/electron.cjs --refresh [target-electron-package-directory]`. The command refuses a runtime that is still in use and
 preserves an existing `Info.plist` for the same version; do not migrate in parallel while another task is starting that instance. The cache is not a product
 distribution directory, is not a target for modifying signing inputs, and is not automatically reclaimed. Validation only on a macOS/APFS host does not prove
 Windows machine acceptance.
@@ -292,9 +292,9 @@ writes `<dir>/shots/<name>.png`, not to the default screenshot directory above. 
 and inspect the final state, stating what behavior each proves; the existence of a screenshot path or generation of a scene image does not prove the session passed.
 
 The current managed startup uses the selected Python in [backend.ts](../../apps/desktop/src/electron/main/backend.ts)
-to execute `-m service.cli.serve --parent-stdin --host 127.0.0.1 --port <实际端口>
---auth-mode off --log-level <实际级别>` (the actual port and log level); when a built renderer exists,
-it also passes `--renderer-dist <目录>` (the renderer directory). Normal and harness startup both use these two fixed authentication/ownership parameters;
+to execute `-m service.cli.serve --parent-stdin --host 127.0.0.1 --port <actual-port>
+--auth-mode off --log-level <actual-level>`; when a built renderer exists,
+it also passes `--renderer-dist <directory>`. Normal and harness startup both use these two fixed authentication/ownership parameters;
 attach does not rewrite startup parameters for an external Serve. Do not infer the actual backend mode from old comments or entry-point names.
 
 The main process waits for a successful `/api/healthz` response, `ok`, and the applicable browser-readiness strategy.
@@ -490,11 +490,9 @@ the lease receipt is retained for manual review; the tool does not delete the re
 
 Desktop development records verified cleanup through a private read-lease completion capability. A disconnected lease holder or the loss of the scoped root launcher asks the development host to stop its own process family. After the host verifies cleanup and records lease completion, it publishes a receipt for that launcher generation. If the root has exited, the next launch waits for both lease owners to exit and the CDP port to become available before consuming the receipt and releasing the stale launcher lock. On Windows the detached command writes stdout and stderr to separate files for this launch. The launcher streams each back to its original destination. The launcher collects its completed readers after the holder and host exit, so a terminating console does not have to reopen global admission to release its read lease. If cleanup was confirmed but normal lease release was lost, the next conflicting operation recovers that read receipt after both holder and host have exited. This does not recover unfinished writes or legacy receipts without cleanup proof.
 
-Desktop 开发宿主通过私有读租约凭据记录清理确认；当读租约持有者断连或最外层启动器退出时，宿主会停止本次启动的进程族。宿主确认清理后留下与本次启动匹配的凭据；若启动器已退出，下次启动会核对凭据、持有者和宿主的退出状态以及调试端口，再回收启动锁。若清理已确认但正常释放未完成，下一次冲突操作会在持有者和宿主均退出后回收该读租约。未完成的写操作、没有清理确认的旧租约继续保留。
-
 User data must be handled separately: first run the read-only `npm run user-data:preview` and inspect the normalized absolute path,
 existence status, and deletion scope for the entire directory (configuration, credentials, sessions, and assets). Then explicitly decide whether to run
-`npm run user-data:delete -- --confirm "<预览中的完整路径>"` (the complete path shown in the preview). The confirmation text must match exactly;
+`npm run user-data:delete -- --confirm "<full-path-shown-in-preview>"`. The confirmation text must match exactly;
 relative paths, parent-directory escapes, the filesystem root, the system user Home, the repository and its ancestors or descendants,
 and symlink targets or ancestors are not allowed. A missing, explicitly safe path is shown as `exists: false`; confirming deletion is an idempotent no-op.
 Installation, tests, CI, and `distclean` do not invoke user-data deletion. Before deletion, stop users of that data root and back up its assets;
@@ -708,7 +706,7 @@ This section preserves the mechanism and criteria, not command authorization or 
 
 The current `predev/prepreview` scripts in the [Desktop package](../../apps/desktop/package.json)
 call [identity.cjs](../../apps/desktop/scripts/pre/identity.cjs), not the old Make entry point.
-Branch resolution uses the Worktree's Git state, and detached HEAD uses the short SHA; the name is `书深 · <身份>` (ScholarSeed · <identity>).
+Branch resolution uses the Worktree's Git state, and detached HEAD uses the short SHA; the name is `书深 · <identity>` (ScholarSeed · <identity>).
 This is only a visible label for the development instance. It does not change the official product name or prove that Serve, Home, or sessions are isolated.
 
 The system display name comes from the Electron bundle's plist, not only `app.setName()`. The script modifies

@@ -84,7 +84,7 @@ The descriptor declares identity, card entry, and input/output contracts. Replac
   "host": "__HOST__",
   "skill": "SKILL.md",
   "ui": {
-    "compatibility": "1.0",
+    "compatibility": "2.0",
     "exports": ["React", "mount", "Button"]
   },
   "capabilities": ["interaction.answer"],
@@ -133,7 +133,7 @@ The descriptor declares identity, card entry, and input/output contracts. Replac
 | `id` | Unique plugin name | `paper-reading-notes`, matching the Skill name; preserve it on updates. |
 | `version` | Plugin release version | `0.1.0`, matching the Skill and packaging command; increment for updates. |
 | `skill` | Skill entry path | `SKILL.md`. |
-| `ui.compatibility` | ScholarSeed UI API version | `"1.0"`. |
+| `ui.compatibility` | ScholarSeed UI API version | `"2.0"`. |
 | `ui.exports` | Official exports used by the component | `React`, `mount`, and `Button`; update when adding controls. |
 | `capabilities` | Capabilities required by card actions | `["interaction.answer"]`. |
 | `components` | Cards | One `focus` component, described below. |

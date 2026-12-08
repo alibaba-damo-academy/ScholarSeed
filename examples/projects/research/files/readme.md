@@ -1,10 +1,10 @@
-# 合成资料分析示例
+# Synthetic Material Analysis Example
 
-这个示例用于资料组织、搜索、阅读和交互验证，不包含真实用户资料、研究结论或模型执行结果。
+This example is used for material organization, search, reading, and interaction verification; it contains no real user materials, research conclusions, or model execution results.
 
-## 原始资料
+## Raw Materials
 
-- [合成资料](sample.md)：两处文字定位目标、列表、表格、代码与数学表达式。
-- [数据处理代码](sample.ts)：仅供代码阅读；不要求执行，也不代表已经运行实验。
+- [Synthetic material](sample.md): two text-location targets, lists, tables, code, and mathematical expressions.
+- [Data-processing code](sample.ts): for code reading only; execution is not required, and it does not mean an experiment has been run.
 
-项目准备后可从正常资料入口阅读，或搜索文件名再打开。运行目录由当前机器创建，本文不保存任何机器的绝对路径。
+After the project is prepared, it can be read from the normal material entry point, or opened by searching for the file name. The run directory is created by the current machine; this document does not store any machine's absolute paths.

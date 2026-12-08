@@ -1,4 +1,4 @@
-<a id="deeprd-到-veda-token-映射"></a>
+<a id="deeprd-to-veda-token-mapping"></a>
 # DeepRD-to-Veda Token Mapping
 
 This page maps the sources used in the initial migration; it is not the current token inventory or a
@@ -11,7 +11,7 @@ sources, fully cover current variables, or that themes have passed real-device a
 Do not carry forward the initial decision not to introduce Tailwind, and do not treat this as
 authorization to re-import an entire vendor theme.
 
-<a id="初期迁移规则"></a>
+<a id="initial-migration-rules"></a>
 ## Initial Migration Rules
 
 - Migrate DeepRD `--ds-*` uniformly to this project’s `--*`.
@@ -20,7 +20,7 @@ authorization to re-import an entire vendor theme.
 - Tailwind `@theme`, `@plugin`, and `@custom-variant` from the source were not migrated initially; current styling rules are owned by the visual foundations specification.
 - Deferring the source `markdown.css` was an initial scope record; it does not mean all Markdown rendering capabilities remain unimplemented today.
 
-<a id="特殊映射"></a>
+<a id="special-mappings"></a>
 ## Special Mappings
 
 | DeepRD token | Veda token | Source file | Target file | Status | Notes |
@@ -29,7 +29,7 @@ authorization to re-import an entire vendor theme.
 | Tailwind `@theme` | - | `platform_frontend/src/styles/theme.css` | - | Not migrated initially | Tailwind is now integrated; this does not authorize restoring the entire source theme |
 | `markdown.css` | - | `platform_frontend/src/styles/markdown.css` | - | Migration deferred | Revisit when product pages need unified Markdown rendering |
 
-<a id="初期-token-映射快照"></a>
+<a id="initial-token-mapping-snapshot"></a>
 ## Initial Token Mapping Snapshot
 
 | DeepRD token | Veda token | Source file | Target file | Status | Notes |

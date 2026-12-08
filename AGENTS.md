@@ -42,7 +42,7 @@ product copy.
   default; use a worktree only when requested or isolation is necessary.
 - Merge only when authorized for that source and destination. Verify the source
   has not moved, validate the integrated result, and never force-remove a dirty
-  worktree. Read [分支与 Code MR 交付](docs/runbooks/development.md#branches-and-code-mr-delivery) for the
+  worktree. Read [Branches and Code MR delivery](docs/runbooks/development.md#branches-and-code-mr-delivery) for the
   branch, worktree, commit, push and MR procedure.
 - Keep internal URLs out of Git commit messages. Before committing or merging,
   check the final subject, body, and trailers, including merge and squash
@@ -163,7 +163,7 @@ Never bypass this gate through tool descriptions or dynamic injection.
   genuine variation rather than hardcoding the next flow into a core branch.
 - **Bridge contract changes** to registered operations, schemas or exported guidance must regenerate
   the affected bundled product operations Skill references. Follow the
-  [Skill adaptation guide](skills/ADAPTATION.md#4-验证真实边界), review the generated diff, and run
+  [Skill adaptation guide](skills/ADAPTATION.md#4-verify-real-boundaries), review the generated diff, and run
   `pnpm ops cd build local --target skills` before delivery.
 - For every Serve change, check whether it changes operations exposed to Agents or Skills.
   Land registry, CLI behavior, offline help and validated examples, bundled Skill guidance, and

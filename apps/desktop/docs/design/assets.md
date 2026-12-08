@@ -1,4 +1,4 @@
-<a id="组件资产与复用指南"></a>
+<a id="component-catalog-and-reuse-guide"></a>
 
 # Component Catalog and Reuse Guide
 
@@ -31,7 +31,7 @@ For backend engineers contributing to Desktop pages: find components by intent, 
 
 These are React renderer assets. The Python backend provides data through APIs; reuse these assets in the renderer when building interfaces.
 
-<a id="从需求到可运行页面"></a>
+<a id="from-requirements-to-a-running-page"></a>
 
 ## From Requirements to a Running Page
 
@@ -97,7 +97,7 @@ preview/code switching, and copying.
 - Use the existing UI components and semantic tokens for light/dark themes.
   Preserve every catalog entry and its existing interactive behavior.
 
-<a id="正反例"></a>
+<a id="examples-and-counterexamples"></a>
 
 ## Examples and anti-patterns
 
@@ -116,9 +116,9 @@ interface NameEditorProps {
 export function NameEditor({ name, saving, onNameChange, onSave }: NameEditorProps) {
   return (
     <Card className="grid gap-[var(--space-4)]">
-      <Input label="名称" value={name} onChange={(event) => onNameChange(event.target.value)} />
+      <Input label="Name" value={name} onChange={(event) => onNameChange(event.target.value)} />
       <Button loading={saving} disabled={!name.trim()} onClick={onSave}>
-        保存
+        Save
       </Button>
     </Card>
   )
@@ -141,7 +141,7 @@ The generated catalog's English descriptions are maintained in `scripts/ci/ui-re
 
 Start page development once you have found a suitable component, confirmed its props and dependencies, and inspected its states in the examples. If a capability is missing, extend the owning component; do not replace source registration with a new list.
 
-<a id="ai-开发入口"></a>
+<a id="ai-development-entry-point"></a>
 
 ## AI Development Entry Point
 

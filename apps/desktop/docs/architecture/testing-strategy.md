@@ -1,4 +1,4 @@
-<a id="desktop-测试架构逻辑单元--api-接口--pdfe-ui--llm-真实链路"></a>
+<a id="desktop-testing-architecture-logic-units-api-interfaces-pdfe-ui-real-llm-flows"></a>
 # Desktop Testing Architecture (Logic Units / API Interfaces / PDFE UI / Real LLM Flows)
 
 ## Scope / Non-goals
@@ -38,7 +38,7 @@ The following reflects a static review of source on this branch; it is not evide
 
 Actual projects and cases are determined by testMatch and dependencies; do not infer model costs from names such as smoke/live. A skip due to missing configuration means only that the case was not run; do not record product tokens as zero when no data is available.
 
-<a id="总体结构与关键决策"></a>
+<a id="overall-structure-and-key-decisions"></a>
 ## Overall Structure and Key Decisions
 
 ```text
@@ -60,10 +60,10 @@ Report each layer separately → assign defects to the original Owner → add re
 
 Logic/API/UI/task are layers based on observation objectives; A/B classify by driver and judgment method; L1–L4 describe execution timing; model-call source defines cost attribution. These four dimensions do not imply one another, and a single file may still contain checks from different layers.
 
-<a id="测试分层与共享契约"></a>
+<a id="test-layers-and-shared-contracts"></a>
 ## Test Layers and Shared Contracts
 
-<a id="目标分层与选层规则"></a>
+<a id="target-layers-and-layer-selection-rules"></a>
 ### Target Layers and Layer-selection Rules
 
 | Layer | System Under Test and Dependencies | Main Assertions | Does Not Prove |
@@ -76,7 +76,7 @@ Logic/API/UI/task are layers based on observation objectives; A/B classify by dr
 
 Choose a layer by asking "which invariant needs what minimum real dependency?" Do not classify by filename, directory, or runner name. Replacing fetch in `api.test.ts` proves only the client request/parsing contract, not backend interface behavior. Checking only a JSON schema does not prove a route reaches real storage. Component render tests may continue to verify local DOM, but cross-page state combinations should use PDFE rather than duplicating pages or maintaining a full Mock service per suite.
 
-<a id="按变更风险选择验证层"></a>
+<a id="select-verification-layers-by-change-risk"></a>
 ### Select Verification Layers by Change Risk
 
 The development task's delivery owner (which may be Codex) proposes the minimum necessary scope based on this diff and actual consumers, then checks invariants against confirmed requirements and original Owner contracts. B maintains criteria and results for real tasks within that scope. Ask the relevant Owner to confirm only when expectations or ownership are ambiguous; do not add human waits to routine checks. Deliver this judgment with the existing task description; do not create an approval role or mandatory matrix. The minimum necessary scope is the union of the risk areas below and existing required gates, not a replacement of existing acceptance with lower-layer passes.
@@ -91,7 +91,7 @@ The development task's delivery owner (which may be Codex) proposes the minimum 
 
 If a required real task lacks a baseline, environment, permission, or budget, retain it as not accepted for that feature and explain the exact gap. Do not cancel a required task because page quick evaluation can run, and do not initiate model requests or expand side-effect permissions on your own. For tool/document-only changes, check their real consumers; do not start the product or run a model just to fill a layer.
 
-<a id="共同真源与最小交接"></a>
+<a id="shared-sources-of-truth-and-minimal-handoffs"></a>
 ### Shared Sources of Truth and Minimal Handoffs
 
 | Information | Sole Owner and Consumers |
@@ -105,14 +105,14 @@ In the existing task description, test description, or scenario build for an aff
 
 `catalog` and `previewConsumption` continue to own links from pages/scenarios/states to UI tests; do not turn them into a business requirements library or claim they already map requirement IDs. B's requirements/build continues to own the evaluation baseline. Express its relationships to A/PDFE with ordinary links; do not require new fields, adapters, or machine protocols. Send expectation conflicts to the requirements Owner and interface differences to the interface Owner for contract review. Preserve the original requirement and failure; do not automatically choose a new standard based on implementation, mocks, or model judgment. Mark affected checks as blocked for now; independent items may continue.
 
-<a id="codex-增量维护边界"></a>
+<a id="codex-incremental-maintenance-boundaries"></a>
 ### Codex Incremental-maintenance Boundaries
 
 Codex uses the layer-selection and handoff rules above in existing development tasks: requirements/diff → Owner and consumers → affected checks → layered results and evidence → defect feedback. This does not introduce a new scheduler, Skill, or background automation. A task maintains only the affected logic tests, interface checks, PDFE scenarios, or evaluation baseline; rescanning the entire library, rebuilding all baselines, or running every model task is not a prerequisite for each change.
 
 For refactors/fixes that do not change requirements, retain evaluation expectations; when dynamic input values change, update only this run's reference. When confirmed requirements change, incrementally maintain the original assets within this task's write authority; if the rationale is unclear, keep the item pending confirmation and do not change standards to turn the result green. In the existing task result, state "no update needed / incrementally updated / blocked and not accepted," with rationale and evidence locations; no new file or duplicate report is needed. Detailed procedures remain with the existing development/evaluation Skill.
 
-<a id="逻辑与真实数据链路分离"></a>
+<a id="separating-logic-from-real-data-flows"></a>
 ### Separating Logic from Real-data Flows
 
 **required**: Business-logic unit tests use fixed inputs and mocks/fakes at existing dependency ports. They do not connect to SQLite (including in-memory SQLite), a real backend, or a model, and do not start a browser, native process, or compiler. Cover combination boundaries for data transformations, reducers, and decision rules at this layer; do not mock the core logic under test. DOM, focus, and keyboard interactions belong to real-browser render tests. Their API/bridge may be mocked, but the result is not product acceptance.
@@ -123,7 +123,7 @@ Real SQLite, filesystems, routes to storage, reopen/recovery, idempotency, trans
 
 Source regex checks lock down semantic wiring only and follow the feature-level proportion limits in the acceptance standards. Event names and protocol values belong in the original constants/contracts; do not create a production bypass for tests. Tighten coverage targets gradually using real reports; do not lower existing thresholds.
 
-<a id="pdfe-稳定性与-mock真实契约"></a>
+<a id="pdfe-stability-and-mock-real-contracts"></a>
 ### PDFE Stability and Mock/Real Contracts
 
 **required**: Give each case an independent instance ledger/scenario state. Operate through product controls and the original API consumer path; do not directly fill the Store or dispatch internal events. Wait for observable state/request results; do not use fixed sleeps or retries to hide race conditions. Observe bounded animation completion, focus, and scrolling in the real render, and clean up failure paths too. Prepare loading, failure, delay, and event sequences only for the selected objective; do not add production test branches.
@@ -134,7 +134,7 @@ Source regex checks lock down semantic wiring only and follow the feature-level 
 Map requirements to layers using the minimal handoff above; Mock definitions cannot approve product requirements on their own.
 [preview report](../../scripts/ci/report.ts) describes declared test associations only; it is not a run-pass or acceptance report.
 
-<a id="稳定性与反馈时间"></a>
+<a id="stability-and-feedback-time"></a>
 ### Stability and Feedback Time
 
 Do not reduce correctness, security, or necessary coverage for valid current requirements. Subject to that constraint, test quality depends on first-run stability, total feedback time, and maintenance cost. Lower-layer state combinations should not depend on real models/network. Isolate state and asynchronous resources between scenarios. An intentional delay in a tested scenario is an input condition, not an arbitrary wait to remove; do not shorten it to hide a race.
@@ -151,14 +151,14 @@ For mixed browser/compilation resource supplements, follow the Desktop Owner's s
 
 The fixed packaging gate is the complete `pnpm ops ci test smoke`, not the Playwright smoke project or the full PDFE suite. Run it for every actual package build; during development, verify it in advance when relevant infrastructure changes or delivery is frozen. The [smoke manifest](../../../../scripts/ci/smoke.json) is the source of truth for budget and required cases. Full subprocess wall-clock time must not exceed 900 seconds, including preparation, collection, execution, reporting, lock cleanup, and exit. Timeouts, omitted cases, unexpected skips/retries, corrupt reports, or cleanup failures must exit nonzero and block packaging; do not meet the limit by raising it, using quarantine, or force-killing processes.
 
-<a id="真实链路交接与缺陷回流"></a>
+<a id="real-flow-handoff-and-defect-feedback"></a>
 ### Real-flow Handoff and Defect Feedback
 
 B owns completing user tasks from raw inputs through real pages, with an independent Judge synthesizing the review against frozen criteria. Programs verify file contents/summaries, business terminal states, authorization scope, cancellation convergence, and real side effects; model visual inspection does not replace security or persistence assertions. A page-click ack, HTTP 200, or model self-report does not mean success. PDFE screenshots and simulated events are UI regression evidence only, not B's real-flow results.
 
 For the same requirement, separately record the objectives and gaps checked by logic, API, UI, and real-task layers; do not add their percentages together. Route defects found and confirmed by LLM back to the lowest layer that can reproduce them stably and add programmatic regression there. Retain checks requiring a real host/model. When migrating a still-valid check, list the original check, receiving layer, consumer, and verification evidence; do not remove necessary coverage before it is covered elsewhere. Clean up items confirmed retired with no continuing use according to the scope above; do not perpetuate old product forms.
 
-<a id="准备操作观察与报告"></a>
+<a id="preparation-operation-observation-and-reporting"></a>
 ### Preparation, Operation, Observation, and Reporting
 
 The table below describes high-level logical interfaces. Extend specific fields within the original Owner; do not create a generic intermediate protocol.
@@ -175,7 +175,7 @@ Observe conversation terminal state, background-task terminal state, and artifac
 The default mixed Python suite retains its original module entry point and unittest lifecycle. Any unittest defined in a module must be executed by the runner; verify that the plan is nonempty, successful runs omit no planned cases, and the same subprocess returns the expected acknowledgment. Handwritten quiet scripts report suite-level results, not fabricated per-case coverage; nonempty stdout is not proof of execution. Retain and list normal conditional skips and expected failures at the default entry point; they do not count as acceptance for the corresponding platform.
 Explicit per-case reporting and packaging smoke still require exact identity, complete cleanup, and passage of every required case. Do not use default-entry verification as a substitute for strict per-case judgment. Both modes reuse the [same observer](../../../serve/tests/observations.py) and do not maintain a second case manifest. The default entry point does not alter the caller's runner/result, and neither mode starts an extra process layer.
 
-<a id="运行成本与失败处理"></a>
+<a id="runs-costs-and-failure-handling"></a>
 ## Runs, Costs, and Failure Handling
 
 **The delivery owner for each run is responsible for all authorization, budget, and reporting for that run.** A manages product-model costs in A scenarios; B manages product, Driver, and Judge costs in B scenarios. List costs by source; do not attribute product costs from B scenarios to A. When reusing existing evidence, cite its original run and cost instead of counting it again. Account separately for costs incurred by Codex while writing tests during development.
@@ -184,7 +184,7 @@ The run plan freezes cases, environment, execution prerequisites, product-model/
 
 Record execution process separately from assertion conclusions. Missing prerequisites, runner errors, timeout/cancellation, and failed programmatic assertions are not the same product defect; leave attribution unknown when evidence is insufficient. A retry is a new attempt; retain the first failure. Report planned, executed, skipped, failed, and retried cases for the same version/platform; do not write zero for unknown usage/cost. Passing A assertions proves only A's observation objective, not B's open-ended semantic quality.
 
-<a id="与现有准入的关系"></a>
+<a id="relationship-to-existing-gates"></a>
 ## Relationship to Existing Gates
 
 | Timing | A's Deliverable | Constraints That Remain |
@@ -194,7 +194,7 @@ Record execution process separately from assertion conclusions. Missing prerequi
 | L3 release | Retain full, ci:package, installed E2E, and authorized product turns; B delivers page quick evaluation and required real tasks determined by change risk. | A required task missing prerequisites remains unaccepted; page quick evaluation is not a substitute. Do not lower existing gates or rewrite quality.json success semantics. |
 | L4 main flow | B drives real tasks and reuses programmatic fact checks; retain valid scripted coverage until migration. | Costs/side effects still require authorization; a development build is not an installed build. |
 
-<a id="验证边界"></a>
+<a id="verification-boundaries"></a>
 ## Verification Boundaries
 
 Each layer stands on its actual dependencies and observation objective. A real flow does not require all lower-layer coverage work to be complete, but it cannot be claimed accepted without the necessary operation/observation capabilities. Contract checks for cost-attribution tools do not replace actual requests and source evidence; a classifier passing does not prove the real source by inference.
@@ -205,7 +205,7 @@ Isolation must not overwrite real user state, copy all sessions, or modify produ
 
 A maintains this overview, deterministic logic/API/UI tests, and retained native/E2E gates. B maintains real-task evaluation, evaluation overview, development Skill, and assets. The PDFE Owner maintains scenario policies, isolation ledger, and UI test surface. Code ownership and dependency directions across Desktop/Serve/Runtime/Adapter/Trace remain unchanged. The technical source of a failure does not change run-delivery responsibility. Review shared-tool changes under their original Owner and have both sides coordinate interface impact.
 
-<a id="正反例"></a>
+<a id="examples-and-anti-patterns"></a>
 ## Examples and anti-patterns
 
 - Example: PDFE verifies three authorization UI states, interface tests assert the decision and side effects, and B drives a real task to verify authorization and artifacts; retain each layer's conclusion separately.

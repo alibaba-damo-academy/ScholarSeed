@@ -180,15 +180,9 @@ The final delivery checkpoint validates all three retained files but publishes
 only `final_report.md`. Keep `paper_summary.md` and `reading-outcome.json` inside
 the run; do not publish additional cards or add evidence-expansion controls.
 
-最终交付仍校验并保留三份文件，但只发布 `final_report.md`。`paper_summary.md` 与
-`reading-outcome.json` 留在运行目录，不额外发布卡片，也不新增证据展开交互。
-
 Web provider JSON files are retained and registered as internal query evidence,
 including failures and empty outcomes. They are never published as file cards;
 only the existing search-result and final-report checkpoints deliver results.
-
-Web 查询的成功、空结果和失败 JSON 均留作内部证据并登记，不发布文件卡片；
-对外交付仍使用既有检索结果和最终报告检查点。
 
 ## Validation and failure
 
