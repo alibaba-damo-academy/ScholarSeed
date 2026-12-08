@@ -472,6 +472,8 @@ declare module 'i18next' {
             "directorySnapshot": "发布时的只读目录快照；源目录后续修改或删除不会改变此版本。点击文件在工作台查看。",
             "directoryLabel": "只读目录快照",
             "directoryReadOnly": "只读快照",
+            "directorySourceMissingTitle": "源文件夹“{{name}}”已不存在或已被移动",
+            "directorySourceMissingDescription": "无法打开可编辑源目录，当前展示发布时的只读目录快照。",
             "directoryOpenSourceMac": "访达中打开",
             "directoryOpenSource": "打开源文件夹",
             "directoryLoading": "正在读取目录快照…",

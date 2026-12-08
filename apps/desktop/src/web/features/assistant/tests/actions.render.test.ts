@@ -37,7 +37,7 @@ const modules: Record<string, string> = {
   '../primitive': `export const FileFormatIcon = () => null`,
   './Save': `export const ResourceSaveDialog = () => null`,
   './References': `import {Button} from '/components/ui'; export const OverviewReferences = ({onOpened}) => <Button data-testid="overview-reference" onClick={onOpened}>Reference</Button>`,
-  './api': `export const fetchArtifactSha256 = async () => null; export const fetchResourceDirectoryTree = async () => []; export const resolveArtifactDirectorySource = async () => null; export const importArtifactToLiterature = async () => ({}); export const importArtifactToResources = async () => ({})`,
+  './api': `export const fetchArtifactSha256 = async () => null; export const fetchResourceDirectoryTree = async () => []; export const resolveArtifactDirectorySource = async () => null; export const describeChatFileLink = async (_sessionId, path) => (window.describeChatFileLink ? window.describeChatFileLink(_sessionId, path) : {path}); export const importArtifactToLiterature = async () => ({}); export const importArtifactToResources = async () => ({})`,
 }
 const names = Object.keys(modules)
 const plugin: Plugin = {

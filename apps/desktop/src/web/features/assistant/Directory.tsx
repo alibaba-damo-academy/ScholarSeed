@@ -5,6 +5,7 @@ import { ChevronRight, FolderOpen } from 'lucide-react'
 import { openSystemPath } from '../../api'
 import { FileFormatIcon } from '../../components/primitive/FileIcon'
 import {
+  Alert,
   Badge,
   Breadcrumb,
   BreadcrumbItem,
@@ -30,11 +31,13 @@ import {
 export function ArtifactDirectory({
   artifact,
   sessionId,
+  missingSource = false,
   onClose,
   onOpen,
 }: {
   artifact: SessionArtifact
   sessionId: string
+  missingSource?: boolean
   onClose: () => void
   onOpen: (target: FilePreviewTarget) => void
 }): React.JSX.Element {
@@ -123,6 +126,16 @@ export function ArtifactDirectory({
               {t('artifactEntry.directorySnapshot')}
             </DialogDescription>
           </DialogHeader>
+          {missingSource && (
+            <Alert
+              tone="warning"
+              layout="stacked"
+              role="alert"
+              data-testid="artifact-directory-source-missing"
+              title={t('artifactEntry.directorySourceMissingTitle', { name: title })}
+              description={t('artifactEntry.directorySourceMissingDescription')}
+            />
+          )}
           <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
             <Badge>{t('artifactEntry.directoryReadOnly')}</Badge>
             {sourceAvailable && (

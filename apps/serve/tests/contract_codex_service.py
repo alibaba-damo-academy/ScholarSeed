@@ -9881,6 +9881,117 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
             (output / "other.lean").symlink_to(sibling / "other.lean")
             self.assertEqual(service.resolve_chat_file_link(session_id, "other.lean"), "other.lean")
 
+    async def test_chat_directory_link_classifies_source_and_pairs_published_snapshot(self) -> None:
+        runtime, _provider = self.runtime_service()
+        service = self.session_service(runtime)
+        session_id = "managed-directory-link"
+        self.catalog.allocate(
+            session_id,
+            OWNER,
+            runtime_id=RUNTIME_ID,
+            runtime_workdir=str(self.workdir),
+            project_path=str(self.workdir),
+            output_root=str(self.workdir),
+            title="创建图像标注检查插件",
+            output_policy=SessionOutputPolicy.MANAGED,
+        )
+        existing_binding = self.catalog.runtime_binding(PRODUCT_SESSION_ID)
+        assert existing_binding is not None
+        self.catalog.begin_open(session_id, "open-directory-link")
+        self.catalog.bind_open(
+            session_id,
+            "open-directory-link",
+            replace(
+                existing_binding,
+                product_session_id=session_id,
+                opaque_session_ref="thread-directory-link",
+            ),
+        )
+        output_dir = self.catalog.prepare_output(session_id, self.workdir)
+        assert output_dir is not None
+        output = Path(output_dir)
+        plugin_dir = output / "image-annotation-check"
+        plugin_dir.mkdir(parents=True)
+        (plugin_dir / "SKILL.md").write_text("# image-annotation-check", encoding="utf-8")
+        (output / "notes.md").write_text("notes", encoding="utf-8")
+
+        canonical_dir = plugin_dir.relative_to(self.workdir).as_posix()
+        canonical_file = (output / "notes.md").relative_to(self.workdir).as_posix()
+        self.assertEqual(
+            service.resolve_chat_file_link(session_id, "image-annotation-check"),
+            canonical_dir,
+        )
+        self.assertEqual(
+            service.resolve_chat_file_link(session_id, canonical_dir),
+            canonical_dir,
+        )
+
+        publications = PublicationService(self.content)
+        (self.root / session_id).mkdir(parents=True, exist_ok=True)
+        publication = publications.publish(
+            PublicationCommand(
+                "",
+                session_id,
+                "turn-plugin",
+                "publish-plugin-source",
+                canonical_dir,
+                ArtifactRole.SUPPORTING,
+            ),
+            provenance={},
+        )
+        projected, _events = publications.project(
+            publication, self.catalog.get(session_id), self.events, self.artifacts
+        )
+        self.assertEqual(projected["kind"], "directory")
+
+        for link in ("image-annotation-check", canonical_dir):
+            with self.subTest(live_link=link):
+                described = service.describe_chat_file_link(session_id, link)
+                self.assertEqual(described["path"], canonical_dir)
+                self.assertEqual(described["kind"], "directory")
+                self.assertEqual(described["root"], str(self.workdir))
+                assert described["directory_artifact"] is not None
+                self.assertEqual(
+                    described["directory_artifact"]["artifact_id"],
+                    projected["artifact_id"],
+                )
+
+        file_described = service.describe_chat_file_link(session_id, "notes.md")
+        self.assertEqual(file_described["path"], canonical_file)
+        self.assertEqual(file_described["kind"], "file")
+        self.assertEqual(file_described["root"], str(self.workdir))
+        self.assertIsNone(file_described["directory_artifact"])
+
+        shutil.rmtree(plugin_dir)
+        (output / "notes.md").unlink()
+
+        for link in ("image-annotation-check", canonical_dir):
+            with self.subTest(missing_dir_link=link):
+                missing_dir = service.describe_chat_file_link(session_id, link)
+                self.assertEqual(missing_dir["path"], canonical_dir)
+                self.assertEqual(missing_dir["kind"], "missing")
+                self.assertIsNone(missing_dir["root"])
+                assert missing_dir["directory_artifact"] is not None
+                self.assertEqual(
+                    missing_dir["directory_artifact"]["artifact_id"],
+                    projected["artifact_id"],
+                )
+
+        missing_file = service.describe_chat_file_link(session_id, canonical_file)
+        self.assertEqual(missing_file["kind"], "missing")
+        self.assertIsNone(missing_file["root"])
+        self.assertIsNone(missing_file["directory_artifact"])
+
+        if os.name != "nt":
+            sibling = output.with_name("external-directory")
+            sibling.mkdir(exist_ok=True)
+            (output / "linked-dir").symlink_to(sibling)
+            symlink_desc = service.describe_chat_file_link(
+                session_id, (output / "linked-dir").relative_to(self.workdir).as_posix()
+            )
+            self.assertEqual(symlink_desc["kind"], "missing")
+            self.assertIsNone(symlink_desc["root"])
+
     async def test_project_cwd_context_reads_latest_title_without_output_path(self) -> None:
         self.live.relocate(cwd=self.workdir, project_path=self.workdir, output_root=self.workdir)
         driver = self.live.runtime_driver
