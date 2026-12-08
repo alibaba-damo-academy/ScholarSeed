@@ -4,6 +4,7 @@ import { MarkDownRenderer, openuiLibrary } from '@openuidev/react-ui'
 import { z } from 'zod/v4'
 import { OPENUI_ROOT, OPENUI_REGISTRY } from './document'
 import { CONVERSATION_CHARTS, framedChart } from './charts'
+import { CONVERSATION_TABLE, hostedTable } from './tables'
 
 export const CONVERSATION_COMPONENT_GROUPS = [
   { name: '正文与富内容', components: ['TextContent', 'Tag', 'TagBlock'] },
@@ -23,7 +24,7 @@ const Conversation = defineComponent({
   props: z.object({ children: z.array(z.unknown()) }),
   description: 'A natural conversation answer: narrative, relevant components, then interpretation. No outer card or independent scroll area.',
   component: ({ props, renderNode }) => (
-    <div className="grid min-w-0 gap-[var(--conversation-block-gap)]">{renderNode(props.children)}</div>
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[var(--conversation-block-gap)]">{renderNode(props.children)}</div>
   ),
 })
 
@@ -43,6 +44,7 @@ export function createConversationLibrary() {
     if (name === TextContent.name) return TextContent
     const definition = openuiLibrary.components[name]
     if (!definition) throw new Error(`openui_component_missing:${name}`)
+    if (name === CONVERSATION_TABLE) return hostedTable(definition)
     return CONVERSATION_CHARTS.some(chart => chart === name) ? framedChart(definition) : definition
   })
   const library = createLibrary({

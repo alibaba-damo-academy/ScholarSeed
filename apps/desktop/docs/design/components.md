@@ -223,7 +223,7 @@ fixed width and retain the full-text tooltip only while overflow exists.
 
 ## Ownership / Dependency
 
-The restricted OpenUI Lang composition for conversations is registered in `packages/ui/library.tsx` and reuses upstream official components, Renderer, and CSS; the theme is mapped only in Desktop's `design/conversation.ts`. It is a reuse entry point for declarative conversations, not an exemption allowing business pages to copy native controls. Creating equivalent foundational components or placing executable code in the host remains prohibited.
+The restricted OpenUI Lang composition for conversations is registered in `packages/ui/library.tsx` and reuses upstream official components, Renderer, and CSS; the theme is mapped only in Desktop's `design/conversation.ts`. Charts and tables are framed by the host through `ConversationChartContext` and `ConversationTableContext`; the table reuses the shared `Tabulation` frame instead of the upstream nowrap table. It is a reuse entry point for declarative conversations, not an exemption allowing business pages to copy native controls. Creating equivalent foundational components or placing executable code in the host remains prohibited.
 Domain views remain with their existing owners and provide references and artifacts through session/turn-bound ports; ordinary pages continue to consume `components/ui`. Referencing official resources does not change executable-plugin sandboxing or native permission gates.
 
 The dependency direction is `feature/shell/business → components/ui → design`; UI MAY depend on primitives without business semantics. UI MUST NOT depend on app, shell, feature, business, API, or store.
