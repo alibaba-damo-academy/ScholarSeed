@@ -51,6 +51,13 @@ def invalid_bridge_request(request: Request, error: ValueError) -> JSONResponse:
     return JSONResponse(payload, HTTP_400_BAD_REQUEST)
 
 
+def _valid_invocation_id(invocation_id: str) -> bool:
+    return (
+        len(invocation_id) <= BRIDGE_CALLBACK_REQUEST_CHARS
+        and BRIDGE_CALLBACK_REQUEST_PATTERN.fullmatch(invocation_id) is not None
+    )
+
+
 def scoped_bridge_caller(
     request: Request,
     resolver: Callable[[str], BridgeCallerT | None],
@@ -65,10 +72,7 @@ def scoped_bridge_caller(
     if caller is None or not token:
         return None
     invocation_id = request.headers.get(BRIDGE_INVOCATION_HEADER, "")
-    if invocation_id and (
-        len(invocation_id) > BRIDGE_CALLBACK_REQUEST_CHARS
-        or not BRIDGE_CALLBACK_REQUEST_PATTERN.fullmatch(invocation_id)
-    ):
+    if invocation_id and not _valid_invocation_id(invocation_id):
         return None
     owner = getattr(caller, "identity", caller)
     grant = getattr(owner, "cli_context", None)
@@ -140,13 +144,38 @@ def session_bridge_admission(
     return admit
 
 
+async def _await_scoped_cli_turn(
+    request: Request,
+    resolver: Callable[[str], BridgeCaller | None],
+    timeout: float,
+) -> None:
+    if not _valid_invocation_id(request.headers.get(BRIDGE_INVOCATION_HEADER, "")):
+        return
+    caller = resolver(request.headers.get(BRIDGE_SESSION_HEADER, ""))
+    owner = getattr(caller, "identity", caller)
+    grant = getattr(owner, "cli_context", None)
+    if (
+        caller is not None
+        and isinstance(grant, BridgeGrant)
+        and grant.context_env == BRIDGE_CONTEXT_ENV
+        and grant.session_id == caller.id
+    ):
+        await grant.wait_for_turn(owner, request.headers.get(BRIDGE_TOKEN_HEADER, ""), timeout)
+
+
 def scoped_bridge_admission(
-    resolver: Callable[[str], BridgeCaller | None], activities: Activities
+    resolver: Callable[[str], BridgeCaller | None],
+    activities: Activities,
+    *,
+    turn_start_wait_seconds: float = 0,
 ) -> Callable[[Request], AsyncIterator[None]]:
     """Hold the authenticated execution's live capability across the whole route."""
 
     async def admit(request: Request) -> AsyncIterator[None]:
         caller = scoped_bridge_caller(request, resolver)
+        if caller is None and turn_start_wait_seconds:
+            await _await_scoped_cli_turn(request, resolver, turn_start_wait_seconds)
+            caller = scoped_bridge_caller(request, resolver)
         if caller is None:
             yield
             return
