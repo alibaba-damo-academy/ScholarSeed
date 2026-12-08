@@ -621,7 +621,8 @@ def read_source(
             or request.asset_id
             or request.project_id
             or not request.revision
-            or request.kind not in (ActionKind.WORD_TRANSLATION, ActionKind.EXPLANATION)
+            or request.kind
+            not in (ActionKind.TRANSLATION, ActionKind.WORD_TRANSLATION, ActionKind.EXPLANATION)
             or artifact_reader is None
         ):
             raise AnalysisError(AnalysisErrorCode.SOURCE_INVALID)
