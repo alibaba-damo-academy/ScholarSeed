@@ -633,6 +633,7 @@ declare module 'i18next' {
             "saveUnconfirmed": "未能确认保存结果，请重新读取上下文。",
             "syncFailed": "资料已更新，但当前上下文同步失败：{{detail}}",
             "loadFailed": "上下文加载失败，请重试。",
+            "retryLoad": "重新加载上下文",
             "initializeFailed": "新会话上下文初始化失败，请重试。",
             "newSaveFailed": "新会话上下文保存失败，请重试。",
             "wrongProject": "当前资料不属于此会话绑定的项目，请从会话资料选择器选择。",
