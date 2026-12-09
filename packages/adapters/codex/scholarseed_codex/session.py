@@ -1421,9 +1421,12 @@ class CodexRuntimeSession:
         process = tuple(
             row for row in self._native.process_events if row.evidence_seq > self._evidence_sequence
         )
-        rpc = tuple(
-            row for row in self._native.rpc_evidence if row.evidence_seq > self._evidence_sequence
+        source_rpc = (
+            self._native.thread_rpc_evidence(event.session_id)
+            if hasattr(self._native, "thread_rpc_evidence")
+            else self._native.rpc_evidence
         )
+        rpc = tuple(row for row in source_rpc if row.evidence_seq > self._evidence_sequence)
         if not process and not rpc:
             return
         self._evidence_sequence = max(

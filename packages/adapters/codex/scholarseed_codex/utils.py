@@ -1,10 +1,12 @@
 """JSON normalization shared by Codex runtime boundary projections."""
 
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import asdict, is_dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterator, Mapping
 
 from scholarseed_runtime.contract import RuntimeValue
 
@@ -41,3 +43,25 @@ def json_value(value: Any) -> RuntimeValue:
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
     raise TypeError(f"runtime inventory value is not JSON-safe: {type(value).__name__}")
+
+
+_CURRENT_RPC_THREAD_ID: ContextVar[str] = ContextVar("codex_rpc_thread_id", default="")
+
+
+def current_rpc_thread_id() -> str:
+    return _CURRENT_RPC_THREAD_ID.get()
+
+
+@contextmanager
+def rpc_thread_scope(thread_id: str) -> Iterator[None]:
+    """Bind host RPC evidence to the owning root thread across nested inspections."""
+    existing = _CURRENT_RPC_THREAD_ID.get()
+    target = existing or thread_id.strip()
+    if not target or target == existing:
+        yield
+        return
+    token = _CURRENT_RPC_THREAD_ID.set(target)
+    try:
+        yield
+    finally:
+        _CURRENT_RPC_THREAD_ID.reset(token)

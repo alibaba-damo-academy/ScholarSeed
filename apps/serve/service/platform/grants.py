@@ -213,6 +213,28 @@ class BridgeGrant:
             self.native_turn = turn
         return self.native_turn == turn
 
+    def denial_reason(self, owner: Any, token: str) -> str:
+        if self.revoked:
+            return "grant_revoked"
+        if self.owner is not owner:
+            return "owner_mismatch"
+        if not token:
+            return "missing_token"
+        if not secrets.compare_digest(token.encode(), self.token.encode()):
+            return "token_mismatch"
+        if self.snapshot != self._snapshot(owner):
+            return "snapshot_mismatch"
+        if owner.bridge_activity is None:
+            return "missing_bridge_activity"
+        if getattr(owner, "user_interrupted", False):
+            return "user_interrupted"
+        turn = owner.publication_turn_id
+        if not turn:
+            return "missing_publication_turn"
+        if self.native_turn and self.native_turn != turn:
+            return "native_turn_mismatch"
+        return "access_denied"
+
     def close(self) -> None:
         self.revoked = True
         self.owner = None
