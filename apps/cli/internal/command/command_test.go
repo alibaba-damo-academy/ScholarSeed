@@ -3,9 +3,15 @@ package command
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -142,6 +148,191 @@ func TestRenderRejectsSingleSelectorBeforeReadingPackage(t *testing.T) {
 				t.Fatalf("invalid request should not create output: %v", err)
 			}
 		})
+	}
+}
+
+func TestRenderRejectsHostRootSelectorAndInvalidStateBeforeReadingPackage(t *testing.T) {
+	for _, tt := range []struct {
+		name, body, want string
+	}{
+		{
+			"host root id",
+			`{"package":"missing.zip","component":"card","data":{},"readySelector":"#root"}`,
+			"not #root itself",
+		},
+		{
+			"host root tag selector",
+			`{"package":"missing.zip","component":"card","data":{},"readySelector":"div#root"}`,
+			"not #root itself",
+		},
+		{
+			"invalid status",
+			`{"package":"missing.zip","component":"card","data":{},"readySelector":".ready","status":"bogus"}`,
+			"status must be one of",
+		},
+		{
+			"non-object draft",
+			`{"package":"missing.zip","component":"card","data":{},"readySelector":".ready","draft":[]}`,
+			"draft must be a JSON object",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := decodeRenderRequest([]byte(tt.body)); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("expected error containing %q, got %v", tt.want, err)
+			}
+		})
+	}
+	// Descendant selectors scoped under #root remain valid.
+	req, err := decodeRenderRequest([]byte(`{
+		"package":"pkg.zip","component":"card","data":{},"readySelector":"#root > fieldset",
+		"status":"pending","draft":{"selected":true}
+	}`))
+	if err != nil || req.Status != "pending" {
+		t.Fatalf("expected valid descendant selector and state, got req=%+v err=%v", req, err)
+	}
+}
+
+func TestFormatRenderFailureOmitsNullAndIncludesStageAndDetails(t *testing.T) {
+	for _, tt := range []struct {
+		name, raw   string
+		mustContain []string
+	}{
+		{
+			"stage and message with render errors",
+			`{"ok":false,"error":"component_render_failed","stage":"ready_selector","message":"selector timed out","renderErrors":["TypeError: boom"]}`,
+			[]string{"component_render_failed", "stage=ready_selector", "selector timed out", "renderErrors", "TypeError: boom"},
+		},
+		{
+			"candidate issues",
+			`{"ok":false,"error":"component_render_candidate_invalid","issues":[{"code":"bad_schema"}]}`,
+			[]string{"component_render_candidate_invalid", "issues", "bad_schema"},
+		},
+		{
+			"busy without details",
+			`{"ok":false,"error":"component_renderer_busy"}`,
+			[]string{"component_renderer_busy"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var payload map[string]json.RawMessage
+			if err := json.Unmarshal([]byte(tt.raw), &payload); err != nil {
+				t.Fatal(err)
+			}
+			got := formatRenderFailure(payload).Error()
+			if strings.Contains(got, "null") {
+				t.Fatalf("formatted error must not contain null: %q", got)
+			}
+			for _, fragment := range tt.mustContain {
+				if !strings.Contains(got, fragment) {
+					t.Fatalf("formatted error %q missing %q", got, fragment)
+				}
+			}
+		})
+	}
+}
+
+func TestHostedRenderDiagnosticsAndAlignmentExitCode(t *testing.T) {
+	wire := catalog.Load().Wire
+	workspace, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(workspace, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	pkgBytes := []byte("fake-zip-bytes")
+	pkgPath := filepath.Join(workspace, "pkg.zip")
+	if err := os.WriteFile(pkgPath, pkgBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	requestPath := filepath.Join(workspace, "render.json")
+	if err := os.WriteFile(requestPath, []byte(fmt.Sprintf(`{
+		"package":%q,"component":"annotator","data":{"label":"x"},
+		"readySelector":".ready","status":"pending","draft":{"selected":true}
+	}`, pkgPath)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	grant := client.Grant{
+		Version: wire.ContextVersion, SessionID: "render-session", Token: "tok", Workdir: workspace,
+	}
+	network, address := "tcp", "127.0.0.1:0"
+	if runtime.GOOS == "darwin" {
+		socketDir, err := os.MkdirTemp("/tmp", "ss-cli-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.RemoveAll(socketDir) })
+		network, address = "unix", filepath.Join(socketDir, "api.sock")
+		grant.Socket = address
+	}
+	listener, err := net.Listen(network, address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if network == "tcp" {
+		grant.BaseURL = "http://" + listener.Addr().String()
+	}
+	defer listener.Close()
+
+	var mode string
+	var received map[string]any
+	server := &http.Server{
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewDecoder(r.Body).Decode(&received)
+			w.Header().Set("Content-Type", "application/json")
+			if mode == "fail" {
+				w.WriteHeader(http.StatusBadGateway)
+				_, _ = w.Write([]byte(`{"ok":false,"error":"component_render_failed","stage":"script","message":"TypeError: broken"}`))
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			digest := fmt.Sprintf("%x", sha256.Sum256(pkgBytes))
+			_, _ = fmt.Fprintf(
+				w,
+				`{"ok":true,"receipt":{"ok":false,"sha256":%q,"assertions":[{"ok":false}]},"screenshot":%q}`,
+				digest,
+				base64.StdEncoding.EncodeToString([]byte("png-data")),
+			)
+		}),
+	}
+	go func() { _ = server.Serve(listener) }()
+	defer server.Close()
+
+	grantPath := filepath.Join(workspace, "context.json")
+	grantRaw, err := json.Marshal(grant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(grantPath, grantRaw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(wire.ContextEnv, grantPath)
+
+	mode = "fail"
+	failOut := filepath.Join(workspace, "out-fail")
+	exit, stdout, stderr := invoke("plugin", "verify-render", "--request-file", requestPath, "--output-dir", failOut)
+	if exit != 2 || stdout != "" || !strings.Contains(stderr, "stage=script") ||
+		!strings.Contains(stderr, "TypeError: broken") || strings.Contains(stderr, "null") {
+		t.Fatalf("unexpected fail result: exit=%d stdout=%q stderr=%q", exit, stdout, stderr)
+	}
+	if _, err := os.Stat(failOut); !os.IsNotExist(err) {
+		t.Fatalf("failed render should not leave empty output directory: %v", err)
+	}
+	if received["status"] != "pending" {
+		t.Fatalf("expected status forwarded to host, got %v", received["status"])
+	}
+
+	mode = "align_fail"
+	alignOut := filepath.Join(workspace, "out-align")
+	exit, stdout, stderr = invoke("plugin", "verify-render", "--request-file", requestPath, "--output-dir", alignOut)
+	if exit != 1 || stderr != "" || !strings.Contains(stdout, `"ok":false`) {
+		t.Fatalf("expected exit 1 with receipt on alignment failure: exit=%d stdout=%q stderr=%q", exit, stdout, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(alignOut, "component.png")); err != nil {
+		t.Fatalf("expected component.png written on exit 1: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(alignOut, "result.json")); err != nil {
+		t.Fatalf("expected result.json written on exit 1: %v", err)
 	}
 }
 

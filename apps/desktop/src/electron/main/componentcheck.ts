@@ -2,7 +2,21 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { app, BrowserWindow, session, type NativeImage, type WebContents } from 'electron'
-import { PLUGIN_FRAME_PHASES, PLUGIN_MESSAGE_CHANNEL, type PluginSnapshot } from '../../common/contracts/plugins'
+import {
+  COMPONENT_CHECK_HOST_ROOT_ERROR,
+  COMPONENT_CHECK_MAX_ERRORS,
+  COMPONENT_CHECK_STAGE,
+  ComponentCheckFailure,
+  PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT,
+  PLUGIN_FRAME_PHASES,
+  PLUGIN_MESSAGE_CHANNEL,
+  componentDiagnostic,
+  isComponentRenderStatus,
+  isHostRootSelector,
+  sanitizePluginDiagnosticText,
+  type ComponentRenderStatus,
+  type PluginSnapshot,
+} from '../../common/contracts/plugins'
 import { createPluginHost } from './plugins'
 
 export const COMPONENT_CHECK_ARGUMENT = '--component-check'
@@ -13,6 +27,7 @@ const TIMEOUT_MS = 10_000
 const MAX_CHECKS = 16
 const PAINT_SAMPLE_STEP = 128
 const CHECK_PARTITION = 'component-check'
+const MOUNT_FAILURE_PREFIX = '__component_check_mount__:'
 const HOST_PAGE =
   'data:text/html,<meta charset=utf-8><style>body{margin:0}iframe{display:block;border:0;width:100vw;height:100vh}</style>'
 
@@ -29,12 +44,20 @@ interface Job {
   readySelector: string
   checks: Alignment[]
   viewport?: { width: number }
+  status?: ComponentRenderStatus
+  draft?: Record<string, unknown>
 }
 
 // These globals are resolved in the isolated browser when the two functions are serialized.
 interface FrameMessage {
   source: unknown
-  data: { channel?: string; lease?: string; requestId?: string; phase?: string } | null
+  data: {
+    channel?: string
+    lease?: string
+    requestId?: string
+    phase?: string
+    diagnostic?: unknown
+  } | null
 }
 interface CheckElement {
   readonly localName: string
@@ -69,13 +92,28 @@ function mountFrame(
   channel: string,
   phases: typeof PLUGIN_FRAME_PHASES,
   state: unknown,
-  timeout: number
+  timeout: number,
+  failurePrefix: string
 ): Promise<void> {
   const READ_ONLY_ERROR = 'component_check_read_only'
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe')
     frame.sandbox.add('allow-scripts')
-    const timer = setTimeout(() => finish('component_render_timeout'), timeout)
+    let documentLoaded = false
+    const encodeFailure = (payload: Record<string, unknown>): string =>
+      failurePrefix + JSON.stringify(payload)
+    const timer = setTimeout(
+      () =>
+        finish(
+          encodeFailure({
+            stage: 'mount',
+            message: documentLoaded
+              ? 'component frame loaded document but did not render into #root before timeout'
+              : 'component frame did not load before timeout',
+          })
+        ),
+      timeout
+    )
     function finish(error?: string): void {
       clearTimeout(timer)
       window.removeEventListener('message', receive)
@@ -101,6 +139,7 @@ function mountFrame(
           '*'
         )
       } else if (message.phase === phases.document) {
+        documentLoaded = true
         frame.contentWindow?.postMessage(
           {
             channel,
@@ -111,14 +150,92 @@ function mountFrame(
         )
       } else if (message.phase === phases.ready) {
         requestAnimationFrame(() => requestAnimationFrame(() => finish()))
-      } else if (message.phase === phases.script || message.phase === phases.resource) {
-        finish('component_render_failed')
+      } else if (message.phase === phases.resource) {
+        finish(
+          encodeFailure({
+            stage: 'resource',
+            message: 'component script or resource failed to load',
+          })
+        )
+      } else if (message.phase === phases.script) {
+        finish(
+          encodeFailure({
+            stage: 'script',
+            signal: message,
+          })
+        )
       }
     }
     window.addEventListener('message', receive)
     frame.src = url
     document.body.append(frame)
   })
+}
+
+function formatDiagnostic(value: unknown, lease: string): string | null {
+  const diagnostic = componentDiagnostic(value, lease)
+  if (!diagnostic) return null
+  const prefix = diagnostic.name ? `${diagnostic.name}: ` : ''
+  const location = diagnostic.source
+    ? diagnostic.line !== undefined
+      ? diagnostic.column !== undefined
+        ? ` (${diagnostic.source}:${diagnostic.line}:${diagnostic.column})`
+        : ` (${diagnostic.source}:${diagnostic.line})`
+      : ` (${diagnostic.source})`
+    : ''
+  return `${prefix}${diagnostic.message}${location}`
+}
+
+function parseMountFailure(
+  error: unknown,
+  lease: string,
+  renderErrors: string[]
+): ComponentCheckFailure {
+  const raw = error instanceof Error ? error.message : String(error ?? '')
+  const index = raw.indexOf(MOUNT_FAILURE_PREFIX)
+  if (index >= 0) {
+    try {
+      const parsed = JSON.parse(raw.slice(index + MOUNT_FAILURE_PREFIX.length)) as Record<
+        string,
+        unknown
+      >
+      if (parsed.stage === COMPONENT_CHECK_STAGE.resource) {
+        return new ComponentCheckFailure(
+          COMPONENT_CHECK_STAGE.resource,
+          typeof parsed.message === 'string' && parsed.message
+            ? parsed.message
+            : 'component script or resource failed to load',
+          [...renderErrors]
+        )
+      }
+      if (parsed.stage === COMPONENT_CHECK_STAGE.script) {
+        const detail =
+          formatDiagnostic(parsed.signal, lease) ??
+          renderErrors[0] ??
+          'component startup script threw an error'
+        return new ComponentCheckFailure(COMPONENT_CHECK_STAGE.script, detail, [...renderErrors])
+      }
+      if (parsed.stage === COMPONENT_CHECK_STAGE.mount) {
+        return new ComponentCheckFailure(
+          COMPONENT_CHECK_STAGE.mount,
+          typeof parsed.message === 'string' && parsed.message
+            ? parsed.message
+            : 'component frame timed out before ready',
+          [...renderErrors]
+        )
+      }
+    } catch {
+      // Fall back to sanitized generic mount failure when the payload is malformed.
+    }
+  }
+  return new ComponentCheckFailure(
+    COMPONENT_CHECK_STAGE.mount,
+    renderErrors[0] ??
+      (raw
+        ? sanitizePluginDiagnosticText(raw, lease, PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT)
+        : 'component frame failed to mount'),
+    [...renderErrors]
+  )
 }
 
 function checkAlignment(checks: Alignment[]) {
@@ -156,7 +273,12 @@ function captureComponent(owner: WebContents): Promise<NativeImage> {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       dispose()
-      reject(new Error('component did not produce a painted screenshot'))
+      reject(
+        new ComponentCheckFailure(
+          COMPONENT_CHECK_STAGE.paint,
+          'component did not produce a painted screenshot'
+        )
+      )
     }, TIMEOUT_MS)
     function dispose(): void {
       clearTimeout(timeout)
@@ -165,7 +287,12 @@ function captureComponent(owner: WebContents): Promise<NativeImage> {
     }
     function onDestroyed(): void {
       dispose()
-      reject(new Error('component renderer closed before painting'))
+      reject(
+        new ComponentCheckFailure(
+          COMPONENT_CHECK_STAGE.paint,
+          'component renderer closed before painting'
+        )
+      )
     }
     function onPaint(_event: unknown, _dirty: unknown, image: NativeImage): void {
       const bitmap = image.toBitmap()
@@ -191,6 +318,7 @@ function captureComponent(owner: WebContents): Promise<NativeImage> {
 export async function runComponentCheck(directory: string): Promise<boolean> {
   app.setPath('userData', join(directory, 'profile'))
   app.setPath('sessionData', join(directory, 'session'))
+  app.on('window-all-closed', () => {})
   if (process.platform === 'darwin') app.setActivationPolicy('accessory')
   await app.whenReady()
   const job: unknown = JSON.parse(await readFile(join(directory, 'input.json'), 'utf8'))
@@ -204,16 +332,32 @@ let checkHost: ReturnType<typeof createPluginHost> | undefined
 
 export async function renderComponent(job: unknown, signal?: AbortSignal) {
   signal?.throwIfAborted()
-  if (!job || typeof job !== 'object') throw new Error('invalid component checks')
-  const { snapshot, component, data, readySelector, checks, viewport } = job as Job
+  if (!job || typeof job !== 'object')
+    throw new ComponentCheckFailure(COMPONENT_CHECK_STAGE.request, 'invalid component checks')
+  const { snapshot, component, data, readySelector, checks, viewport, status, draft } = job as Job
   const width = viewport === undefined ? DEFAULT_WIDTH : viewport?.width
   if (!Number.isInteger(width) || width < 1 || width > MAX_WIDTH)
-    throw new Error(`viewport.width must be an integer between 1 and ${MAX_WIDTH}`)
+    throw new ComponentCheckFailure(
+      COMPONENT_CHECK_STAGE.request,
+      `viewport.width must be an integer between 1 and ${MAX_WIDTH}`
+    )
+  if (typeof readySelector === 'string' && isHostRootSelector(readySelector))
+    throw new ComponentCheckFailure(COMPONENT_CHECK_STAGE.request, COMPONENT_CHECK_HOST_ROOT_ERROR)
+  if (status !== undefined && !isComponentRenderStatus(status))
+    throw new ComponentCheckFailure(
+      COMPONENT_CHECK_STAGE.request,
+      'status must be one of pending, submitting, resolved, cancelled, stale, or unknown'
+    )
+  if (draft !== undefined && (!draft || typeof draft !== 'object' || Array.isArray(draft)))
+    throw new ComponentCheckFailure(
+      COMPONENT_CHECK_STAGE.request,
+      'draft must be a JSON object when provided'
+    )
   if (
     !snapshot?.descriptor ||
     typeof component !== 'string' ||
     typeof readySelector !== 'string' ||
-    !readySelector ||
+    !readySelector.trim() ||
     readySelector.length > 512 ||
     !Array.isArray(checks) ||
     checks.length > MAX_CHECKS ||
@@ -231,7 +375,7 @@ export async function renderComponent(job: unknown, signal?: AbortSignal) {
         check.tolerance < 0
     )
   )
-    throw new Error('invalid component checks')
+    throw new ComponentCheckFailure(COMPONENT_CHECK_STAGE.request, 'invalid component checks')
 
   const rendererSession = session.fromPartition(CHECK_PARTITION, { cache: false })
   const host = (checkHost ??= createPluginHost(rendererSession))
@@ -265,13 +409,27 @@ export async function renderComponent(job: unknown, signal?: AbortSignal) {
     const mount = await host.open(owner, snapshot, false)
     const target = mount.frames[component]
     const descriptor = mount.descriptor.components.find((item) => item.id === component)
-    if (!target || !descriptor) throw new Error('executable component unavailable')
+    if (!target || !descriptor)
+      throw new ComponentCheckFailure(
+        COMPONENT_CHECK_STAGE.mount,
+        'executable component unavailable'
+      )
     const renderErrors: string[] = []
     owner.on('console-message', (event) => {
-      if (event.frame.url === target.url && event.level === 'error' && renderErrors.length < 8) {
-        renderErrors.push(event.message.slice(0, 512))
+      if (
+        event.frame.url === target.url &&
+        event.level === 'error' &&
+        renderErrors.length < COMPONENT_CHECK_MAX_ERRORS
+      ) {
+        renderErrors.push(
+          sanitizePluginDiagnosticText(event.message, target.lease, PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT)
+        )
       }
     })
+    const initialStatus: ComponentRenderStatus =
+      status ??
+      (Array.isArray(descriptor.actions) && descriptor.actions.length > 0 ? 'pending' : 'resolved')
+    const initialDraft = draft ?? {}
     const args = JSON.stringify([
       target.url,
       target.lease,
@@ -280,34 +438,109 @@ export async function renderComponent(job: unknown, signal?: AbortSignal) {
       {
         data,
         revision: 0,
-        draft: {},
-        status: 'resolved',
+        draft: initialDraft,
+        status: initialStatus,
         slot: descriptor.slot,
         language: 'zh-CN',
         theme: 'light',
       },
       TIMEOUT_MS,
+      MOUNT_FAILURE_PREFIX,
     ])
-    await owner.executeJavaScript(`(${mountFrame.toString()})(...${args})`, false)
+    try {
+      await owner.executeJavaScript(`(${mountFrame.toString()})(...${args})`, false)
+    } catch (error) {
+      throw parseMountFailure(error, target.lease, renderErrors)
+    }
     const frame = owner.mainFrame.frames.find((child) => child.url === target.url)
-    if (!frame) throw new Error('component frame missing')
+    if (!frame)
+      throw new ComponentCheckFailure(COMPONENT_CHECK_STAGE.mount, 'component frame missing', [
+        ...renderErrors,
+      ])
     const readiness = `(() => {
       const root = document.getElementById('root');
-      return Array.from(root.querySelectorAll(${JSON.stringify(readySelector)}))
-        .some(element => element.getClientRects().length &&
-          element.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+      if (!root) return { ready: false, childCount: 0, roles: [] };
+      const selector = ${JSON.stringify(readySelector)};
+      let matches;
+      try {
+        matches = Array.from(root.querySelectorAll(selector));
+      } catch (error) {
+        return { invalidSelector: String(error && error.message ? error.message : error) };
+      }
+      if (!matches.length) {
+        try {
+          if (root.matches(selector)) return { hostRootMatch: true };
+        } catch {}
+      }
+      const ready = matches.some(element => element.getClientRects().length &&
+        element.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+      if (ready) return { ready: true };
+      const roles = Array.from(root.querySelectorAll('[role]'))
+        .slice(0, 4)
+        .map(element => element.getAttribute('role') || '')
+        .filter(Boolean);
+      return { ready: false, childCount: root.childElementCount, roles };
     })()`
     const deadline = Date.now() + TIMEOUT_MS
-    while (!(await frame.executeJavaScript(readiness, false))) {
-      if (renderErrors.length || Date.now() >= deadline) {
-        throw new Error(renderErrors[0] ?? 'component result selector did not become visible')
+    let lastProbe: { childCount: number; roles: string[] } = { childCount: 0, roles: [] }
+    while (true) {
+      const probe = (await frame.executeJavaScript(readiness, false)) as {
+        ready?: boolean
+        invalidSelector?: string
+        hostRootMatch?: boolean
+        childCount?: number
+        roles?: string[]
+      }
+      if (probe.invalidSelector) {
+        throw new ComponentCheckFailure(
+          COMPONENT_CHECK_STAGE.request,
+          `invalid readySelector: ${probe.invalidSelector}`
+        )
+      }
+      if (probe.hostRootMatch) {
+        throw new ComponentCheckFailure(
+          COMPONENT_CHECK_STAGE.request,
+          COMPONENT_CHECK_HOST_ROOT_ERROR
+        )
+      }
+      if (probe.ready) break
+      lastProbe = {
+        childCount: probe.childCount ?? 0,
+        roles: Array.isArray(probe.roles) ? probe.roles : [],
+      }
+      if (renderErrors.length) {
+        throw new ComponentCheckFailure(COMPONENT_CHECK_STAGE.script, renderErrors[0], [
+          ...renderErrors,
+        ])
+      }
+      if (Date.now() >= deadline) {
+        const roles = lastProbe.roles.length ? `, roles=${lastProbe.roles.join(',')}` : ''
+        throw new ComponentCheckFailure(
+          COMPONENT_CHECK_STAGE.readySelector,
+          `readySelector ${JSON.stringify(readySelector)} did not become visible within ${TIMEOUT_MS}ms (status=${initialStatus}, rootChildren=${lastProbe.childCount}${roles})`,
+          [...renderErrors]
+        )
       }
       await delay(50)
     }
-    const assertions = (await frame.executeJavaScript(
-      `(${checkAlignment.toString()})(${JSON.stringify(checks)})`,
-      false
-    )) as Array<{ ok: boolean }>
+    let assertions: Array<{ ok: boolean }>
+    try {
+      assertions = (await frame.executeJavaScript(
+        `(${checkAlignment.toString()})(${JSON.stringify(checks)})`,
+        false
+      )) as Array<{ ok: boolean }>
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error ?? '')
+      throw new ComponentCheckFailure(
+        COMPONENT_CHECK_STAGE.alignment,
+        sanitizePluginDiagnosticText(
+          message || 'component alignment check failed',
+          target.lease,
+          PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT
+        ),
+        [...renderErrors]
+      )
+    }
     const renderedViewport = (await frame.executeJavaScript(
       '({ width: window.innerWidth, height: window.innerHeight })',
       false
