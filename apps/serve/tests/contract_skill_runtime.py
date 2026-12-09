@@ -1133,6 +1133,11 @@ class SkillEnablementCompositionContracts(unittest.IsolatedAsyncioTestCase):
                         return_value=SkillProductState(),
                     ),
                     patch.object(catalog, "_plugin_error", side_effect=check_plugin) as check,
+                    patch.object(
+                        catalog,
+                        "_fingerprint",
+                        side_effect=AssertionError("display fingerprint during admission"),
+                    ),
                 ):
                     admission = asyncio.create_task(
                         client.post(

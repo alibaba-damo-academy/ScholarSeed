@@ -328,7 +328,7 @@ export function Directory({
         return (
           <React.Fragment key={node.path}>
             <div
-              className={`group/explorer-row relative flex h-[var(--space-9)] min-w-0 shrink-0 items-center gap-[calc(var(--space-1)+var(--space-half))] rounded-[var(--radius-4)] px-[var(--space-1)] hover:bg-[var(--bg-white-active)] ${!isDir && selected === node.path ? 'bg-[var(--bg-white-active)]' : ''} ${dragTarget === node.path ? 'ring-2 ring-[var(--border-brand)]' : ''}`}
+              className={`group/explorer-row relative flex h-[var(--space-9)] min-w-0 shrink-0 items-center gap-[calc(var(--space-1)+var(--space-half))] rounded-[var(--radius-4)] px-[var(--space-1)] hover:bg-[var(--bg-white-active)] ${selected === node.path ? 'bg-[var(--bg-white-active)]' : ''} ${dragTarget === node.path ? 'ring-2 ring-[var(--border-brand)]' : ''}`}
               data-testid={`explorer-node-${node.path}`}
               onContextMenu={(event) => {
                 event.preventDefault()
@@ -518,7 +518,14 @@ export function Explorer({
   const previewSession = tab ? documents.sessions[tab.sessionId] : undefined
   const currentPath =
     previewSession?.source.kind === 'project' ? previewSession.source.path : previewPath
-  const breadcrumbPath = tab ? currentPath : null
+  const focusedDirectory = tabId
+    ? state.tabs?.find((candidate) => candidate.id === tabId)?.explorerDirectory
+    : undefined
+  const breadcrumbPath = tab
+    ? currentPath
+    : selected?.kind === 'dir' && selected.path
+      ? selected.path
+      : null
   const pathParts = breadcrumbPath?.split('/').filter(Boolean) ?? []
   const breadcrumbParts = [project?.name ?? '', ...pathParts]
   const breadcrumbRef = useRef<HTMLElement>(null)
@@ -528,6 +535,7 @@ export function Explorer({
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const searchButtonRef = useRef<HTMLButtonElement>(null)
+  const handledDirectoryRevision = useRef<number | null>(null)
   const [searchFiles, setSearchFiles] = useState<{
     project: string
     revision: number
@@ -592,6 +600,7 @@ export function Explorer({
     previewRequest.current += 1
     pendingPreview.current = null
     expectedPreview.current = null
+    handledDirectoryRevision.current = null
     setNameAction(null)
     nameEditing.current = false
     if (!projectId) return
@@ -618,6 +627,47 @@ export function Explorer({
   useEffect(() => {
     refreshTree()
   }, [outputTitles, refreshTree])
+  useEffect(() => {
+    if (!projectId || !focusedDirectory) return
+    if (handledDirectoryRevision.current === focusedDirectory.revision) return
+    handledDirectoryRevision.current = focusedDirectory.revision
+    const parts = focusedDirectory.path.split('/').filter(Boolean)
+    if (!parts.length) return
+    const targetPath = parts.join('/')
+    setCollapsed(false)
+    setRootExpanded(true)
+    setSearchOpen(false)
+    setSearchQuery('')
+    setExpanded((current) => {
+      const next = new Set(current)
+      for (let index = 1; index <= parts.length; index += 1) {
+        next.add(parts.slice(0, index).join('/'))
+      }
+      return next
+    })
+    previewRequest.current += 1
+    pendingPreview.current = null
+    expectedPreview.current = null
+    setPreview(null)
+    setPreviewPath(null)
+    setSelected({
+      path: targetPath,
+      name: parts[parts.length - 1],
+      kind: 'dir',
+      available: true,
+    })
+    if (tabId) {
+      for (const candidate of Object.values(documents.tabs)) {
+        if (
+          candidate.embedded &&
+          candidate.hostTabId === tabId &&
+          !documents.sessions[candidate.sessionId]?.dirty
+        ) {
+          workspace.requestClose?.(candidate.id)
+        }
+      }
+    }
+  }, [documents.sessions, documents.tabs, focusedDirectory, projectId, tabId, workspace])
   useEffect(() => {
     const hosted = tabId
       ? Object.values(documents.tabs).find(

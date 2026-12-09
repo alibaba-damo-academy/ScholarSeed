@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
+from collections.abc import Callable
 from functools import partial
 from hashlib import sha256
 from pathlib import Path
@@ -29,6 +30,7 @@ from service.literature.service.comprehension import (
     EXTRACTION_INCOMPLETE,
     ComprehensionError,
     ReadingClient,
+    ReadingInput,
 )
 from service.literature.service.fulltexts import ManagedFulltexts
 from service.literature.service.result import (
@@ -39,7 +41,7 @@ from service.literature.service.result import (
 from service.literature.service.reuse import SELECTED_MAX_BYTES, SELECTED_PAPERS
 from service.paths import SERVICE_BUNDLED_SKILLS_DIR
 from service.platform.activity import Activities, ActivityDomain
-from service.platform.citations import CitationSourceChanged
+from service.platform.citations import CitationSourceChanged, PdfIndex
 
 MODEL_CONFIG = (
     SERVICE_BUNDLED_SKILLS_DIR / "literature-review" / "config" / "model_config.fast.json"
@@ -55,8 +57,16 @@ def processing_model() -> str:
 
 
 class ReviewMaterials:
-    def __init__(self, database: Path, actions: AssistantActionService, activities: Activities):
+    def __init__(
+        self,
+        database: Path,
+        actions: AssistantActionService,
+        activities: Activities,
+        *,
+        parse_index: Callable[[bytes], PdfIndex],
+    ):
         self.database = database
+        self._parse_index = parse_index
         self.actions = actions
         self._finish_thread = partial(activities.finish_thread, ActivityDomain.BRIDGE)
         self.extractions: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
@@ -65,6 +75,19 @@ class ReviewMaterials:
         self._model_lock = asyncio.Lock()
         # Bound simultaneous PDF decoding and model calls across review workspaces.
         self.slots = asyncio.Semaphore(4)
+
+    async def _prepare_pdf(
+        self, payload: bytes, title: str, abstract: str = "", language: str = "en"
+    ) -> ReadingInput:
+        return await self._finish_thread(
+            prepare_pdf,
+            payload,
+            title,
+            abstract,
+            language=language,
+            database=self.database,
+            parse_index=self._parse_index,
+        )
 
     def _reading_client(self, live, paper_id, source, require_current):
         action_id = uuid4().hex
@@ -100,13 +123,7 @@ class ReviewMaterials:
         admission = self.precise_admissions.setdefault(revision, asyncio.Lock())
         async with admission, self.slots:
             await require_current()
-            source = await self._finish_thread(
-                prepare_pdf,
-                payload,
-                title,
-                language=language,
-                database=self.database,
-            )
+            source = await self._prepare_pdf(payload, title, language=language)
             if source.snapshot["source_revision"] != revision:
                 raise CitationSourceChanged("precise_l1_source_invalid")
             lock = self.extractions.setdefault(revision, asyncio.Lock())
@@ -259,12 +276,10 @@ class ReviewMaterials:
         verified = managed is not None or bool(revision and local_revision == revision)
         await check()
         source = (
-            await self._finish_thread(
-                prepare_pdf,
+            await self._prepare_pdf(
                 payload,
                 title if verified else "",
                 abstract if verified else "",
-                database=self.database,
             )
             if payload is not None
             else prepare_abstract(title, abstract)

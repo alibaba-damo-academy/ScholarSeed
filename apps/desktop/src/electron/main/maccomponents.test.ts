@@ -405,6 +405,7 @@ test('recover space in the sibling lane before giving up on a warm component bui
   const stage = runInNewContext(
     updaterFunctions([
       'stageUpdate',
+      'beginUpdateStep',
       'ensureMacUpdateSpace',
       'inactiveMacCache',
       'downloadResumable',
@@ -415,6 +416,7 @@ test('recover space in the sibling lane before giving up on a warm component bui
       AbortController,
       MACOS_PLATFORM: 'darwin',
       MACOS_UPDATE_ZIP,
+      app: { getVersion: () => '0.4.1' },
       PREVIEW_CANDIDATE_DIRNAME: 'preview',
       macPrepared: null,
       activeReadyAlternate: false,

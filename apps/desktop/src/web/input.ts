@@ -1,5 +1,6 @@
 import { requestFailureFeedback } from './api.ts'
 import { RECONFIGURATION_ERRORS } from './app/reconfiguration.ts'
+import { runtimePreparationFailure } from './preparation.ts'
 import { formatApplicationRequestFailure } from './runtime.ts'
 import { referenceLabel } from './features/assistant/text.ts'
 import { contextLabelFallback, type ContextLabelFallback } from './contracts/assistant.ts'
@@ -158,6 +159,7 @@ type TurnAdmissionFailure = {
 
 type TurnAdmissionFeedback =
   | Extract<FeedbackDescriptor, { ns: 'components' }>
+  | ReturnType<typeof runtimePreparationFailure>
   | ReturnType<typeof resourceReviewRequiredFeedback>
 
 function resourceReviewRequiredFeedback() {
@@ -204,10 +206,14 @@ export function turnAdmissionFeedback(failure: TurnAdmissionFailure): TurnAdmiss
   if ((failure.code ?? failure.error) === RUNTIME_PERMISSION_MODE_UNSUPPORTED)
     return feedback('components', 'composer.permissionModeUnsupported')
   if (failure.preparation_error) {
-    if ((failure.code ?? failure.error) === RECONFIGURATION_ERRORS.hostBusy) {
+    const code = failure.code ?? failure.error
+    if (code === RECONFIGURATION_ERRORS.hostBusy) {
       return feedback('components', 'runtimePreparation.retryBusy')
     }
-    return feedback('components', 'runtimePreparation.failed')
+    return runtimePreparationFailure({
+      state: 'rejected',
+      error: typeof code === 'string' ? code : '',
+    })
   }
   return failure.applicationFailure
     ? requestFailureFeedback(failure.applicationFailure)

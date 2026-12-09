@@ -1,6 +1,6 @@
 import { registeredProjects } from '../../project'
 import { assistantFailureDetail } from './failure'
-import { sessionFileRawUrl } from '../../api'
+import { openSystemPath, sessionFileRawUrl } from '../../api'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Copy, MessageCirclePlus, Plus } from 'lucide-react'
@@ -8,14 +8,23 @@ import { Copy, MessageCirclePlus, Plus } from 'lucide-react'
 import type { ResourceLocationRef } from '../../contracts/resources'
 import { CITATION_URL_PREFIX, citationReferenceUrl, isCitationUrl } from '../../contracts/citations'
 import { citationSourceGroupKeys } from '../../components/business/grouping'
-import type { AnswerCoverage, AnswerSource } from '../../model'
+import type { AnswerCoverage, AnswerSource, ConvItem, SessionArtifact } from '../../model'
 import { activeThread, useApp } from '../../store'
 import { Markdown } from '../../components/primitive/Markdown'
 import { writeClipboard } from '../../components/primitive/clipboard'
+import { absoluteSessionFilePath } from '../../components/markdown/links'
 import { mappedSourceBoundary, selectedRadicalSource } from '../../components/markdown/source'
 import { Button, Divider, FloatingToolbar, Portal, useToast } from '../../components/ui'
 import { expandedResourceAncestors } from '../../contracts/resources'
-import { citationSources, fetchResourceDirectoryTree, saveAnswerSelectionToResource } from './api'
+import { projectExplorerNavigation } from '../workbench/tabs'
+import { documentWorkspaces } from '../workbench/workspace'
+import {
+  citationSources,
+  describeChatFileLink,
+  fetchResourceDirectoryTree,
+  saveAnswerSelectionToResource,
+} from './api'
+import { ArtifactDirectory } from './Directory'
 import { ANSWER_ANNOTATION_LOCATION, sha256Text } from './anchors'
 import { ResourceSaveDialog } from './Save'
 import {
@@ -55,6 +64,51 @@ const ANSWER_ANNOTATION_SAVE_TOAST_ID = 'answer-annotation-save-failed'
 // 选区菜单项共用一套样式：默认不上底色，仅 hover 时高亮，避免某一项看起来像已选中。
 const SELECTION_ACTION_CLASS =
   'shrink-0 whitespace-nowrap !gap-[calc(var(--space-1)+var(--space-half))] rounded-[var(--radius-3)] !border-0 px-[var(--space-3)] !text-[length:var(--font-body-lv1)] !leading-[var(--lh-body-lv1)] !text-[var(--text-primary)] !shadow-none hover:!bg-[var(--surface-hover)]'
+
+const WINDOWS_DRIVE_ROOT = /^[a-z]:\//i
+
+function projectRelativeDirectoryPath(
+  projectPath: string,
+  sessionRoot: string,
+  relativePath: string
+): string | null {
+  const normalizedProject = projectPath.replace(/\\/g, '/').replace(/\/+$/, '')
+  const normalizedRoot = sessionRoot.replace(/\\/g, '/').replace(/\/+$/, '')
+  if (!normalizedProject || !normalizedRoot) return null
+  const windows = WINDOWS_DRIVE_ROOT.test(normalizedProject)
+  const identity = (value: string): string => (windows ? value.toLowerCase() : value)
+  let prefix: string
+  if (identity(normalizedRoot) === identity(normalizedProject)) {
+    prefix = ''
+  } else if (identity(normalizedRoot).startsWith(`${identity(normalizedProject)}/`)) {
+    prefix = normalizedRoot.slice(normalizedProject.length + 1)
+  } else {
+    return null
+  }
+  const combined = [prefix, relativePath.replace(/\\/g, '/')].filter(Boolean).join('/')
+  const parts = combined.split('/').filter(Boolean)
+  if (!parts.length || parts.some((part) => part === '.' || part === '..')) return null
+  return parts.join('/')
+}
+
+function findConversationDirectoryArtifact(
+  conversation: readonly ConvItem[],
+  targetPath: string
+): SessionArtifact | null {
+  for (let index = conversation.length - 1; index >= 0; index -= 1) {
+    const item = conversation[index]
+    if (item.kind !== 'artifact') continue
+    const { artifact } = item
+    if (
+      artifact.kind === 'directory' &&
+      artifact.status !== 'deleted' &&
+      artifact.path.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '') === targetPath
+    ) {
+      return artifact
+    }
+  }
+  return null
+}
 
 interface SelectionDraft {
   clientAnnotationId: string
@@ -269,11 +323,16 @@ export function AnnotatedAnswer({
   showSources?: boolean
   loadRemoteImage?: Parameters<typeof Markdown>[0]['loadRemoteImage']
 }): React.JSX.Element {
-  const { state, act } = useApp()
+  const { state, act, set } = useApp()
   const { t } = useTranslation('components')
   const { t: a } = useTranslation('assistant')
   const { toast } = useToast()
   const rootRef = useRef<HTMLDivElement>(null)
+  const linkOpenRequestRef = useRef(0)
+  const [missingDirectorySnapshot, setMissingDirectorySnapshot] = useState<{
+    sessionId: string
+    artifact: SessionArtifact
+  } | null>(null)
   const toolbarRef = useRef<HTMLDivElement>(null)
   const [toolbarElement, setToolbarElement] = useState<HTMLDivElement | null>(null)
   const bindToolbar = React.useCallback((element: HTMLDivElement | null) => {
@@ -765,13 +824,86 @@ export function AnnotatedAnswer({
                 <SessionFileLink
                   sessionId={thread.sessionId!}
                   path={path}
-                  onOpen={() =>
-                    act.openFilePreview({
-                      sessionId: thread.sessionId!,
-                      path,
-                      resolveChatLink: true,
+                  onOpen={() => {
+                    const linkSessionId = thread.sessionId!
+                    const request = ++linkOpenRequestRef.current
+                    void describeChatFileLink(linkSessionId, path).then(async (resolved) => {
+                      if (request !== linkOpenRequestRef.current) return
+                      const resolvedPath = resolved.path || path
+                      if (resolved.kind === 'directory') {
+                        const project = registeredProjects(state).find(
+                          (candidate) => candidate.path === thread.projectPath
+                        )
+                        const projectDirectory =
+                          project && resolved.root
+                            ? projectRelativeDirectoryPath(
+                                project.path,
+                                resolved.root,
+                                resolvedPath
+                              )
+                            : null
+                        if (project && projectDirectory) {
+                          const revision = Date.now()
+                          const workspace = documentWorkspaces.forProject(project.id)
+                          const navigation = projectExplorerNavigation(
+                            state.tabs,
+                            project.id,
+                            projectDirectory,
+                            revision
+                          )
+                          workspace.openPageTab(navigation.activeTab)
+                          set((current) => ({
+                            ...projectExplorerNavigation(
+                              current.tabs,
+                              project.id,
+                              projectDirectory,
+                              revision
+                            ),
+                            homeSelectedProjectId: project.id,
+                            aiPanel: { ...current.aiPanel, cover: false },
+                            workbenchLayout: {
+                              ...current.workbenchLayout,
+                              open: true,
+                              full: false,
+                              swapped: false,
+                              taskTab: false,
+                              conversationFull: false,
+                            },
+                          }))
+                          return
+                        }
+                        if (resolved.root) {
+                          const opened = await openSystemPath(
+                            absoluteSessionFilePath(resolved.root, resolvedPath)
+                          )
+                          if (!opened.ok) {
+                            toast({
+                              title: a('artifactEntry.revealFailed'),
+                              description: opened.error,
+                              tone: 'error',
+                            })
+                          }
+                          return
+                        }
+                      }
+                      if (resolved.kind === 'missing') {
+                        const snapshot =
+                          resolved.directory_artifact ??
+                          findConversationDirectoryArtifact(thread.conversation, resolvedPath)
+                        if (snapshot) {
+                          setMissingDirectorySnapshot({
+                            sessionId: linkSessionId,
+                            artifact: snapshot,
+                          })
+                          return
+                        }
+                      }
+                      act.openFilePreview({
+                        sessionId: linkSessionId,
+                        path: resolvedPath,
+                      })
                     })
-                  }
+                  }}
                 >
                   {children}
                 </SessionFileLink>
@@ -987,6 +1119,15 @@ export function AnnotatedAnswer({
         title={a('remaining.importAnswer')}
         tree={resourceTree}
       />
+      {missingDirectorySnapshot && (
+        <ArtifactDirectory
+          artifact={missingDirectorySnapshot.artifact}
+          sessionId={missingDirectorySnapshot.sessionId}
+          missingSource
+          onClose={() => setMissingDirectorySnapshot(null)}
+          onOpen={act.openFilePreview}
+        />
+      )}
     </div>
   )
 }

@@ -10,6 +10,7 @@ from typing import Any
 from uuid import UUID
 
 from scholarseed_runtime.contract.command import CommandReceipt, CommandState
+from scholarseed_runtime.contract.model import MODEL_CATALOG_UNAUTHORIZED
 from scholarseed_runtime.contract.resource import (
     RESOURCE_CANCELLED,
     RESOURCE_HOST_BUSY,
@@ -193,9 +194,13 @@ class HostReconfiguration:
         if warm is not None:
             try:
                 validate()
-            except Exception:
+            except Exception as error:
                 operation.state = CommandState.REJECTED
-                operation.safe_error = PREPARATION_INVALID
+                operation.safe_error = (
+                    MODEL_CATALOG_UNAUTHORIZED
+                    if getattr(error, "safe_error", None) == MODEL_CATALOG_UNAUTHORIZED
+                    else PREPARATION_INVALID
+                )
                 owner.close()
                 return operation.payload()
         if commit is not None:

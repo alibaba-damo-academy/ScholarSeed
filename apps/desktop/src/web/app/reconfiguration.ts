@@ -7,6 +7,7 @@ const RECONFIGURATION_BACKOFF_FACTOR = 2
 const RECONFIGURATION_SERVER_ERROR_STATUS = 500
 const RECONFIGURATION_RETRYABLE_STATUSES = new Set([408, 425, 429])
 export const RECONFIGURATION_ERRORS = {
+  modelCatalogUnauthorized: 'runtime_model_catalog_unauthorized',
   stale: 'runtime_reconfiguration_stale',
   resourceWaitTimeout: 'runtime_resource_wait_timeout',
   hostBusy: 'runtime_host_busy',

@@ -41,11 +41,15 @@ def main() -> int:
         sys.stdout.buffer.write(encoded)
         return PARSER_SUCCESS_EXIT
     except Exception as error:
-        sys.stdout.buffer.write(
-            json.dumps({"ok": False, "error": f"pdf_parse_failed:{type(error).__name__}"}).encode(
-                PARSER_ENCODING
-            )
-        )
+        failure = {"ok": False, "error": f"pdf_parse_failed:{type(error).__name__}"}
+        if isinstance(error, ValueError) and str(error) in {
+            "pdf_too_large",
+            "pdf_too_many_pages",
+            "pdf_too_many_fragments",
+            "pdf_index_too_large",
+        }:
+            failure["limit"] = str(error)
+        sys.stdout.buffer.write(json.dumps(failure).encode(PARSER_ENCODING))
         return PARSER_FAILURE_EXIT
 
 

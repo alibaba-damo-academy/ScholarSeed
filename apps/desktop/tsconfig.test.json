@@ -14,6 +14,7 @@
     "../../packages/ui/painter.tsx",
     "../../packages/ui/library.tsx",
     "../../packages/ui/charts.tsx",
+    "../../packages/ui/tables.tsx",
     "../../packages/ui/renderer.tsx",
     "../../packages/ui/messages.ts",
     "../../packages/ui/validation.ts",

@@ -7,6 +7,7 @@ import json
 import os
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ from scholarseed_codex.environment import (
 from scholarseed_codex.executable import discover_codex_executable
 from scholarseed_codex.protocol.session import CodexRuntimeLaunchArgument, CodexSessionOpenRequest
 from scholarseed_runtime.contract import (
+    MODEL_CATALOG_UNAUTHORIZED,
     MODEL_CATALOG_UNAVAILABLE,
     ModelCatalogEntry,
     ModelConnectionMode,
@@ -304,6 +306,11 @@ async def model_catalog_argument(
                 else:
                     source = response.json()
             if failure is not None:
+                if (
+                    isinstance(failure, httpx.HTTPStatusError)
+                    and failure.response.status_code == HTTPStatus.UNAUTHORIZED
+                ):
+                    raise CatalogPreflightError(MODEL_CATALOG_UNAUTHORIZED) from failure
                 raise CatalogPreflightError(MODEL_CATALOG_UNAVAILABLE) from failure
         else:
             source = await (native or native_catalog)(request)

@@ -27,6 +27,11 @@ export function isSandboxPolicyRejection(operation?: PreparationOutcome): boolea
 }
 
 export function runtimePreparationFailure(operation?: PreparationOutcome) {
+  if (
+    operation?.state === 'rejected' &&
+    operation.error === RECONFIGURATION_ERRORS.modelCatalogUnauthorized
+  )
+    return feedback('conversation', 'models.connectionAuthorizationFailed')
   if (isSandboxPolicyRejection(operation)) return feedback('conversation', 'sandbox.policyRejected')
   if (operation?.state === 'restart_required')
     return feedback('components', 'runtimeSwitch.restartRequired')
