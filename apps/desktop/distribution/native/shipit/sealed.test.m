@@ -10,7 +10,7 @@
 
 // Run the patched installer with an isolated journal and signed fixture applications.
 static NSString *preparationStore;
-#define SSPreparationOpen(label, error) SSPreparationOpenDirectory(preparationStore, error)
+#define SSPreparationOpenForRequest(label, binding, error) SSPreparationOpenDirectory(preparationStore, error)
 #define main originalShipItMain
 #include "ShipIt-main.m"
 #undef main
@@ -102,6 +102,8 @@ int main(int argc, const char **argv) {
             assert(reads == 2 && SSReadinessRead(source, target, NULL) == SSReadinessReady);
             NSURL *candidate = SSPreparationCopy(source, target, binding, NULL);
             assert(candidate && SSPreparationValidate(source, target, binding, candidate, NULL));
+            NSURL *store = candidate.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent;
+            assert([store.path.stringByResolvingSymlinksInPath isEqual:preparationStore.stringByResolvingSymlinksInPath]);
             if ([mode isEqual:@"busy-cleanup"]) busyDirectory = candidate.URLByDeletingLastPathComponent.lastPathComponent;
             NSString *member = @"Contents/Resources/sealed.txt";
             if (![mode isEqual:@"altered"])
