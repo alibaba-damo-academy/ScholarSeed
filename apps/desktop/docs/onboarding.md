@@ -1,10 +1,10 @@
-<a id="新手引导-react-工程适配说明"></a>
+<a id="onboarding-react-project-adaptation"></a>
 
 # React Project Adaptation for Onboarding
 
 Baseline: `guide_subu`, `6ecf3e928`. Implemented only the Getting Started, Projects, Global Literature Library, and Literature Reading groups, plus the onboarding center. The prototype's login, API Key, sample library, editor, and AI reply flows were not migrated.
 
-<a id="架构适配与入口"></a>
+<a id="architecture-adaptation-and-entry-points"></a>
 
 ## Architecture Adaptation and Entry Points
 
@@ -17,7 +17,7 @@ This branch is an Electron + React + TypeScript project. It has no `docs/CODE_ST
 - The four groups' state uses the existing `RendererPreferences`/`PreferenceWriter`, under `onboarding.seen`, rather than a separate localStorage. `recentProjectId` records only the most recently entered project; reset clears only `seen`.
 - The supplied Chinese onboarding copy is preserved in the new `localization/locales/zh/onboarding.json`. `OB_COPY` is the centralized copy-key catalog, with comments for pending items. English resources were added without rewriting existing English copy.
 
-<a id="复用的现有能力"></a>
+<a id="reused-existing-capabilities"></a>
 
 ## Reused Existing Capabilities
 
@@ -34,7 +34,7 @@ This branch is an Electron + React + TypeScript project. It has no `docs/CODE_ST
 | Select text in a real PDF | Existing PDF.js text layer, DOM Range, reader's existing `keyup` selection-capture callback, and real `SelectionActionHost` |
 | Keep the selection while showing an onboarding card | Existing reader `documentSelectionInteractionProps`; selection cleanup rules were not changed |
 
-<a id="引导行为"></a>
+<a id="onboarding-behavior"></a>
 
 ## Onboarding Behavior
 
@@ -44,7 +44,7 @@ The SVG mask can cut out multiple areas at once and draw a green outline around 
 
 After the first project is created, project onboarding is triggered explicitly. Entering a project view that has not been seen also triggers it, including for existing projects and after a reset. Home and the global literature library trigger on view changes; PDF onboarding triggers when the real reader mounts or its document identity changes. There is no first-open onboarding for resource files or AI.
 
-<a id="界面差异与内置示例"></a>
+<a id="ui-differences-and-builtin-example"></a>
 
 ## UI Differences and Built-in Example
 
@@ -55,7 +55,7 @@ After the first project is created, project onboarding is triggered explicitly. 
 - If the first page of a scanned PDF has no selectable text, or an actual control is missing, skip the step that cannot be shown. If the group has no visible target, show a notice without consuming the first-run state.
 - Keep the new-literature discovery copy in the supplied〔待定〕(pending) version. This task did not implement or change the project's existing search capability.
 
-<a id="共享文件逐处变更"></a>
+<a id="shared-file-changes-by-location"></a>
 
 ## Shared File Changes by Location
 
@@ -91,7 +91,7 @@ The new `features/workbench/builtin.ts` accepts only explicitly registered built
 
 The repository generator refreshed `docs/_generated/{components,debt,tokens}.md`, including entries already present on the original branch but not yet synchronized in generated docs. No check baseline or existing assertion was changed.
 
-<a id="验证记录2026-09-18"></a>
+<a id="verification-record-2026-09-18"></a>
 
 ## Verification Record (2026-09-18)
 

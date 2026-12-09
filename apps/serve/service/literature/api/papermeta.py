@@ -67,13 +67,13 @@ LOGGER = logging.getLogger(__name__)
 
 PREFIX = "/api/literature/papermeta"
 
-# 超时覆盖通道 (docs/architecture/network.md「单条题录查询与覆盖通道」): 匿名题录检索的两条腿共用一个值,
-# 所以名字跟着端点走, 不再挂已经删掉的 PaperHub。这里覆盖的是「总」预算; connect/read
-# 两个相位由 service/transport.py 的普通数据常量固定, 不接受环境覆盖。
+# Timeout override channel (docs/architecture/network.md "single bibliography lookup and override channel"): both anonymous lookup legs share one value,
+# so the name follows the endpoint instead of the removed PaperHub. This overrides the "total" budget; connect/read
+# phases are fixed by plain data constants in service/transport.py and accept no environment override.
 TIMEOUT_ENV = "PAPER_META_TIMEOUT"
 DEFAULT_TIMEOUT_SECONDS = PLAIN_TOTAL_TIMEOUT_SECONDS
 
-# doi 命中即不再看 arxiv / title; 顺序就是优先级, 不是可选组合。
+# A DOI hit stops checking arxiv / title; the order is priority, not an optional combination.
 QUERY_PRECEDENCE = (DOI, ARXIV, TITLE)
 
 QUERY_REQUIRED = "PAPER_META_QUERY_REQUIRED"

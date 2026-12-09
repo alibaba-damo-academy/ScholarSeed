@@ -37,10 +37,10 @@ class PdfFilter(str, Enum):
     NO_PDF = "meta"
 
 
-#: 「全部」伪筛选值。
+#: The "all" pseudo-filter value.
 FILTER_ALL = "all"
 
-#: 年份缺失时参与排序的兜底值。
+#: Fallback value used in sorting when the year is missing.
 MISSING_YEAR_ORDER = -1
 
 
@@ -159,8 +159,8 @@ def append_items(
     )
 
 
-#: BibTeX 文本中需转义的特殊字符。大括号和反斜杠不能删除：
-#: Zotero 用大括号保护专有名词大小写，反斜杠承载 LaTeX 命令。
+#: Special characters to escape in BibTeX text. Braces and backslashes must not be removed:
+#: Zotero uses braces to protect proper-noun casing, and backslashes carry LaTeX commands.
 _BIB_ESCAPE_SOURCE: dict[str, str | int | None] = {
     "&": r"\&",
     "%": r"\%",

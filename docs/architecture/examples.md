@@ -251,8 +251,6 @@ apps/desktop/tests/e2e/fixtures/      Adapters for real-project preparation and 
 Evaluation scenario requirements, criteria, and independent references are maintained separately
 from this branch. Consult the evaluation Owner for the applicable assets and their revision.
 
-评测场景的需求、标准和独立参考资料独立于当前分支维护；请向评测负责人确认适用资产及其版本。
-
 The top-level `examples/` holds reusable example inputs and project definitions; it does not own
 test execution, evaluation criteria, or PDFE business adapters. Each consumer Owner maintains its
 own adapters and acceptance. Changes to shared definitions must be checked against all actual

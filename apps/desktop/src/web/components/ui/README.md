@@ -1,4 +1,4 @@
-<a id="veda-ui-实现说明"></a>
+<a id="veda-ui-implementation-notes"></a>
 # Veda UI Implementation Notes
 
 This directory contains only notes adjacent to component implementations. The sole authorities for
@@ -10,7 +10,7 @@ component selection, ownership, tokens, and interaction rules are
 The complete dynamic inventory of components and exports is generated from `registry.ts` into
 [`docs/_generated/components.md`](../../../../docs/_generated/components.md); do not hand-maintain a mirror here.
 
-<a id="实现契约"></a>
+<a id="implementation-contract"></a>
 ## Implementation Contract
 
 - `index.ts` is the sole export for consumer domains; `registry.ts` is the machine-readable source of truth for families, intents, alternatives, and anti-patterns.
@@ -26,7 +26,7 @@ for complete instructions that must remain readable, such as recovery choices.
 label, description, and message ids to `FormControl`, but owns no validation or
 form-library state.
 
-<a id="复杂交互成熟度"></a>
+<a id="complex-interaction-maturity"></a>
 ## Complex Interaction Maturity
 
 Verify complex interactions for each specific family, call composition, and host. Do not infer from a
@@ -63,12 +63,12 @@ support for arbitrary collision handling, search, multi-select, or typeahead. Fo
 capabilities, first check `Command` and `ToggleGroup`, or extend the Select family at this layer; do
 not build another popover in a feature.
 
-<a id="开发预览与门禁"></a>
+<a id="development-preview-and-gates"></a>
 ## Development Preview and Gates
 
 ```bash
 pnpm ops dev browser            # Start the browser product, then open the local Vite URL with ?dev=components
-npm run ui-find -- Q="<意图>"
+npm run ui-find -- Q="<intent>"
 pnpm ops ci check docs desktop
 pnpm ops ci test --scope desktop
 ```

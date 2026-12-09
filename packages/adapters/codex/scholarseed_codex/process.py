@@ -142,6 +142,7 @@ from scholarseed_codex.sandbox import (
 )
 from scholarseed_codex.shutdown import ShutdownObservation, observe_shutdown
 from scholarseed_codex.turn import CodexTurnRuntime
+from scholarseed_codex.utils import current_rpc_thread_id
 from scholarseed_codex.watch import WorkspaceWatch
 from scholarseed_runtime.contract.evidence import (
     RuntimeProcessEvent,
@@ -181,9 +182,13 @@ NATIVE_COMMAND_UNSETTLED = "native_command_unsettled"
 NATIVE_CALLBACK_PENDING = "native_callback_pending"
 THREAD_CONFIGURATION_MISMATCH = "codex_thread_configuration_mismatch"
 THREAD_UNSUBSCRIBE_METHOD = "thread/unsubscribe"
+THREAD_START_METHOD = "thread/start"
+THREAD_FORK_METHOD = "thread/fork"
 THREAD_UNLOAD_DELAY_SECONDS = 0
 THREAD_UNLOAD_TIMEOUT = "codex_thread_unload_timeout"
 THREAD_ID_KEY = "threadId"
+THREAD_RESPONSE_KEY = "thread"
+THREAD_RESPONSE_ID_KEY = "id"
 UNSUBSCRIBE_STATUS_KEY = "status"
 THREAD_NOT_LOADED_STATUS = "notLoaded"
 THREAD_UNSUBSCRIBE_STATUSES = frozenset({"unsubscribed", "notSubscribed", THREAD_NOT_LOADED_STATUS})
@@ -345,6 +350,9 @@ class CodexProcessHost:
         self._protocol_errors: deque[str] = deque(maxlen=CODEX_MAX_DIAGNOSTIC_LINES)
         self._process_events: deque[RuntimeProcessEvent] = deque(maxlen=CODEX_MAX_RUNTIME_EVIDENCE)
         self._rpc_evidence: deque[RuntimeRpcEvidence] = deque(maxlen=CODEX_MAX_RUNTIME_EVIDENCE)
+        self._scoped_rpc_evidence: deque[tuple[str, RuntimeRpcEvidence]] = deque(
+            maxlen=CODEX_MAX_RUNTIME_EVIDENCE
+        )
         self._skill_roots = {str(path.expanduser().resolve()) for path in skill_roots}
         self.admission = NativeAdmission()
 
@@ -808,8 +816,23 @@ class CodexProcessHost:
         return tuple(self._process_events)
 
     @property
+    def last_evidence_seq(self) -> int:
+        return self._evidence_seq
+
+    @property
     def rpc_evidence(self) -> tuple[RuntimeRpcEvidence, ...]:
         return tuple(self._rpc_evidence)
+
+    def thread_rpc_evidence(
+        self, thread_id: str, *, after_seq: int = 0
+    ) -> tuple[RuntimeRpcEvidence, ...]:
+        target = thread_id.strip()
+        return tuple(
+            evidence
+            for owner_thread_id, evidence in self._scoped_rpc_evidence
+            if evidence.evidence_seq > after_seq
+            and (not owner_thread_id or not target or owner_thread_id == target)
+        )
 
     @property
     def readiness(self) -> CodexRuntimeReadiness:
@@ -855,18 +878,25 @@ class CodexProcessHost:
         if kind == RuntimeProcessEventKind.STARTED:
             self._started_evidence_seq = event.evidence_seq
 
-    def _record_rpc_success(self, method: str, generation: int, latency_ms: int) -> None:
+    def _record_rpc_success(
+        self,
+        method: str,
+        generation: int,
+        latency_ms: int,
+        *,
+        thread_id: str = "",
+    ) -> None:
         self._evidence_seq += 1
-        self._rpc_evidence.append(
-            RuntimeRpcEvidence(
-                runtime_id=CODEX_RUNTIME_ID,
-                method=method,
-                process_generation=generation,
-                latency_ms=max(0, latency_ms),
-                evidence_seq=self._evidence_seq,
-                created_at=datetime.now(timezone.utc).isoformat(),
-            )
+        evidence = RuntimeRpcEvidence(
+            runtime_id=CODEX_RUNTIME_ID,
+            method=method,
+            process_generation=generation,
+            latency_ms=max(0, latency_ms),
+            evidence_seq=self._evidence_seq,
+            created_at=datetime.now(timezone.utc).isoformat(),
         )
+        self._rpc_evidence.append(evidence)
+        self._scoped_rpc_evidence.append((thread_id.strip(), evidence))
 
     async def start(self) -> None:
         self.admission.require_healthy()
@@ -1167,10 +1197,24 @@ class CodexProcessHost:
             result = await asyncio.wait_for(
                 asyncio.shield(future), timeout=self.rpc_timeout if timeout is None else timeout
             )
+            rpc_thread_id = current_rpc_thread_id()
+            if (
+                not rpc_thread_id
+                and method in {THREAD_START_METHOD, THREAD_FORK_METHOD}
+                and isinstance(result, Mapping)
+            ):
+                started_thread = result.get(THREAD_RESPONSE_KEY)
+                if isinstance(started_thread, Mapping):
+                    candidate_id = started_thread.get(THREAD_RESPONSE_ID_KEY)
+                    if isinstance(candidate_id, str):
+                        rpc_thread_id = candidate_id.strip()
+            if not rpc_thread_id:
+                rpc_thread_id = pending.thread_id
             self._record_rpc_success(
                 method,
                 request_generation,
                 round((asyncio.get_running_loop().time() - pending.started_at) * 1000),
+                thread_id=rpc_thread_id,
             )
             return result
         except asyncio.CancelledError:

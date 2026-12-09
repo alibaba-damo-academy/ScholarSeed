@@ -144,7 +144,7 @@ task_archive_dir=$(mktemp -d /tmp/scholarseed-skill-archive.XXXXXX)
 
 Do not commit temporary archives, prebundled output, or runtime workspaces.
 
-<a id="4-验证真实边界"></a>
+<a id="4-verify-real-boundaries"></a>
 
 ## 4. Verify real boundaries
 

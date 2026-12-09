@@ -46,6 +46,7 @@ from service.platform.citations import (
 from service.platform.content import ContentPort
 from service.platform.inference import ModelAttachment, ReasoningPolicy
 from service.platform.pdf import (
+    PDF_DOCUMENT_ANALYSIS_MAX_BYTES,
     REVISION_PREFIX,
     PdfPageLayout,
     PdfRect,
@@ -63,7 +64,7 @@ FIGURE_PROMPT_VERSION = "pdf-figure/v2"
 EXPLANATION_PROMPT_VERSION = "pdf-explanation/v1"
 TRANSLATION_PROMPT_VERSION = "pdf-translation/v7"
 SELECTION_TRANSLATION_PROMPT_VERSION = "pdf-selection-translation/v5"
-MAX_PDF_BYTES = 30 * 1024 * 1024
+MAX_PDF_BYTES = PDF_DOCUMENT_ANALYSIS_MAX_BYTES
 MAX_INPUT_CHARS = 120_000
 MAX_INTERPRETATION_INPUT_CHARS = 500_000
 FALLBACK_INTERPRETATION_INPUT_CHARS = 120_000
@@ -620,7 +621,8 @@ def read_source(
             or request.asset_id
             or request.project_id
             or not request.revision
-            or request.kind not in (ActionKind.WORD_TRANSLATION, ActionKind.EXPLANATION)
+            or request.kind
+            not in (ActionKind.TRANSLATION, ActionKind.WORD_TRANSLATION, ActionKind.EXPLANATION)
             or artifact_reader is None
         ):
             raise AnalysisError(AnalysisErrorCode.SOURCE_INVALID)
@@ -751,7 +753,7 @@ def prepare(
         document = visual_region_document(request, data, title, f"{REVISION_PREFIX}{revision}", pdf)
         index_started = time.monotonic()
         index_cache_hit = indexes.status(document).get("state") == "ready"
-        index = indexes.index(document, wait=True)
+        index = indexes.index(document, wait=True, retry=True)
         if index is None:
             raise ComprehensionError(INPUT_UNAVAILABLE)
         index_seconds = time.monotonic() - index_started

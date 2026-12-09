@@ -68,9 +68,9 @@ NOTIFICATION_TABLES = ("literature_items", "literature_attachments", "literature
 MEMBERSHIP_SUBJECT = "membership:"
 MATCH_IDENTITY_SUBJECT = "match-identity"
 MATCH_IDENTITY_COLUMNS = ("doi", "title", "year")
-# 一行 = 一份文献独占的文件: path 恒为托管目录里的副本, revision 是这批字节的
-# 内容修订号 (全文索引缓存的键)。没有 asset_id / project_id —— 附件不指向项目
-# 里的文件, 因此文献删除就一定连文件一起删, 不存在"文件还挂在别处"的状态。
+# One row = a file exclusive to one paper: path is always a copy inside the managed directory, revision is this byte set's
+# content revision (the full-text index cache key). No asset_id / project_id — attachments do not point at files
+# in a project, so deleting a paper always deletes the file and there is no "file still referenced elsewhere" state.
 ATTACHMENT_COLUMNS = "(id TEXT PRIMARY KEY,literature_id TEXT NOT NULL REFERENCES literature_items(id) ON DELETE CASCADE,name TEXT NOT NULL,path TEXT NOT NULL,revision TEXT NOT NULL DEFAULT '',kind TEXT NOT NULL DEFAULT 'file',role TEXT NOT NULL,media_type TEXT NOT NULL,created_at REAL NOT NULL)"
 ATTACHMENT_DDL = f"CREATE TABLE IF NOT EXISTS literature_attachments{ATTACHMENT_COLUMNS};"
 PRIMARY_ATTACHMENT_INDEX = "literature_primary_attachment"
@@ -122,24 +122,24 @@ NOTE_MIGRATION_COLUMNS = {
 
 SORT_ASCENDING = "ASC"
 SORT_DESCENDING = "DESC"
-#: 列表原始序：新增时间倒序，同一时间按 id 收敛。附件排序的次级键复用它，
-#: 这样「有附件的整组提前」之后组内仍是用户在未排序列表里看到的顺序。
+#: Raw list order: newest first, ties broken by id. Attachment sorting reuses it as the secondary key,
+#: so after "groups with attachments first" the within-group order still matches the unsorted list the user saw.
 DEFAULT_SORT_KEY = "created_at"
 DEFAULT_SORT_COLUMN = "i.created_at"
 DEFAULT_SORT_DIRECTION = SORT_DESCENDING
-#: 所有排序共用的稳定兜底键，避免同值行的顺序随查询计划漂移。
+#: Stable tiebreaker shared by all sort orders so equal rows do not drift with the query plan.
 ROW_TIEBREAK = f"i.id {SORT_ASCENDING}"
-#: 「最近」窗口的长度。列表、计数与标签 facet 共用同一份定义。
+#: Length of the "recent" window, shared by lists, counts and tag facets.
 RECENT_WINDOW_SECONDS = 7 * 86400
-#: 一条 IN 查询最多带多少个 id。SQLite 的绑定参数上限按编译期版本不同 (旧版 999),
-#: 分块让 page_size 之后放宽也不会撞上限制。
+#: Maximum ids per IN query. SQLite's bound-parameter limit varies by build (999 in older versions),
+#: so chunking keeps later page_size increases from hitting the limit.
 BATCH_QUERY_CHUNK = 200
 TAXONOMY_COLLECTION = "collection"
 TAXONOMY_TAG = "tag"
 TAXONOMY_ADD = "add"
 TAXONOMY_REMOVE = "remove"
-#: facet 维度 → (聚合表达式, 同计数时的值排序方向)。新增一个维度就是加一行数据。
-#: 计数一律降序: 维度会截断到 FACET_ENTRIES_LIMIT, 留下的必须是占比最大的那些。
+#: Facet dimension → (aggregate expression, value sort direction on equal counts). Adding a dimension is adding one data row.
+#: Counts always descend: dimensions truncate to FACET_ENTRIES_LIMIT, so the largest shares must survive.
 FACET_DIMENSIONS: dict[str, tuple[str, str]] = {
     "years": ("i.year", SORT_DESCENDING),
     "item_types": ("i.item_type", SORT_ASCENDING),
@@ -149,7 +149,7 @@ TAXONOMY_TABLES = {
     TAXONOMY_COLLECTION: ("literature_collections", "literature_collection_items", "collection_id"),
     TAXONOMY_TAG: ("literature_tags", "literature_item_tags", "tag_id"),
 }
-#: 曲别针列的排序键。
+#: Sort key for the paperclip column.
 ATTACHMENT_SORT_KEY = "attachment"
 ATTACHMENT_PRESENT = 0
 ATTACHMENT_ABSENT = 1
@@ -157,7 +157,7 @@ ATTACHMENT_SORT_COLUMN = (
     "CASE WHEN EXISTS (SELECT 1 FROM literature_attachments a WHERE a.literature_id=i.id)"
     f" THEN {ATTACHMENT_PRESENT} ELSE {ATTACHMENT_ABSENT} END"
 )
-#: 可排序列 → SQL 表达式。不可排序的键落到原始序，与既有行为一致。
+#: Sortable column → SQL expression. Unsortable keys fall back to the raw order, matching existing behavior.
 SORT_COLUMNS = {
     "title": "i.title",
     "citation_key": "i.citation_key",
@@ -319,17 +319,17 @@ class PageProjection:
     这里把「一页」固定成取数单位: 新增一个维度就加一个字段与一条批量查询, 不回到逐行取数。
     """
 
-    #: 全库标签, 按名称索引 (facet 行原样保留, 计数口径与 `tags()` 一致)。
+    #: Library-wide tags indexed by name (facet rows kept as-is, counts matching `tags()`).
     tags: dict[str, dict[str, Any]]
-    #: 全库分类, 按名称索引 (计数口径与 `collections()` 一致)。
+    #: Library-wide categories indexed by name (counts matching `collections()`).
     collections: dict[str, dict[str, Any]]
-    #: 每行的附件, 顺序与单条 `attachments()` 一致 (主附件优先)。
+    #: Per-row attachments, ordered like single `attachments()` (primary first).
     attachments: dict[str, builtins.list[dict[str, Any]]]
-    #: 每行关联的项目 id, 升序。
+    #: Per-row linked project ids, ascending.
     projects: dict[str, tuple[str, ...]]
-    #: 每行在请求项目范围内的分类。
+    #: Per-row categories within the requested project scope.
     project_collections: dict[str, tuple[dict[str, Any], ...]]
-    #: 每行在全库范围 (project_id IS NULL) 的分类名。
+    #: Per-row category names in the library-wide scope (project_id IS NULL).
     global_collections: dict[str, tuple[str, ...]]
 
 
@@ -1133,10 +1133,10 @@ class LiteratureRepository:
             if project_id:
                 args.append(project_id)
         if tag_ids:
-            # 多标签取交集: 命中的不同标签数必须等于请求的标签数。写成相关子查询
-            # 而不是 JOIN + GROUP BY, 因为本函数返回的 sql 之后还要被调用方接上
-            # 「最近」窗口与 ORDER BY / 分页, GROUP BY 夹在中间会把这些条件挤到
-            # 非法位置; 子查询也不会让外层行翻倍, 已有的 DISTINCT 因此保持幂等。
+            # Multi-tag intersection: the number of distinct matching tags must equal the requested count. Use a correlated subquery
+            # instead of JOIN + GROUP BY, because callers append
+            # the "recent" window and ORDER BY / pagination to the returned sql, and a GROUP BY in between pushes those into
+            # invalid positions; the subquery also does not duplicate outer rows, keeping an existing DISTINCT idempotent.
             placeholders = ",".join("?" for _ in tag_ids)
             where.append(
                 "(SELECT count(DISTINCT matched.tag_id) FROM literature_item_tags matched "
@@ -1198,8 +1198,8 @@ class LiteratureRepository:
         """
 
         ids = tuple(dict.fromkeys(literature_ids))
-        #: 全库分类作用域恒为 NULL, 与请求的项目范围无关: 条目徽章显示的是全库归类,
-        #: 项目内归类走 `project_collections`。
+        #: The library-wide category scope is always NULL regardless of the requested project scope: badges show library-wide categorization,
+        #: while in-project categorization uses `project_collections`.
         global_scope = _collection_scope("")
         attachments: dict[str, builtins.list[dict[str, Any]]] = {key: [] for key in ids}
         linked_projects: dict[str, builtins.list[str]] = {key: [] for key in ids}
@@ -1235,7 +1235,7 @@ class LiteratureRepository:
                     ):
                         payload = dict(row)
                         scoped_collections[str(payload.pop("literature_id"))].append(payload)
-                    # 全库分类名的顺序沿用单条 `_item()` 的取数顺序 (关系表 rowid)。
+                    # Library-wide category names follow the single `_item()` fetch order (relation-table rowid).
                     for row in connection.execute(
                         "SELECT x.literature_id,q.name FROM literature_collection_items x "
                         "JOIN literature_collections q ON q.id=x.collection_id "
@@ -1791,10 +1791,10 @@ class LiteratureRepository:
                     now,
                 ),
             )
-            # 与 delete_attachment 对称: 得到一份可读的主 PDF 就意味着全文就位,
-            # 条目的 fulltext 必须在同一个事务里跟上, 否则「无全文」计数与筛选
-            # 会对一条明明挂着主附件的文献撒谎。产品规则是主附件只允许 PDF
-            # (见 attachments 上传路由的校验), 因此这里按 media_type 收口。
+            # Symmetric with delete_attachment: obtaining a readable primary PDF means full text is in place,
+            # so the entry's fulltext must follow in the same transaction, otherwise "no full text" counts and filters
+            # would lie about a paper that clearly has a primary attachment. The product rule allows only PDF as primary
+            # (see the attachments upload route validation), so gate on media_type here.
             if role is AttachmentRole.PRIMARY and media_type == PDF_MEDIA_TYPE:
                 current.execute(
                     "UPDATE literature_items SET fulltext=? WHERE id=?",
@@ -1914,8 +1914,8 @@ class LiteratureRepository:
             now = time.time()
             for key, name, parent_key in collections:
                 identifier = external_ids[key]
-                # 外部树在本作用域内的根挂到导入落点下面: 「落入当前分类」与
-                # 「保留 Zotero 层级」同时成立, 而不是让两套分类并列成兄弟。
+                # Mount the external tree's root in this scope under the import destination so "land in the current category" and
+                # "preserve the Zotero hierarchy" both hold, instead of letting the two category sets sit as siblings.
                 parent_id = external_ids.get(parent_key) if parent_key else None
                 if parent_id is None:
                     parent_id = target_collection_id or None
@@ -1947,9 +1947,9 @@ class LiteratureRepository:
                 ),
             )
             if target_collection_id:
-                # 没被任何外部分类收下的条目 (未整理文献, 或本次不保留分类结构)
-                # 直接落进目标分类。否则它们会停在作用域的「未整理」里, 用户在
-                # 自己正看着的分类下看不到刚导入的文献。
+                # Entries not taken by any external category (unfiled papers, or no category structure preserved this run)
+                # land directly in the target category. Otherwise they stop in the scope's "unfiled", and users
+                # cannot see the just-imported papers under the category they are viewing.
                 claimed = {literature_id for _collection_key, literature_id in memberships}
                 connection.executemany(
                     "INSERT OR IGNORE INTO literature_collection_items VALUES(?,?)",
@@ -2318,8 +2318,8 @@ class LiteratureRepository:
         for entry in self.tags():
             entry["count"] = scoped.get(str(entry["id"]), 0)
             rows.append(entry)
-        # 计数降序。tags() 已经按 created_at DESC 给出, 而 list.sort 是稳定的
-        # (reverse=True 也不会翻转同值项), 所以同计数保持「新标签在前」。
+        # Counts descend. tags() already returns created_at DESC, and list.sort is stable
+        # (reverse=True does not flip equal items), so equal counts keep newer tags first.
         rows.sort(key=lambda row: row["count"], reverse=True)
         return rows
 
@@ -2341,7 +2341,7 @@ class LiteratureRepository:
         counts: dict[str, tuple[tuple[Any, int], ...]] = {}
         with closing(connect(self.database, self.changes)) as c, c:
             for dimension, (expression, tiebreak) in FACET_DIMENSIONS.items():
-                # 与 _recent_window 同一个套路: _selection 不一定带 WHERE。
+                # Same approach as _recent_window: _selection does not always include WHERE.
                 scoped = sql + (" AND " if " WHERE " in sql else " WHERE ")
                 rows = c.execute(
                     f"SELECT {expression} value, count(DISTINCT i.id) count {scoped} "

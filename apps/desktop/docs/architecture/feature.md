@@ -53,7 +53,7 @@ Use the existing [Feature contract](../../src/web/contracts/features.ts),
 3. Keep teardown with the owner of each effect. Search removes its keyboard listener on unmount
    in [Contribution.tsx](../../src/web/features/search/Contribution.tsx). Cancel pending reads or
    subscriptions when their owning context exits. Workbench controls viewer visibility and release
-   using the [viewer lifecycle contract](ownership.md#工作台驻留与资源释放). Verify that withdrawing
+   using the [viewer lifecycle contract](ownership.md#workbench-residency-and-resource-release). Verify that withdrawing
    a module withdraws its contributions and effects, and restoring it yields one of each.
 4. Register preview declarations explicitly in the PDFE catalog, using stable `pageId` and
    `sceneId` identities. Keep shared scenario data readable by both the browser and Node without

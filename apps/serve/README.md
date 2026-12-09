@@ -1,9 +1,9 @@
-<a id="appsserve--书深产品后端"></a>
+<a id="appsserve--scholarseed-product-backend"></a>
 # apps/serve — ScholarSeed Product Backend
 
 FastAPI backend and product composition root. The distribution is `scholarseed`, and the namespace is `service`.
 
-## On-demand product plans / 按需产品计划
+## On-demand product plans
 
 Ordinary sessions expose the Bridge and artifact delivery with native planning disabled.
 Users can request progress tracking, and an active Skill can explicitly require it. The
@@ -12,30 +12,21 @@ persists selection without creating steps, authorizing work or starting clocks.
 Until enabled, execution and contract discovery reject the other plan operations;
 discovery exposes only the activation contract. Activation is not a security grant.
 The enabling turn uses Bridge; the next turn refreshes a changed tool profile
-through the existing history-preserving native-thread replacement path.
+through the existing history-preserving native-thread replacement path, with no
+hot switch mid-execution.
 
 Existing structured trees retain their service, revisions and timing rules.
 `release` preserves history and opts out; native-only steps never opt in. The
 selection is stored in `plan_enablement` events alongside existing plan snapshots,
 without a new database or schema migration. Product retrieval, PDF and artifact
 operations remain independent. The literature-review execution workflow enables
-its tracker through the shared product plan guide, not by merely loading a Skill.
+its tracker through the shared product plan guide, not by merely loading a Skill
+or discussing a writing plan.
 
-普通会话提供 Bridge 和产物交付，原生轻量计划默认关闭。用户可明确要求跟踪进度，生效的 Skill 也可明确要求维护执行计划。
-只有明确的用户或工作流需求才通过 `plan/enable` 启用；该操作只持久保存选择，
-不创建步骤、不授权工作、不开始计时。未启用时，其他计划操作及其完整契约发现均被拒绝，
-发现只提供启用契约。启用本身不是安全授权。本轮通过 Bridge 使用，下一回合才通过
-既有的保留历史机制更换原生线程和工具配置，不在执行中热切换。
-
-已有产品树保留原服务、版本和计时规则；`release` 保留历史并退出。原生轻量步骤不自动
-启用产品计划。选择通过 `plan_enablement` 事件与既有快照共同恢复，不新增数据库或迁移。
-检索、PDF 和产物功能独立可用。文献综述的执行流程按统一计划指南启用阶段跟踪，
-仅加载 Skill 或讨论写作方案不启用。
-
-<a id="职责与边界"></a>
+<a id="responsibilities-and-boundaries"></a>
 ## Responsibilities and Boundaries
 
-<a id="l1-extraction-protocol--l1-提取协议"></a>
+<a id="l1-extraction-protocol"></a>
 ### L1 Extraction Protocol
 
 Literature material extraction and AI reading share the block contract, parser and
@@ -128,7 +119,7 @@ The scheduler reads the active projects on startup and waits for the earliest en
 
 At scheduler startup, an overdue deadline less than 300 seconds before the fixed startup boundary is replayed once through the normal execution flow. Deadlines at least 300 seconds overdue are recorded as missed without creating sessions. Recovery duration does not change this admission decision. Scheduled execution waits for the existing toolchain readiness gate before opening a session; failed preparation fails the batch, and shutdown can cancel the wait. The next deadline retains the original cadence; a deadline at the startup boundary remains eligible. Recording the batch and advancing the plan are atomic, and recovery runs once per project per scheduler instance. Missed records expose their reason in the execution history. The existing online lateness allowance remains unchanged.
 
-<a id="thread-completion-accounting--线程完成计数"></a>
+<a id="thread-completion-accounting"></a>
 ## Editable Memory and Daily Reflection
 
 Memory uses the existing personalization database. The latest Markdown files live in
@@ -232,8 +223,8 @@ a completion receipt.
 
 `Activities.observe_thread` and `Activities.to_thread` release the count in the worker's `finally`, completing cleanup before publishing its result or exception. Completion callbacks remain an idempotent cleanup fallback for work that never starts and retrieve unobserved exceptions. Cancelling the awaiting coroutine does not release the count for a worker that is still running. An observation barrier grants no new execution admission during maintenance; callback scheduling or waiting for another event-loop tick is not proof that the actual work has completed.
 
-<a id="task-archive-consent--任务归档确认"></a>
-## Session restoration I/O / 会话恢复 I/O
+<a id="task-archive-consent"></a>
+## Session restoration I/O
 
 `Activities.finish_thread` composes the existing tracked worker and completion
 barrier. Session restoration uses it for catalog access, project validation,
@@ -258,21 +249,6 @@ unchanged. The same mechanism applies on macOS and Windows without changing HTTP
 deadlines or retry policy. Windows cold-entry and restart acceptance require the
 corresponding installed package; local contracts are not that evidence.
 
-`Activities.finish_thread` 组合既有受管工作线程与完成屏障。会话恢复中的目录读取、
-项目校验、可写根准入、模型持久化、恢复写入、分支历史事务和持久快照读取复用该
-机制。重复取消也须等工作线程完成才向调用方交付，因此打开锁、生命周期锁和活动
-归属持续到实际 I/O 清理完成。维护仍拒绝新 root 并等待已准入工作，不跳过资源排空。
-
-打开和生命周期操作按产品会话身份串行。新建会话在激活完成前持有自己的锁，分叉
-同时持有来源和子会话的锁。更新准备建立独占屏障，等已准入操作结束后再采集
-会话快照。Serve 关闭先停止准入，再排空同一批操作。
-
-Runtime 调用、异步锁、会话内存状态和最终内存投影仍由事件循环持有。分支历史先在
-工作线程读取，再在循环内恢复本地输入引用；既有工作线程构造路径仍完成首次历史
-加载。SQLite 通知初始化及提交派发、归属校验、目录资格和权限失败语义保持不变。
-macOS 与 Windows 使用同一机制，不改变 HTTP 截止或重试策略。Windows 冷进入及
-重启验收须使用对应安装包，本地契约测试不能替代该证据。
-
 ## Task Archive Consent
 
 The archive request accepts `stop_running`. When false, the session owner uses its
@@ -283,7 +259,7 @@ restoring an archive does not stop work. The strict stop and drain checks remain
 
 An archive request with `stop_running=false` permits direct archival only after the existing locked idle check; it does not enter the stop or activation path. If work still needs to be stopped, the response is `409 session_archive_stop_required`, and the client must obtain explicit consent to stop. Omitting the field preserves existing caller semantics; restoring an archive does not stop work. The existing strict stop and drain checks are unchanged.
 
-<a id="http-diagnostic-correlation--http-诊断关联"></a>
+<a id="http-diagnostic-correlation"></a>
 ## HTTP Diagnostic Correlation
 
 Desktop automatically adds an opaque diagnostic ID to session-catalog GETs.
@@ -335,7 +311,7 @@ With DEBUG logging enabled, the outer ASGI lifespan owns a loop heartbeat and a 
 
 Request sampling starts only if DEBUG or WARNING is enabled when the request is created; WARNING retains slow-header, loop-lag, and error diagnostics. If both levels are disabled, no request UUID is generated, the worker limiter is not queried, and no per-request timer is started. Before routing, `received.route` is null; later records use the route template, or `unmatched` for a response without a classified route. Slow-header and loop-lag thresholds are independent and default to 500 ms each. Loop lag measures lateness past the 250 ms sampling deadline, not total blocking duration; the absence of a warning does not rule out a stall.
 
-<a id="入口"></a>
+<a id="entry-points"></a>
 ## Entry Points
 
 | Command | Purpose |
@@ -349,7 +325,7 @@ Desktop places its relocatable launcher in `backend/bin/` on the Agent PATH. Eac
 Desktop starts Serve with `auth-mode=off`. Standalone Serve supports an explicitly configured HTTP authentication mode. A Serve instance shares its local data directory across its authenticated callers. Model connection credentials are independent of local HTTP authentication.
 
 <a id="native-responses-routing"></a>
-## Native Responses Routing / 原生 Responses 路由
+## Native Responses Routing
 
 The model bridge forwards only `session-id`, `thread-id`, and `x-codex-turn-state`
 from native Responses requests, and returns `x-codex-turn-state` from successful
@@ -359,13 +335,7 @@ registration, credential, or pooled HTTP client. Chat Completions conversion doe
 not inherit these headers; product authentication and revocation remain authoritative.
 This preserves the upstream routing contract; it does not guarantee prompt-cache hits.
 
-模型桥接仅向原生 Responses 上游透传请求中的 `session-id`、`thread-id` 与
-`x-codex-turn-state`，并从成功的 Responses 响应回传 `x-codex-turn-state`。
-原生客户端负责该不透明状态的生命周期：同一轮内回传，下一轮重新获取。
-桥接不将它保存在注册项、凭据或共享 HTTP 客户端中，Chat Completions 转换路径
-不继承这些头；产品认证与撤销仍由既有机制控制。该行为修复路由协议，不保证缓存命中。
-
-<a id="responses-summary-dialects--responses-摘要方言"></a>
+<a id="responses-summary-dialects"></a>
 ## Responses Summary Dialects
 
 The model bridge normalizes reasoning-text events only for connection/model pairs
@@ -377,7 +347,7 @@ consistent if the connection's upstream response semantics change.
 
 The model bridge normalizes reasoning-text events only for connection/model pairs that explicitly declare `responses_reasoning_summary` in the bundled capability registry. The declaration describes that connection's public-summary response contract; it is not inferred from the model name. Requests, gateway forwarding, other models, and the Adapter's non-public reasoning filter remain unchanged. Keep the declaration consistent if the connection's upstream response semantics change.
 
-<a id="匿名技能广场"></a>
+<a id="anonymous-skill-marketplace"></a>
 ## Anonymous Skill Marketplace
 
 `capabilities/service/clawhub.py` owns the online marketplace read and download contract and connects to `https://scholarseed.damo.alibaba.com/skillhub/` by default. At startup, `SCHOLARSEED_CLAWHUB_URL` can specify another HTTP/HTTPS base URL with an unambiguous subpath; trailing slashes are removed consistently. Query parameters, fragments, credentials in the URL, dot segments, encoded path separators, and whitespace are not accepted. All initial listing, search, detail, version, and download requests preserve the base path. Download `Location` is resolved against the current request URL; only backend root-relative `/api/v1/skills/...` redirects from that base have the base path restored, and an existing prefix is not duplicated. Other root-relative paths, absolute URLs, and allowlisted downloads retain their existing resolution rules. Trust checks still compare the origin, not the base path, and source-equivalence sets are not used to authorize downloads.
@@ -425,7 +395,7 @@ artifacts to independent copies before activation. Shared workspace forks do not
 changes and deletions affect the same shared files. Independent copies retain the private-file,
 symlink and Windows reparse-point exclusions; copy failure prevents activation.
 
-<a id="external-single-file-reads--项目外单文件读取"></a>
+<a id="external-single-file-reads"></a>
 ## Turn Attachments and External Single-File Reads
 
 `resource/read-attachment` selects a file reference from the active turn's user
@@ -447,8 +417,8 @@ Cancellation invalidates outstanding access. No parent-directory permission, wri
 persistent mount or unscoped source URL is created. File replacement fails closed.
 `resource/read` remains project-relative and directs absolute paths to this operation.
 
-<a id="subtask-observation--子任务观察"></a>
-## Subtask Observation / 子任务观察
+<a id="subtask-observation"></a>
+## Subtask Observation
 
 Task status observation is owned by `chat/service/subtasks.py` and `chat/api/tasks.py`.
 Activation exposes a public context pinned to the current turn, generation and lease
@@ -464,18 +434,7 @@ An initially missing spawn permits one full-session drain and exact lookup; ambi
 or superseded executions are never retried or followed to a successor. Projection
 failure returns an unavailable observation, and cancellation propagates.
 
-
-任务状态观察由 `chat/service/subtasks.py` 与 `chat/api/tasks.py` 负责。激活只公开固定当前 turn、
-generation 与 lease revision 的 context；首行唯一 `execution_ref` 绑定真实原生派发。
-专用 `task observe` CLI 使用独立 TOOL 凭据及既有本机传输，仅查询状态，读取 Runtime actor 前后
-校验 scope、actor 和 attachment。未知或 inactive 原生状态不等于任务完成；复用引用与已替换执行被拒绝。
-当前 Runtime driver 与 attachment 一起固定；读取 actor 后，Serve 等待该 driver 的持久投影
-达到返回水位，再次检查全部任务、归属和附件屏障，并重读精确执行。首次派发记录缺失时仅允许
-一次整个会话的 drain 后精确查找；歧义或已替换执行不重试，也不追随继任执行。投影失败返回
-观测不可用，取消则继续传播。
-
-
-<a id="全文授权桥"></a>
+<a id="full-text-authorization-bridge"></a>
 ## Full-Text Authorization Bridge
 
 On activation, a literature-review task reads the exact `sources.refs` bound to its request, and the literature domain prepares the original abstracts and bibliographic records in a batch. `SelectedSources` reuses metadata completion within a bounded budget and writes back only trusted gaps, using bibliography versions and project-ownership CAS. It publishes an immutable manifest in the task workspace. Single- and multi-paper selections continue to use `selected-sources/v2`; selections containing collections use `selected-sources/v3`, preserving original collection references, project members expanded within the transaction, and version bindings. It returns the manifest reference, hash, and counts for ready, missing, and duplicate items; collection members are not replaced by enumerating each paper in context.
@@ -502,7 +461,7 @@ as a manual user confirmation. Missing host authority fails closed.
 
 When an entire literature item is an explicit task reference, its attachments can be read on demand using `attachment_id` in `literature/read`; opening or selecting one attachment does not authorize other attachments. `literature/list` returns identifiers for all associated attachments, while `readable/error` still describes only the primary PDF. PDFs retain page and excerpt references. UTF-8 text attachments are returned in chunks using `start_page=1/end_page=1` and character-based `offset/limit`; an empty `next_offset` means reading is complete. Text source links lead back to the attachment list for the literature item and are not presented as PDF excerpt references. Other formats explicitly return unsupported.
 
-<a id="文献文件名测试边界"></a>
+<a id="literature-filename-test-boundary"></a>
 ## Literature Filename Test Boundary
 
 Filename rules are owned by [domain/utils.py](service/literature/domain/utils.py). Under an explicitly enabled audit scope, [contract_filenames](tests/contract_filenames.py) loads [filenames](tests/filenames.py) and runs all 4 business cases, using independent literal expectations and assertions that inputs remain unchanged. It does not build the project, database, or runtime; deliberately substituting an incorrect sanitization rule must fail the original assertions. The entry point rejects `skip`/`expectedFailure` for business cases. [logic guard](tests/logic.py) covers both module loading and execution, restores audit activation state and bytecode settings after exceptional exits, and uses negative tests to verify imports, subsequent branches, and entry-point wiring. This facility checks Python audit events; it is not a security sandbox. The business-case file is not a standalone test entry point. From `apps/serve`, it can be run independently with `../../.venv/bin/python -m tests.contract_filenames`.
@@ -522,7 +481,7 @@ For a crash during execution, first check native history: restore the result wit
 
 For an executor that declares `turn_confirmation`, a UI risk confirmation first waits for Gateway drain observation, obtains the exact confirmation ticket, and verifies the projection watermark. Only after executor confirmation does it update the product ledger using generation/incident CAS. The confirmation credential and original RuntimeEvent remain in the uncertainty payload. A database or event-publication failure can be retried idempotently against the same target; republishing a durable typed confirmation does not touch native state again. An old product-only confirmation is not assumed to prove native safety. HTTP still returns `unknown_outcome=true`; risk confirmation does not change the unknown result of the old submission.
 
-<a id="项目启动边界"></a>
+<a id="project-startup-boundary"></a>
 ## Project Startup Boundary
 
 When the project registry is completely empty, after startup recovery completes, create `书深默认项目` (“ScholarSeed Default Project”) as a `MANAGED` subdirectory under the effective workspace directory through the normal controlled creation flow. Do not register the workspace container as a project. Archived projects still count as existing projects, so archiving alone does not create a substitute on the next startup. Deletion removes only the registration and preserves local files; if the registry is still empty afterward, the next startup creates a new default project in a location that does not overwrite the old directory.
@@ -537,12 +496,12 @@ Creation, removal, and authorization recovery first mark each project's recovery
 
 Project directories use the `project` role, with the operating system checking permissions for actual operations such as reading, listing, and creating. Existing shared sandbox ACLs are allowed; ACLs are not modified, and every principal that can write to the project need not be on the client's private trust list. Configuration, credentials, coordinators, and update-control data continue to use the `private` role. Both roles retain directory-identity, no-follow/reparse, and native-handle release checks. Private data sharing the same root cannot be downgraded by declaring it a project.
 
-<a id="windows-打包配置源"></a>
+<a id="windows-packaged-configuration-source"></a>
 ## Windows Packaged Configuration Source
 
 The packaged default configuration source for a Windows per-user installation uses an exact, read-only installation binding: the composition root verifies that the loaded module, running interpreter, and default configuration share the same installation root; the native layer retains every ancestor handle and identity; and ACLs are still checked strictly at the installation root and each level below it. Risks at locations outside the installation root do not authorize private-data directories. This capability reads only `defaults/config.json`; it does not allow writing, creating, deleting, or recycling, and trust cannot be re-established after path replacement. Rules for ordinary private data, external configuration sources, and project permissions are unchanged. Guardian paths that do not support this binding are explicitly rejected without downgrading authorization. This is not a per-machine installation or additional proof of signature authenticity.
 
-<a id="windows-会话目录属性权限"></a>
+<a id="windows-session-directory-attribute-permissions"></a>
 ## Windows Session Directory Attribute Permissions
 
 Historical unassigned sessions continue to use Home/service/sessions/session-ID after acquiring Literature Overview project membership. Their branches receive independent session directories in the project. New unassigned sessions use the registered Literature Overview project. The composition root passes only the three product directories Home, service, and sessions to sandbox permission preparation, adding non-inheritable read-attributes permission to each directory itself. It does not grant permissions recursively, expose directory listing or private file contents, or change UAC. Private-directory validation accepts this exact metadata permission; file permissions and inherited/content permissions remain strictly rejected. Home/projects remains in use for Trace ledger lookup and is not repurposed as the session workspace.
@@ -557,7 +516,7 @@ macOS retains its private Home store and per-execution read scope. See the
 [Bridge authorization contract](../../docs/architecture/serve.md#product-tool-contract-discovery-and-bounded-correction)
 for the platform boundaries and required real-runtime verification.
 
-<a id="启动健康与能力"></a>
+<a id="startup-health-and-capabilities"></a>
 ## Startup Health and Capabilities
 
 Background Runtime readiness warmup waits for both the toolchain receipt and workbench admission. It must not start physical probing before private-channel authentication and the toolchain receipt are complete; workbench admission does not mean the HTTP listener is ready. When the toolchain is preparing or has failed, public readiness reports the corresponding safe state directly instead of starting a probe and overwriting its result. A standalone CLI whose toolchain is ready by default retains its existing behavior. The lifecycle owns and finishes the waiting task; it holds no execution lease while waiting. Before probing, it reacquires root STARTUP admission and neither races ahead nor waits on itself during maintenance. On shutdown, cancel the task and wait for the actual probe to finish; authentication, health deadlines, and fail-closed rules are not relaxed.
@@ -572,7 +531,7 @@ Testing and real Desktop acceptance were paused for this iteration as requested;
 
 Managed Desktop can use `--await-toolchain` to move TeX preparation from a prerequisite for basic HTTP to a prerequisite for AI execution. This mode must use private parent/child process control; the one-time Boolean receipt carries no environment or path. TeX paths, fonts, and cache environment are frozen before Python is created. A preparation failure or control-channel disconnect before the receipt prevents AI execution; it does not fall back to host TeX. Version probing remains parallel; model/skill inventory waits, and resource-process creation checks admission again. This is a conservative gate shared by all AI execution, not a skill-specific determination of TeX dependencies. Preparation is repeated after restart.
 
-<a id="崩溃后的安全续作"></a>
+<a id="safe-continuation-after-a-crash"></a>
 ## Safe Continuation After a Crash
 
 Adapter only rebuilds the executor, restores the same Thread, and provides authoritative history. When host evidence is complete, the product `RecoveryService` creates one new system continuation command through the original durable queue; it does not resend the old `turn/start` or tools and does not invoke manual UNKNOWN confirmation. If the automatic continuation itself crashes again, it does not automatically chain another continuation; the previously completed original turn is only reconciled.
@@ -585,14 +544,14 @@ Continuation submission binds generation, active revision, watermark, and synchr
 
 macOS and Windows use the same authorization, durable queue, and pre-write fence; process exit and the real product flow are accepted separately. A controlled fault is not a reproduction of a native `Windows.Globalization.dll` failure and does not mean that DLL's root cause has been fixed.
 
-<a id="历史目录续载"></a>
+<a id="historical-session-listing-continuation"></a>
 ## Historical Session Listing Continuation
 
 `GET /api/serve/sessions` accepts an explicit nonnegative `offset` (the first batch uses `0`) to continue through the stable candidate sequence after the existing identity, Runtime, and project/unassigned filters. `limit` remains the maximum number returned in this batch. `next_offset` points to the next unconsumed matching candidate; `null` explicitly means the sequence is exhausted. Search retains titles, bodies, and location information and no longer checks only the first 500 candidates; complete rows are built only for the current returned batch. In this mode, `total` is the number of candidates in scope, not the number of search matches. Clients must not infer later positions from it or from the number of visible rows.
 
 Omitting `offset` preserves the old call's limit and `total` semantics and does not return `next_offset`. New continuation clients must reject missing, invalid, or non-advancing positions; they must not silently treat a response from an old service as exhaustion. Positions do not provide a cross-request snapshot. Concurrent additions, deletions, and activity-time changes may move records; when a directory change is known, fetch the first batch again and deduplicate while appending. This implementation reuses directory-metadata reads across the full authorized scope, so cost grows with directory size; no storage or index was added. The contract entry point is `contract_session_listing`; real Desktop and target-platform acceptance are performed separately.
 
-<a id="trace-启动边界"></a>
+<a id="trace-startup-boundary"></a>
 ## Trace Startup Boundary
 
 Ordinary Serve, native `--startup`, and upgrade-compatibility checks only establish eligibility for the Trace directory and inspect the SQLite index; they do not enumerate, read, or hash historical JSONL. The snapshot explicitly uses `history=deferred` to indicate that history has not been checked, not that full validation passed. Historical appends do not participate in startup or upgrade-check convergence. When eligibility is established and the Trace directory is confirmed absent, retain empty evidence with `history=complete` without creating the directory; this proves only that the snapshot had no history, not that diagnostic records added later were checked.
@@ -603,17 +562,17 @@ Trace queries, full-text indexing, and content rewriting reject unsupported diag
 
 `bytes_read=0` in startup logs refers only to historical JSONL; it does not mean SQLite or other startup domains performed no I/O. If the read-only index check encounters SQLite's explicit `SQLITE_READONLY_ROLLBACK`, it records only a pending-recovery state. Ordinary startup uses existing native exclusive-directory maintenance, opens the existing index with `mode=rw` so SQLite can roll it back, then checks it read-only again and proves that the startup snapshot converged. It does not manually delete journals, rebuild the index, or change permissions. Native startup preflight performs no writes; upgrade-compatibility previews and explicit full audits still reject an unrecovered index. Other permission, I/O, corruption, and format errors are not classified as recoverable, and file-binding changes fail explicitly. On the first actual Trace write, existing content-quota maintenance may still scan history. This decoupling does not change retention policy, delete history, rebuild the index, or claim to eliminate that write cost.
 
-<a id="初始化与停止的绑定边界"></a>
+<a id="binding-boundary-between-initialization-and-stop"></a>
 ### Binding Boundary Between Initialization and Stop
 
 When initial native initialization succeeds but the product has not claimed any submission, persist the binding as `unsubmitted`. Stop still cancels the unsubmitted message and waits for protected initialization and cleanup to finish; remain in `interrupting` while waiting and do not treat the cancellation request as completed. After a pre-turn refresh, idle reclamation, or restart on Windows, a binding with explicit evidence that it was unsubmitted follows the existing CAS replacement and creates an empty native Thread. Preserve the product session and cancellation record; do not replay the cancelled message as native history.
 
 Claiming a message into `submitting` and changing the binding to `bound` happen in the same transaction, before any possible native execution. Once this boundary is crossed, it is no longer considered an empty Thread. Unknown submissions, existing history, and old-version `bound` bindings are still restored under their original identities; they are not rebuilt automatically because a turn ID is missing or recovery failed. An unconfirmed open remains `open_unknown`; an initialization-complete marker does not fabricate proof that recovery is safe. On macOS, normally resident attachments continue to be reused; the replacement above is used only when reactivating an attachment explicitly known to be unsubmitted. State does not read native private databases or rollout data and does not modify official Codex artifacts.
 
-<a id="技能与发行"></a>
+<a id="skills-and-distribution"></a>
 ## Skills and Distribution
 
-<a id="windows-内置工具访问"></a>
+<a id="windows-built-in-tool-access"></a>
 ### Windows Built-in Tool Access
 
 Packaged Windows also uses `platform/recovery.py` to connect to a native helper inside the installation that is constrained by a compiled policy. This recovery port is separate from tool RX admission and is bound to discovered, frozen Runtime storage roots. Adapter passes the actual Home, version, and executable under the existing resource lease/startup lock. Recovery does not read credentials, migrate custom directories, or expose an arbitrary privilege-escalation API to the renderer. Output is bounded and limited to fixed result types; raw stderr is not included in product logs. Cancellation must wait for the helper's terminal state; a cancellation request is not proof that the permission operation has ended. Actual Windows UAC, permission isolation, and conversation recovery still require acceptance on a native packaged installation.
@@ -663,7 +622,7 @@ are published as deliverables. The Highlights to Insights source and writing ins
 
 Generation requests may use `output_format: "markdown"` without `schema`. The runtime then streams plain Markdown; optional literal hidden-marker delimiters in the preview configuration keep workflow provenance out of displayed text. Structured requests continue to require their schema.
 
-<a id="模型连接变更回执"></a>
+<a id="model-connection-change-receipts"></a>
 ## Model Connection Change Receipts
 
 Deleting, enabling, or disabling a connection returns only the redacted connection inventory; OAuth deletion continues to include a warning when remote revocation is unconfirmed. Maintenance admission for the model catalog, credential refresh, and default-model selection are handled by a separate catalog read and are not conditions for a persisted connection change to succeed. Desktop applies the inventory first, then refreshes the model menu independently. If a change request fails, it performs a read-only inventory check and does not automatically replay the write. If inventory reading fails, retain existing content and report the explicit error; do not interpret the failure as an empty inventory.

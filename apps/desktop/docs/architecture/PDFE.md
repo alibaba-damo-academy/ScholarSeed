@@ -15,7 +15,7 @@ code_refs:
   - apps/desktop/src/electron/main/pdfe.ts
 ---
 
-<a id="pdfe-工作台架构与概要设计"></a>
+<a id="pdfe-workbench-architecture-and-overview-design"></a>
 # PDFE Workbench Architecture and Overview Design
 
 ## Scope / Non-goals
@@ -98,7 +98,7 @@ feature is implemented, reachable, or accepted. When they diverge, verify agains
 
 ## Ownership / Dependency
 
-<a id="1-一个产品两个职责层"></a>
+<a id="1-one-product-two-responsibility-layers"></a>
 ### 1. One Product, Two Responsibility Layers
 
 ```text
@@ -128,7 +128,7 @@ All three user groups see the same features; do not add role selectors or role-s
 copies. All three may use Agents to modify code; differing knowledge areas do not imply different
 permissions. Which owners may be changed is determined by the authorization for the current task.
 
-<a id="2-页面优先层级随规模生长"></a>
+<a id="2-page-first-navigation-that-grows-with-scale"></a>
 ### 2. Page-First Navigation That Grows with Scale
 
 Use real product pages as navigation entry points. When a feature has many scenarios, they may be
@@ -167,7 +167,7 @@ Project Center
 Navigation organization is not a data-directory structure. Changing pages, features, or groups
 must not duplicate project, task, sample, or response inventories.
 
-<a id="3-面板用于操作说明用于理解边界"></a>
+<a id="3-panels-for-operations-help-for-understanding-boundaries"></a>
 ### 3. Panels for Operations, Help for Understanding Boundaries
 
 Scenario buttons should primarily express “what conditions apply and what can be tried.” Derive
@@ -186,7 +186,7 @@ UI assets are shared foundational assets for product prototyping, design, and de
 single entry point and reuse real component examples. They are not a separate design system and do
 not mean every component and state is covered in the current phase.
 
-<a id="4-公共能力与场景状态分开保存"></a>
+<a id="4-store-shared-capabilities-separately-from-scenario-state"></a>
 ### 4. Store Shared Capabilities Separately from Scenario State
 
 | Capability | Effective semantics and invariants |
@@ -203,7 +203,7 @@ Do not add role switches, product-layout size forms, zoomable canvases, or globa
 switches that are not covered by a requested policy. Shared preferences are retained for the
 instance lifecycle; persistence across development-service restarts is not promised.
 
-<a id="5-数据清楚可复用易适配"></a>
+<a id="5-keep-data-clear-reusable-and-easy-to-adapt"></a>
 ### 5. Keep Data Clear, Reusable, and Easy to Adapt
 
 Sample identity, example projects, and external dependencies shared by evaluation, automated
@@ -247,13 +247,13 @@ asynchronous work completes, recheck the instance, generation, and identity to p
 responses from contaminating a new scenario. Unknown requests must fail explicitly and enter
 diagnostics; never forward to the real network or return a successful placeholder response.
 
-<a id="ui-自动化测试的承载边界"></a>
+<a id="ui-automation-test-ownership-boundary"></a>
 ### UI Automation Test Ownership Boundary
 
 The PDFE owner provides repeatable isolated state and scenario lifecycle. A performs programmatic
 assertions through real product controls; PDFE does not own API business semantics or real-task
 criteria. Shared responsibilities, risk-based test layering, contract ownership, minimum
-relationships, and stability constraints are maintained only in [Testing Architecture](testing-strategy.md#测试分层与共享契约); this document does not create a second checklist or set of requirements.
+relationships, and stability constraints are maintained only in [Testing Architecture](testing-strategy.md#test-layers-and-shared-contracts); this document does not create a second checklist or set of requirements.
 
 Scenario adapters evolve along the original interface DTOs and instance ledger. They support only
 responses and controlled failures consumed by the UI; they do not duplicate the backend business
@@ -278,7 +278,7 @@ inventory, entry points, and migration schedule belong to the implementation pla
 The presence of test files or reuse of the same renderer does not mean tests passed or stability
 improved.
 
-<a id="6-不污染正常产品"></a>
+<a id="6-do-not-contaminate-the-normal-product"></a>
 ### 6. Do Not Contaminate the Normal Product
 
 The PDFE main/preload, startup entry point, mock service, samples, test bridge, and development
@@ -296,7 +296,7 @@ Preserve CSP, sandbox, contextIsolation, IPC-origin validation, and network isol
 must not receive Node or Electron capabilities. Host changes must follow the typed contract and
 their respective owners; do not weaken the security boundary for presentation convenience.
 
-<a id="7-后续功能接入的设计核对项"></a>
+<a id="7-design-review-questions-for-future-feature-integrations"></a>
 ### 7. Design Review Questions for Future Feature Integrations
 
 These are design constraints, not a second execution Skill. Implementation follows existing
@@ -312,7 +312,7 @@ owners and development guidelines.
 | Could real product behavior be affected? | Evidence for ownership, change scope, user-data protection, and entry/dependency/artifact isolation |
 | How is completion proven? | Layered verification and real-runtime evidence for the final version, with unimplemented items and platform gaps explicit |
 
-<a id="8-功能迭代版本试点"></a>
+<a id="8-feature-iteration-version-pilot"></a>
 ### 8. Feature Iteration Version Pilot
 
 - **current**: “Project Browsing” in the project center is the single-feature pilot. The ordinary,
@@ -345,7 +345,7 @@ owners and development guidelines.
   do not bulk-label other pages or claim delivery based on the existence of mock registration or
   tests.
 
-<a id="正反例"></a>
+<a id="examples-and-anti-patterns"></a>
 ## Examples and anti-patterns
 
 | Good example | Counterexample |

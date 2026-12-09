@@ -1,4 +1,4 @@
-<a id="desktop-设计基础设施整改台账"></a>
+<a id="desktop-design-infrastructure-remediation-log"></a>
 
 # Desktop Design Infrastructure Remediation Log
 
@@ -32,7 +32,7 @@ The full user Goal defines this task's scope and acceptance criteria. Design sou
 | registry/barrel/examples | Chinese intent search and development preview | Generate inventory from source and register examples completely | reuse/docs/typecheck and real dev:web |
 | docs/standards/Skills/gates | Future Codex and human development | Apply progressive constraints to UI added or changed in this task; do not erase historical debt or relax the baseline | Gate counterexamples, real Codex invocation, and artifact review |
 
-<a id="正反例"></a>
+<a id="examples-and-anti-patterns"></a>
 
 ## Examples and anti-patterns
 
@@ -61,7 +61,7 @@ For each phase, record design nodes/evidence dates, differences, files, compatib
 
 End only when current evidence supports every infrastructure completion criterion in the Goal. Track historical page migration separately; it does not block infrastructure completion. Current status: infrastructure delivery is complete, pending user authorization to merge/push.
 
-<a id="后续页面迁移责任"></a>
+<a id="responsibility-for-future-page-migration"></a>
 
 ## Responsibility for Future Page Migration
 

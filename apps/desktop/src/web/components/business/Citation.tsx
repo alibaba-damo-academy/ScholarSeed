@@ -667,7 +667,7 @@ export function CitationLink({
             aria-label={citationText('citations.preview')}
             style={{
               maxHeight:
-                'min(var(--assistant-citation-panel-height), var(--floating-available-height, 100vh))',
+                'min(var(--assistant-citation-panel-height), var(--floating-available-height, var(--floating-available-height-default)))',
             }}
             onKeyDown={(event) => {
               if (

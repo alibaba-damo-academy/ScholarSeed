@@ -2,14 +2,14 @@
 
 An independent adapter for the official Codex App Server. It converts unified Runtime commands into native calls and converts native notifications and approval requests into the Runtime protocol.
 
-<a id="边界"></a>
+<a id="boundaries"></a>
 ## Boundaries
 
 - Depends only on the public `contract` from `scholarseed-runtime`, in one direction;
 - **Does not** depend on the `scholarseed` product backend (`apps/serve`) or Desktop;
 - Does not own product authentication, product sessions, or UI logic — those belong to Serve.
 
-### Native planning / 原生计划
+### Native planning
 
 Open and resume requests can disable native `update_plan` with `native_plan_enabled=False`.
 ScholarSeed Serve uses this setting for its sessions and enables structured tracking
@@ -17,11 +17,7 @@ through the product Bridge on explicit user or workflow demand. Other adapter ca
 retain the native default. A same-name service tool and generation-only mode also
 disable native planning.
 
-创建或恢复会话时可通过 `native_plan_enabled=False` 关闭原生 `update_plan`。
-书深 Serve 使用此设置，用户或工作流明确要求时通过产品 Bridge 启用结构化跟踪。
-其他适配器调用方沿用原生默认值。同名服务工具及 generation-only 模式也会关闭原生计划。
-
-<a id="提供什么"></a>
+<a id="what-it-provides"></a>
 ## What It Provides
 
 Session capabilities use the runtime version observed at successful open, before
@@ -172,8 +168,6 @@ Preparing runtime and discovery-isolation directories assigns private creation p
   Do not infer readiness from private marker files or relax network, file-root, or local bridge permissions to reduce approvals; passing setup does not prove that the bridge, PDF, and model turn are all usable.
 
 On Windows 11 workstations with a machine-registered Codex Core, ScholarSeed selects the native offline MXC sandbox for its managed App Server. This avoids shared setup with the registered Core. The App Server uses the user's selected model connection from the host process. Sandboxed commands retain their workspace and protected-file policy and have no network access or approval-based escape from the sandbox. Startup and thread attachment still probe execution with the selected sandbox and fail closed if it cannot enforce the policy. Other hosts keep their existing selection. Windows operators can override detection with `SCHOLARSEED_WINDOWS_MXC_OFFLINE=1` for MXC or `SCHOLARSEED_WINDOWS_MXC_OFFLINE=0` for elevated mode.
-
-在有机器级 Codex Core 注册的 Windows 11 工作站，书深为其托管的 App Server 选用原生离线 MXC 沙箱，避免与已注册 Core 共用准备流程。App Server 从宿主进程连接用户选择的模型。沙箱命令保留工作区和受保护文件的权限，禁用网络访问以及通过审批离开沙箱执行。启动和会话接入仍会在所选沙箱内检查实际执行，无法执行权限策略时拒绝启动。其他宿主保留已有选择。Windows 运维人员可用 `SCHOLARSEED_WINDOWS_MXC_OFFLINE=1` 指定 MXC，或用 `SCHOLARSEED_WINDOWS_MXC_OFFLINE=0` 指定提权模式。
   The Provider can inject a fixed `sandbox_resources` host port. Only approved elevated Windows versions wait for it before creating or resuming each Thread, preparing tool metadata for the actual cwd.
   This port does not allocate native workspace capability. It runs for both an already-ready Host and a new process generation, and cannot be hot-swapped within one Provider; do not portray persistent tool access as a session-temporary permission.
   Port failure does not close sibling Hosts that share the process; cancellation must wait for the host-native operation to reach a terminal state. Official artifacts and discovery isolation are not modified.
@@ -185,7 +179,6 @@ On Windows 11 workstations with a machine-registered Codex Core, ScholarSeed sel
   The wait budget totals 240 seconds: the default cold-start setup and execution check plus allowance for three RPCs. The queue remains bounded and does not guarantee admission of any arbitrary number of slow startups. Access denied and abandoned owner states fail explicitly; system-object DACLs are not modified. Cancelling a waiter closes its handle; cancelling a startup that has begun waits for the official startup request to reach a terminal state and cleans up this process before releasing coordination.
   Logs record attempt, host PID, wait duration, and release; they do not prove cleanup of an external helper's entire process family.
 - A Windows execution Host checks its read-only startup profile with the native permission catalog before setup. The elevated backend derives that profile from `:read-only` and uses the same managed loopback proxy configuration as Threads. Its proxy route denies all domains and disables upstream proxying. Each Thread continues to use the network grants from its own permission policy. Offline MXC uses the built-in `:read-only` profile with no managed proxy.
-  中文：Windows 执行 Host 在初始化前用原生权限目录确认启动配置可用。提权沙箱从 `:read-only` 派生启动配置，与 Thread 共享受控回环代理设置。启动路由拒绝全部域名且关闭上游代理，Thread 继续使用各自的网络授权。离线 MXC 使用原生 `:read-only` 配置并关闭代理。
   Before Host READY, run the read-only, network-disabled `cmd /d /c exit 0` through official `command/exec` in a system directory. This prepares only the shared runner and does not claim that each Thread's workspace capability is ready.
   Do not directly read or write Codex private marker or capability files. Native requests explicitly override Thread permissions, still subject to managed policy.
   Initialization and per-Thread metadata preparation run under a short lock; commands and entire turns are not serialized.
@@ -194,7 +187,6 @@ On Windows 11 workstations with a machine-registered Codex Core, ScholarSeed sel
   Cancellation, failure, or unknown result during sandbox initialization ends automatic recovery for the turn; changing process generation does not request setup again. Fixed-runner and tool prechecks retain known sandbox classification and RPC evidence, while timeout remains unknown. Tool-precheck failure logs associate `command/exec` with native PID, process generation, and request ID. Project `native_stage`, `native_code_type`, and `native_code` only from that request's known Windows error response. Unrecognized or absent fields are `None`; do not borrow side-channel stderr, command exit codes, or data from another request, and do not retain the response body.
   Do not guess that a generic RPC rejection means user cancellation or that UAC is pending. Initialization waiters in one generation share a failed terminal state; an explicit new generation can be checked again. Do not create a permanent Home-disabled cache. A Thread precheck failure blocks automatic attachment only for the current generation and does not affect sibling Threads or an explicit user reconnect. Cleanup failure cannot overwrite the first initialization error, and initialization failure does not clear the original Turn's UNKNOWN state or event audit.
   The shared proxy configuration prevents the execution Host's offline probes from toggling the native firewall settings when a Thread uses the managed proxy. External processes and changes outside this Host still require native coordination.
-  中文：共享代理设置让执行 Host 的离线探针与受控代理会话使用相同的原生防火墙配置。外部进程和该 Host 之外的配置变化仍由原生沙箱协调。
 - A Windows packaged host can inject the `sandbox_recovery` port. For 0.163.0 / 0.165.0 / 0.171.0, it prepares a private directory before and after official readiness/setup under the same startup coordination lock and resource lease. It receives the Home, version, and executable from the actual child-process environment; the host revalidates the frozen manifest, entry digest, original user, and target identity. Other versions skip recovery without changing the existing compatibility policy; control and macOS do not call it. A custom Home is explicitly recorded as unsupported; do not fall back to the default directory or claim a repair succeeded, and continue with native startup precheck.
   Create a new directory as the ordinary user with a private DACL. For a reviewed old directory, restore Owner first, then verify the ability to delete children; if missing, add only a non-inheriting `FILE_DELETE_CHILD` ACE on the directory itself for the original user.
   Preserve existing ACEs byte for byte (especially sandbox-group denials). Control may set only the Windows auto-inherit status bit and must not change protection bits. Prepare again under the existing startup coordination lock before each Thread precheck, covering DACL replacement by official reconstruction.
@@ -218,7 +210,7 @@ These source mechanisms still require evidence from real hostile parent director
 
 The Adapter does not directly output SSE or file cards; Serve owns artifact registration, message queues, user identity, and frontend event projection.
 
-<a id="启用方式"></a>
+<a id="enabling"></a>
 ## Enabling
 
 The Runtime Gateway discovers an installed distribution through its entry point:
@@ -230,17 +222,17 @@ codex = "scholarseed_codex.provider:provider"
 
 ScholarSeed selects the enabled Provider through the product manifest: standalone Serve uses the root `product.json` by default, while development Desktop injects `apps/desktop/distribution/resources/product.json`. Discovery and ABI validation belong to the generic Gateway; product enablement policy belongs to Serve, and the Adapter does not read the product manifest.
 
-<a id="版本兼容"></a>
+<a id="version-compatibility"></a>
 ## Version Compatibility
 
-<a id="隔离文本采样"></a>
+<a id="isolated-text-sampling"></a>
 ### Isolated Text Sampling
 
 Runtime's `TEXT_SAMPLE` control maps to the experimental `thread/sample` interface on Codex 0.164.0 and later, passing a completed source turn and prompt. The result includes the source turn, nullable text, and token statistics; it is not generated through the main conversation's `turn/start`, and the prediction is not treated as a user message. Native sampling intercepts the model response before Core consumes it; tool calls return empty text. Cancellation calls `thread/sample/cancel` with the original request ID and waits for the original request to finish.
 Older versions are rejected before any sampling RPC; only an open session on a qualifying version declares sampling capability.
 Serve/Desktop still own product triggers, toggles, stale results, and UI interactions; the unimplemented `thread/prediction/request` is not called. Support for this interface does not mean all model connections have passed real generation acceptance.
 
-<a id="托管启动"></a>
+<a id="managed-startup"></a>
 ### Managed Startup
 
 The minimum ordinary version is 0.159.0. Current managed startup requires strict-config and host Skill discovery isolation; 0.149.0 cannot recognize the required configuration and cannot be made compatible by removing isolation parameters.
@@ -248,7 +240,7 @@ The verified protocol baseline is 0.159.0; descriptor and executable prechecks s
 
 Self-compiled 0.0.0 builds are rejected by default and allowed only when the existing `DAMOAGENT_CODEX_ALLOW_DEVELOPMENT_VERSION` switch is set explicitly. Do not put this switch in the product manifest. The exact installed-package version and hash are frozen by the Desktop vendor manifest and managed separately from the Adapter's compatibility range.
 
-<a id="windows-01650-沙箱适配"></a>
+<a id="windows-01650-sandbox-compatibility"></a>
 ### Windows 0.165.0 Sandbox Compatibility
 
 On 2026-10-29, a comparison of official `rust-v0.163.0` and `rust-v0.165.0` found the following seven files byte-for-byte identical: `setup.rs`, `setup_provisioning.rs`, `identity.rs`, `acl.rs`, and `setup_error.rs` under `windows-sandbox-rs/src/`; the App Server's `request_processors/windows_sandbox_processor.rs`; and protocol `protocol/v2/windows_sandbox.rs`. Evidence: official [initialization and private-directory handling](https://github.com/openai/codex/blob/rust-v0.165.0/codex-rs/windows-sandbox-rs/src/setup_provisioning.rs), [readiness/setup handling](https://github.com/openai/codex/blob/rust-v0.165.0/codex-rs/app-server/src/request_processors/windows_sandbox_processor.rs), and the same paths in `rust-v0.163.0` source. Compatibility is not inferred from nearby version numbers.
@@ -262,25 +254,21 @@ On 2026-10-29, a comparison of official `rust-v0.163.0` and `rust-v0.165.0` foun
 
 **gap**: Windows hardware, signed installer, and real Desktop model/tool turns for 0.165.0 have not yet been accepted.
 
-<a id="windows-01710-沙箱适配"></a>
+<a id="windows-01710-sandbox-compatibility"></a>
 ### Windows 0.171.0 Sandbox Compatibility
 
 The reviewed 0.165.0 → 0.171.0 comparison keeps `setup.rs`, `setup_error.rs`, the App Server sandbox processor, and sandbox protocol byte-identical. `acl.rs` factors handle-based DACL reading; `identity.rs` checks optional protected Core registration; `setup_provisioning.rs` verifies inherited metadata policies in registered provisioning and grants SYSTEM the bin maintenance `WRITE_DAC` right. The existing helper already recognizes SYSTEM as a trusted writer. No product ACL policy or UAC boundary is widened. Upstream registered Core remains explicitly enabled by `CODEX_WINDOWS_REGISTERED_CORE=1`; this update does not enable it.
 
 The Adapter admits exact 0.171.0 resource/recovery interfaces. The packaged helper accepts only 0.171.0 and requires the matching authenticated component version and executable digest. Recovery, readiness/setup, recovery, and resource preparation retain their order. Source comparison and deterministic contracts do not establish Windows installation, UAC, or restricted-tool acceptance.
 
-中文：已核对官方 0.165.0 与 0.171.0 的沙箱初始化、错误、ACL、身份、预置流程和 App Server 协议。四个文件完全相同；其余差异涉及句柄读取、可选 Core 注册及 SYSTEM 的 bin 维护权限，现有产品策略已识别 SYSTEM，不扩大 ACL 或 UAC 边界。原生辅助程序仅接受 0.171.0 及匹配的已认证组件；Windows 真机安装、UAC 和受限工具验收仍需独立完成。
-
 ### Native Context Policy
 
 Spending and active context are separate measurements. The Adapter projects cumulative spending deltas, including incomplete responses, and native compaction checkpoints. Official Codex 0.171.0 retains the last usable usage boundary and estimates later history items, including failed output, until another usable response covers them. Its existing context policy decides when to compact. The Adapter does not infer context occupancy from billed tokens, issue an error-specific compact request, or automatically continue a failed task.
 
 The native integration contract in `tests/integration/context.py`, called by `tests/contract_codex_isolation.py`, verifies successful and truncated output against the same native threshold with a deterministic local protocol fixture. Real Desktop model acceptance is separate.
-
-中文：消耗用量与当前上下文占用独立处理。适配层只投影累计消耗增量和原生压缩检查点；官方 Codex 0.171.0 按最近有效用量边界，加上其后尚未覆盖的历史内容（包括失败输出）估算上下文，由原有策略统一决定压缩。不根据计费用量推断上下文，不增加异常专用压缩入口，也不自动续跑失败任务。原生协议回归与真实 Desktop 模型验收分别取证。
 This update delivers local changes only; source compatibility review is not described as acceptance of native security policy or product flows.
 
-<a id="设计决策正文流式与阶段确认解耦"></a>
+<a id="design-decision-decouple-body-streaming-from-phase-confirmation"></a>
 ## Design Decision: Decouple Body Streaming from Phase Confirmation
 
 Confirmed on 2026-10-15: phase metadata may be delayed, but body deltas that have already arrived must not be delayed as a result.
@@ -297,7 +285,7 @@ Real Desktop acceptance should observe the body growing multiple times before co
 
 Automated protection has three layers: `tests/contract_codex_adapter.py` checks incremental sends before completion and deduplication after late phase confirmation; `apps/serve/tests/contract_codex_service.py` checks that a body with no phase is published as a product message before completion; `apps/desktop/src/web/transcript.test.ts` checks that the same message continues growing before phase confirmation and is reclassified in place afterward. These cases are included in the existing Adapter/Serve suites and Desktop test discovery path; they are not isolated scripts invoked only by hand. Real-model behavior and continuous DOM growth still require Desktop acceptance. Neither a final-response assertion nor the layered contracts in this section prove end-to-end streaming acceptance.
 
-<a id="验证"></a>
+<a id="verification"></a>
 ## Verification
 
 `CodexRuntimeSession.observe_actor` implements Runtime's optional
@@ -319,28 +307,10 @@ Cancellation propagates.
 The read uses the attached Host and generation and cannot start a replacement
 process. `tests/contract_codex_activity.py` covers these deterministic boundaries.
 
-`CodexRuntimeSession.observe_actor` 实现 Runtime 的可选协议
-`RuntimeActorObservation`。它通过限定原生根的后代列表及实际父线程身份验证目标，
-再复用原生活性读取器检查该 actor 已加载的执行后代。父线程和旁支活跃不使目标
-变为活跃。目标树中的原生 turn 或后台终端证明执行活跃，稳定的空闲观测返回
-`inactive`，逻辑终态由产品维护。归属缺失、原生状态不可用、线程未加载、actor
-祖先链及子树变化，以及代次或执行修订号变化均返回带安全诊断的 `unknown`。
-观测修订号跟踪 actor 子树执行和会话来源变化，普通文本、思考、工具输出和用量增量
-单独处理；原有活性及排空修订号仍保留每一条通知。返回水位覆盖最新已入队事件，
-包括并发到达的内容增量。旁支新增执行不使稳定目标失效，目标后代及祖先链仍会复核。
-取消继续向上传播。
-查询复用已附着的 Host 和代次，不启动替代进程。
-`tests/contract_codex_activity.py` 覆盖这些确定性边界。
-
 | Platform | Actor observation behavior | Acceptance |
 | --- | --- | --- |
 | macOS | Generation-pinned native metadata RPCs on the existing attachment | Deterministic contracts verified locally; real product acceptance remains required |
 | Windows | The same native RPC and ownership contracts | Native Windows product acceptance remains pending |
-
-| 平台 | Actor 观测行为 | 验收 |
-| --- | --- | --- |
-| macOS | 在已有附件上执行固定代次的原生元数据 RPC | 本机确定性契约已验证，仍需真实产品验收 |
-| Windows | 使用相同的原生 RPC 和归属契约 | 原生 Windows 产品验收待完成 |
 
 `tests/contract_codex_adapter.py` checks ABI mapping and capability declarations; `tests/contract_codex_isolation.py` checks discovery isolation using a real App Server and hostile parent directories; Serve contracts check product projection. Contract tests cannot replace acceptance of real Electron conversations, tool calls, and official session recovery.
 
