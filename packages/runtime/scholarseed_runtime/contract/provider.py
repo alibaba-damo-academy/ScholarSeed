@@ -55,6 +55,15 @@ class RuntimeHostRetirement(Protocol):
     def retire_execution_scope(self, scope: str) -> None: ...
 
 
+class RuntimeHistoryMissingError(RuntimeError):
+    """The exact resume was rejected for missing history and its lease was released."""
+
+    def __init__(self, binding: RuntimeBinding, reservation_id: str) -> None:
+        super().__init__("Runtime could not find the bound session history")
+        self.binding = binding
+        self.reservation_id = reservation_id
+
+
 class RuntimeOpenNotAppliedError(RuntimeError):
     """Prove this reservation attempted no native open and settled its ownership.
 
@@ -114,7 +123,9 @@ class RuntimeProvider(Protocol):
         """Open once; only RuntimeOpenNotAppliedError proves safe first-open retry."""
         ...
 
-    async def resume(self, request: ResumeSessionRequest) -> RuntimeSession: ...
+    async def resume(self, request: ResumeSessionRequest) -> RuntimeSession:
+        """Raise RuntimeHistoryMissingError only for a settled, exact missing binding."""
+        ...
 
     async def release_idle_resources(self) -> CommandReceipt:
         """Release unowned native resources; APPLIED confirms none remain.
@@ -134,5 +145,6 @@ __all__ = [
     "RuntimeHostReconfiguration",
     "RuntimeHostRetirement",
     "RuntimeOpenNotAppliedError",
+    "RuntimeHistoryMissingError",
     "RuntimeProvider",
 ]

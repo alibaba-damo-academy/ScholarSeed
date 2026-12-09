@@ -18,6 +18,7 @@ from scholarseed_runtime.contract import (
 )
 from scholarseed_runtime.contract.command import EmptyThreadReplacementProof, ThreadReplacementProof
 from scholarseed_runtime.contract.evidence import RuntimeTimingPort
+from scholarseed_runtime.contract.provider import RuntimeHistoryMissingError
 from scholarseed_runtime.contract.resource import (
     RESOURCE_CANCELLED,
     RESOURCE_HOST_CONFIGURATION_CONFLICT,
@@ -48,6 +49,7 @@ from service.platform.activity import (
 from service.platform.grants import BridgeGrant
 
 SESSION_OPEN_UNKNOWN = "runtime_session_open_unknown"
+SESSION_HISTORY_UNAVAILABLE = "runtime_session_history_unavailable"
 SESSION_ACTIVATION_CLOSED = "runtime_session_activation_closed"
 RESOURCE_WAIT_BLOCKED = "runtime_resource_wait_blocked"
 RESOURCE_WAIT_PENDING_HIL = "runtime_resource_wait_pending_hil"
@@ -65,6 +67,7 @@ ACTIVATION_SAFE_ERRORS = frozenset(
         RESOURCE_WAIT_ACTIVITY_UNAVAILABLE,
         RUNTIME_PERMISSION_MODE_UNSUPPORTED,
         SESSION_OPEN_UNKNOWN,
+        SESSION_HISTORY_UNAVAILABLE,
         SESSION_ACTIVATION_CLOSED,
         *SANDBOX_STARTUP_ERRORS,
     }
@@ -108,6 +111,7 @@ class ActivationPlan:
     replacement_proof: EmptyThreadReplacementProof | ThreadReplacementProof | None = None
     replacement_manual: bool = False
     cli_context: BridgeGrant | None = None
+    rebuild_command: str = ""
 
 
 class SessionActivation:
@@ -117,7 +121,7 @@ class SessionActivation:
         self,
         *,
         activities: Activities,
-        build: Callable[[LiveSession], ActivationPlan],
+        build: Callable[[LiveSession, RuntimeBinding | None], ActivationPlan],
         revision: Callable[[LiveSession], tuple[object, ...]],
         attach: Callable[[LiveSession, ActivationPlan, str], Awaitable[None]],
         provider: Callable[[str], RuntimeProvider],
@@ -226,6 +230,7 @@ class SessionActivation:
                         await self.wait_until_suspended(live, deadline=expires)
                         if request_id:
                             live.prepare_cli_context(request_id)
+                missing_binding = None
                 while True:
                     async with AsyncExitStack() as lifecycle_scope:
                         with timing.measure(ActivationStage.LIFECYCLE_LOCK_WAIT):
@@ -256,7 +261,9 @@ class SessionActivation:
                             continue
                         live.prepare_runtime_attachment()
                         with timing.measure(ActivationStage.PLAN):
-                            plan = self._build(live)
+                            if missing_binding and live.waiting_request_id != request_id:
+                                raise SessionActivationError(SESSION_OPEN_UNKNOWN)
+                            plan = self._build(live, missing_binding)
                             plan = replace(plan, request=replace(plan.request, timing=timing))
                     if expires is None:
                         expires = _wait_deadline(plan.provider.resource_policy)
@@ -297,6 +304,18 @@ class SessionActivation:
                             with timing.measure(ActivationStage.ATTACH):
                                 await self._attach(live, plan, receipt.reservation_id)
                             return
+                    except RuntimeHistoryMissingError as error:
+                        if (
+                            missing_binding is not None
+                            or purpose is not ResourcePurpose.TURN
+                            or not request_id
+                            or live.waiting_request_id != request_id
+                            or not isinstance(plan.request, ResumeSessionRequest)
+                            or error.binding != plan.request.binding
+                            or error.reservation_id != receipt.reservation_id
+                        ):
+                            raise
+                        missing_binding = error.binding
                     finally:
                         # Consumed reservations make this a no-op; unused grants are freed
                         # on stale intent, cancellation, and native-open failures alike.
