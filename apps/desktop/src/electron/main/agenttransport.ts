@@ -5,6 +5,7 @@ import type { AgentPreparedAction, AgentReadElement, AgentReadSnapshot } from '.
 import { agentFailureCode, OBSERVATION_READ_REQUIRED } from './agent.ts'
 import type { BrowserNavigateProof, BrowserReadProof } from './grant.ts'
 import type { BrowserHistoryPage } from '../../common/contracts/browser.ts'
+import { COMPONENT_CHECK_STAGE, componentCheckFailureBody } from '../../common/contracts/plugins.ts'
 import type { HistoryAgentProof } from './history.ts'
 import {
   WORKBENCH_TOOL_FAILURE,
@@ -322,6 +323,7 @@ export async function createAgentTransport(
     navigationEnabled = false,
     workbench,
     componentCheck,
+    componentCheckLog,
   }: {
     advancedEnabled?: boolean
     navigationEnabled?: boolean
@@ -331,6 +333,7 @@ export async function createAgentTransport(
       requestId: string
     ) => Promise<WorkbenchToolResult>
     componentCheck?: typeof renderComponent
+    componentCheckLog?: (line: string) => void
   } = {}
 ): Promise<AgentTransport> {
   const key = randomBytes(32).toString('hex')
@@ -392,10 +395,14 @@ export async function createAgentTransport(
     }
     if (checkRequest && componentCheck) {
       if (checkingComponent) {
+        componentCheckLog?.(
+          `[component-check] ${JSON.stringify({ outcome: 'busy', error: FAILURE_CODES.requestCapacityExhausted })}\n`
+        )
         respond(response, 503, { ok: false, error: FAILURE_CODES.requestCapacityExhausted })
         return
       }
       checkingComponent = true
+      const startedAt = Date.now()
       const abort = new AbortController()
       const onClose = () => abort.abort()
       const deadline = setTimeout(() => {
@@ -419,14 +426,42 @@ export async function createAgentTransport(
           }
           const input: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
           const { receipt, screenshot } = await componentCheck(input, abort.signal)
+          componentCheckLog?.(
+            `[component-check] ${JSON.stringify({
+              outcome: 'ok',
+              checkOk: Boolean(receipt?.ok),
+              elapsedMs: Date.now() - startedAt,
+            })}\n`
+          )
           respond(
             response,
             200,
             { receipt, screenshot: screenshot.toString('base64') },
             COMPONENT_CHECK_LIMIT
           )
-        } catch {
-          respond(response, 502, { ok: false, error: 'component_render_failed' })
+        } catch (error) {
+          const failure = componentCheckFailureBody(error)
+          const statusCode = failure.stage === COMPONENT_CHECK_STAGE.request ? 400 : 502
+          const code =
+            statusCode === 400 ? 'component_render_request_invalid' : 'component_render_failed'
+          componentCheckLog?.(
+            `[component-check] ${JSON.stringify({
+              outcome: 'failed',
+              statusCode,
+              error: code,
+              stage: failure.stage,
+              message: failure.message,
+              renderErrorCount: failure.renderErrors?.length ?? 0,
+              elapsedMs: Date.now() - startedAt,
+            })}\n`
+          )
+          respond(response, statusCode, {
+            ok: false,
+            error: code,
+            stage: failure.stage,
+            message: failure.message,
+            ...(failure.renderErrors?.length ? { renderErrors: failure.renderErrors } : {}),
+          })
         }
       })()
       invocations.add(job)
