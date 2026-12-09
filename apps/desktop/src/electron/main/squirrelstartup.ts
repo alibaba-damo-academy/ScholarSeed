@@ -509,8 +509,13 @@ export async function inspectFinishedSquirrelRequest(
   application: string,
   handoff: SquirrelHandoff,
   mode: 'handoff' | 'failure' | 'cancellation' = 'handoff',
-  log?: (line: string) => void
+  log?: (line: string) => void,
+  report?: (reason: string) => void
 ): Promise<FinishedSquirrelRequest | null> {
+  const unavailable = (reason: string): null => {
+    report?.(reason)
+    return null
+  }
   const { sourcePid } = handoff
   const owner = join(cache, squirrelJobLabel(bundle, handoff.alternate))
   const uid = process.getuid?.()
@@ -528,10 +533,11 @@ export async function inspectFinishedSquirrelRequest(
     uid === undefined ||
     !/^[A-Za-z0-9.-]+$/.test(bundle) ||
     (mode === 'cancellation' &&
-      !sameSquirrelBinding(handoff.binding, handoff.nativeRequest?.binding)) ||
-    !publisherReleased()
+      !sameSquirrelBinding(handoff.binding, handoff.nativeRequest?.binding))
   )
-    return null
+    return unavailable('request-identity-unconfirmed')
+  if (!publisherReleased())
+    return unavailable(sourcePid ? 'publisher-exit-unconfirmed' : 'missing-publisher-pid')
   // ShipIt can publish before Desktop records the downloaded event. An older
   // request is only a fallback and must still match the native state on disk.
   const current =
@@ -549,7 +555,9 @@ export async function inspectFinishedSquirrelRequest(
     expected: NonNullable<Parameters<typeof inspectSquirrelIdle>[5]>
   ): Promise<FinishedSquirrelRequest | null> => {
     try {
-      if (!nativeRequest || dirname(dirname(nativeRequest.source.path)) !== owner) return null
+      if (!nativeRequest) return unavailable('missing-native-request')
+      if (dirname(dirname(nativeRequest.source.path)) !== owner)
+        return unavailable('native-owner-mismatch')
       const owners = [0, uid]
       const statePath = join(owner, SHIPIT_STATE)
       const ackPath = join(dirname(nativeRequest.source.path), TERMINAL_ACK)
@@ -565,7 +573,8 @@ export async function inspectFinishedSquirrelRequest(
       const ack = readAcknowledgement()
       const acknowledgementMissing = () => readAcknowledgement() === null
       let cancellationScope: (() => boolean) | undefined
-      if (!validSquirrelBinding(nativeRequest.binding)) return null
+      if (!validSquirrelBinding(nativeRequest.binding))
+        return unavailable('invalid-request-binding')
       const bound = {
         ...handoff,
         candidate: nativeRequest.binding.candidate,
@@ -587,7 +596,7 @@ export async function inspectFinishedSquirrelRequest(
           }
         ))
       )
-        return null
+        return unavailable('native-idle-or-outcome-unconfirmed')
       const recheck = (stateSha256?: string): boolean => {
         try {
           return (
@@ -608,7 +617,7 @@ export async function inspectFinishedSquirrelRequest(
           return false
         }
       }
-      if (!recheck(state.snapshot.sha256)) return null
+      if (!recheck(state.snapshot.sha256)) return unavailable('native-record-changed')
       const scope =
         !installing && recoverFailure && ack
           ? await ownerFailureScope(ack, state, owner, nativeRequest, log)
@@ -652,12 +661,14 @@ export async function inspectFinishedSquirrelRequest(
           : undefined
       return { request: nativeRequest, recheck, ownerReleased }
     } catch {
-      return null
+      return unavailable('native-record-unreadable')
     }
   }
   return (
     (await inspect(current, outcomes[mode])) ??
-    (recoverFailure ? await inspect(handoff.previousFailure, 'terminal-failure') : null)
+    (recoverFailure && handoff.previousFailure
+      ? await inspect(handoff.previousFailure, 'terminal-failure')
+      : null)
   )
 }
 

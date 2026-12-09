@@ -1305,7 +1305,8 @@ const updateChecks = new UpdateChecks(async (isActive) => {
       if (updater.macSourceVerificationPending(blocked.candidate)) pendingSource = blocked.candidate
       else await checkMacRestartReadiness(blocked.candidate)
     } else {
-      if (updater.macPreparationRecoveryPending()) await updater.recoverMacPreparation(pushLog)
+      if (updater.macPreparationRecoveryPending())
+        await updater.recoverMacPreparation(pushLog, true)
       const handoff = canObserveHandoff()
         ? await updater.inspectMacPreparationHandoff(pushLog, 'observe', blocked.candidate)
         : undefined

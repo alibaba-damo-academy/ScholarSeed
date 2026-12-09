@@ -17,6 +17,7 @@ import {
   submitConversationFeedback,
 } from './submission.ts'
 import {
+  lastUpdateSteps,
   parseRunnerExitEvents,
   readFeedbackSandboxLog,
   readFeedbackUpdateLog,
@@ -24,6 +25,53 @@ import {
 import { clientVersion, STARTUP_BUILD_NUMBER } from './version.ts'
 
 const require = createRequire(import.meta.url)
+
+test('replays only the selected native request and preserves an interrupted start and the original error', () => {
+  const native = { phase: 'shipit', requestId: 'first', timestampUtc: '2026-12-07T11:29:00.000Z' }
+  const rows = [
+    { ...native, event: 'step-start', step: 'copy-and-sync-candidate' },
+    {
+      ...native,
+      event: 'step-end',
+      step: 'copy-and-sync-candidate',
+      result: 'failed',
+      errorCode: 70,
+    },
+    { ...native, event: 'step-start', step: 'publish-failure-receipt' },
+    {
+      ...native,
+      requestId: 'second',
+      event: 'step-end',
+      step: 'publish-ready-receipt',
+      result: 'ok',
+    },
+    {
+      ...native,
+      phase: 'recovery',
+      event: 'step-end',
+      step: 'check-native-outcome',
+      updateId: 'build',
+      result: 'failed',
+      reason: 'missing-native-request',
+    },
+  ]
+  const lines = rows.map((row, i) => {
+    const timestampUtc = new Date(Date.parse(native.timestampUtc) + i).toISOString()
+    const prefix = row.phase === 'shipit' ? '[shipit-step]' : `[${timestampUtc}]`
+    return `${prefix} ${JSON.stringify({ ...row, timestampUtc })}`
+  })
+  const tail = lines.join('\n') + '\n{"partial":'
+  const snapshot = lastUpdateSteps(tail, { candidate: 'build', binding: { requestId: 'first' } })
+  assert.deepEqual(
+    snapshot.map((s) => [s.step, s.event, s.errorCode, s.reason]),
+    [
+      ['copy-and-sync-candidate', 'step-end', '70', undefined],
+      ['publish-failure-receipt', 'step-start', undefined, undefined],
+      ['check-native-outcome', 'step-end', undefined, 'missing-native-request'],
+    ]
+  )
+  assert.deepEqual(lastUpdateSteps(tail, { candidate: 'other' }), [])
+})
 const { verifyClosure } = require('../../../scripts/cd/closure.cjs')
 const WORKER_BOUNDARY_BYTES = 160000
 const ZIP_COMPRESSION_OFFSET = 8

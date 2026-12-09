@@ -569,17 +569,29 @@ int main(int argc, const char **argv) {
             NSString *file = [source.path stringByAppendingPathComponent:[NSString stringWithFormat:@"Contents/file-%lu", (unsigned long)i]];
             assert([@"fixture" writeToFile:file atomically:NO encoding:NSUTF8StringEncoding error:NULL]);
         }
+        NSString *copyLog = [root stringByAppendingPathComponent:@"interrupted-copy.log"];
         SSPreparationClose(); child = fork(); assert(child >= 0);
-        if (!child) { assert(SSPreparationOpenDirectory(store, NULL)); Prepare(source, target, NULL); _exit(0); }
+        if (!child) {
+            assert(freopen(copyLog.fileSystemRepresentation, "w", stderr));
+            setvbuf(stderr, NULL, _IONBF, 0);
+            assert(SSPreparationOpenDirectory(store, NULL)); Prepare(source, target, NULL); _exit(0);
+        }
         BOOL observed = NO;
         for (NSUInteger poll = 0; poll < 10000; poll++) {
             NSData *data = [NSData dataWithContentsOfFile:[store stringByAppendingPathComponent:@"journal.plist"]];
             NSDictionary *state = data ? [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL] : nil;
-            if ([state[@"record"][@"state"] isEqual:@"copying"]) { observed = YES; assert(kill(child, SIGKILL) == 0); break; }
+            NSString *copy = [state[@"record"][@"directory"][@"path"] stringByAppendingPathComponent:source.lastPathComponent];
+            if ([state[@"record"][@"state"] isEqual:@"copying"] && copy && [Manager fileExistsAtPath:copy]) {
+                observed = YES; assert(kill(child, SIGKILL) == 0); break;
+            }
             usleep(1000);
         }
         assert(waitpid(child, &status, 0) == child);
         Check(observed && WIFSIGNALED(status), @"process interrupted after durable copying record");
+        NSString *events = [NSString stringWithContentsOfFile:copyLog encoding:NSUTF8StringEncoding error:NULL];
+        Check([events containsString:@"\"step\":\"copy-and-sync-candidate\",\"event\":\"step-start\""] &&
+              ![events containsString:@"\"step\":\"copy-and-sync-candidate\",\"event\":\"step-end\""],
+              @"interrupted copy retains a start without a terminal event");
         assert(SSPreparationOpenDirectory(store, NULL)); candidate = Prepare(source, target, NULL);
         Check(candidate && [Journal(store)[@"record"][@"attempts"] isEqual:@2] && Exists(source) && Exists(target), @"killed copy recovers without touching source or running target");
         SSPreparationClose();

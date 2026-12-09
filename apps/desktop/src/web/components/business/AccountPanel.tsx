@@ -62,6 +62,7 @@ import {
 // import { BrainCircuit, Mail, Palette, UserRound, Zap, type LucideIcon } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import {
   canonicalSettingsPage,
   type SettingsActions,
@@ -258,7 +259,10 @@ const FILE_VERSION_ERROR_KEYS = {
 type RendererUpdateDiagnosis = Awaited<ReturnType<ScholarSeedBridge['diagnoseUpdate']>>
 
 // 诊断输出是协议对照（字段名即契约字段），按本地化规范不翻译。
-function formatUpdateDiagnosis(diagnosis: RendererUpdateDiagnosis): string {
+function formatUpdateDiagnosis(
+  diagnosis: RendererUpdateDiagnosis,
+  t: TFunction<'components'>
+): string {
   const server = diagnosis.server
   const lines = [
     `url: ${diagnosis.url || '-'}`,
@@ -270,6 +274,25 @@ function formatUpdateDiagnosis(diagnosis: RendererUpdateDiagnosis): string {
     `mismatches: ${diagnosis.mismatches.length ? diagnosis.mismatches.join(', ') : 'none'}`,
   ]
   if (diagnosis.error) lines.push(`error: ${diagnosis.error}`)
+  if (diagnosis.recordedUpdate) lines.push(t('update.recordedUpdate', diagnosis.recordedUpdate))
+  if (diagnosis.lastSteps?.length === 0) lines.push(t('update.stepsUnavailable'))
+  const labels: Record<string, string> = t('update.diagnosticSteps', { returnObjects: true })
+  for (const step of diagnosis.lastSteps ?? []) {
+    const status =
+      step.event === 'step-start'
+        ? t('update.stepStartedOnly')
+        : step.phase === 'recovery' && (step.result === 'failed' || step.result === 'unconfirmed')
+          ? t('update.recoveryUnconfirmed')
+          : step.result === 'failed'
+            ? t('update.titleFailed')
+            : t('update.stepEnded')
+    const label = Object.hasOwn(labels, step.step) ? labels[step.step] : step.step
+    lines.push(
+      [step.timestampUtc, label, status, step.result, step.reason, step.errorDomain, step.errorCode]
+        .filter(Boolean)
+        .join(' · ')
+    )
+  }
   return lines.join('\n')
 }
 
@@ -984,7 +1007,20 @@ function AboutPage(): React.JSX.Element {
               </div>
               {versionSub}
             </div>
-            <div className={ABOUT_VERSION_CONTROL_CLASS_NAME}>{versionControl}</div>
+            <div className={ABOUT_VERSION_CONTROL_CLASS_NAME}>
+              {versionControl}
+              {window.scholarseed.platform === 'darwin' && phase !== 'unsupported' && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={diagnose}
+                  data-testid="version-diagnose"
+                >
+                  {t('update.diagnose')}
+                </Button>
+              )}
+            </div>
           </div>
           <SettingsRow
             title={t('update.autoDownload')}
@@ -1002,10 +1038,10 @@ function AboutPage(): React.JSX.Element {
           {diagnosis ? (
             <pre
               className={ABOUT_ROW_DESCRIPTION_CLASS_NAME}
-              style={{ whiteSpace: 'normal' }}
+              style={{ whiteSpace: 'pre-wrap' }}
               data-testid="version-diagnosis"
             >
-              {formatUpdateDiagnosis(diagnosis)}
+              {formatUpdateDiagnosis(diagnosis, t)}
             </pre>
           ) : null}
           <Button
