@@ -45,9 +45,9 @@ ATTACHMENT_TYPE_MISMATCH = "literature_attachment_type_mismatch"
 ATTACHMENT_UNREADABLE = "literature_attachment_unreadable"
 PATH_NOT_AUTHORIZED = "path_not_authorized"
 REVISION_CONFLICT = "revision_conflict"
-#: 「已有可用主附件」的产品失败码。名字带 arXiv 是历史包袱 (它最早只由 arXiv 下载腿
-#: 抛出), 但值已经是前端 i18n 与渲染层错误映射的键 (locales/*/literature.json 的
-#: operationError.ARXIV_ALREADY_ATTACHED), 所以口径统一到这里之后仍原样保留。
+#: Product failure code for "a usable primary attachment already exists". The arXiv in the name is legacy (it was first raised only by the arXiv download leg),
+#: but the value is already a key for frontend i18n and renderer error mapping (locales/*/literature.json
+#: operationError.ARXIV_ALREADY_ATTACHED), so it stays verbatim after consolidation here.
 ARXIV_ALREADY_ATTACHED = "ARXIV_ALREADY_ATTACHED"
 PDF_SUFFIX = ".pdf"
 PDF_KIND = "pdf"
@@ -266,8 +266,8 @@ class LiteratureAttachmentContent:
                 else guess_media_type(attachment.name) or BINARY_MEDIA_TYPE
             )
         )
-        # 修订号永远从字节现算: 它要当 CAS 的 If-Match, 必须描述调用方此刻真读到的
-        # 内容, 而不是行里那个可能来自上一次写入的值。
+        # Always compute the revision from the bytes: as the CAS If-Match it must describe what the caller actually read,
+        # not the row value that may come from an earlier write.
         return payload, media_type, payload_revision(payload)
 
     def commit_attachment(
@@ -307,9 +307,9 @@ class LiteratureAttachmentContent:
                     raise ContentError(REVISION_CONFLICT)
 
             batch.commit_operation(publish)
-        # 旧文件只属于这一行 (名字里带 uuid, 新位置必然不同), 所以直接删, 不需要
-        # 任何引用计数; 它派生的全文索引一起忘掉 —— 内容换过之后那些行再也不会被
-        # 命中, 留着只是库里的垃圾。
+        # The old file belongs only to this row (the name carries a uuid, so the new location always differs), so delete it directly with
+        # no reference counting; forget its derived full-text index too — after the content changes those rows are never
+        # hit again and would only be garbage in the library.
         try:
             delete_attachments((attachment.path,))
         except OSError:
@@ -389,7 +389,7 @@ def attach_primary_pdf(
 
     attachment_format = upload_format(name, payload, declared_media_type)
     if attachment_format.media_type != PDF_MEDIA_TYPE:
-        # 主附件只允许 PDF: 这是全文记账的前提 (store 只在 PRIMARY + PDF 时置 READY)。
+        # Primary attachments allow only PDF: this is the precondition for full-text accounting (store sets READY only for PRIMARY + PDF).
         raise AttachmentFormatError(ATTACHMENT_TYPE_MISMATCH)
     store = repository or LiteratureRepository()
     existing = store.primary_attachment(item.id)
@@ -414,8 +414,8 @@ def attach_primary_pdf(
             )
             return AttachedFulltext(item=saved[0] if saved else item, attachment=attachment)
 
-        # 附件行必须在批次提交内写: 落库失败时批次会回滚已搬过去的文件, 否则托管目录里
-        # 会留下没有任何行指向的孤儿 PDF。
+        # The attachment row must be written inside the batch commit: on a persist failure the batch rolls back the moved file, otherwise the managed directory
+        # would keep an orphan PDF that no row points to.
         attached = batch.commit_operation(write)
     if existing is not None:
         try:

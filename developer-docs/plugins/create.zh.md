@@ -86,7 +86,7 @@ version: "0.1.0"
   "host": "__HOST__",
   "skill": "SKILL.md",
   "ui": {
-    "compatibility": "1.0",
+    "compatibility": "2.0",
     "exports": ["React", "mount", "Button"]
   },
   "capabilities": ["interaction.answer"],
@@ -135,7 +135,7 @@ version: "0.1.0"
 | `id` | 插件的唯一名称 | 填 `paper-reading-notes`，与 Skill 的 `name` 一致。更新时保持不变。 |
 | `version` | 插件自身的发布版本 | 填 `0.1.0`，与 Skill 和打包命令一致；发布更新时递增。 |
 | `skill` | Skill 入口路径 | 填 `SKILL.md`。 |
-| `ui.compatibility` | 书深 UI 接口版本 | 填 `"1.0"`。 |
+| `ui.compatibility` | 书深 UI 接口版本 | 填 `"2.0"`。 |
 | `ui.exports` | 组件使用的官方 UI 导出 | 填 `React`、`mount`、`Button`；增加控件时同步补充。 |
 | `capabilities` | 卡片动作需要的能力 | 此例只提交用户选择，填 `["interaction.answer"]`。 |
 | `components` | 卡片列表 | 此例声明一张 `focus` 卡片，字段见下表。 |

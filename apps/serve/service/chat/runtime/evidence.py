@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from time import perf_counter
-from typing import Any, Callable, Iterator, Mapping
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
 from damoatrace.paths import TRACE_DIR
 from damoatrace.recording.content import CONTENT_VERSION
@@ -722,6 +722,24 @@ class SessionTrace:
                 "rpc_latency_ms": evidence.latency_ms,
             },
         )
+
+    def runtime_evidence(
+        self,
+        process: Sequence[RuntimeProcessEvent],
+        rpc: Sequence[RuntimeRpcEvidence],
+    ) -> None:
+        """Persist one evidence-only batch in a single buffered flush without breaking projection."""
+
+        if not process and not rpc:
+            return
+        try:
+            with self.batch():
+                for process_event in process:
+                    self.runtime_process_event(process_event)
+                for rpc_event in rpc:
+                    self.runtime_rpc_evidence(rpc_event)
+        except TraceRecordingError:
+            return
 
     def runtime_event(self, event: RuntimeEvent) -> None:
         payload = event.payload if isinstance(event.payload, Mapping) else {}

@@ -47,7 +47,7 @@ class SearchScope(str, Enum):
 
 
 class ContextRefKind(str, Enum):
-    """上下文附加项的种类 (PRD「上下文附加」)。"""
+    """Kind of a context attachment item (PRD "context attachments")."""
 
     FILE = "file"
     DIR = "dir"
@@ -68,14 +68,14 @@ class ContextLabelFallback(str, Enum):
 
 
 class ContextRetention(str, Enum):
-    """一条显式引用在成功发送后的保留方式。"""
+    """How an explicit reference is retained after a successful send."""
 
     SESSION = "session"
     NEXT_TURN = "next_turn"
 
 
 class ContextOrigin(str, Enum):
-    """引用由用户、当前文档还是自动检索产生。"""
+    """Whether a reference originates from the user, the current document, or automatic retrieval."""
 
     EXPLICIT = "explicit"
     CURRENT_DOCUMENT = "current_document"
@@ -165,11 +165,12 @@ class AssistantTurnFinalization(str, Enum):
 
 @dataclass(frozen=True)
 class SelectionAnchor:
-    """Workbench/Viewer 产生的版本化选区锚点 (架构文档 §3.4)。
+    """Versioned selection anchor produced by the Workbench/Viewer (architecture doc §3.4).
 
-    PDF 页码和 Markdown UTF-16 区间复用同一个形状，避免 assistant 按文件类型
-    硬编码分支。`preview_text` 只用于页面展示。`snapshot_text` 是用户显式加入
-    对话时冻结的完整选中文字，所有格式发送时直接使用，不重新校验来源。
+    PDF page numbers and Markdown UTF-16 ranges reuse the same shape so the assistant
+    never hard-codes branches per file type. `preview_text` is for on-page display only.
+    `snapshot_text` is the full selected text frozen when the user explicitly adds it to
+    the conversation; every format sends it directly without re-validating the source.
     """
 
     locator: Mapping[str, Any]

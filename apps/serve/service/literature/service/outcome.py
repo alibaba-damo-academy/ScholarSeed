@@ -51,7 +51,7 @@ HTTP_GATEWAY_TIMEOUT = 504
 HTTP_SUCCESS_FLOOR = 200
 HTTP_SUCCESS_CEILING = 300
 
-# 「要求登录 / 要求付费」的状态: 副本存在但对我们关着门, 用户能行动 (走机构渠道或本地上传)。
+# "Login required / payment required" statuses: the copy exists but is closed to us, and users can act (institutional access or local upload).
 ACCESS_DENIED_STATUSES = frozenset(
     {
         HTTP_UNAUTHORIZED,
@@ -64,15 +64,15 @@ ACCESS_DENIED_STATUSES = frozenset(
 RATE_LIMITED_STATUSES = frozenset({HTTP_RATE_LIMITED})
 TIMEOUT_STATUSES = frozenset({HTTP_REQUEST_TIMEOUT, HTTP_GATEWAY_TIMEOUT})
 
-# 每类结果对应的 HTTP 状态: 404 没找到、403 有但不给、429 限流、504 超时。渲染层靠 code 选文案,
-# API 消费方靠状态分流, 两边都不需要再认识具体是哪条腿。
+# HTTP status per result class: 404 not found, 403 exists but denied, 429 rate limited, 504 timeout. The renderer picks copy by code,
+# API consumers branch by status, and neither side needs to know which leg produced it.
 OUTCOME_STATUS = {
     FULLTEXT_NOT_FOUND: HTTP_NOT_FOUND,
     FULLTEXT_NO_ACCESS: HTTP_FORBIDDEN,
     FULLTEXT_RATE_LIMITED: HTTP_RATE_LIMITED,
     FULLTEXT_TIMEOUT: HTTP_GATEWAY_TIMEOUT,
 }
-# 获取结果之外的码只可能是前置校验问题 (标识无效 / 缺标识), 一律 400。
+# Codes outside the acquisition result can only be precondition problems (invalid identifier / missing identifier), always 400.
 PRECONDITION_STATUS = HTTP_BAD_REQUEST
 
 

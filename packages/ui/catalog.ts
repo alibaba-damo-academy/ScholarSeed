@@ -29,8 +29,6 @@ const conversation = {
   FileFormatIcon: { inputs: ['name', 'size', 'strokeWidth'], use: 'Existing file-format visual mapping, not a file access or preview permission.' },
   Results: { inputs: ['content', 'ports'], use: 'Search summary with bound-paper source navigation, current-result details and inline failure/retry. Host validates every destination and operation.' },
   Details: { inputs: ['content', 'ports'], use: 'Complete search results with filtering and admission actions.' },
-  Downloads: { inputs: ['content', 'ports'], use: 'Download outcomes and full-text/library navigation.' },
-  Delivery: { inputs: ['content', 'ports'], use: 'Delivery state, destination selection, save and cancel.' },
   Review: { inputs: ['content', 'ports'], use: 'Review checks, issues and output artifacts.' },
   Markdown: { inputs: ['text', 'onOpenExternal', 'onCopy', 'citationGroupKeys', 'renderCitationGroup'], use: 'Answer body with optional math, citation mapping, annotations, code copying and session-file callbacks. citationGroupKeys groups registered references of the same host-defined type within each paragraph; renderCitationGroup retains every original source range.' },
 } satisfies Record<keyof typeof Conversation, { inputs: string[]; use: string }>
@@ -59,7 +57,7 @@ export const catalog = {
   composition: { Conversation: conversation },
   schemas: schemaCatalog,
   adapters: {
-    useCopyContent: { inputs: ['text'], use: 'Inside mount, merge additional custom business text with the automatic body, research, chart, data table, content and artifact registrations. Declare this export; do not mix with frame-replacing setCopyContent. The host copies the whole reply, not individual cards. No clipboard permission.' },
+    useCopyContent: { inputs: ['text'], use: 'Inside mount, merge additional custom business text with the automatic body, research, chart, data table and artifact registrations. Declare this export; do not mix with frame-replacing setCopyContent. The host copies the whole reply, not individual cards. No clipboard permission.' },
     createLiteraturePorts: { inputs: ['request', 'scope'], use: 'Typed literature operation adapter. Pass the declared plugin.request bridge and display scope; this helper grants no permission and performs no operation when constructed.' },
   },
   bridge: {

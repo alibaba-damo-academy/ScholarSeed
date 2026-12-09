@@ -47,36 +47,36 @@ IDENTIFIER_PREFIXES = {
     DOI: ("https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "doi:"),
     ARXIV: ("https://arxiv.org/abs/", "https://arxiv.org/pdf/", "arxiv:"),
 }
-#: 自由文本标识符的维度判定顺序; DOI 恒先于 arXiv, 理由见 ``detect_kind``。
+#: Dimension detection order for free-text identifiers; DOI always precedes arXiv (see ``detect_kind``).
 KIND_PRECEDENCE = (DOI, ARXIV)
 BIBTEX_ACCEPT = "application/x-bibtex"
-#: 摘要补充腿的上游端点, 与题录腿一样全部匿名。
+#: Upstream endpoints for abstract-supplement legs, all anonymous like the bibliography legs.
 ABSTRACT_ENDPOINTS = {
     ARXIV: "https://export.arxiv.org/api/query",
     DOI: "https://api.crossref.org/works/",
 }
-#: Crossref 的礼貌池按 User-Agent 识别调用方, 与 openalex / arxiv 两个 Owner 同一口径。
+#: Crossref's polite pool identifies callers by User-Agent, matching the openalex and arxiv owners.
 ABSTRACT_USER_AGENT = "ScholarSeed/1.0"
 ARXIV_QUERY_LIMIT = 1
 ARXIV_ATOM_NAMESPACE = "http://www.w3.org/2005/Atom"
-#: arXiv 对未知或格式非法的标识符也回一条 entry, 用 errors 命名空间的 id 标记,
-#: 那条 entry 的 summary 是错误文案而不是论文摘要, 必须按前缀认出来丢掉。
+#: arXiv returns an entry even for unknown or malformed identifiers, marked with an errors-namespace id,
+#: and that entry's summary is error text, not an abstract, so it must be recognized by prefix and dropped.
 ARXIV_ERROR_ENTRY_PREFIX = "http://arxiv.org/api/errors"
 CROSSREF_MESSAGE_FIELD = "message"
 CROSSREF_ABSTRACT_FIELD = "abstract"
-#: Crossref 的 abstract 是 JATS 片段; 包一层根元素才能交给 XML 解析。
+#: Crossref abstracts are JATS fragments; wrap a root element before XML parsing.
 JATS_WRAPPER_OPEN = "<abstract>"
 JATS_WRAPPER_CLOSE = "</abstract>"
 JATS_TAG = re.compile(r"<[^>]+>")
-#: Crossref 的 JATS 片段常带一个 ``<jats:title>Abstract</jats:title>`` 小节标题, 而且前缀
-#: 多半没声明命名空间 (XML 根本解析不了), 所以按标签名整段去掉, 不按 XML 结构取。
+#: Crossref JATS fragments often carry a ``<jats:title>Abstract</jats:title>`` section title, and the prefix
+#: usually declares no namespace (so XML cannot parse it), so strip the whole block by tag name rather than by XML structure.
 JATS_SECTION_TITLE = re.compile(
     r"<(?:[\w-]+:)?title\b[^>]*>.*?</(?:[\w-]+:)?title\s*>", re.IGNORECASE | re.DOTALL
 )
-#: 行内元素替成空格后, 标点前会多一个空格 (``1–4 , the``); 只删空白, 不动任何字符。
+#: Replacing inline elements with spaces leaves a space before punctuation (``1–4 , the``); remove whitespace only, never characters.
 JATS_SPACE_BEFORE_PUNCTUATION = re.compile(r"\s+([,.;:])")
-#: 原文已带 abstract 就不再打补充腿。BibTeX 字段既可能在行首也可能紧跟 "{" 或 ",",
-#: 所以不做行锚定 —— 上游把整条题录压成一行是常态。
+#: Skip the supplement leg when the source already has an abstract. BibTeX fields may start a line or follow "{" or ",",
+#: so do not anchor to line starts — upstream routinely flattens a whole record onto one line.
 BIBTEX_ABSTRACT_FIELD = re.compile(r"[{,]\s*abstract\s*=", re.IGNORECASE)
 NETWORK_FAILED = "PAPER_META_NETWORK_FAILED"
 NOT_FOUND = "PAPER_META_NOT_FOUND"
@@ -177,7 +177,7 @@ async def fetch_bibliography(
         if getattr(record, attribute) not in ("", None)
     }
     if source.abstract:
-        # 原文自带摘要时 _retrieve 根本不会补打, 所以这里永远不覆盖上游给的值。
+        # When the source already has an abstract, _retrieve never supplements, so never overwrite the upstream value here.
         fields.setdefault(ABSTRACT_FIELD, source.abstract)
     result = {"success": True, "fields": fields}
     if record.bib_type in {value.value for value in PublicationType}:
@@ -219,11 +219,11 @@ async def _retrieve(
         async with httpx.AsyncClient(
             timeout=plain_data_timeout(), follow_redirects=True, transport=transport
         ) as client:
-            # connect/read 由 httpx 执行, total 只能由调用方执行 —— httpx 没有总时钟。
+            # httpx enforces connect/read; only the caller can enforce total — httpx has no total clock.
             async with asyncio.timeout(timeout):
                 response = await client.get(url, headers={"Accept": BIBTEX_ACCEPT})
     except TimeoutError as error:
-        # 超时与「没回应」同类: 用户能采取的行动一样, 折进既有的网络失败码。
+        # Timeout behaves like "no response": the user's possible actions are the same, so fold into the existing network-failure code.
         raise BibliographyError(NETWORK_FAILED, HTTP_BAD_GATEWAY) from error
     except httpx.HTTPError as error:
         raise BibliographyError(NETWORK_FAILED, HTTP_BAD_GATEWAY) from error
@@ -373,7 +373,7 @@ async def _fetch_abstract(
         async with httpx.AsyncClient(
             timeout=plain_data_timeout(), follow_redirects=True, transport=transport
         ) as client:
-            # 与题录腿同一口径: connect/read 交给 httpx, total 兜住预算里剩下的那一段。
+            # Same basis as bibliography legs: hand connect/read to httpx and let total cover the remaining budget.
             async with asyncio.timeout(max(0.0, deadline_at - time.monotonic())):
                 response = await client.get(
                     url, params=params, headers={"User-Agent": ABSTRACT_USER_AGENT}
@@ -404,16 +404,16 @@ async def _fetch_abstract(
         LOGGER.info("abstract leg status=%s kind=%s", response.status_code, kind)
         return None
     try:
-        # XML 腿按字节交给解析器, 编码由上游的 XML 声明说了算; JSON 腿走文本。取正文本身
-        # 也算在保护范围内 —— 解码失败同样只是「没有摘要」, 不能掀掉已经成功的题录腿。
+        # Hand XML legs to the parser as bytes so the upstream XML declaration decides encoding; JSON legs use text. Reading the body itself
+        # is also protected — a decode failure likewise means only "no abstract" and must not undo an already successful bibliography leg.
         if kind == ARXIV:
             return _arxiv_abstract(response.content)
         return _crossref_abstract(response.text)
     except (ElementTree.ParseError, ValueError) as error:
         if diagnostics is not None:
             diagnostics["reason"] = UPSTREAM_FAILED
-        # ParseError 是 SyntaxError 的子类; JSONDecodeError 与 UnicodeDecodeError 都是
-        # ValueError 的子类, 所以这一个 except 就兜住了上游形状与编码两类意外。
+        # ParseError subclasses SyntaxError; JSONDecodeError and UnicodeDecodeError both
+        # subclass ValueError, so this single except covers both upstream-shape and encoding surprises.
         LOGGER.info("abstract leg unparsable: kind=%s error=%s", kind, type(error).__name__)
         return None
 
@@ -457,7 +457,7 @@ def _jats_text(markup: str) -> str | None:
         chunks = (chunk.strip() for chunk in root.itertext())
         text = " ".join(chunk for chunk in chunks if chunk)
     except ElementTree.ParseError:
-        # 先剥标签再解实体: 反过来的话 "&lt;p&gt;" 会变成真标签被一起吃掉。
+        # Strip tags before decoding entities; otherwise "&lt;p&gt;" becomes a real tag and is stripped too.
         text = unescape(JATS_TAG.sub(" ", body))
     text = " ".join(text.split())
     return JATS_SPACE_BEFORE_PUNCTUATION.sub(r"\1", text) or None

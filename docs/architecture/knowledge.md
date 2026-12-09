@@ -58,7 +58,7 @@ project root/
 │   │   └── …                         Other shared architecture contracts
 │   ├── runbooks/                     Development delivery, flow diagnostics, and optional symptom routing
 │   └── features/                     Current feature knowledge; index.md points to applicable pages
-├── apps/<应用>/、packages/<包>/        Knowledge maintained near the code Owner
+├── apps/<app>/, packages/<package>/    Knowledge maintained near the code Owner
 │   ├── AGENTS.md                     Local mandatory constraints and knowledge entry point
 │   ├── README.md                     App or package usage and public boundaries
 │   └── docs/                         Valid domain docs linked from the root index
@@ -70,7 +70,7 @@ Root [docs/index.md](../index.md) is a concise discovery entry point by task and
 Symptom-based routing is centralized in the [diagnostic table](../runbooks/triage.md) and loaded as needed only when the symptoms are clear; it links only to the Owner's body text and does not contain a second copy of mechanism standards. Choose one body-text location for each topic, either in `docs/features/` or an existing Owner document; other entry points link to it. Do not copy feature knowledge separately by architecture, troubleshooting, or decision type. Do not copy shared engineering standards into every feature directory either.
 Cross-feature decisions belong to the shared Owner; record feature-internal decisions near the feature, and split them into a topic page only when independent maintenance is truly needed.
 
-The `features/<功能>/index.md`, `requirements.md`, `evaluation.md`, and
+The `features/<feature>/index.md`, `requirements.md`, `evaluation.md`, and
 `technical/` structures below are optional when a complex feature **needs to be split**; they do not imply that these files currently exist in the repository.
 Continue using a flat feature page when it works. Route to the existing body text from `docs/index.md` first, and split it as needed only when requirements, evaluation, and technical plans truly have different maintenance Owners or reading boundaries.
 
@@ -166,7 +166,7 @@ that a constraint was loaded or followed. Before choosing text, indexes, or rela
 
 ### Markdown Image References
 
-When adding or modifying local image references in repository Markdown, always make paths explicitly start with `./` and resolve them relative to that Markdown file: use `![说明](./reference.png)` (where the alt text means “description”) in the same directory, `./assets/image.png` for a subdirectory, and `./../assets/image.png` across directory levels. The same applies to local `src` values for HTML images. Do not use a bare filename, an absolute repository-root path, or a developer worktree path. Check that the target file exists and verify that the published site resolves the path relative to the document; the path format alone does not prove that online rendering was verified.
+When adding or modifying local image references in repository Markdown, always make paths explicitly start with `./` and resolve them relative to that Markdown file: use `![description](./reference.png)` in the same directory, `./assets/image.png` for a subdirectory, and `./../assets/image.png` across directory levels. The same applies to local `src` values for HTML images. Do not use a bare filename, an absolute repository-root path, or a developer worktree path. Check that the target file exists and verify that the published site resolves the path relative to the document; the path format alone does not prove that online rendering was verified.
 
 Preserve the source URL of external HTTPS images; do not download them without authorization just to satisfy the local-path format. Runtime reports displayed only locally and not committed use absolute local image paths according to the client rendering contract; do not use that convention for repository requirements or design documents. Apply this rule to references touched in future work; do not bulk-rewrite frozen historical inputs or original reports.
 
@@ -257,7 +257,7 @@ or third-party assets; these are validated separately by their actual Owners. De
 continues to own independent contracts such as generated inventories. The root gate does not replace those checks, nor does it prove that body text is semantically correct or that a real host passed.
 Verify development Skill references and actual coding-host invocation in an independent source checkout. Product, architecture, and engineering checks retain their own acceptance scope.
 
-To verify this proposal's records, use `pnpm ops ci check docs workspace --record <work-records内的明确md路径>`;
+To verify this proposal's records, use `pnpm ops ci check docs workspace --record <explicit-md-path-in-work-records>`;
 repeat the named option for multiple records. The command checks the complete current knowledge set and those records together; it does not recursively scan history. Each specified record
 must have valid frontmatter, be an ordinary Markdown file at a canonical repository-relative path, and have no links or
 reparse points in its leaf or ancestors. The combined inventory shares metadata, keyword, ID/related, source-reference, and structure checks. Explicit paths and
@@ -265,7 +265,7 @@ errors are reflected in the output receipt; the check does not write files or pr
 
 For bounded remediation, the minimal structure check on an explicit file list still uses the
 [Engineering guide](../../scripts/ci/docs/structure-check.mjs):
-`node scripts/ci/docs/structure-check.mjs <明确文件清单>`.
+`node scripts/ci/docs/structure-check.mjs <explicit-file-list>`.
 It reads only the explicit inventory and checks duplicate IDs within it, ordinary inline relative links, Markdown heading anchors,
 nonempty quoted `id/name` anchors on body HTML `a` elements, and list-valued repository-relative `code_refs` in
 frontmatter. It does not recursively check all linked body text, external URLs,

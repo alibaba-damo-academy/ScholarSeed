@@ -33,7 +33,7 @@ scholarseed-cli --help
 scholarseed-cli component request --help
 ```
 
-The JSON examples below describe operations as `{capability, operation, request}`. Pass `capability` and `operation` as CLI positional arguments and pass the inner `request` object with `--json`.
+The JSON examples below describe operations as `{capability, operation, request}`. For CLI operations, pass `capability` and `operation` as CLI positional arguments and pass the inner `request` object with `--json`. Not every example is a CLI command; each section states how the operation is invoked.
 
 ## Inspect the Actual Contract
 
@@ -63,13 +63,13 @@ Ordinary custom cards currently connect plugin-call only to `skills.list` and `n
 
 Register text after UI state updates. When copying a message, ScholarSeed merges turn prose and card content in order. Public cards generate this text from business data; do not register it again.
 
-Inside `mount()`, official `Conversation.Results`, `Details`, `References`, `Downloads`, `Delivery`, and `Review` automatically register text. Compositions merge content, including collapsed review sections, citations, checks, and questions. Artifacts retain titles and paths without reading file contents.
+Inside `mount()`, official `Conversation.Results`, `Details`, and `Review` automatically register text. Compositions merge content, including collapsed review sections, citations, checks, and questions.
 
-`Markdown`, `Code`, `Formula`, and `Artifact` also register automatically. Code retains its full collapsed source; formulas retain LaTeX, descriptions, and annotations. `Tabulation` requires `copyText` or `invalidSource`; it does not infer data from table DOM.
+`Markdown`, `Formula`, and `Artifact` also register automatically. Markdown retains the visible source including code blocks; formulas retain LaTeX, descriptions, and annotations; artifacts retain titles and paths without reading file contents. `Tabulation` requires `copyText` or `invalidSource`; it does not infer data from table DOM.
 
 User input, context, execution, plans, confirmation, clarification, next steps, failures, and empty answers use native ScholarSeed UI, not official package exports. `interaction.question` and `literature.authorization` remain native entry points; review iframes display content without duplicating outline approval. Shared image and menu components retain their own loading, copy, and rendering error handling.
 
-`Plot`, its ten concrete chart types, `DataTable`, and `Content` also register automatically. Charts and tables retain complete original rows and units through filtering, paging, and collapse, without replacing missing values with zero. Evidence retains full excerpts and locations; artifacts retain supplied previews without reading files. The three unified compositions register titles, content, and saved selections, not submit/cancel buttons.
+`Plot`, its ten concrete chart types, and `DataTable` also register automatically. Charts and tables retain complete original rows and units through filtering, paging, and collapse, without replacing missing values with zero. Composition cards register titles, content, and saved selections, not submit/cancel buttons.
 
 These texts feed the whole-turn copy action beneath the message; cards have no separate copy button. Layout, icons, and menus are not business text. Ordinary plugins retain their isolated bridge, with no direct `navigator.clipboard`, host DOM, or file access.
 
@@ -100,7 +100,7 @@ function Notes({ state }) {
 mount(state => React.createElement(Notes, { state }));
 ```
 
-`text` is required. Include headings, body, current choices, and citations or links that should be preserved, but not action buttons such as Submit or Expand. Optional `markdown` may retain source; copying currently uses `text`, and HTML is not accepted. Registration is limited to 64 KiB and also subject to the total message-size limit.
+`text` is required. Include headings, body, current choices, and citations or links that should be preserved, but not action buttons such as Submit or Expand. Optional `markdown` may retain source; copying currently uses `text`, and HTML is not accepted. Registration is not byte-capped: the host stores the full `text` and `markdown` without truncation. The 64 KiB bound applies to display-card text fields and to bridge responses, not to copy registration.
 
 Wait for `save()` to finish, then register text using the new state delivered through `onState`. Draft updates invalidate old text; registrations against an old revision are rejected. Registered text persists with the card's session binding, so copying historical cards does not rerun their iframe. Cards without text explicitly indicate the omission. Registration neither advances the AI nor grants clipboard read/write permission.
 
@@ -122,7 +122,7 @@ Preflight checks only conflicts. Installation and enabling validate again.
 
 ## Discover Backend Operations
 
-List operations and inspect their request contract:
+The AI runtime lists operations and inspects their request contracts through two agent bridge (model tool) operations. They are not `scholarseed-cli` subcommands:
 
 ```json
 {"capability":"contract","operation":"list","request":{}}
@@ -131,6 +131,8 @@ List operations and inspect their request contract:
 ```json
 {"capability":"contract","operation":"describe","request":{"target_capability":"literature","target_operation":"read"}}
 ```
+
+To discover the operations the CLI actually exposes, run `scholarseed-cli --help`, `scholarseed-cli <capability> --help`, and `scholarseed-cli <capability> <operation> --help`. For the plugin authoring contract, use `python -m service.cli.plugins describe` above.
 
 ### Current CLI Operations
 
@@ -161,7 +163,7 @@ Names in this table follow `scholarseed-cli`.
 | `plan get` | Read the current plan | Returns the plan, step IDs, and revision. |
 | `plan write / structure / action` | Write plans, change structure, or record execution actions | Changes plan state; supply the current revision and operation request ID. |
 | `task activate` | Activate task identity | Changes the current turn's binding; called by the Skill launcher. |
-| `display-card` | Show a business card | Creates a recoverable conversation card; takes `--json` directly. |
+| `display-card publish` | Show a business card | Creates a recoverable conversation card; `--json` binds to the `publish` operation. |
 | `component catalog / preflight` | Inspect components, exports, or slot conflicts | Read-only. |
 | `component request / display` | Request interaction or display a custom card | Creates a card; `request` waits for an answer, `display` only displays content. |
 

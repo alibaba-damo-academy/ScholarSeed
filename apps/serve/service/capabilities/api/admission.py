@@ -26,6 +26,7 @@ from service.platform.bridge import SkillCaller
 SKILL_ACCESS_DENIED = "skill_access_denied"
 SKILL_UNAVAILABLE = "skill_unavailable"
 SKILL_ADMISSION_UNAVAILABLE = "skill_admission_unavailable"
+SKILL_TURN_START_WAIT_SECONDS = 15
 
 
 def register_skill_admission(
@@ -35,7 +36,17 @@ def register_skill_admission(
     *,
     activities: Activities,
 ) -> APIRouter:
-    router = APIRouter(dependencies=[Depends(scoped_bridge_admission(resolve_caller, activities))])
+    router = APIRouter(
+        dependencies=[
+            Depends(
+                scoped_bridge_admission(
+                    resolve_caller,
+                    activities,
+                    turn_start_wait_seconds=SKILL_TURN_START_WAIT_SECONDS,
+                )
+            )
+        ]
+    )
 
     @router.post(SKILL_ADMISSION_ROUTE)
     async def admit(request: Request) -> JSONResponse:

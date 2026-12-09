@@ -123,6 +123,58 @@ class AuthoringContract(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(json.loads(snapshot.read_text()), actual)
 
+    def test_component_build_guides_pin_session_npm_cache_and_fail_fast(self):
+        def check_commands(label: str, content: str) -> bool:
+            found = False
+            for line in content.splitlines():
+                if "npm install" not in line and "npm ci" not in line:
+                    continue
+                for token in ("npm install", "npm ci"):
+                    start = 0
+                    while (index := line.find(token, start)) != -1:
+                        found = True
+                        window = line[index : index + 140]
+                        self.assertIn(
+                            "--cache ../_npm-cache",
+                            window,
+                            f"{label} missing session npm cache: {window!r}",
+                        )
+                        if "--offline" not in window:
+                            self.assertIn(
+                                "--registry=",
+                                window,
+                                f"{label} missing explicit npm registry: {window!r}",
+                            )
+                        start = index + len(token)
+            return found
+
+        skill_root = Path(__file__).resolve().parents[3] / "skills/community/plugin-create"
+        command_files = [
+            guide.relative_to(skill_root).as_posix()
+            for guide in sorted(skill_root.rglob("*.md"))
+            if check_commands(guide.name, guide.read_text(encoding="utf-8"))
+        ]
+        self.assertEqual(
+            command_files,
+            [
+                "references/custom.md",
+                "references/custom_zh.md",
+                "references/interaction.md",
+            ],
+        )
+        for relative in command_files:
+            text = (skill_root / relative).read_text(encoding="utf-8")
+            self.assertIn("npm ci --offline --ignore-scripts --cache ../_npm-cache", text)
+            self.assertIn("tail", text)
+            self.assertIn("entry.js", text)
+        for invalid in (
+            "npm install --ignore-scripts --no-audit --registry=https://registry.npmjs.org/",
+            "npm ci --offline --ignore-scripts",
+            "npm ci --ignore-scripts --cache ../_npm-cache",
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(AssertionError):
+                check_commands("negative-sample.md", invalid)
+
     def test_template_generates_data_only_package_without_overwriting(self):
         script = (
             Path(__file__).resolve().parents[3]

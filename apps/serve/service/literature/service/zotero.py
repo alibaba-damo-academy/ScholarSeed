@@ -467,10 +467,10 @@ def import_zotero(
                     except ZoteroImportError:
                         payload = b""
                     if payload:
-                        # Zotero 的字节在这里被真正拷进文献库自己的托管目录, 而且
-                        # 每条文献拷自己的一份: 落盘名带 item.id, 展示名留在附件行
-                        # 里。于是删附件一定能连文件一起删, 同一份 PDF 被两条文献
-                        # 导入也互不牵连, 不需要任何跨条目的引用计数。
+                        # Zotero bytes are truly copied into the literature library's own managed directory here, and
+                        # every paper copies its own set: the stored name carries item.id while the display name stays on the attachment row.
+                        # Deleting an attachment therefore always deletes its file, and the same PDF imported by two papers
+                        # stays independent with no cross-entry reference counting.
                         published = managed_object(item.id, payload, PDF_SUFFIX)
                         destination = batch.stage(published.name, payload)
                         admitted_attachments.append(

@@ -22,6 +22,11 @@ from damoatrace.recording.records import effective_status, is_failed
 from damoatrace.recording.storage import budget_lock
 from damoatrace.recording.writer import EvidenceWriter
 from scholarseed_runtime.contract.event import DeliveryClass, RuntimeEvent, RuntimeEventKind
+from scholarseed_runtime.contract.evidence import (
+    RuntimeProcessEvent,
+    RuntimeProcessEventKind,
+    RuntimeRpcEvidence,
+)
 from service.chat.constants import (
     PRODUCT_EVENT_HIL_REQUESTED,
     PRODUCT_EVENT_HIL_RESOLVED,
@@ -82,6 +87,46 @@ class TraceEvidenceContract(unittest.TestCase):
             with self.trace.batch():
                 raise failure
         self.assertIs(raised.exception, failure)
+
+    def test_runtime_evidence_flushes_in_one_batch_and_degrades_without_raising(self) -> None:
+        process = (
+            RuntimeProcessEvent(
+                runtime_id=RUNTIME,
+                kind=RuntimeProcessEventKind.STARTED,
+                process_generation=1,
+                process_state="ready",
+                evidence_seq=1,
+                created_at="2026-12-08T07:29:58Z",
+                pid=67762,
+                executable="codex",
+                version="0.171.0",
+            ),
+        )
+        rpc = tuple(
+            RuntimeRpcEvidence(
+                runtime_id=RUNTIME,
+                method="thread/read",
+                process_generation=1,
+                latency_ms=2,
+                evidence_seq=index + 2,
+                created_at="2026-12-08T07:30:00Z",
+            )
+            for index in range(200)
+        )
+        with patch.object(
+            EvidenceWriter, "_append_many", autospec=True, wraps=EvidenceWriter._append_many
+        ) as append_many:
+            self.trace.runtime_evidence(process, rpc)
+            self.assertEqual(append_many.call_count, 1)
+        rows = [
+            json.loads(line) for line in self.trace.path.read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertEqual(len(rows), 201)
+
+        with patch.object(EvidenceWriter, "_append_many", side_effect=OSError("disk full")):
+            self.trace.runtime_evidence(process, rpc[:2])
+        self.assertTrue(self.trace._degraded)
+        self.assertEqual(self.trace._failure_count, 1)
 
     def test_capture_batch_checks_consent_once_and_rechecks_after_exit(self) -> None:
         catalog = SessionCatalogStore(self.root / "consent.sqlite3")

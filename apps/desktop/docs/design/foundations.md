@@ -1,14 +1,14 @@
-<a id="视觉基础规范"></a>
+<a id="visual-foundations"></a>
 
 # Visual Foundations
 
-<a id="字重"></a>
+<a id="font-weights"></a>
 
 ## Font Weights
 
 **required**: Throughout the ScholarSeed client, regular text defaults to 400 (`--fw-regular`) and bold or emphasized text defaults to 500 (`--fw-medium`). Weights of 600 and above are prohibited in every UI state, including titles, navigation, controls, overlays, and conversation Markdown. Native `b`/`strong` text also uses 500. Do not introduce heavier numeric values, CSS `bold`/`bolder`, or semibold/bold utility classes. The legacy semibold token remains a compatibility alias for medium 500; new consumers use the medium token directly.
 
-<a id="图表配色与文字"></a>
+<a id="chart-colors-and-text"></a>
 
 ## Chart Colors and Text
 
@@ -125,14 +125,14 @@ Desktop consumer acceptance remains a separate requirement.
 
 **current**: `design/plugin.css` for isolated conversation components only combines the shared theme, fonts, and Tailwind scanning entry point, and is compiled by `scripts/cd/components.cjs`. The Guest shell consumes utility classes and does not define a private global theme. This style entry point grants no host API, network, or same-origin access.
 
-<a id="正反例"></a>
+<a id="examples-and-counterexamples"></a>
 
 ## Examples and anti-patterns
 
 ```tsx
-// 正例：布局与视觉写在组件上，数值消费 token。
+// Good example: layout and visuals are written on the component; values consume tokens.
 <div className="grid gap-[var(--space-3)] text-[var(--text-secondary)]" />
-// 反例：为可用 Tailwind 表达的布局另建 .result CSS 规则。
+// Bad example: creating a separate .result CSS rule for layout that Tailwind can express.
 ```
 
 ## Enforced by
@@ -147,7 +147,7 @@ Update the inventory and review this document when adding, removing, or renaming
 
 Once you find an existing semantic token, continue in the actual CSS. If a token is missing, first define its semantics and theme values in the design owner; do not invent a temporary value in a page.
 
-<a id="mastergo-设计证据补充"></a>
+<a id="mastergo-additional-design-evidence"></a>
 
 ## Additional MasterGo Design Evidence
 
@@ -170,7 +170,7 @@ Evidence dated 2026-09-09, source file 203335358980331/page5:43395; see [design 
 
 **advisory**: The workbench's 320/700/420 columns, 48px top bar, and 56px activity rail may serve as comparison baselines for the corresponding 1440 design. Implement with existing responsive boundaries and themes; do not mechanically infer responsive behavior from exported absolute positioning or `overflow:hidden`.
 
-<a id="页面样式tailwind-css-必须优先"></a>
+<a id="page-styling-prefer-tailwind-css"></a>
 
 ## Page Styling: Prefer Tailwind CSS
 
@@ -181,7 +181,7 @@ Evidence dated 2026-09-09, source file 203335358980331/page5:43395; see [design 
 - **required**: Pass dynamic coordinates, scaling, dragging, and user data through existing geometry contracts or CSS custom properties for Tailwind to consume. Do not enumerate arbitrary runtime values just to generate classes. Themes must consistently use `--*`; migration must not introduce fixed light colors.
 - **gap**: Current gates check fixed colors, inline styles, component reuse, and dependency boundaries, but do not automatically prove that all migratable CSS has been migrated. Third-party exceptions and migration status still require source review and screenshots of real pages.
 
-<a id="现有-css-的分类与迁移要求"></a>
+<a id="existing-css-categories-and-migration-requirements"></a>
 ### Existing CSS Categories and Migration Requirements
 
 The following analysis is based on selectors and imports read on 2026-09-10; it does not claim that migration is complete. The scope is the Desktop renderer; styles for the static Wiki site are not application-page styles.
@@ -201,7 +201,7 @@ Historical infrastructure remediation does not mean that the business pages abov
 
 Migrate page by page: record existing light/dark screenshots and interaction states → move owned styles to the real component → remove corresponding CSS and stale imports → check third-party content and cascade → run deterministic checks and the real Desktop flow, then inspect screenshots. Do not merely delete CSS, reduce functionality, or substitute static screenshots for product acceptance.
 
-<a id="基础组件-token-引用检查"></a>
+<a id="foundational-component-token-reference-check"></a>
 
 ## Foundational Component Token Reference Check
 
@@ -213,7 +213,7 @@ The update/restart destructive confirmation reuses `AlertDialog` through `compon
 
 **gap**: This check verifies static symbol resolution but not dynamic concatenation, runtime cascade, or unit semantics. Existing style ratchets continue to govern business pages; this task does not require clearing all historical page debt.
 
-<a id="基础-css-选择器门禁"></a>
+<a id="foundational-css-selector-gate"></a>
 
 ## Foundational CSS Selector Gate
 
@@ -225,7 +225,7 @@ The normal `postcss.config.cjs` scans the product renderer with feature-owned `s
 
 **current**: The foundational-structure gate and the CSS rule-identity ratchet below jointly cover the renderer. Existing fixed colors in CSS remain constrained by the original per-file count ratchet.
 
-<a id="css-规则身份与第三方覆盖门禁"></a>
+<a id="css-rule-identity-and-third-party-override-gate"></a>
 
 ## CSS Rule Identity and Third-Party Override Gate
 
@@ -255,7 +255,7 @@ The example above documents the schema; it does not authorize an exception. The 
 
 **gap**: Static checks cannot prove that a class was generated by a third party or automatically establish that the public API is insufficient, or that CSS value types, cascade, and visuals are correct. Check real source and screenshots for these. This gate covers CSS files; CSS-in-JS, dynamically generated class names, and similar cases still require source review and other applicable rules.
 
-<a id="页面默认值与新增固定值"></a>
+<a id="page-defaults-and-new-fixed-values"></a>
 
 ## Page Defaults and New Fixed Values
 
@@ -264,7 +264,7 @@ Unused workbench dimensions, overlays, controls, and shadow aliases were removed
 See the [page contract](vibe-coding.md) for page-composition rules and the [new visual-value gate](visual-gate.md) for its check scope.
 **gap**: Historical CSS/style-gate debt remains unresolved. Passing the new gate does not mean all historical layouts have been unified.
 
-<a id="层级契约"></a>
+<a id="layering-contract"></a>
 
 ## Layering Contract
 

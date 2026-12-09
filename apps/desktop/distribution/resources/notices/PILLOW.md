@@ -24,7 +24,7 @@ Windows has different contents and mixed line endings (original SHA-256
 `4f7866a74802c6326f81faff59a56546b6aec2b10b91973e0e9308de95e79857`).
 Do not replace the Windows notices with the macOS text or a bare MIT license.
 
-## Findings / 核验结论
+## Findings
 
 - Pillow/PIL itself uses MIT-CMU. Retain its attribution, permission notice and
   disclaimer; do not imply endorsement by the authors.
@@ -49,7 +49,7 @@ Do not replace the Windows notices with the macOS text or a bare MIT license.
   individual conditions. libavif's combined notices also reproduce third-party
   Apache-2.0 terms. Do not label the whole native dependency set as MIT-CMU.
 
-## liblzma notice discrepancy / 附带声明差异
+## liblzma notice discrepancy
 
 macOS's combined notice still describes liblzma as public domain. The local
 arm64 Pillow diagnostic loaded liblzma 5.8.3; the installed combined license
@@ -66,7 +66,7 @@ files from liblzma. A GPL mention in that overview is not evidence that
 liblzma itself is GPL. If redistributing the XZ source/tooling as well, retain
 the respective licenses of those files; 0BSD is not a blanket license for XZ.
 
-## Remaining release checks / 发布边界
+## Remaining release checks
 
 These findings cover upstream wheel contents and notice obligations, not a
 complete binary provenance or patent audit. Some macOS notice sections are

@@ -1,4 +1,4 @@
-<a id="新增视觉值门禁"></a>
+<a id="gate-for-new-visual-values"></a>
 # Gate for New Visual Values
 
 ## Scope / Non-goals
@@ -23,7 +23,6 @@ This gate constrains new fixed spacing, fonts, corner radii, shadows, dimensions
 
 The gate belongs to Desktop standards. Design defines tokens, UI components consume them, and pages do not define themes.
 
-<a id="正反例"></a>
 <a id="examples-and-counterexamples"></a>
 ## Examples and anti-patterns
 

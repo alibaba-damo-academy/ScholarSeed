@@ -75,8 +75,10 @@ provider/status/error details and measured duration for **every** attempt, inclu
 failed legs before a successful fallback. Do not save credentials or request headers.
 Convert `duration_ms` to seconds; use `null` for unknown native timing.
 
-原始 Web JSON 仅作本次文献检索的内部证据，成功、空结果与失败均留存并登记，不调用发布工具，
-不展示独立文件卡片，也不启动会自动发布原始文件的独立 Invocation。
+Raw Web JSON serves only as internal evidence for this literature search;
+successes, empty results and failures are all retained and registered. Do not
+call publishing tools, display separate file cards, or start a standalone
+Invocation that would automatically publish the raw files.
 
 Candidate `description` is a snippet, not a verified abstract or full text. Preserve
 it in raw evidence, including empty browser descriptions; extract only evidenced

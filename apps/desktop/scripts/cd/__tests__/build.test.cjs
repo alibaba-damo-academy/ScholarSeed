@@ -2646,3 +2646,10 @@ for (const code of ['ETIMEDOUT', 'EACCES']) {
     assert.equal(events[1].stderr.length, 4096)
   })
 }
+
+test('packaging entry passes an isolated run-scoped CLI verification directory', () => {
+  const { CHECK_DIRECTORY } = require('../cli.cjs')
+  const entrySource = fs.readFileSync(PACKAGING_ENTRY, 'utf8')
+  assert.equal(CHECK_DIRECTORY, 'cli-check')
+  assert.match(entrySource, /prepareCLI\(\{[^}]*checkDirectory:\s*path\.join\(runDirectory,\s*CHECK_DIRECTORY\)/s)
+})

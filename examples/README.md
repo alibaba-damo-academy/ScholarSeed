@@ -1,9 +1,9 @@
-<a id="共享示例项目"></a>
+<a id="shared-example-projects"></a>
 # Shared Example Projects
 
 This directory stores rebuildable raw inputs shared by PDFE, automated tests, and evaluations. It does not store databases, credentials, runtime workspaces, reference answers, or screenshots. See [Shared Example Design](../docs/architecture/examples.md) for principles and boundaries.
 
-<a id="当前入口"></a>
+<a id="current-entry-points"></a>
 ## Current Entry Points
 
 - `defaultProjectId` in `manifest.json` is the sole source of truth for the default project; the README is not parsed.
@@ -26,7 +26,7 @@ This directory stores rebuildable raw inputs shared by PDFE, automated tests, an
 
 Returned manifests are immutable, and `contentDigest` does not include the local source directory. Projects and files are located by `key` and `id`. Absolute `sourcePath` and `sourceRoot` are used only for reads on the current machine and must not be persisted in another machine's configuration. `expectedDigest` rejects changes to frozen inputs; it cannot automatically restore old files.
 
-<a id="评测使用"></a>
+<a id="evaluation-use"></a>
 ## Evaluation Use
 
 When an evaluation needs project materials, follow the [Evaluation Procedure](../apps/desktop/docs/architecture/evaluation.md) and call `prepareExample` from `scripts/shared/preparation.cjs` with `resolveExample({ projectId: 'evaluation' })` and the public manifest. Do not hand-write project or file manifests. First verify the real target API base URL, task-isolated workspace, and authorization for this run; freeze the content digest, then prepare once. API/directory matching checks do not replace verifying instance ownership before the call.
@@ -35,7 +35,7 @@ The `empty` recipe verifies the real registration by querying the public project
 
 The receipt maps template keys/file IDs to real project IDs and product-returned material paths. Preparation proves only that raw inputs are ready, not that the evaluation passed. The first search-to-open-Markdown sequence is performed through the real UI; preparation does not search or open anything beforehand. On failure, preserve the partial receipt and first error; do not automatically retry creation. Keep full raw identity and independent criteria on the control side; the Driver receives only the task locator it needs. Static wiring is not proof of an actual Skill call or native acceptance; check the development plan for actual results. The preparation tool uses official project and material APIs to prepare and read back text and integrity-checked binary inputs; this does not replace import-feature testing, which requires manual focused confirmation. Having original RIS records in the materials library does not mean they have been imported into the literature center.
 
-<a id="状态与维护"></a>
+<a id="status-and-maintenance"></a>
 ## Status and Maintenance
 
 Basic parsing, integrity checks, and empty/pair recipes are implemented. Local PDFE, the real project API/E2E, and the specified search evaluation chain have consumed the same inputs. See the [development plan](../work-records/proposals/2026-11-02/examples/plan.md) for exact versions, screenshots, and limitations. This task was explicitly limited by the user to local acceptance; other runtime computers and Windows have not been verified, and compatibility must not be inferred from local results. Remote asset retrieval, task generation, and historical recovery services are not implemented; unknown fields or capabilities do not silently degrade.

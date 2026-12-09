@@ -14,9 +14,9 @@ from enum import Enum
 
 MAX_IMPORT_BYTES = 1024 * 1024 * 1024
 
-#: 单批题录上限, 导入与导出共用同一个口径。
-#: 超限一律报错 (导入 ``too_many_records`` / 导出 ``EXPORT_TOO_MANY_ITEMS``),
-#: 不做静默裁剪: 用户勾选了 3000 条却只拿到 2000 条, 比失败更难发现。
+#: Per-batch bibliography cap, shared by import and export.
+#: Overflow always errors (import ``too_many_records`` / export ``EXPORT_TOO_MANY_ITEMS``),
+#: with no silent truncation: selecting 3000 records and receiving 2000 is harder to notice than a failure.
 MAX_BATCH_RECORDS = 2000
 
 LIBRARY_INVALID = "literature_library_invalid"
@@ -47,9 +47,9 @@ class FulltextState(str, Enum):
     """
 
     MISSING = "missing"
-    #: 已关联本地 PDF。
+    #: A local PDF is linked.
     READY = "ready"
-    #: 用户手动标记为无法获取, 避免反复尝试。
+    #: Manually marked unavailable by the user to avoid repeated attempts.
     UNAVAILABLE = "unavailable"
 
 
@@ -59,7 +59,7 @@ class LiteratureSort(str, Enum):
     TITLE = "title"
     YEAR = "year"
     AUTHOR = "author"
-    #: 入库时间, 默认维度。
+    #: Ingest time, the default dimension.
     ADDED = "added"
 
 
@@ -100,7 +100,7 @@ class LiteratureQuery:
     """
 
     keyword: str = ""
-    #: 标签筛选; 空元组表示不限。
+    #: Tag filter; an empty tuple means unrestricted.
     tags: tuple[str, ...] = ()
     year_from: int | None = None
     year_to: int | None = None
