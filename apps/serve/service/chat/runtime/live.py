@@ -479,7 +479,7 @@ class LiveSession:
         self.turn_lock = asyncio.Lock()
         self.steer_lock = asyncio.Lock()
         self.interrupting = False
-        self.interrupt_generation = 0
+        self._interrupt_generation = 0
         self.terminating = False
         self.termination_task: asyncio.Task[Any] | None = None
         self.terminated = False
@@ -595,6 +595,17 @@ class LiveSession:
     @property
     def persistence(self) -> PersistenceWorker:
         return self._persistence
+
+    @property
+    def interrupt_generation(self) -> int:
+        return getattr(self, "_interrupt_generation", 0)
+
+    @interrupt_generation.setter
+    def interrupt_generation(self, value: int) -> None:
+        self._interrupt_generation = value
+        cli_context = getattr(self, "cli_context", None)
+        if cli_context is not None:
+            cli_context.mark_turn_ready()
 
     @property
     def catalog(self) -> SessionCatalogStore:
@@ -1088,93 +1099,97 @@ class LiveSession:
         if self.observation_context is not None and self.observation_context.owner is None:
             self.observation_context.activate(self)
         self._running_model = self.model_run
-        if frozen_request is not None:
-            if frozen_request.command_id != turn_input.client_user_message_id:
-                raise RuntimeError("frozen runtime command does not match the current input")
+        try:
+            if frozen_request is not None:
+                if frozen_request.command_id != turn_input.client_user_message_id:
+                    raise RuntimeError("frozen runtime command does not match the current input")
+                if self.project_path == self.runtime_workdir:
+                    await self._persistence.run(
+                        self._catalog.prepare_output, self.id, self.runtime_workdir
+                    )
+                return await driver.submit(
+                    replace(
+                        frozen_request,
+                        admission=turn_input.admission,
+                        submission_deadline=turn_input.submission_deadline,
+                        submission_attempts=turn_input.submission_attempts,
+                    )
+                )
+            if turn_input.admission is None:
+                await self.refresh_skills()
+            items: tuple[RuntimeValue, ...] = tuple(
+                {
+                    "kind": item.kind.value,
+                    "text": item.text,
+                    "path": str(item.path) if item.path is not None else "",
+                    "name": item.name,
+                }
+                for item in turn_input.items
+            )
+            artifact_directory = None
             if self.project_path == self.runtime_workdir:
-                await self._persistence.run(
+                output_dir = await self._persistence.run(
                     self._catalog.prepare_output, self.id, self.runtime_workdir
                 )
+                artifact_directory = Path(output_dir) if output_dir is not None else None
+                record = self._catalog.get(self.id)
+                if record is None:
+                    raise RuntimeError("session context is unavailable")
+                items = (
+                    {
+                        "kind": InputKind.TEXT.value,
+                        "text": session_context(
+                            title=record.title if record.title_fallback is None else "",
+                            cwd=self.runtime_workdir,
+                            output_dir=artifact_directory,
+                        ),
+                        "path": "",
+                        "name": "",
+                    },
+                    *items,
+                )
+            recovery_context = await restore_task_binding(self)
+            if recovery_context:
+                if self.active_task_lease is not None:
+                    subtasks = await self._persistence.run(self.subtask_recovery)
+                    if subtasks:
+                        recovery_context += "\nRecorded subtask attempts: " + json.dumps(subtasks)
+                items = (
+                    {
+                        "kind": InputKind.TEXT.value,
+                        "text": recovery_context,
+                        "path": "",
+                        "name": "",
+                    },
+                    *items,
+                )
+            plan = self.plans.current().get("plan")
+            if isinstance(plan, Mapping) and plan.get("source") == PLAN_SOURCE:
+                items = (
+                    {
+                        "kind": InputKind.TEXT.value,
+                        "text": STRUCTURED_PLAN_TURN_CONTEXT,
+                        "path": "",
+                        "name": "",
+                    },
+                    *items,
+                )
             return await driver.submit(
-                replace(
-                    frozen_request,
+                TurnRequest(
+                    command_id=turn_input.client_user_message_id,
+                    items=items,
+                    model=self.model_id,
+                    collaboration_mode=turn_input.collaboration_mode.value,
                     admission=turn_input.admission,
                     submission_deadline=turn_input.submission_deadline,
                     submission_attempts=turn_input.submission_attempts,
+                    retry_authorizer=self.submission_retry_authorizer,
+                    artifact_directory=artifact_directory,
                 )
             )
-        if turn_input.admission is None:
-            await self.refresh_skills()
-        items: tuple[RuntimeValue, ...] = tuple(
-            {
-                "kind": item.kind.value,
-                "text": item.text,
-                "path": str(item.path) if item.path is not None else "",
-                "name": item.name,
-            }
-            for item in turn_input.items
-        )
-        artifact_directory = None
-        if self.project_path == self.runtime_workdir:
-            output_dir = await self._persistence.run(
-                self._catalog.prepare_output, self.id, self.runtime_workdir
-            )
-            artifact_directory = Path(output_dir) if output_dir is not None else None
-            record = self._catalog.get(self.id)
-            if record is None:
-                raise RuntimeError("session context is unavailable")
-            items = (
-                {
-                    "kind": InputKind.TEXT.value,
-                    "text": session_context(
-                        title=record.title if record.title_fallback is None else "",
-                        cwd=self.runtime_workdir,
-                        output_dir=artifact_directory,
-                    ),
-                    "path": "",
-                    "name": "",
-                },
-                *items,
-            )
-        recovery_context = await restore_task_binding(self)
-        if recovery_context:
-            if self.active_task_lease is not None:
-                subtasks = await self._persistence.run(self.subtask_recovery)
-                if subtasks:
-                    recovery_context += "\nRecorded subtask attempts: " + json.dumps(subtasks)
-            items = (
-                {
-                    "kind": InputKind.TEXT.value,
-                    "text": recovery_context,
-                    "path": "",
-                    "name": "",
-                },
-                *items,
-            )
-        plan = self.plans.current().get("plan")
-        if isinstance(plan, Mapping) and plan.get("source") == PLAN_SOURCE:
-            items = (
-                {
-                    "kind": InputKind.TEXT.value,
-                    "text": STRUCTURED_PLAN_TURN_CONTEXT,
-                    "path": "",
-                    "name": "",
-                },
-                *items,
-            )
-        return await driver.submit(
-            TurnRequest(
-                command_id=turn_input.client_user_message_id,
-                items=items,
-                model=self.model_id,
-                collaboration_mode=turn_input.collaboration_mode.value,
-                admission=turn_input.admission,
-                submission_deadline=turn_input.submission_deadline,
-                submission_attempts=turn_input.submission_attempts,
-                retry_authorizer=self.submission_retry_authorizer,
-                artifact_directory=artifact_directory,
-            )
-        )
+        finally:
+            if self.cli_context is not None and not getattr(self.ledger, "active_turn_id", ""):
+                self.cli_context.mark_turn_ready()
 
     def remember_guide_decision(self, decision: GuideDecision | None) -> None:
         if decision and decision.context:
@@ -1616,14 +1631,14 @@ class LiveSession:
     async def _project_runtime_event(self, event: RuntimeEvent) -> None:
         event = self._attribute_interruption(event)
         if event.kind is RuntimeEventKind.TURN_NOT_SUBMITTED:
+            if self.cli_context is not None:
+                self.cli_context.mark_turn_ready()
             await self._persistence.run(self._trace.runtime_event, event)
             return
         if event.kind is RuntimeEventKind.RUNTIME_EVIDENCE:
             process, rpc = decode_evidence(event)
-            for process_event in process:
-                await self._persistence.run(self._trace.runtime_process_event, process_event)
-            for rpc_event in rpc:
-                await self._persistence.run(self._trace.runtime_rpc_evidence, rpc_event)
+            if process or rpc:
+                await self._persistence.run(self._trace.runtime_evidence, process, rpc)
             self._process_evidence = (self._process_evidence + list(process))[
                 -RUNTIME_EVIDENCE_LIMIT:
             ]
@@ -1639,6 +1654,8 @@ class LiveSession:
             RuntimeEventKind.TURN_INTERRUPTED,
             RuntimeEventKind.TURN_UNKNOWN,
         }:
+            if self.cli_context is not None:
+                self.cli_context.mark_turn_ready()
             model_failure = self._model_bridge_failure
             self._model_bridge_failure = None
             if event.kind is RuntimeEventKind.TURN_FAILED and model_failure is not None:

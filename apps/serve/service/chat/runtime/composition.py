@@ -2358,10 +2358,8 @@ class LiveSessionService:
                         invocation_timing.assistant_delta()
                     if observation.kind is RuntimeEventKind.RUNTIME_EVIDENCE:
                         process, rpc = decode_evidence(observation)
-                        for process_event in process:
-                            await persistence.run(trace.runtime_process_event, process_event)
-                        for rpc_event in rpc:
-                            await persistence.run(trace.runtime_rpc_evidence, rpc_event)
+                        if process or rpc:
+                            await persistence.run(trace.runtime_evidence, process, rpc)
                     else:
                         await persistence.run(trace.runtime_event, observation)
                 if observer is not None:

@@ -34,6 +34,7 @@ from scholarseed_codex.activity import (
     CODEX_NATIVE_ACTIVITY_TEXT_LIMIT,
     NATIVE_BACKGROUND_TERMINALS_LIST_METHOD,
     NATIVE_BACKGROUND_TERMINALS_TERMINATE_METHOD,
+    NativeActivity,
     skill_for_command,
     subagent_item_summary,
     subagent_lifecycle_payload,
@@ -105,6 +106,7 @@ from scholarseed_codex.skill import session_skill_config, session_skill_inventor
 from scholarseed_codex.thread import CodexThreadSession
 from scholarseed_codex.turn import CodexTurnRuntime
 from scholarseed_codex.usage import UsageAccounting
+from scholarseed_codex.utils import rpc_thread_scope
 from scholarseed_codex.watch import WorkspaceWatch
 from scholarseed_runtime.contract import (
     MODEL_CATALOG_UNAVAILABLE,
@@ -6178,6 +6180,97 @@ def test_evidence_cursor() -> None:
     )
 
 
+def test_shared_host_rpc_evidence_isolation() -> None:
+    """Shared host RPC history and sibling polling do not leak into another thread's evidence."""
+
+    async def scenario() -> list[RuntimeEvent]:
+        host = CodexProcessHost()
+        host._generation = 2
+        host._state = CodexProcessState.READY
+        host._proc = SimpleNamespace(returncode=None, pid=67762)
+        host._record_process_event(RuntimeProcessEventKind.STARTED, generation=2)
+        host._record_rpc_success("initialize", 2, 12)
+        host._record_rpc_success("thread/start", 2, 18, thread_id="thread-a")
+        host._record_rpc_success("thread/read", 2, 3, thread_id="thread-a")
+
+        async def fake_write(
+            payload, *, on_written=None, before_write=None, on_write_attempt=None, **_kwargs
+        ):
+            if before_write is not None:
+                await before_write()
+            if on_write_attempt is not None:
+                on_write_attempt()
+            if on_written is not None:
+                on_written()
+            request_id = payload["id"]
+            method = payload["method"]
+            response = {"data": []}
+            if method == "thread/start":
+                response = {"thread": {"id": "thread-c"}}
+            host._rpc_requests.resolve({"id": request_id, "result": response}, 2)
+
+        host._rpc_writer.write = fake_write
+
+        thread_b = CodexThreadSession(
+            CodexSessionOpenRequest(
+                request_id="product-b",
+                runtime_id="codex",
+                cwd=ROOT,
+                resume_session_id="thread-b",
+            ),
+            host=host,
+        )
+        thread_b._attached_evidence_seq = host.last_evidence_seq
+        thread_b.session_id = "thread-b"
+
+        await host._request_connected("thread/resume", {"threadId": "thread-b"}, generation=2)
+        await host._request_connected("thread/read", {"threadId": "thread-a"}, generation=2)
+        await NativeActivity(host, "thread-a")._request("thread/loaded/list", {"limit": 100}, 2)
+        with rpc_thread_scope("thread-a"):
+            await NativeActivity(host, "subagent-a1")._request(
+                "thread/read", {"threadId": "subagent-a1"}, 2
+            )
+        await host._request_connected("thread/start", {"cwd": str(ROOT)}, generation=2)
+        await NativeActivity(host, "thread-b")._request("thread/loaded/list", {"limit": 100}, 2)
+        await host._request_connected("turn/start", {"threadId": "thread-b"}, generation=2)
+
+        session_b = CodexRuntimeSession(
+            OpenSessionRequest(
+                product_session_id="product-b",
+                cwd=ROOT,
+                model=ModelIntent(
+                    transport=ModelTransport(
+                        endpoint="https://model.example.test/v1", supports_websockets=True
+                    )
+                ),
+            )
+        )
+        session_b._request = SimpleNamespace(product_session_id="product-b")
+        session_b._events = asyncio.Queue()
+        session_b._sequence = 0
+        session_b._event_namespace = "shared-host-evidence"
+        session_b._evidence_sequence = 0
+        session_b._native = thread_b
+
+        await session_b._observe_evidence(
+            CodexSessionEvent(
+                runtime_id="codex",
+                session_id="thread-b",
+                kind=CodexSessionEventKind.TURN_STARTED,
+                turn_id="turn-b-1",
+            )
+        )
+        return [session_b._events.get_nowait() for _ in range(session_b._events.qsize())]
+
+    events = asyncio.run(scenario())
+    check("shared host emits one scoped evidence batch", len(events) == 1)
+    methods = [row["method"] for row in events[0].payload["rpc"]]
+    check(
+        "thread omits pre-attach history and sibling polling while keeping its own RPCs",
+        methods == ["thread/resume", "thread/loaded/list", "turn/start"],
+    )
+
+
 def test_upstream_inspection_launch() -> None:
     captured = []
     host = HostWarmupRequest(
@@ -7864,6 +7957,7 @@ def main() -> int:
     test_process_exit_unknown_releases_command_activity()
     test_preack_process_exit_releases_command_activity()
     test_evidence_cursor()
+    test_shared_host_rpc_evidence_isolation()
     test_upstream_inspection_launch()
     test_skill_refresh_does_not_require_exclusive_control()
     test_provider_terminal_preserves_its_exact_incident_reference()
