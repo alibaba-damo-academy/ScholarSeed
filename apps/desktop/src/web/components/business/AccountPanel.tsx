@@ -258,6 +258,34 @@ const FILE_VERSION_ERROR_KEYS = {
 } as const
 type RendererUpdateDiagnosis = Awaited<ReturnType<ScholarSeedBridge['diagnoseUpdate']>>
 
+const DIAGNOSTIC_STEP_KEYS = {
+  'fetch-package-metadata': 'update.diagnosticSteps.fetch-package-metadata',
+  'download-archive': 'update.diagnosticSteps.download-archive',
+  'verify-archive': 'update.diagnosticSteps.verify-archive',
+  'prune-update-cache': 'update.diagnosticSteps.prune-update-cache',
+  'check-package-size': 'update.diagnosticSteps.check-package-size',
+  'check-previous-handoff': 'update.diagnosticSteps.check-previous-handoff',
+  'read-failed-handoff': 'update.diagnosticSteps.read-failed-handoff',
+  'check-native-outcome': 'update.diagnosticSteps.check-native-outcome',
+  'release-failed-handoff': 'update.diagnosticSteps.release-failed-handoff',
+  'open-preparation-journal': 'update.diagnosticSteps.open-preparation-journal',
+  'inspect-previous-preparation': 'update.diagnosticSteps.inspect-previous-preparation',
+  'retire-previous-candidate': 'update.diagnosticSteps.retire-previous-candidate',
+  'register-preparation-directory': 'update.diagnosticSteps.register-preparation-directory',
+  'verify-preparation-identity': 'update.diagnosticSteps.verify-preparation-identity',
+  'copy-and-sync-candidate': 'update.diagnosticSteps.copy-and-sync-candidate',
+  'save-ready-journal': 'update.diagnosticSteps.save-ready-journal',
+  'recover-previous-failure': 'update.diagnosticSteps.recover-previous-failure',
+  'publish-failure-receipt': 'update.diagnosticSteps.publish-failure-receipt',
+  'publish-ready-receipt': 'update.diagnosticSteps.publish-ready-receipt',
+  'publish-witness-receipt': 'update.diagnosticSteps.publish-witness-receipt',
+  'clear-quarantine': 'update.diagnosticSteps.clear-quarantine',
+  'read-signature': 'update.diagnosticSteps.read-signature',
+  'verify-signature': 'update.diagnosticSteps.verify-signature',
+  'take-ownership': 'update.diagnosticSteps.take-ownership',
+  'replace-bundle': 'update.diagnosticSteps.replace-bundle',
+} as const
+
 // 诊断输出是协议对照（字段名即契约字段），按本地化规范不翻译。
 function formatUpdateDiagnosis(
   diagnosis: RendererUpdateDiagnosis,
@@ -276,7 +304,6 @@ function formatUpdateDiagnosis(
   if (diagnosis.error) lines.push(`error: ${diagnosis.error}`)
   if (diagnosis.recordedUpdate) lines.push(t('update.recordedUpdate', diagnosis.recordedUpdate))
   if (diagnosis.lastSteps?.length === 0) lines.push(t('update.stepsUnavailable'))
-  const labels: Record<string, string> = t('update.diagnosticSteps', { returnObjects: true })
   for (const step of diagnosis.lastSteps ?? []) {
     const status =
       step.event === 'step-start'
@@ -286,7 +313,9 @@ function formatUpdateDiagnosis(
           : step.result === 'failed'
             ? t('update.titleFailed')
             : t('update.stepEnded')
-    const label = Object.hasOwn(labels, step.step) ? labels[step.step] : step.step
+    const label = Object.hasOwn(DIAGNOSTIC_STEP_KEYS, step.step)
+      ? t(DIAGNOSTIC_STEP_KEYS[step.step as keyof typeof DIAGNOSTIC_STEP_KEYS])
+      : step.step
     lines.push(
       [step.timestampUtc, label, status, step.result, step.reason, step.errorDomain, step.errorCode]
         .filter(Boolean)
