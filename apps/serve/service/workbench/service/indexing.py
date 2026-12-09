@@ -392,6 +392,17 @@ class PdfIndexService:
             connection.close()
         return {int(row["page_number"]): _decode_page(json.loads(row["result"])) for row in rows}
 
+    def parse_index(self, payload: bytes) -> PdfIndex:
+        """Parse an authorized material in a tracked worker without persisting an index."""
+        with self._operation():
+            return self._parse_document(payload, report_limit=True)
+
+    def _parse_document(self, payload: bytes, *, report_limit: bool = False) -> PdfIndex:
+        returncode, output = self._run_parser(payload, (), PARSER_TIMEOUT_SECONDS)
+        return decode_index(
+            self._parser_result(returncode, output, report_limit=report_limit)["index"]
+        )
+
     def _parse_pages(self, document: CitationDocument, start_page: int, end_page: int) -> PdfIndex:
         returncode, output = self._run_parser(
             document.payload,
@@ -407,7 +418,7 @@ class PdfIndexService:
         return index
 
     @staticmethod
-    def _parser_result(returncode: int, output: bytes) -> dict:
+    def _parser_result(returncode: int, output: bytes, *, report_limit: bool = False) -> dict:
         if not output:
             raise ValueError(PARSER_FAILED if returncode else PARSER_INVALID_OUTPUT)
         try:
@@ -425,6 +436,8 @@ class PdfIndexService:
         if returncode:
             if isinstance(result, dict) and isinstance(result.get("error"), str):
                 LOGGER.warning("PDF parser result failed: error=%s", result["error"])
+                if report_limit and isinstance(result.get("limit"), str):
+                    raise ValueError(result["limit"])
                 raise ValueError(result["error"])
             raise ValueError(PARSER_FAILED)
         if (
@@ -603,9 +616,7 @@ class PdfIndexService:
                     f"UPDATE {INDEX_TABLE} SET state=? WHERE index_id=? AND attempt_id=?",
                     (RUNNING, key[1], attempt),
                 )
-            returncode, output = self._run_parser(document.payload, (), PARSER_TIMEOUT_SECONDS)
-            result = self._parser_result(returncode, output)
-            index = decode_index(result["index"])
+            index = self._parse_document(document.payload)
             if index.revision != document.revision or index.index_id != index_identity(
                 document.revision
             ):
