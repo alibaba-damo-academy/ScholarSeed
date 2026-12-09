@@ -45,6 +45,7 @@ from scholarseed_runtime.contract.interaction import (
 )
 from scholarseed_runtime.contract.inventory import SkillPolicy
 from scholarseed_runtime.contract.model import (
+    MODEL_CATALOG_UNAUTHORIZED,
     MODEL_CATALOG_UNAVAILABLE,
     ModelCapabilities,
     ModelCatalogEntry,
@@ -104,6 +105,7 @@ __all__ = [
     "LaunchSecretIntent",
     "LaunchSecretScope",
     "InventoryRequest",
+    "MODEL_CATALOG_UNAUTHORIZED",
     "MODEL_CATALOG_UNAVAILABLE",
     "ModelConnectionMode",
     "ModelCapabilities",

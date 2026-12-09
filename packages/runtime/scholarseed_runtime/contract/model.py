@@ -7,6 +7,7 @@ from enum import Enum
 from typing import Mapping, Protocol
 
 MODEL_CATALOG_UNAVAILABLE = "runtime_model_catalog_unavailable"
+MODEL_CATALOG_UNAUTHORIZED = "runtime_model_catalog_unauthorized"
 
 
 class ModelConnectionMode(str, Enum):
@@ -110,6 +111,7 @@ class ModelIntent:
 
 
 __all__ = [
+    "MODEL_CATALOG_UNAUTHORIZED",
     "MODEL_CATALOG_UNAVAILABLE",
     "ModelCapabilities",
     "ModelCatalogEntry",

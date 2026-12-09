@@ -3458,6 +3458,7 @@ declare module 'i18next' {
             "nonterminal": "Agent 运行时报告了一个非终态事件。"
         },
         "models": {
+            "connectionAuthorizationFailed": "所选模型的连接授权验证失败，消息尚未发送。请在设置的「模型服务」中检查该连接，恢复授权后手动重发。",
             "deferred": "模型与思考深度将在下一轮生效。",
             "effortReset": "新模型不支持之前的思考深度，已恢复该模型的默认档位。",
             "nextTurn": "模型与思考深度将在下一轮生效。"
