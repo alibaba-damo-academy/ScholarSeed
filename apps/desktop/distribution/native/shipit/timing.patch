@@ -31,12 +31,15 @@
  			if (!copy) return [RACSignal error:error];
  
  			return [RACSignal return:newBundleURL];
-@@ -519,7 +524,9 @@
+@@ -519,7 +524,12 @@
  	return [[RACSignal
  		defer:^{
  			NSError *error;
 +			const SSShipItSpan span = SSShipItBegin(@"read-signature");
++			NSDictionary *binding = SSInstallerDiagnosticBinding(self);
++			if (binding) SSPreparationEvent(binding, @"read-signature", nil, nil);
  			SQRLCodeSignature *codeSignature = [SQRLCodeSignature signatureWithBundle:URL error:&error];
++			if (binding) SSPreparationEvent(binding, @"read-signature", codeSignature ? @"ok" : @"failed", codeSignature ? nil : error);
 +			SSShipItEnd(@"read-signature", span, codeSignature != nil, codeSignature ? 0 : error.code);
  			if (codeSignature == nil) return [RACSignal error:error];
  			return [RACSignal return:codeSignature];
@@ -46,7 +49,7 @@
  		takeOwnershipOfDirectory:bundleURL]
  		then:^{
 -			return [signature verifyBundleAtURL:bundleURL];
-+			return SSShipItTiming(@"verify-signature", [signature verifyBundleAtURL:bundleURL]);
++			return SSShipItBoundTiming(SSInstallerDiagnosticBinding(self), @"verify-signature", [signature verifyBundleAtURL:bundleURL]);
  		}]
  		setNameWithFormat:@"%@ -verifyBundleAtURL: %@ usingSignature: %@", self, bundleURL, signature];
  }
@@ -55,7 +58,7 @@
  	NSURL *sourceContentsURL = canRenameContentsDirectly ? [sourceURL URLByAppendingPathComponent:@"Contents"] : sourceURL;
  
 -	return [[[[RACSignal
-+	return SSShipItTiming(@"replace-bundle", [[[[RACSignal
++	return SSShipItBoundTiming(SSInstallerDiagnosticBinding(self), @"replace-bundle", [[[[RACSignal
  		defer:^{
  			// rename() is atomic, NSFileManager sucks.
  			if (rename(sourceContentsURL.path.fileSystemRepresentation, targetContentsURL.path.fileSystemRepresentation) == 0) {
@@ -73,7 +76,7 @@
  	NSParameterAssert(directory != nil);
  
 -	return [[[RACSignal
-+	return SSShipItTiming(@"clear-quarantine", [[[RACSignal
++	return SSShipItBoundTiming(SSInstallerDiagnosticBinding(self), @"clear-quarantine", [[[RACSignal
  		defer:^{
  			NSFileManager *manager = [[NSFileManager alloc] init];
  			NSDirectoryEnumerator *enumerator = [manager enumeratorAtURL:directory includingPropertiesForKeys:nil options:0 errorHandler:^(NSURL *URL, NSError *error) {
@@ -91,7 +94,7 @@
  	NSParameterAssert(directoryURL != nil);
  
 -	return [[[RACSignal
-+	return SSShipItTiming(@"take-ownership", [[[RACSignal
++	return SSShipItBoundTiming(SSInstallerDiagnosticBinding(self), @"take-ownership", [[[RACSignal
  		createSignal:^(id<RACSubscriber> subscriber) {
  			NSDirectoryEnumerator *enumerator = [NSFileManager.defaultManager enumeratorAtURL:directoryURL includingPropertiesForKeys:@[ NSURLFileSecurityKey ] options:0 errorHandler:^ BOOL (NSURL *url, NSError *error) {
  				[subscriber sendError:error];

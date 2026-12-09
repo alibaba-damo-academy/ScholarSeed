@@ -2,6 +2,7 @@
 
 // The installer holds SSCleanupOpen's lock as well for the complete lifecycle.
 BOOL SSPreparationOpen(NSString *label, NSError **error);
+BOOL SSPreparationOpenForRequest(NSString *label, NSDictionary *binding, NSError **error);
 BOOL SSPreparationOpenDirectory(NSString *directory, NSError **error);
 BOOL SSPreparationOpenExistingDirectory(NSString *directory, NSError **error);
 // Explicit maintenance only: caller holds native/data locks and a stopped-job

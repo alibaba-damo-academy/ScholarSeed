@@ -292,6 +292,9 @@ export type UpdateIdentityField = 'product_id' | 'bundle_id' | 'arch_type' | 'ch
 
 /** Read-only view of one update check: the server identity next to the packaged policy. */
 export interface UpdateDiagnosis {
+  /** Latest steps and last native failure for the retained macOS request. */
+  lastSteps?: UpdateStepObservation[]
+  recordedUpdate?: { version: string; build: string }
   url: string
   releaseLane: string
   policy: {
@@ -311,6 +314,17 @@ export interface UpdateDiagnosis {
   } | null
   mismatches: UpdateIdentityField[]
   error?: string
+}
+
+export interface UpdateStepObservation {
+  timestampUtc: string
+  phase: 'preparation' | 'macos-install' | 'shipit' | 'recovery'
+  step: string
+  event: 'step-start' | 'step-end'
+  result?: string
+  reason?: string
+  errorDomain?: string
+  errorCode?: string
 }
 
 export interface StartUpdateResult {

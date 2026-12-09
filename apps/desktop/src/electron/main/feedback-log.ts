@@ -4,6 +4,7 @@ import { lstat, open } from 'node:fs/promises'
 import { win32 } from 'node:path'
 import { promisify } from 'node:util'
 import { FEEDBACK_LIMITS } from '../../common/contracts/feedback.ts'
+import type { UpdateStepObservation } from '../../common/contracts/updates.ts'
 
 const SANDBOX_SCAN_BYTES = 512 * 1024
 const SANDBOX_RECORD_MAX_CHARS = 4096
@@ -278,6 +279,84 @@ async function readFeedbackLog(path: string, maximum: number): Promise<string> {
 
 export function readFeedbackUpdateLog(path: string): Promise<string> {
   return readFeedbackLog(path, FEEDBACK_LIMITS.updateLogBytes)
+}
+
+/** Replayed only for diagnostics. A start without an end is the last observation. */
+export function lastUpdateSteps(
+  tail: string,
+  handoff?: { candidate: string; binding?: { requestId: string } } | null
+): UpdateStepObservation[] {
+  const rows: Record<string, unknown>[] = []
+  const lines = tail.split('\n')
+  lines.pop() // A writer can be between writes at the end of the captured tail.
+  for (const line of lines) {
+    const start = line.indexOf('{')
+    if (start < 0) continue
+    try {
+      const row = JSON.parse(line.slice(start))
+      if (
+        row &&
+        typeof row.timestampUtc === 'string' &&
+        Number.isFinite(Date.parse(row.timestampUtc))
+      )
+        rows.push(row)
+    } catch {
+      // Native stderr and older unstructured logs share this file.
+    }
+  }
+  const isStep = (r: Record<string, unknown>) => r.event === 'step-start' || r.event === 'step-end'
+  const newestFirst = rows.slice().reverse()
+  const candidate =
+    handoff?.candidate ??
+    newestFirst.find((r) => isStep(r) && typeof r.updateId === 'string')?.updateId
+  if (!candidate) return []
+  const request = handoff
+    ? handoff.binding?.requestId
+    : newestFirst.find((r) => r.updateId === candidate && r.event === 'handoff-requested')
+        ?.requestId
+  const latest = new Map<string, UpdateStepObservation>()
+  const token = (v: unknown) => (typeof v === 'string' && /^[\w.-]{1,96}$/.test(v) ? v : undefined)
+  for (const r of rows) {
+    const native = r.phase === 'shipit'
+    if (native ? !request || r.requestId !== request : r.updateId !== candidate) continue
+    if (request && r.requestId && r.requestId !== request) continue
+    const retained = r.event === 'retained-handoff'
+    if (!retained && !isStep(r)) continue
+    const phase = retained ? 'recovery' : r.phase
+    if (
+      phase !== 'preparation' &&
+      phase !== 'macos-install' &&
+      phase !== 'shipit' &&
+      phase !== 'recovery'
+    )
+      continue
+    const step = retained ? 'check-previous-handoff' : token(r.step)
+    if (!step) continue
+    const key = phase === 'macos-install' ? 'preparation' : phase
+    const timestampUtc = String(r.timestampUtc)
+    const observation: UpdateStepObservation = {
+      timestampUtc,
+      phase,
+      step,
+      event: r.event === 'step-start' ? 'step-start' : 'step-end',
+      result: token(r.result),
+      reason: token(r.reason),
+      errorDomain: token(r.errorDomain),
+      errorCode: token(String(r.errorCode ?? '')),
+    }
+    const previous = latest.get(key)
+    if (!previous || Date.parse(previous.timestampUtc) <= Date.parse(timestampUtc))
+      latest.set(key, observation)
+    // Successfully publishing a failure receipt must not hide the operation that failed.
+    if (native && r.result === 'failed') {
+      const failed = latest.get('failed-native-step')
+      if (!failed || Date.parse(failed.timestampUtc) <= Date.parse(timestampUtc))
+        latest.set('failed-native-step', observation)
+    }
+  }
+  return [...new Set(latest.values())].sort(
+    (a, b) => Date.parse(a.timestampUtc) - Date.parse(b.timestampUtc)
+  )
 }
 
 export async function readFeedbackSandboxLog(

@@ -673,7 +673,7 @@ export class SquirrelInstallation {
   constructor(
     private readonly updater: SquirrelUpdater,
     private recordPath: string,
-    private readonly diagnostic: (event: string, errorCode?: string) => void,
+    private readonly diagnostic: (event: string, errorCode?: string, requestId?: string) => void,
     private readonly timeoutMs = HANDOFF_TIMEOUT_MS,
     private readonly bindNativeRequest?: (
       identity: SquirrelHandoff,
@@ -710,6 +710,10 @@ export class SquirrelInstallation {
       !this.installRequested &&
       !this.cancelledAuthorization
     )
+  }
+
+  get requestBinding(): Readonly<SquirrelBinding> | undefined {
+    return this.binding
   }
 
   get authorizationCancelled(): boolean {
@@ -1072,7 +1076,7 @@ export class SquirrelInstallation {
         })
         this.binding = identity.binding
         this.handedOff = true
-        this.diagnostic('handoff-requested')
+        this.diagnostic('handoff-requested', undefined, identity.binding?.requestId)
         completion = new Promise<void>((resolve, reject) => {
           let settled = false
           const cleanup = (): void => {

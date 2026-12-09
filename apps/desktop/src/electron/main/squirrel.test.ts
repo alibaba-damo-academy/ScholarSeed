@@ -1281,6 +1281,7 @@ for (const outcome of [
       const { inspectMacPreparationHandoff: inspect, prepareMacUpdate: resume } = runInNewContext(
         updaterFunctions([
           'inspectMacPreparationHandoff',
+          'beginUpdateStep',
           'macSourceVerificationPending',
           'observeMacSourceVerification',
           'prepareMacUpdate',
