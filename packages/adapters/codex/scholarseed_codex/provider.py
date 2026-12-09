@@ -22,6 +22,7 @@ from scholarseed_codex.catalog import CatalogPreflightError
 from scholarseed_codex.command import _finish
 from scholarseed_codex.configuration import native_mcp_configuration
 from scholarseed_codex.control import CodexRuntimeControl
+from scholarseed_codex.diagnostic import THREAD_HISTORY_MISSING_ERROR
 from scholarseed_codex.environment import (
     CODEX_CONFIG_FILENAME,
     CODEX_DISCOVERY_HOME_DIRNAME,
@@ -82,6 +83,7 @@ from scholarseed_runtime.contract.mcp import (
 from scholarseed_runtime.contract.provider import (
     RUNTIME_HOST_RECONFIGURATION_COMMAND,
     RUNTIME_HOST_WARMUP_COMMAND,
+    RuntimeHistoryMissingError,
     RuntimeOpenNotAppliedError,
 )
 from scholarseed_runtime.contract.resource import (
@@ -640,6 +642,14 @@ class CodexRuntimeProvider:
                 raise BaseExceptionGroup(
                     "Runtime opening and resource cleanup failed", [error, cleanup_error]
                 ) from error
+            if (
+                isinstance(request, ResumeSessionRequest)
+                and isinstance(error, AppServerError)
+                and error.method == "thread/resume"
+                and error.safe_error == THREAD_HISTORY_MISSING_ERROR
+                and reservation.slot is None
+            ):
+                raise RuntimeHistoryMissingError(request.binding, reservation_id) from error
             if (
                 isinstance(request, OpenSessionRequest)
                 and isinstance(error, AppServerError)

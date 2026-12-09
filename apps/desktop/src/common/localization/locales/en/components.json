@@ -800,6 +800,7 @@
     "sandboxUnknown": "The Windows sandbox preparation result is unknown. Quit and reopen the app to check its status; avoid repeated authorization attempts.",
     "sandboxToolAccessFailed": "The Windows sandbox cannot access built-in tools. Repair the installation permissions, then retry. If it still fails, send feedback.",
     "runtimeStartFailed": "The task runtime could not start, so this message has not run. Retry, or send feedback if it still fails.",
+    "runtimeHistoryUnavailable": "The original thread history is unavailable. Your task and this unsent message are saved. Send feedback or continue in a new task.",
     "queueFailed": "The message could not be queued.",
     "sessionUnavailable": "This task is unavailable. The message was not submitted.",
     "terminating": "■ Stopping the current run",

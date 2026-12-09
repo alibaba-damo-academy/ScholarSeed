@@ -194,7 +194,7 @@ class ActivationContract(unittest.IsolatedAsyncioTestCase):
         self.activities = Activities()
         self.activation = SessionActivation(
             activities=self.activities,
-            build=lambda live: ActivationPlan(
+            build=lambda live, _missing: ActivationPlan(
                 self.provider,
                 OpenSessionRequest(live.id, Path("/workspace")),
                 (live.revision,),
@@ -964,7 +964,7 @@ class ActivationContract(unittest.IsolatedAsyncioTestCase):
             plan = ActivationPlan(
                 runtime, OpenSessionRequest(self.live.id, Path(temporary)), ("model", "ask", ())
             )
-            self.activation._build = lambda _live: plan
+            self.activation._build = lambda _live, _missing: plan
             self.activation._revision = lambda _live: plan.revision
             self.activation._attach = service._attach_runtime
             with self.assertRaises(RuntimeOpenNotAppliedError):
