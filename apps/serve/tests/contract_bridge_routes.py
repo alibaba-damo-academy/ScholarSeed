@@ -204,21 +204,74 @@ class BridgeRoutesContract(unittest.TestCase):
                 PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json={**body, "path": "/outside.zip"}
             )
             self.assertEqual(invalid.status_code, 400)
-            result = client.post(PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json=body)
+            host_root = client.post(
+                PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json={**body, "readySelector": "#root"}
+            )
+            self.assertEqual(host_root.status_code, 400)
+            self.assertEqual(host_root.json()["stage"], "request")
+            self.assertIn("#root", host_root.json()["message"])
+            bad_status = client.post(
+                PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json={**body, "status": "bogus"}
+            )
+            self.assertEqual(bad_status.status_code, 400)
+            bad_draft = client.post(
+                PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json={**body, "draft": ["not-obj"]}
+            )
+            self.assertEqual(bad_draft.status_code, 400)
+            result = client.post(
+                PLUGIN_VERIFY_RENDER_ROUTE,
+                headers=headers,
+                json={**body, "status": "pending", "draft": {"selected": True}},
+            )
             self.assertEqual(
                 result.json(),
                 {"ok": True, "receipt": {"ok": False, "sha256": "digest"}, "screenshot": "cG5n"},
             )
+            backend.post.return_value = httpx.Response(
+                502,
+                json={
+                    "ok": False,
+                    "error": "component_render_failed",
+                    "stage": "ready_selector",
+                    "message": 'readySelector ".iac-ready" did not become visible',
+                    "renderErrors": ["ReferenceError: missing"],
+                },
+            )
+            failed = client.post(PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json=body)
+            self.assertEqual(failed.status_code, 502)
+            self.assertEqual(
+                failed.json(),
+                {
+                    "ok": False,
+                    "error": "component_render_failed",
+                    "stage": "ready_selector",
+                    "message": 'readySelector ".iac-ready" did not become visible',
+                    "renderErrors": ["ReferenceError: missing"],
+                },
+            )
+            backend.post.return_value = httpx.Response(
+                503, json={"ok": False, "error": "request_capacity_exhausted"}
+            )
+            busy = client.post(PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json=body)
+            self.assertEqual(busy.status_code, 503)
+            self.assertEqual(busy.json(), {"ok": False, "error": "component_renderer_busy"})
             live.publication_turn_id = "next-turn"
             stale = client.post(PLUGIN_VERIFY_RENDER_ROUTE, headers=headers, json=body)
             self.assertEqual(stale.status_code, 403)
         self.assertEqual(prepare.call_args.args, (b"package", "sample", body["data"]))
-        backend.post.assert_awaited_once_with(
-            "http://127.0.0.1:12345/agent/component-check",
-            headers={"x-scholarseed-agent-key": "a" * 64},
-            json={
-                **{key: value for key, value in body.items() if key != "archive"},
-                "snapshot": snapshot,
+        self.assertEqual(backend.post.await_count, 3)
+        first_call = backend.post.await_args_list[0]
+        self.assertEqual(first_call.args, ("http://127.0.0.1:12345/agent/component-check",))
+        self.assertEqual(
+            first_call.kwargs,
+            {
+                "headers": {"x-scholarseed-agent-key": "a" * 64},
+                "json": {
+                    **{key: value for key, value in body.items() if key != "archive"},
+                    "status": "pending",
+                    "draft": {"selected": True},
+                    "snapshot": snapshot,
+                },
             },
         )
 

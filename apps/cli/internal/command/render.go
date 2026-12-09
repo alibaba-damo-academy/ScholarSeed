@@ -39,6 +39,17 @@ type renderRequest struct {
 	ReadySelector string          `json:"readySelector"`
 	Checks        json.RawMessage `json:"checks"`
 	Viewport      json.RawMessage `json:"viewport,omitempty"`
+	Status        string          `json:"status,omitempty"`
+	Draft         json.RawMessage `json:"draft,omitempty"`
+}
+
+var renderValidStatuses = map[string]bool{
+	"pending":    true,
+	"submitting": true,
+	"resolved":   true,
+	"cancelled":  true,
+	"stale":      true,
+	"unknown":    true,
 }
 
 type renderCandidate struct {
@@ -120,8 +131,10 @@ func verifyHostedRender(
 	if err != nil {
 		return nil, 2, fmt.Errorf("resolve render output directory: %w", err)
 	}
-	if err := os.Mkdir(directory, 0o700); err != nil {
-		return nil, 2, fmt.Errorf("create fresh render output directory: %w", err)
+	if _, err := os.Stat(directory); err == nil {
+		return nil, 2, fmt.Errorf("create fresh render output directory: %s already exists", directory)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, 2, fmt.Errorf("check render output directory: %w", err)
 	}
 	job := map[string]any{
 		"archive": archive, "component": request.Component, "data": request.Data,
@@ -129,6 +142,12 @@ func verifyHostedRender(
 	}
 	if len(request.Viewport) != 0 {
 		job["viewport"] = request.Viewport
+	}
+	if request.Status != "" {
+		job["status"] = request.Status
+	}
+	if len(request.Draft) != 0 && !bytes.Equal(request.Draft, []byte("null")) {
+		job["draft"] = request.Draft
 	}
 	payload, err := json.Marshal(job)
 	if err != nil {
@@ -146,7 +165,7 @@ func verifyHostedRender(
 		return nil, 2, fmt.Errorf("Desktop component verification is unavailable: %w", err)
 	}
 	if !bytes.Equal(result["ok"], []byte("true")) {
-		return nil, 2, fmt.Errorf("Desktop component verification failed: %s %s", result["error"], result["issues"])
+		return nil, 2, formatRenderFailure(result)
 	}
 	var receipt map[string]json.RawMessage
 	var screenshot []byte
@@ -159,6 +178,9 @@ func verifyHostedRender(
 	}
 	if err := checkRenderViewport(request, receipt); err != nil {
 		return nil, 2, err
+	}
+	if err := os.Mkdir(directory, 0o700); err != nil {
+		return nil, 2, fmt.Errorf("create fresh render output directory: %w", err)
 	}
 	receipt["screenshot"] = jsonString(filepath.Join(directory, "component.png"))
 	if err := writeRenderFile(filepath.Join(directory, "component.png"), screenshot); err != nil {
@@ -226,6 +248,12 @@ func verifyRender(ctx context.Context, requestFile, outputDir string) (map[strin
 	if len(request.Viewport) != 0 {
 		job["viewport"] = request.Viewport
 	}
+	if request.Status != "" {
+		job["status"] = request.Status
+	}
+	if len(request.Draft) != 0 && !bytes.Equal(request.Draft, []byte("null")) {
+		job["draft"] = request.Draft
+	}
 	jobJSON, err := json.Marshal(job)
 	if err != nil {
 		return nil, 2, fmt.Errorf("encode render input: %w", err)
@@ -280,6 +308,18 @@ func decodeRenderRequest(body []byte) (renderRequest, error) {
 	if strings.TrimSpace(request.ReadySelector) == "" {
 		return renderRequest{}, errors.New("invalid render request: readySelector requires a non-empty CSS selector")
 	}
+	if isHostRootSelector(request.ReadySelector) {
+		return renderRequest{}, errors.New("invalid render request: readySelector must target a visible element rendered inside #root, not #root itself")
+	}
+	if request.Status != "" && !renderValidStatuses[request.Status] {
+		return renderRequest{}, errors.New("invalid render request: status must be one of pending, submitting, resolved, cancelled, stale, or unknown")
+	}
+	if len(request.Draft) != 0 && !bytes.Equal(request.Draft, []byte("null")) {
+		var draft map[string]any
+		if err := json.Unmarshal(request.Draft, &draft); err != nil || draft == nil {
+			return renderRequest{}, errors.New("invalid render request: draft must be a JSON object")
+		}
+	}
 	if len(request.Checks) == 0 || bytes.Equal(request.Checks, []byte("null")) {
 		request.Checks = json.RawMessage("[]")
 	}
@@ -293,6 +333,69 @@ func decodeRenderRequest(body []byte) (renderRequest, error) {
 		}
 	}
 	return request, nil
+}
+
+func isHostRootSelector(selector string) bool {
+	for _, part := range strings.Split(selector, ",") {
+		switch strings.ToLower(strings.TrimSpace(part)) {
+		case "#root", "div#root", "*#root":
+			return true
+		}
+	}
+	return false
+}
+
+func decodeRenderString(raw json.RawMessage) string {
+	if len(raw) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return ""
+	}
+	var value string
+	if err := json.Unmarshal(raw, &value); err == nil {
+		return strings.TrimSpace(value)
+	}
+	return strings.TrimSpace(string(raw))
+}
+
+func hasRenderList(raw json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return false
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(trimmed, &items); err == nil {
+		return len(items) > 0
+	}
+	return true
+}
+
+func formatRenderFailure(result map[string]json.RawMessage) error {
+	code := decodeRenderString(result["error"])
+	if code == "" {
+		code = "component_render_failed"
+	}
+	stage := decodeRenderString(result["stage"])
+	message := decodeRenderString(result["message"])
+	var builder strings.Builder
+	builder.WriteString("Desktop component verification failed (")
+	builder.WriteString(code)
+	if stage != "" {
+		builder.WriteString(", stage=")
+		builder.WriteString(stage)
+	}
+	builder.WriteString(")")
+	if message != "" {
+		builder.WriteString(": ")
+		builder.WriteString(message)
+	}
+	if hasRenderList(result["renderErrors"]) {
+		builder.WriteString("; renderErrors: ")
+		builder.Write(bytes.TrimSpace(result["renderErrors"]))
+	}
+	if hasRenderList(result["issues"]) {
+		builder.WriteString("; issues: ")
+		builder.Write(bytes.TrimSpace(result["issues"]))
+	}
+	return errors.New(builder.String())
 }
 
 func checkRenderViewport(request renderRequest, receipt map[string]json.RawMessage) error {
