@@ -1964,6 +1964,7 @@ declare module 'i18next' {
             "sandboxUnknown": "Windows 安全运行环境准备结果暂时无法确认。请退出并重新打开客户端检查状态，不要连续重试授权。",
             "sandboxToolAccessFailed": "Windows 安全运行环境无法访问内置工具。请修复安装权限后重试；若仍失败，请提交问题反馈。",
             "runtimeStartFailed": "任务运行环境启动失败，消息尚未开始执行。请重试；若仍失败，请提交问题反馈。",
+            "runtimeHistoryUnavailable": "无法恢复原线程的历史。任务和这条待发消息已保留，你可以提交问题反馈，或在新任务中继续。",
             "queueFailed": "消息未能加入队列。",
             "sessionUnavailable": "当前会话不可用，消息未提交。",
             "terminating": "■ 正在终止当前运行",

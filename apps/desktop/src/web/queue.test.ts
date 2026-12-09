@@ -704,6 +704,7 @@ test('queue failure codes translate while unknown codes use state-specific fallb
     ['windows_sandbox_setup_unknown', 'sandboxUnknown'],
     ['windows_sandbox_tool_access_failed', 'sandboxToolAccessFailed'],
     ['session_model_switch_failed', 'runtimeStartFailed'],
+    ['runtime_session_history_unavailable', 'runtimeHistoryUnavailable'],
   ] as const) {
     assert.equal(queuedMessageErrorText(code, 'failed', translate), zh.composer[key])
     assert.equal(

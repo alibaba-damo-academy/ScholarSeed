@@ -78,6 +78,7 @@ from scholarseed_runtime.contract.history import HistoryEntry, MessagePhase
 from scholarseed_runtime.contract.incident import RuntimeRetryability
 from scholarseed_runtime.contract.input import CollaborationMode, InputItem, InputKind, TurnInput
 from scholarseed_runtime.contract.inventory import SkillAvailability, SkillInventory, SkillView
+from scholarseed_runtime.contract.provider import RuntimeHistoryMissingError
 from scholarseed_runtime.contract.resource import (
     RESOURCE_HOST_CONFIGURATION_CONFLICT,
     ResourcePolicy,
@@ -402,7 +403,9 @@ def fixture_binding(product_session_id: str) -> RuntimeBinding:
 class FakeRuntimeProvider:
     """Deterministic resource SPI fixture: every attachment redeems a distinct grant."""
 
-    descriptor = SimpleNamespace(runtime_id=RUNTIME_ID, capabilities=CapabilitySet())
+    descriptor = SimpleNamespace(
+        runtime_id=RUNTIME_ID, capabilities=CapabilitySet(), unsupported_permission_modes=()
+    )
     resource_policy = ResourcePolicy(wait_seconds=10.0, idle_seconds=1.0)
 
     def __init__(self, factory: Any) -> None:
@@ -3399,6 +3402,99 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.live.runtime_binding = legacy
         self.live.rebind_vendor_thread(legacy.opaque_session_ref)
         return legacy
+
+    async def test_missing_history_on_followup_rebuilds_only_the_old_dialogue(self) -> None:
+        self.assertTrue(await self.live.suspend_runtime())
+        original = self.catalog.runtime_binding(PRODUCT_SESSION_ID)
+        await self.live.record_user_history("old question", turn_id="old", item_id="old")
+        submitted = AsyncMock()
+
+        async def materialize(request):
+            if hasattr(request, "binding"):
+                raise RuntimeHistoryMissingError(request.binding, request.reservation_id)
+            session = FakeRuntimeSession(FakeAdapter(self.skill_file))
+            session.binding = replace(original, opaque_session_ref="rebuilt")
+            submitted.side_effect = session.submit
+            session.submit = submitted
+            return session
+
+        runtime, provider = self.runtime_service(materialize)
+        turns = TurnService(
+            {PRODUCT_SESSION_ID: self.live},
+            self.logger,
+            prepare=self.session_service(runtime).prepare_turn,
+            activities=Activities(),
+        )
+        result, status = await turns.post(
+            PRODUCT_SESSION_ID,
+            {"input": [{"type": "text", "text": "new question"}], "wait": True},
+            side=False,
+        )
+        self.assertEqual(status, 202, result)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(len(provider.resumed), 1)
+        self.assertEqual(len(provider.opened), 1)
+        self.assertNotEqual(provider.opened[0].reservation_id, provider.resumed[0].reservation_id)
+        self.assertEqual(
+            [entry.text for entry in provider.opened[0].initial_history], ["old question"]
+        )
+        self.assertEqual(
+            self.catalog.runtime_binding(PRODUCT_SESSION_ID).opaque_session_ref, "rebuilt"
+        )
+        submitted.assert_awaited_once()
+
+    async def test_missing_history_keeps_empty_transcript_and_unsent_input(self) -> None:
+        self.assertTrue(await self.live.suspend_runtime())
+        original = self.catalog.runtime_binding(PRODUCT_SESSION_ID)
+
+        async def missing(request):
+            raise RuntimeHistoryMissingError(request.binding, request.reservation_id)
+
+        runtime, provider = self.runtime_service(missing)
+        turns = TurnService(
+            {PRODUCT_SESSION_ID: self.live},
+            self.logger,
+            prepare=self.session_service(runtime).prepare_turn,
+            activities=Activities(),
+        )
+        result, _ = await turns.post(
+            PRODUCT_SESSION_ID,
+            {"input": [{"type": "text", "text": "keep this"}], "wait": True},
+            side=False,
+        )
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], runtime_module.SESSION_HISTORY_UNAVAILABLE)
+        self.assertEqual(len(provider.resumed), 1)
+        self.assertEqual(provider.opened, [])
+        self.assertEqual(self.catalog.runtime_binding(PRODUCT_SESSION_ID), original)
+        queued = self.catalog.queued_message(PRODUCT_SESSION_ID, result["turn_id"])
+        self.assertEqual(queued.state, QueuedMessageState.FAILED)
+        self.assertIsNone(queued.operation_seq)
+
+    def test_history_rebuild_claim_blocks_uncertain_turns(self) -> None:
+        original = self.catalog.runtime_binding(PRODUCT_SESSION_ID)
+        self.catalog.enqueue_message(PRODUCT_SESSION_ID, "old", {"text": "started"})
+        self.catalog.begin_queued_submission(PRODUCT_SESSION_ID, "old")
+        self.catalog.fail_queued_submission(
+            PRODUCT_SESSION_ID, "old", unknown=True, safe_error="unknown"
+        )
+        self.catalog.enqueue_message(PRODUCT_SESSION_ID, "next", {"text": "not sent"})
+        self.assertFalse(self.catalog.begin_history_rebuild(original, "next", "blocked"))
+        self.assertEqual(self.catalog.runtime_binding(PRODUCT_SESSION_ID), original)
+
+    def test_history_rebuild_claim_is_exclusive_and_only_exact_attempt_can_release(self) -> None:
+        original = self.catalog.runtime_binding(PRODUCT_SESSION_ID)
+        self.catalog.enqueue_message(PRODUCT_SESSION_ID, "next", {"text": "not sent"})
+        self.catalog.enqueue_message(PRODUCT_SESSION_ID, "later", {"text": "queued"})
+        self.assertTrue(self.catalog.begin_history_rebuild(original, "next", "first"))
+        reopened = SessionCatalogStore(self.database)
+        self.assertFalse(reopened.begin_history_rebuild(original, "next", "second"))
+        self.assertFalse(reopened.restore_rebuild_source(PRODUCT_SESSION_ID, "second"))
+        self.assertTrue(reopened.restore_rebuild_source(PRODUCT_SESSION_ID, "first"))
+        self.assertTrue(reopened.begin_history_rebuild(original, "next", "second"))
+        self.assertTrue(reopened.mark_open_unknown(PRODUCT_SESSION_ID, "second"))
+        self.assertFalse(reopened.begin_history_rebuild(original, "next", "third"))
+        self.assertEqual(reopened.runtime_binding(PRODUCT_SESSION_ID), original)
 
     async def test_legacy_service_tool_profile_opens_new_identity_and_preserves_history(
         self,
