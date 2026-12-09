@@ -109,6 +109,7 @@ from scholarseed_codex.usage import UsageAccounting
 from scholarseed_codex.utils import rpc_thread_scope
 from scholarseed_codex.watch import WorkspaceWatch
 from scholarseed_runtime.contract import (
+    MODEL_CATALOG_UNAUTHORIZED,
     MODEL_CATALOG_UNAVAILABLE,
     ActorKind,
     CallbackAudience,
@@ -1903,13 +1904,14 @@ def test_host_catalog_preflight_receipts() -> None:
                 old = next(iter(pool._hosts.values())).host
                 pinned = pool._execution_catalog
                 for method in (runtime.prewarm, runtime.reconfigure):
-                    for failure in ("status", "connection", "timeout"):
+                    for failure in ("status", "connection", "timeout", "unauthorized"):
                         client.get.side_effect = {
                             "connection": httpx.ConnectError("connection failed"),
                             "timeout": httpx.ReadTimeout("timed out"),
                         }.get(failure)
                         client.get.return_value = httpx.Response(
-                            500, request=httpx.Request("GET", target.transport.endpoint + "/models")
+                            401 if failure == "unauthorized" else 500,
+                            request=httpx.Request("GET", target.transport.endpoint + "/models"),
                         )
                         preparation_lease.reset_mock()
                         with (
@@ -1925,7 +1927,12 @@ def test_host_catalog_preflight_receipts() -> None:
                             check(
                                 f"{method.__name__} {failure} returns known rejection without Host control",
                                 rejected.state is CommandState.REJECTED
-                                and rejected.safe_error == MODEL_CATALOG_UNAVAILABLE
+                                and rejected.safe_error
+                                == (
+                                    MODEL_CATALOG_UNAUTHORIZED
+                                    if failure == "unauthorized"
+                                    else MODEL_CATALOG_UNAVAILABLE
+                                )
                                 and reserve.await_count
                                 == release.await_count
                                 == reset.await_count

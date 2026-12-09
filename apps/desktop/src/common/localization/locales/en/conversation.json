@@ -243,6 +243,7 @@
     "nonterminal": "The Agent runtime reported a nonterminal event."
   },
   "models": {
+    "connectionAuthorizationFailed": "The selected model’s connection could not be authorized. Your message has not been sent. Check the connection in Settings under Model Services, then resend once authorization is restored.",
     "deferred": "Model and reasoning effort apply next turn.",
     "effortReset": "The new model does not support the previous reasoning effort. The model's default level has been restored.",
     "nextTurn": "Model and reasoning effort changes will apply on the next turn."
