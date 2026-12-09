@@ -922,10 +922,7 @@ class LiveSessionService:
         user_id = caller.user_id
 
         def resolve() -> Mapping[str, Any] | None:
-            rows = self._skills.payloads(
-                inventory, load_skill_state(), script_path=path, user_id=user_id
-            )
-            return next(iter(rows), None)
+            return self._skills.admission(inventory, load_skill_state(), path, user_id=user_id)
 
         return await self._activities.finish_thread(ActivityDomain.BRIDGE, resolve)
 
