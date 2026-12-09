@@ -545,6 +545,12 @@ export async function renderComponent(job: unknown, signal?: AbortSignal) {
       '({ width: window.innerWidth, height: window.innerHeight })',
       false
     )) as { width: number; height: number }
+    // Wait two animation frames after readySelector matches so Chromium commits
+    // the ready DOM pixels before offscreen capture instead of a stale loading frame.
+    await frame.executeJavaScript(
+      'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
+      false
+    )
     const image = await captureComponent(owner)
     const visible = window.isVisible()
     const focused = window.isFocused()
