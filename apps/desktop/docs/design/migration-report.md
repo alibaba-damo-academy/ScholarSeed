@@ -1,4 +1,4 @@
-<a id="页面骨架迁移报告"></a>
+<a id="page-shell-migration-report"></a>
 # Page Shell Migration Report
 
 ## Scope / Non-goals
@@ -9,7 +9,7 @@ This report covers page shells, narrow-window usability, and screenshot evidence
 
 Page implementation is defined by `components/business/AccountPanel.tsx`, `components/business/WorkspaceFiles.tsx`, `components/ui/Page.tsx`, and `design/layout.css` / `design/zindex.css`; design evidence, state differences, and gaps are recorded in the [public design contract](foundations.md) and the MasterGo ledger (non-public execution/provenance record omitted).
 
-<a id="范围与证据"></a>
+<a id="scope-and-evidence"></a>
 ## Scope and Evidence
 
 This report records visible differences from migrating settings pages from the historical `SettingsPageHeader` layout to the shared `Page` composition.
@@ -22,7 +22,7 @@ Screenshots are stored in the development workspace at `tmp/test_snapshot/deskto
 - **gap**: The account page is absent from current settings navigation; it can only be migrated and accepted after the product exposes its entry again. The Workspace Files backend failed to read in the current environment, so directory listing, file operations, context menu, preview, narrow-window, and keyboard regressions remain incomplete. Windows evidence and the latest MasterGo nodes are also missing. Write flows, complex policies, detail dialogs, and narrow-window regressions for File Versions, Model Configuration, Developer, and Skills have not been exercised in the real product.
 - **advisory**: Screenshots compare rendered results; when no corresponding MasterGo node exists, mark visual decisions as inferred.
 
-<a id="前后对比"></a>
+<a id="before-and-after-comparison"></a>
 ## Before-and-After Comparison
 
 | Page | Before Migration | After Migration | Screenshot Evidence |
@@ -38,7 +38,7 @@ Screenshots are stored in the development workspace at `tmp/test_snapshot/deskto
 
 Before-migration screenshots are for layout comparison only; their styles are not the target specification. After-migration screenshots prove only the actual rendered and interaction states, not precise MasterGo reconstruction.
 
-<a id="本轮层级治理观察不纳入前后截图对比"></a>
+<a id="layering-governance-observations-this-round"></a>
 ### Layering Governance Observations This Round (Not Included in Before/After Screenshot Comparison)
 
 | Surface | Changes This Round | Real State Inspected | Migration Report Status |
@@ -53,7 +53,7 @@ Before-migration screenshots are for layout comparison only; their styles are no
 
 This section records only completed layering governance and real observations; it does not replace the entry requirement to save before/after screenshots together. Add a page to the formal comparison table only after obtaining baseline and final screenshots of the same scenario, inspecting the migrated rendering, and completing interaction regression.
 
-<a id="截图校验指纹"></a>
+<a id="screenshot-verification-fingerprints"></a>
 ### Screenshot Verification Fingerprints
 
 The following SHA-256 values help confirm that local comparison images have not been silently replaced:
@@ -83,7 +83,7 @@ The following SHA-256 values help confirm that local comparison images have not 
 Screenshot dimensions: `settings-notifications` is 1280×840; light Notifications is 1280×720; dark Notifications and wide About are both 1800×1125; narrow Prompts and saved state, and About before-migration and after-migration narrow-window states are all 480×900; File Versions, Model Configuration, and Developer before/after states, `settings-skills`, and Workspace Files before/after states are all 2560×1680.
 Record capture commands and runtime environment together with each new page migration. The About before-migration screenshot comes from the real macOS Desktop flow at baseline commit `c8c42309098099645a246742c1d4a004ffe99b2f`; all other current screenshots come from the current branch's real macOS Desktop/dev:web flow.
 
-<a id="统一规则"></a>
+<a id="shared-rules"></a>
 ## Shared Rules
 
 - Page margins and section spacing come from `--layout-*` tokens; pages must not add fixed visual values.
@@ -98,7 +98,7 @@ Record capture commands and runtime environment together with each new page migr
 
 The dependency direction remains `components/business → components/ui → design`: settings pages own business state and real operations, `Page` provides only layout composition, and design provides only semantic tokens. This report adds no runtime code or standalone styles.
 
-<a id="正反例"></a>
+<a id="examples-and-counterexamples"></a>
 ## Examples and anti-patterns
 
 Good example: In a narrow settings window, keep navigation entries focusable and named, and let long email addresses wrap within their link rows. Bad example: Make a 480px screenshot look usable by clipping text, hiding navigation, or using page-private z-index values.
@@ -115,7 +115,7 @@ Update this report, design-map, ledger, and screenshot fingerprints when the Pag
 
 Move a page from the migration queue into this report only after saving before/after screenshots together, inspecting the real post-migration screenshot, and recording interaction results and unresolved gaps.
 
-<a id="未解决项"></a>
+<a id="unresolved-items"></a>
 ## Unresolved Items
 
 - The account page still uses the historical title component but is absent from `NAV_ITEMS`; `visiblePage` falls back, so it cannot be accepted as a current user path. Workspace Files currently fails to read; that failure state cannot substitute for acceptance of listing, file operations, context menu, preview, narrow windows, and keyboard use. Write flows, complex policies, detail dialogs, narrow-window behavior, and keyboard regressions for File Versions, Model Configuration, Developer, and Skills remain unaccepted.

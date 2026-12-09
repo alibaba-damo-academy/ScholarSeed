@@ -2725,6 +2725,61 @@ class AssistantTurnContract(unittest.TestCase):
         self.assertEqual(status, 400, result)
         self.assertIsNone(self.catalog.queued_message(SESSION_ID, CLIENT_TURN))
 
+    def test_side_uses_the_reference_frozen_before_selection_changes_again(self) -> None:
+        assistant = AssistantService(
+            self.store,
+            project_for_session=lambda _session_id: "project-contract",
+            providers={ContextRefKind.FILE: ReadyProvider()},
+        )
+        turns = TurnService(
+            {SESSION_ID: self.live},
+            self.live._logger,
+            context_source=assistant,
+            activities=self.activities,
+        )
+        ref = ContextRef(
+            ref_id="note", kind=ContextRefKind.FILE, source_id="note.md", label="note.md"
+        )
+
+        async def exercise() -> None:
+            self.adapter.started = asyncio.Event()
+            self.adapter.release = asyncio.Event()
+            await turns.post(SESSION_ID, {**self.body(0), "wait": False}, side=False)
+            await self.adapter.started.wait()
+            try:
+                await self.live.ledger.activate_turn("assistant-vendor-turn")
+                selected = self.select(0, refs=(ref,))
+                queued, status = await turns.post(
+                    SESSION_ID,
+                    {**self.body(selected.revision, client_turn_id="side-note"), "wait": False},
+                    side=False,
+                )
+                self.assertEqual(status, 202, queued)
+                self.select(selected.revision)
+                result, status = await turns.post(
+                    SESSION_ID,
+                    {
+                        "queued_message_id": queued["queued_message_id"],
+                        "expected_turn_id": "assistant-vendor-turn",
+                    },
+                    side=True,
+                )
+                self.assertEqual(status, 202, result)
+                snapshot = self.store.snapshot_for_turn(SESSION_ID, "side-note")
+                self.assertEqual(self.live.active_assistant_snapshot_id, snapshot.snapshot_id)
+                self.assertEqual(self.live.active_assistant_revision, selected.revision)
+                self.assertIn("note.md", self.adapter.inputs[-1].items[0]["text"])
+                self.assertEqual(self.adapter.inputs[-1].items[-1]["text"], USER_TEXT)
+                event = self.events.turn_context(SESSION_ID, "assistant-vendor-turn")
+                self.assertEqual(event["assistant_snapshot_id"], snapshot.snapshot_id)
+                self.assertEqual(event["refs"][0]["title"], "note.md")
+            finally:
+                self.adapter.release.set()
+                await self.live.current_task
+                await turns.aclose()
+
+        asyncio.run(exercise())
+
     def test_side_inherits_active_snapshot_without_reinjecting_card(self) -> None:
         selection = self.select(0)
 

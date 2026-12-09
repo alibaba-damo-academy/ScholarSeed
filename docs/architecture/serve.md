@@ -112,8 +112,6 @@ The [product secrets Owner](../../apps/serve/service/chat/runtime/secrets.py) de
 
 The account access token is available to authorized tools in the session environment. It is excluded from the shared Codex startup environment, so renewing an access token for the same authorized account does not require replacing a compatible host. Model Bridge authorization and execution scope checks apply independently.
 
-账号访问令牌只提供给会话环境中获准的工具，并从共享 Codex 启动环境排除。同一获准账号续期访问令牌时，可以继续复用兼容宿主。模型 Bridge 授权和执行范围仍各自经过检查。
-
 For changes, selectively check the [credential contract](../../apps/serve/tests/contract_skill_credentials.py), [identity contract](../../apps/serve/tests/contract_auth.py), [session contract](../../apps/serve/tests/contract_codex_service.py), and [Adapter contract](../../tests/contract_codex_adapter.py). Real product validation must additionally cover visitor/login/logout, queuing before logout but executing after logout, revocation while waiting, issuance races, error recovery, and resume after restart, while observing non-secret presence and actual tool behavior. Do not output real variable values or copy user credentials; auth-off or a health endpoint does not prove model authorization. Old acceptance reports, versions, and screenshots are historical evidence only; this knowledge-governance work does not run those product flows.
 
 ## Logical Sessions, Execution Residency, and Capacity Reclamation
@@ -158,8 +156,6 @@ jobs record their session for the next eligible scan in the same transaction as 
 interruption receipt. A restarted or resumed workbench rechecks access, activity and
 memory settings before scheduling the outstanding work. A daily scan interrupted before
 its checkpoint remains due.
-
-写入会话标记前，Serve 检查负责导入的后台任务是否仍在运行，并在现有 SQLite WAL 数据库上获取写事务后回滚。确认存储检查失败时，Serve 恢复原先的业务准入状态。只有确认可以继续使用工作台，才向桌面端报告可重试。预检超时、结果未知或此前已要求重启时，业务准入保持关闭。
 
 State `1` plus the exact maintenance generation proves only that admission remains closed and business shutdown preparation completed, allowing the host to enter normal shutdown; it **does not prove attachments or the process family have drained**. Business-marker failure, preparation timeout, or an unknown result retains the maintenance fence. Only after obtaining the exact generation and successfully preparing may `resume` revoke this preparation mode and restore its prior admission state. Do not guess the generation, treat an unknown result as success, or bypass an old termination fence by reopening admission.
 

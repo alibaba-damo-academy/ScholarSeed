@@ -54,8 +54,8 @@ ARXIV_URL = re.compile(
     r"^https?://(?:www\.)?(?:arxiv|export\.arxiv)\.org/(?:abs|pdf)/([^?#]+?)(?:\.pdf)?/?$",
     re.IGNORECASE,
 )
-# arXiv 自己给每篇预印本注册的 DOI 形如 ``10.48550/arXiv.2401.12345``: 前缀是 arXiv 在
-# DOI 体系里的注册前缀, 标记后面直接跟着 arXiv 标识。
+# arXiv registers a DOI per preprint shaped like ``10.48550/arXiv.2401.12345``: the prefix is arXiv's
+# registration prefix in the DOI system, with the arXiv identifier directly after the marker.
 ARXIV_DOI_PREFIX = "10.48550/"
 ARXIV_DOI_MARKER = "arxiv."
 
@@ -100,7 +100,7 @@ def arxiv_id_from_doi(value: str) -> str:
     if not body.lower().startswith(ARXIV_DOI_MARKER):
         return ""
     try:
-        # 老式标识 (例如 math/0211159) 自带一个斜杠, 所以只按标记切一次, 不按 "/" 分割。
+        # Legacy identifiers (such as math/0211159) contain a slash, so split once on the marker, not on "/".
         return normalize_arxiv_id(body[len(ARXIV_DOI_MARKER) :])
     except ArxivDownloadError:
         return ""
@@ -167,12 +167,12 @@ async def _fetch_arxiv_pdf(
                     time.monotonic() - started_at,
                 )
                 if not is_success(response.status_code):
-                    # 404 = arXiv 没有这个标识的 PDF; 401/403 = 要登录或付费; 429 = 限流。
-                    # 归类只由 outcome.classify_status 决定, 不在这里另写一套。
+                    # 404 = arXiv has no PDF for this identifier; 401/403 = login or payment required; 429 = rate limited.
+                    # Classification comes only from outcome.classify_status; do not duplicate it here.
                     raise ArxivDownloadError(classify_status(response.status_code))
                 async for chunk in response.aiter_bytes():
                     if expired(deadline_at):
-                        # 总预算用完与「没回应」同类: 用户能采取的行动一样。
+                        # Budget exhaustion behaves like "no response": the user's possible actions are the same.
                         LOGGER.warning(
                             "arxiv pdf exceeded total budget: arxiv=%s bytes=%s elapsed_seconds=%.3f",
                             identifier,
@@ -182,7 +182,7 @@ async def _fetch_arxiv_pdf(
                         raise ArxivDownloadError(FULLTEXT_TIMEOUT)
                     content.extend(chunk)
                     if len(content) > MAX_IMPORT_BYTES:
-                        # 取得到但收不进库: 归「无法访问」, 不谎报成没有全文。
+                        # Fetchable but not ingestible: classify as "inaccessible", not as missing full text.
                         LOGGER.warning(
                             "arxiv pdf exceeded size limit: arxiv=%s bytes=%s",
                             identifier,
@@ -202,7 +202,7 @@ async def _fetch_arxiv_pdf(
     except ArxivDownloadError:
         raise
     except (httpx.HTTPError, OSError) as error:
-        # 没有回应 (超时 / DNS / 连接被断) 与 404 同类: 用户能采取的行动是一样的。
+        # No response (timeout / DNS / connection dropped) is like 404: the user's possible actions are the same.
         LOGGER.warning(
             "arxiv pdf unreachable: arxiv=%s status=%s error=%s cause=%s cause_errno=%s bytes=%s elapsed_seconds=%.3f",
             identifier,
@@ -219,7 +219,7 @@ async def _fetch_arxiv_pdf(
         extract_pdf_metadata(bytes(content))
     except InvalidPdfError as error:
         LOGGER.warning("arxiv pdf failed validation: arxiv=%s bytes=%s", identifier, len(content))
-        # arXiv 对取不到的 PDF 会回一个 200 的 HTML 说明页: 拿到的不是 PDF 就是取不到全文。
+        # arXiv returns a 200 HTML explanation page for unavailable PDFs: anything not a PDF means no full text.
         raise ArxivDownloadError(FULLTEXT_NO_ACCESS) from error
     check_deadline(deadline_at)
     LOGGER.info(

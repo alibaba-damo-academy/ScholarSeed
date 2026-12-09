@@ -54,13 +54,6 @@ writer's pre-write fingerprint remains byte-exact. A second drift, any post-writ
 failure, or drift first detected while writing a log, bin or secrets target is
 terminal. This requalification does not retry a user turn or change macOS behavior.
 
-中文：仅首个 `.sandbox` 目录写入前的 ACL 变化可触发一次完整重新资格审查，且此时尚未写入任何
-元数据或日志。协调者重新核验 Profile、产品目录和 Home，并通过原有固定句柄重读所有待写对象；
-原始对象身份、Owner 和安全控制位必须一致，每个当前 ACL 均须完整通过原策略，之后才能写入新计划。
-新计划保留其余权限条目的字节内容，沿用每日日志中的旧会话授权移除规则，仅在需要时补充已有规则限定的 Administrators 维护授权。实际写入前仍
-精确比较指纹。再次漂移、写后失败，以及首次在日志、bin、secrets 目标写入时发现的漂移均直接失败，
-不重试用户回合，也不改变 macOS 行为。
-
 The coordinator pins local ancestors and the target without deletion sharing,
 rejects reparse points, and inspects the target before applying recovery-only ACL
 qualification. An existing original-user owner with actual WRITE_DAC and FILE_DELETE_CHILD,
@@ -141,11 +134,11 @@ consent/cancellation, full native setup and conversation recovery require real
 Windows acceptance; cross-compilation and deterministic tests do not prove them.
 
 The 0.171.0 admission follows the bounded upstream source comparison recorded in
-the [Codex Adapter compatibility notes](../../../../packages/adapters/codex/README.md#windows-01710-沙箱适配).
+the [Codex Adapter compatibility notes](../../../../packages/adapters/codex/README.md#windows-01710-sandbox-compatibility).
 Windows acceptance for this version remains pending; the additional exact version does not relax UAC or directory qualification.
 Credential maintenance is the bounded change described above.
 
-中文：当前辅助程序仅接受已审查的官方 0.171.0，并严格核对已认证组件版本、入口摘要和原始用户身份；本次不放宽 ACL、目录资格或 UAC，Windows 真机验收仍待完成。
+The current helper accepts only the reviewed official 0.171.0 and strictly checks the authenticated component version, entry digest and original user identity; this change does not relax ACLs, directory qualification or UAC, and real Windows machine acceptance remains pending.
 
 The product directory (`%USERPROFILE%\.scholarseed`) and the native binary
 directory (`.sandbox-bin`) accept existing read and execute grants for any SID,
@@ -159,9 +152,6 @@ must cover the allowed mask and cannot be inherit-only, inherited or propagation
 limited. Other untrusted allow entries remain refused. No existing ancestor DACL is rewritten; target mutation is limited to the
 original-user directory-only deletion grant above. The helper does not inspect credential contents or
 certify an entire secrets tree's access policy.
-
-中文：产品目录 `%USERPROFILE%\.scholarseed` 和原生二进制目录 `.sandbox-bin` 允许已有的读取和执行权限，
-包括可继承的权限项。Codex Home、沙箱元数据、日志和私有凭据目录分别按各自的权限策略校验。
 
 Sandbox failures return only bounded `event=failed`, `stage`, `reason`, and an
 optional numeric `system_error`; they never return the underlying exception text.
@@ -208,9 +198,6 @@ parents of the fixed launcher, library, Python, PowerShell, TeX Live and Electro
 paths, bounded to the verified installation root. A valid existing tool receipt
 can be reused while the helper preflights and grants missing lookup rights.
 Inspect only observes these rights and never rewrites a DACL.
-
-同一签名辅助程序为已核验安装根内的固定工具父目录准备非继承的目录查询权限。
-原有工具凭据有效时可以复用，并单独核验和补齐缺失的目录权限。只读检查不会改写 DACL。
 
 Reinstallation explicitly retires only the installed pack version's application
 admission before privatizing `current`. It validates the existing receipt's
@@ -337,9 +324,6 @@ and Authenticode checks apply to the pinned installation updater used at handoff
 Installed paths remain explicit `RootAppDir` paths; no per-user
 package cache or fallback to it is introduced when the root is unwritable.
 
-Delta 准备在原用户权限下使用从安装目录复制的更新器，并完整校验重建包清单。
-交接阶段的原生发布者及 Authenticode 校验覆盖固定句柄持有的安装目录更新器。
-
 With the installation lock held, native preparation reclaims recognized
 download and extraction staging directories older than 24 hours. Component ZIPs
 older than 30 days are eligible only when a prior publication receipt identifies
@@ -349,12 +333,6 @@ time and entry count. Desktop pins active download staging until cleanup.
 The shared `handoff/timeouts.json` sets the operation and worker-stop budgets for
 both Desktop and the native helper. Desktop allows an additional exit grace
 period after the worker-stop budget.
-
-原生准备在持有安装根锁时回收超过 24 小时的受识别下载与解压暂存目录。超过
-30 天的组件 ZIP 仅在历史发布凭据可识别、当前版和目标版均未引用时才可回收。
-回收通过不跟随重解析点的句柄执行，跳过占用项，并限制单轮耗时和数量。桌面进程
-在下载期间固定暂存目录。桌面端和原生助手共用 `handoff/timeouts.json` 定义
-操作与 worker 停止预算，桌面端额外预留协调器退出时间。
 
 The original-user handoff coordinator still runs outside the installation in
 `%LOCALAPPDATA%/ScholarSeedUpdates`: official apply terminates processes inside
@@ -451,12 +429,18 @@ failures are not retried; an unknown member is never removed and still prevents 
 Disposition calls retain the native BOOL separately from the Win32 error captured by the
 CLR in the same managed frame. Only a failed BOOL uses that code for retry classification
 and diagnostics; a successful BOOL is accepted even when its error slot is stale.
-中文：仅在映像已提交删除并关闭句柄后，对同一固定根目录的 Win32 145 最多尝试 80 次、间隔
-25 毫秒；新尝试同时受两秒局部宽限和原单调时钟剩余预算约束。该窗口用于有界等待，不承诺操作系统
-在此期间完成删除，也不强行中断已进入的文件系统调用。
-每次完整复核对象。映像删除、访问或共享错误及其他失败均不重试，不删除未知成员，也不延长既有超时。
-删除调用在同一托管帧内分别保留原生 BOOL 和 CLR 捕获的 Win32 错误码；仅 BOOL 失败时用该码
-分类重试并输出诊断，BOOL 成功时不受残留错误码影响。
+Only after the image deletion is committed and its handle closed may Win32 145 on the
+same pinned root be retried, at most 80 attempts with 25 ms delays; new attempts are
+bounded by both the two-second local grace period and the remaining original
+monotonic-clock budget. This window provides bounded waiting; it does not promise that
+the operating system completes deletion within it, nor does it forcibly interrupt
+in-flight filesystem calls.
+Every attempt repeats the complete object checks. Image deletion, access or sharing
+errors and other failures are not retried; unknown members are never removed and
+existing timeouts are not extended. Disposition calls retain the native BOOL and the
+CLR-captured Win32 error code separately within the same managed frame; only a failed
+BOOL uses that code for retry classification and diagnostics, and a successful BOOL is
+unaffected by a stale error code.
 The embedded script participates in the native build source digest. The installer
 verifier still independently requires whole-root disappearance within 120 seconds.
 macOS retains its existing Squirrel.Mac lifecycle and never starts this child.
@@ -588,10 +572,6 @@ receipts `00 01` and `00 02` identify insufficient storage space and an
 unavailable import-task database, respectively. Desktop resumes preference
 writes, preserves the live workbench and any still-verified candidate, and
 shows the localized reason with the restart action available for retry.
-
-Serve 确认未保留维护状态后，`prepare_update` 的精确回执 `00 01` 和 `00 02`
-分别表示存储空间不足和导入任务数据库不可用。桌面端恢复偏好写入，保留当前工作台
-和仍通过验证的更新候选，并显示本地化原因，保留可重试的重启动作。
 
 Preparation does not close the live sessions. Cancellation before backend shutdown
 may resume the exact successful generation; unknown preparation outcomes never

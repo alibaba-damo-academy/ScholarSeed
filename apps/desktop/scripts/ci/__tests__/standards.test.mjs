@@ -92,7 +92,7 @@ test('generated inventories use English while retaining component coverage', () 
   const components = documents.get('_generated/components.md')
   assert.match(components, /\| Accordion \|/)
   assert.match(components, /\| Button \|/)
-  assert.match(components, /<a id="ui-组件族"><\/a>/)
+  assert.match(components, /<a id="ui-component-families"><\/a>/)
 })
 
 test('English component descriptions reject missing, incomplete, untranslated, and stale entries', () => {

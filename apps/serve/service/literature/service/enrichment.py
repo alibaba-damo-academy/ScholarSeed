@@ -26,7 +26,7 @@ METADATA_ATTEMPTS = 2
 METADATA_RETRY_DELAY_SECONDS = 0.25
 TITLE_QUERY = "title"
 METADATA_IDENTITY_CONFLICT = "identity_conflict"
-#: 行内标识符的读取口径 (维度, 字段名); 维度选择、身份比对与摘要备用链共用同一份。
+#: Inline-identifier reading basis (dimension, field name), shared by dimension selection, identity comparison and the abstract fallback chain.
 ROW_IDENTIFIER_FIELDS = ((DOI, "doi"), (ARXIV, "arxiv_id"))
 EMPTY_VALUES = {
     "",

@@ -3,7 +3,7 @@ name: plugin-create
 display_name_zh: 创建插件
 description: Create or revise a local ScholarSeed workflow plugin with editable source and an inspected installation ZIP. Use to build plugins, author fixed OpenUI layouts or custom OpenUI components, and revise existing workflows.
 description_zh: 创建或迭代书深本地工作流插件，交付可编辑源码和经检查的安装包。适用于新建插件、编写固定 OpenUI 布局或自定义 OpenUI 组件，以及修改已有工作流。
-version: "2026.12.07+2"
+version: "2026.12.08+1"
 ---
 
 # Create a ScholarSeed workflow plugin
@@ -77,7 +77,7 @@ Put detailed guidance, examples and reusable assets in references or templates. 
 
 Keep one root `SKILL.md`. Read the [OpenUI authoring guide](references/openui.md) or its [Chinese edition](references/openui_zh.md) before drafting. For fixed OpenUI, use schema 3 and reference `components/<id>/component.json` from the root descriptor. Keep the layout, input schema, preview and request examples under that component directory in both source and ZIP.
 
-For custom OpenUI, follow the [custom component guide](references/custom.md) or its [Chinese edition](references/custom_zh.md). For a component that edits or submits values, start from the [interaction scaffold](references/interaction.md#start-from-the-interaction-scaffold) and adapt its data and actions. Use the executable component contract. Keep editable definitions, layout when applicable, preview, request examples and the built entry together under `components/<id>/`.
+For custom OpenUI, follow the [custom component guide](references/custom.md) or its [Chinese edition](references/custom_zh.md). For a component that edits or submits values, start from the [interaction scaffold](references/interaction.md#start-from-the-interaction-scaffold) and adapt its data and actions. Use the executable component contract. Build executable components under `work/` with `--cache ../_npm-cache` and stop immediately if dependency installation fails. Keep editable definitions, layout when applicable, preview, request examples and the built entry together under `components/<id>/`.
 
 For a private component, the generated Skill prepares data against the component schema and sends it to the registered slot. For native Canvas, publish the document to `canvas.ui` with the discovered contract. Keep sample values in package examples and business decisions in the workflow.
 

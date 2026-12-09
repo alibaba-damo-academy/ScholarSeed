@@ -1,4 +1,4 @@
-<a id="pdfe-工作台角色知识与修改范围"></a>
+<a id="pdfe-workbench-role-knowledge-and-change-scope"></a>
 
 # PDFE Workbench: Role Knowledge and Change Scope
 
@@ -32,7 +32,7 @@ For this task, the user confirmed the scope as the complete Mock feature set of 
 
 ## Ownership / Dependency
 
-<a id="三层修改范围"></a>
+<a id="three-layers-of-change-scope"></a>
 
 ### Three Layers of Change Scope
 
@@ -46,7 +46,7 @@ An Agent must not use preview-only UI, direct Store writes, internal events, or 
 When scope must be expanded, stop the dependent action and continue independent authorized work; do not silently broaden permission.
 If a production component lacks a capability, extend it through its owner. Do not copy a replacement component to keep the page task's scope unchanged.
 
-<a id="任务契约与交接"></a>
+<a id="task-contract-and-handoff"></a>
 
 ### Task Contract and Handoff
 
@@ -62,7 +62,7 @@ Applicable AGENTS, actual owner contracts, component/style ratchets, and origina
 Documentation links are checked by `pnpm ops ci check docs desktop` and the workspace documentation checks.
 Role-scope tools, real Codex use, and full-scenario regression are accepted separately. Passing documentation checks or successfully copying a task prompt does not prove that an Agent correctly followed role knowledge.
 
-<a id="正反例"></a>
+<a id="examples-and-anti-patterns"></a>
 
 ## Examples and anti-patterns
 

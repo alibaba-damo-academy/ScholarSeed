@@ -30,15 +30,11 @@ Real acceptance must separately cover attribution, stages/terminal states, snaps
 
 Skills can associate a native spawn with a named task by putting the following header on the first line of the assignment.
 
-Skill 可在委派消息的首行使用下列格式，把一次原生派发关联到有名称的任务。
-
 ```text
 ScholarSeed subtask: {"key":"example.search","title":"Search papers"}
 ```
 
 Keep the key stable across attempts for the same task. Serve records successful spawn receipts and child terminal events in conversation history. The renderer groups attempts under one task and keeps its name and status outside collapsed tool history; execution details remain expandable. When Serve restores a verified task binding, it supplies the latest recorded attempts for that binding. An idle execution tree can establish that a retry is safe while the child result remains unconfirmed. The Skill verifies its own saved outputs before deciding what work to resume.
-
-同一任务的多次执行使用同一个键。Serve 在会话历史中记录成功派发和子代理终态，前端把多次执行归入同一任务，名称与状态独立于折叠的工具历史展示，执行细节仍可展开。恢复已核验的任务绑定时，Serve 提供该绑定最近的执行记录。执行树确认空闲后，即使子代理结果仍待核实，也可以安全重试。Skill 先验证自己的已保存产物，再决定继续哪些步骤。
 
 For precise status observation, the header may also contain a caller-generated unique
 `execution_ref`. Serve binds it to the actual successful spawn receipt. A reference reused
@@ -57,18 +53,6 @@ recorded actor and runtime attachment before and after actor observation. Native
 state alone is not a terminal task result; unknown or changed ownership cannot establish
 active execution. Existing local socket/loopback restrictions remain in force. Windows
 sandbox transport and real product acceptance require separate host evidence.
-
-精确观察状态时，首行可额外携带调用方生成的唯一 `execution_ref`；Serve 将其绑定到真实成功派发回执。
-同一 scope 内复用引用会被判为歧义，旧引用不能自动跟随下一次执行。任务激活返回公开的
-`observation_context`，字段为 `turn_id`、`generation`、`lease_revision`、`scope`；再次激活产生新
-lease revision 和独立不可变回执，消费方必须使用本次真实返回值。
-
-`scholarseed-cli task observe --json` 通过独立只读 TOOL capability 接收上述请求；
-Go CLI 使用宿主签发的私有 `SCHOLARSEED_OBSERVATION_CONTEXT` 文件，此操作拒绝通用 Bridge context；
-凭据仅投放会话 Open/Resume 的工具环境，不进入共享 Host warmup 或项目文件，不可激活或修改任务，
-也不恢复通用 Bridge 凭据。接口在 actor 观察前后复核当前 context、真实派发 actor 和 runtime attachment。
-原生 inactive 本身不代表任务终态；未知或归属变化不能证明仍在执行。维持原有本机 socket/loopback
-限制，Windows 沙箱传输与真实产品验收仍需各自宿主证据。
 
 ### Visible Audit History and Model Recovery History
 

@@ -22,9 +22,9 @@ from service.literature.service.result import (
 DOI_PREFIX = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", re.IGNORECASE)
 logger = logging.getLogger(__name__)
 
-#: 「这篇文献是否已在文献库中」的完整答案集。库里命中多行同样是 matched:
-#: 文献库按 proposal 91 不做重复判定, 同一篇论文重复入库就是多行, 那是库的整理
-#: 问题, 不是这一问的第三种回答。
+#: The complete answer set for "is this paper already in the library". Multiple matching rows still count as matched:
+#: per proposal 91 the library does not deduplicate, so importing the same paper repeatedly yields multiple rows, which is a library-curation
+#: problem, not a third answer to this question.
 LibraryState = Literal["matched", "absent", "unavailable"]
 
 

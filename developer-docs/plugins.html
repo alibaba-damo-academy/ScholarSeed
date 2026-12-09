@@ -200,7 +200,7 @@ version: &quot;0.1.0&quot;
   &quot;host&quot;: &quot;__HOST__&quot;,
   &quot;skill&quot;: &quot;SKILL.md&quot;,
   &quot;ui&quot;: {
-    &quot;compatibility&quot;: &quot;1.0&quot;,
+    &quot;compatibility&quot;: &quot;2.0&quot;,
     &quot;exports&quot;: [&quot;React&quot;, &quot;mount&quot;, &quot;Button&quot;]
   },
   &quot;capabilities&quot;: [&quot;interaction.answer&quot;],
@@ -277,7 +277,7 @@ version: &quot;0.1.0&quot;
 <tr>
 <td><code>ui.compatibility</code></td>
 <td>ScholarSeed UI API version</td>
-<td><code>&quot;1.0&quot;</code>.</td>
+<td><code>&quot;2.0&quot;</code>.</td>
 </tr>
 <tr>
 <td><code>ui.exports</code></td>
@@ -446,7 +446,7 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 </tr>
 <tr>
 <td>Compose charts, tables, evidence, or artifact previews</td>
-<td>Use the unified Skill and composition slots below first</td>
+<td>Use the unified Skill and declarative display below first</td>
 </tr>
 <tr>
 <td>Collect choices for your own workflow</td>
@@ -495,14 +495,9 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 <td>The literature authorization flow waits for confirmation before acquiring full text.</td>
 <td><a href="../apps/desktop/src/web/features/literature/Choices.tsx">Choices</a></td>
 </tr>
-<tr>
-<td><code>display.literature-references</code></td>
-<td>References and source actions</td>
-<td>Shows cited literature, with source opening, import, and collection actions.</td>
-<td><a href="../apps/desktop/src/web/features/literature/References.tsx">References</a></td>
-</tr>
 </tbody>
 </table>
+<p>Cited-reference rendering is provided by the Conversation <code>CitationLink</code> and <code>CitationSources</code> exports below, not by a public slot; <code>display.literature-references</code> is not registered. The authoritative public-slot list is <code>PUBLIC_COMPONENT_PROVIDERS</code> in <a href="../apps/serve/service/capabilities/service/descriptor.py">descriptor.py</a>.</p>
 <p>To reference a public component, set <code>public: true</code>, specify the existing slot and scenario file, and omit <code>entry</code>. Follow the actual data and actions returned by the <a href="#api--discover-components-and-slots">component catalog</a>.</p>
 <p>Do not fabricate public cards through generic <code>component/request</code> or <code>component/display</code>:</p>
 <ul>
@@ -530,35 +525,37 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 <li><strong>Full-text authorization:</strong> <code>literature.authorization</code> shows the requested papers. Managed acquisition supports authorized reading; it does not write to the library or save files for the user.</li>
 <li><strong>Research results:</strong> the results view keeps explicit library actions and BibTeX export. References continue to link to their sources.</li>
 </ul>
-<h2 id="cards--unified-skill-and-composition-slots">Unified Skill and Composition Slots</h2>
-<p>The Agent loads the conversation-card guide through <code>scholarseed-product-operations</code>, discovers current official UI, and reads its three references. The entry is <code>skills/community/scholarseed-product-operations/references/scholarseed-chat-ui/guides/conversation.md</code>. The three formerly separate conversation skills are consolidated here and are not installed separately.</p>
+<h2 id="cards--unified-skill-and-declarative-display">Unified Skill and Declarative Display</h2>
+<p>The Agent loads the conversation-card guide through <code>scholarseed-product-operations</code>, discovers current official UI, and reads its references. The entry is <code>skills/community/scholarseed-product-operations/references/scholarseed-chat-ui/guides/conversation.md</code>. The three formerly separate conversation skills are consolidated here and are not installed separately.</p>
+<p>The former composition slots <code>rich-content.compose</code>, <code>research-evidence.select</code>, and <code>artifacts-workbench.preview</code> are retired and not registered; never call them or send a blocks wrapper.</p>
 <table>
 <thead>
 <tr>
-<th>Composition slot</th>
+<th>Current entry</th>
 <th>Purpose</th>
 <th>Contract and examples</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>rich-content.compose</code></td>
-<td>Charts, tables, formulas, diagrams, code, and prose</td>
+<td><code>conversation.ui</code> with <code>plot.view</code>, <code>formula.view</code>, and <code>markdown.view</code></td>
+<td>Charts, annotated formulas, and native Markdown display</td>
 <td><code>references/scholarseed-chat-ui/guides/content.md</code></td>
 </tr>
 <tr>
-<td><code>research-evidence.select</code></td>
-<td>Complete evidence, locations, and selections</td>
-<td><code>references/scholarseed-chat-ui/guides/evidence.md</code></td>
+<td><code>table.view</code> through <code>component/request</code></td>
+<td>Original-row selection and continuation</td>
+<td><code>references/scholarseed-chat-ui/guides/selection.md</code></td>
 </tr>
 <tr>
-<td><code>artifacts-workbench.preview</code></td>
-<td>File paths, versions, and supplied previews</td>
+<td>Native file cards and workbench</td>
+<td>Artifact publication, versions, and previews; there is no separate artifact slot</td>
 <td><code>references/scholarseed-chat-ui/guides/workbench.md</code></td>
 </tr>
 </tbody>
 </table>
-<p>Use schema-compliant JSON when a composition meets the need; do not generate another plugin. New interactions outside these compositions use <code>plugin-create</code> for creation, checks, and publication, followed by user installation confirmation. Domain slots remain driven by domain tools; an arbitrary Conversation export is not an invocable slot. Organize answers as explanation, component card, and interpretation rather than packing many unrelated components into one plugin page. Technical names and logs are debugging details.</p>
+<p>Citation and evidence rules live in <code>references/scholarseed-chat-ui/guides/evidence.md</code>; there is no standalone evidence-selection slot.</p>
+<p>Use schema-compliant JSON when declarative display meets the need; do not generate another plugin. New interactions outside these displays use <code>plugin-create</code> for creation, checks, and publication, followed by user installation confirmation. Domain slots remain driven by domain tools; an arbitrary Conversation export is not an invocable slot. Organize answers as explanation, component card, and interpretation rather than packing many unrelated components into one plugin page. Technical names and logs are debugging details.</p>
 <h2 id="cards--conversation-components">Conversation Components</h2>
 <p>Read components from <code>window.scholarseedUI.Conversation</code> and declare <code>Conversation</code> in <code>ui.exports</code>.</p>
 <table>
@@ -572,7 +569,7 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 <tbody>
 <tr>
 <td>Prose and rich content</td>
-<td><code>Markdown</code>, <code>Code</code>, <code>Formula</code>, <code>Tabulation</code>, <code>Diagram</code>, <code>Canvas</code>, <code>Content</code></td>
+<td><code>Markdown</code>, <code>Formula</code>, <code>Tabulation</code>, <code>Canvas</code></td>
 <td>Original content and controlled copy/open callbacks; display is not execution. Shared image implementations remain native; Markdown multi-image integration is separately planned.</td>
 </tr>
 <tr>
@@ -582,7 +579,7 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 </tr>
 <tr>
 <td>Research results</td>
-<td><code>Results</code>, <code>Details</code>, <code>References</code>, <code>Downloads</code>, <code>Delivery</code>, <code>Review</code></td>
+<td><code>Results</code>, <code>Details</code>, <code>Review</code></td>
 <td>Real domain data and operation ports, normally supplied as <code>content</code> and <code>ports</code>.</td>
 </tr>
 <tr>
@@ -606,7 +603,7 @@ python -m service.cli.plugins pack ./paper-reading-notes --name paper-reading-no
 <p>Open the <a href="http://localhost:5173/?dev=components">Desktop component gallery</a> on the renderer's loopback address.</p>
 <p>Schema-backed seeded random data and JSON editing are preview tools, not real papers, saved results, or permission evidence. New components still need editable data contracts and safe interaction bindings. Preview does not call real business services or replace installation, copy, or Agent acceptance; documentation screenshots are not a live preview.</p>
 <h3 id="cards--copy-content-not-interface-controls">Copy Content, Not Interface Controls</h3>
-<p>Whole-message copying merges prose and registered card text in turn order, with no separate card copy button. Charts and tables retain complete data and units, code retains collapsed lines, evidence retains excerpts and saved selections, and artifact previews retain supplied content and versions without reading linked files.</p>
+<p>Whole-message copying merges prose and registered card text in turn order, with no separate card copy button. Charts and tables retain complete data and units, code retains collapsed lines, and artifact previews retain supplied content and versions without reading linked files.</p>
 <p>Layout, icons, and menus have no copyable business text. Register custom content through the <a href="#api--register-copyable-card-content">copy SDK</a>. Automatic registration uses <code>mount()</code> context; do not overwrite sibling components with <code>setCopyContent()</code>.</p>
 <h2 id="cards--ui-controls">UI Controls</h2>
 <ul>
@@ -693,7 +690,7 @@ scholarseed-cli component preflight --json '{&quot;slots&quot;:[&quot;reading.fo
 <pre><code class="language-sh">scholarseed-cli --help
 scholarseed-cli component request --help
 </code></pre>
-<p>The JSON examples below describe operations as <code>{capability, operation, request}</code>. Pass <code>capability</code> and <code>operation</code> as CLI positional arguments and pass the inner <code>request</code> object with <code>--json</code>.</p>
+<p>The JSON examples below describe operations as <code>{capability, operation, request}</code>. For CLI operations, pass <code>capability</code> and <code>operation</code> as CLI positional arguments and pass the inner <code>request</code> object with <code>--json</code>. Not every example is a CLI command; each section states how the operation is invoked.</p>
 <h2 id="api--inspect-the-actual-contract">Inspect the Actual Contract</h2>
 <p>In a Python environment with the matching backend installed, run:</p>
 <pre><code class="language-sh">python -m service.cli.plugins describe
@@ -749,10 +746,10 @@ scholarseed-cli component request --help
 <p>Ordinary custom cards currently connect plugin-call only to <code>skills.list</code> and <code>navigation.skills</code>. Full text, classifications, and saving in literature cards use domain-specific ports. Copying names such as <code>literature.read</code> or <code>navigation.open</code> does not grant those operations to an ordinary card.</p>
 <h3 id="api--register-copyable-card-content">Register Copyable Card Content</h3>
 <p>Register text after UI state updates. When copying a message, ScholarSeed merges turn prose and card content in order. Public cards generate this text from business data; do not register it again.</p>
-<p>Inside <code>mount()</code>, official <code>Conversation.Results</code>, <code>Details</code>, <code>References</code>, <code>Downloads</code>, <code>Delivery</code>, and <code>Review</code> automatically register text. Compositions merge content, including collapsed review sections, citations, checks, and questions. Artifacts retain titles and paths without reading file contents.</p>
-<p><code>Markdown</code>, <code>Code</code>, <code>Formula</code>, and <code>Artifact</code> also register automatically. Code retains its full collapsed source; formulas retain LaTeX, descriptions, and annotations. <code>Tabulation</code> requires <code>copyText</code> or <code>invalidSource</code>; it does not infer data from table DOM.</p>
+<p>Inside <code>mount()</code>, official <code>Conversation.Results</code>, <code>Details</code>, and <code>Review</code> automatically register text. Compositions merge content, including collapsed review sections, citations, checks, and questions.</p>
+<p><code>Markdown</code>, <code>Formula</code>, and <code>Artifact</code> also register automatically. Markdown retains the visible source including code blocks; formulas retain LaTeX, descriptions, and annotations; artifacts retain titles and paths without reading file contents. <code>Tabulation</code> requires <code>copyText</code> or <code>invalidSource</code>; it does not infer data from table DOM.</p>
 <p>User input, context, execution, plans, confirmation, clarification, next steps, failures, and empty answers use native ScholarSeed UI, not official package exports. <code>interaction.question</code> and <code>literature.authorization</code> remain native entry points; review iframes display content without duplicating outline approval. Shared image and menu components retain their own loading, copy, and rendering error handling.</p>
-<p><code>Plot</code>, its ten concrete chart types, <code>DataTable</code>, and <code>Content</code> also register automatically. Charts and tables retain complete original rows and units through filtering, paging, and collapse, without replacing missing values with zero. Evidence retains full excerpts and locations; artifacts retain supplied previews without reading files. The three unified compositions register titles, content, and saved selections, not submit/cancel buttons.</p>
+<p><code>Plot</code>, its ten concrete chart types, and <code>DataTable</code> also register automatically. Charts and tables retain complete original rows and units through filtering, paging, and collapse, without replacing missing values with zero. Composition cards register titles, content, and saved selections, not submit/cancel buttons.</p>
 <p>These texts feed the whole-turn copy action beneath the message; cards have no separate copy button. Layout, icons, and menus are not business text. Ordinary plugins retain their isolated bridge, with no direct <code>navigator.clipboard</code>, host DOM, or file access.</p>
 <p>Upgrades do not rewrite historical cards' frozen resources or registered text. Preserve original questions and final confirmed answers separately. Verify new registration capabilities with new versions and bindings; do not alter databases or use old cards as proof of new-component acceptance.</p>
 <p>For custom rendering, call <code>window.scholarseedUI.useCopyContent(text)</code> inside a component and declare <code>useCopyContent</code> in <code>ui.exports</code>. The Hook combines text from components and re-registers it after saved state updates; registration failures appear inside the card. Do not combine this Hook with direct <code>setCopyContent()</code> calls that replace the entire card's text.</p>
@@ -777,7 +774,7 @@ function Notes({ state }) {
 
 mount(state =&gt; React.createElement(Notes, { state }));
 </code></pre>
-<p><code>text</code> is required. Include headings, body, current choices, and citations or links that should be preserved, but not action buttons such as Submit or Expand. Optional <code>markdown</code> may retain source; copying currently uses <code>text</code>, and HTML is not accepted. Registration is limited to 64 KiB and also subject to the total message-size limit.</p>
+<p><code>text</code> is required. Include headings, body, current choices, and citations or links that should be preserved, but not action buttons such as Submit or Expand. Optional <code>markdown</code> may retain source; copying currently uses <code>text</code>, and HTML is not accepted. Registration is not byte-capped: the host stores the full <code>text</code> and <code>markdown</code> without truncation. The 64 KiB bound applies to display-card text fields and to bridge responses, not to copy registration.</p>
 <p>Wait for <code>save()</code> to finish, then register text using the new state delivered through <code>onState</code>. Draft updates invalidate old text; registrations against an old revision are rejected. Registered text persists with the card's session binding, so copying historical cards does not rerun their iframe. Cards without text explicitly indicate the omission. Registration neither advances the AI nor grants clipboard read/write permission.</p>
 <h2 id="api--discover-components-and-slots">Discover Components and Slots</h2>
 <p>Query components and official UI exports:</p>
@@ -788,11 +785,12 @@ mount(state =&gt; React.createElement(Notes, { state }));
 </code></pre>
 <p>Preflight checks only conflicts. Installation and enabling validate again.</p>
 <h2 id="api--discover-backend-operations">Discover Backend Operations</h2>
-<p>List operations and inspect their request contract:</p>
+<p>The AI runtime lists operations and inspects their request contracts through two agent bridge (model tool) operations. They are not <code>scholarseed-cli</code> subcommands:</p>
 <pre><code class="language-json">{&quot;capability&quot;:&quot;contract&quot;,&quot;operation&quot;:&quot;list&quot;,&quot;request&quot;:{}}
 </code></pre>
 <pre><code class="language-json">{&quot;capability&quot;:&quot;contract&quot;,&quot;operation&quot;:&quot;describe&quot;,&quot;request&quot;:{&quot;target_capability&quot;:&quot;literature&quot;,&quot;target_operation&quot;:&quot;read&quot;}}
 </code></pre>
+<p>To discover the operations the CLI actually exposes, run <code>scholarseed-cli --help</code>, <code>scholarseed-cli &lt;capability&gt; --help</code>, and <code>scholarseed-cli &lt;capability&gt; &lt;operation&gt; --help</code>. For the plugin authoring contract, use <code>python -m service.cli.plugins describe</code> above.</p>
 <h3 id="api--current-cli-operations">Current CLI Operations</h3>
 <p>Names in this table follow <code>scholarseed-cli</code>.</p>
 <table>
@@ -920,9 +918,9 @@ mount(state =&gt; React.createElement(Notes, { state }));
 <td>Changes the current turn's binding; called by the Skill launcher.</td>
 </tr>
 <tr>
-<td><code>display-card</code></td>
+<td><code>display-card publish</code></td>
 <td>Show a business card</td>
-<td>Creates a recoverable conversation card; takes <code>--json</code> directly.</td>
+<td>Creates a recoverable conversation card; <code>--json</code> binds to the <code>publish</code> operation.</td>
 </tr>
 <tr>
 <td><code>component catalog / preflight</code></td>
@@ -1013,7 +1011,7 @@ mount(state =&gt; React.createElement(Notes, { state }));
 <h2 id="testing--check-ui-and-updates">Check UI and Updates</h2>
 <p>For a custom card, call <code>setCopyContent()</code> and use the message's copy button. Paste into a text editor and verify the order of prose, cards, and subsequent conclusions, including choices, citations, and links. Switch conversations and return: copying history must still include the card. Register new copy content after editing a draft; do not copy stale choices. Missing card text must be explicitly indicated when none is registered.</p>
 <p>When reusing official components, verify automatic registration without overwriting it. Compose prose, a bar chart, a table, citations/evidence, an artifact, and an explanation. Check copy order, complete data and units, missing values, collapsed code/excerpts, and unopened supplied artifact previews. Filtering, paging, and collapse must not truncate source content; a path is not proof that a file was read.</p>
-<p>Exercise <code>rich-content.compose</code>, <code>research-evidence.select</code>, and <code>artifacts-workbench.preview</code>. Copy immediately after saving a selection, then reopen the conversation and copy again. Check the latest saved selection and version. Registration failures must remain visible until retry or network recovery succeeds. The host enforces the 64 KiB limit: no silent truncation reported as success. Cards must not add independent copy buttons or direct clipboard access.</p>
+<p>Exercise declarative display through <code>conversation.ui</code> (<code>plot.view</code>, <code>formula.view</code>, <code>markdown.view</code>), row selection through <code>table.view</code>, and native artifact file cards; the former composition slots <code>rich-content.compose</code>, <code>research-evidence.select</code>, and <code>artifacts-workbench.preview</code> are retired. Copy immediately after saving a selection, then reopen the conversation and copy again. Check the latest saved selection and version. Registration failures must remain visible until retry or network recovery succeeds. Copy registration is not byte-capped: verify long text is preserved in full rather than silently truncated. The 64 KiB bound applies to display-card text fields and bridge responses. Cards must not add independent copy buttons or direct clipboard access.</p>
 <p>Source preview catalogs, JSON editing, and HMR validate components and developer tooling only, not application copy/history recovery. Real Agent acceptance requires an explicit model budget and end-to-end evidence; document or fixture checks do not establish it.</p>
 <p>Keep historical regression separate from new-version acceptance. Old cards retain frozen resources and registered text; confirmation comes from answer receipts. New resources require new bindings. Never modify historical snapshots to make old conversations display new styles or text.</p>
 <ul>

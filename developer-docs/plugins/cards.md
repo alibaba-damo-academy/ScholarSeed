@@ -22,7 +22,7 @@ First choose what drives the card, then choose its UI. **A public slot is a busi
 | --- | --- |
 | Reuse search, paper selection, authorization, or saving | A public slot driven by its domain tool |
 | Compose an existing conversation UI | Conversation components, connected to actual props and callbacks |
-| Compose charts, tables, evidence, or artifact previews | Use the unified Skill and composition slots below first |
+| Compose charts, tables, evidence, or artifact previews | Use the unified Skill and declarative display below first |
 | Collect choices for your own workflow | A custom slot, data/action schemas, and component code |
 
 ## Public Business Slots
@@ -34,7 +34,8 @@ First choose what drives the card, then choose its UI. **A public slot is a busi
 | `preview.literature-results` | Full results, filters, pagination, and sources | Open from the summary to select papers, inspect sources, or add to the library. | [Details](../../apps/desktop/src/web/features/literature/Details.tsx) |
 | `literature.selection` | A paper subset | Compatibility with existing literature flows; returns selected paper IDs. | [Choices](../../apps/desktop/src/web/features/literature/Choices.tsx) |
 | `literature.authorization` | Papers within a full-text authorization request | The literature authorization flow waits for confirmation before acquiring full text. | [Choices](../../apps/desktop/src/web/features/literature/Choices.tsx) |
-| `display.literature-references` | References and source actions | Shows cited literature, with source opening, import, and collection actions. | [References](../../apps/desktop/src/web/features/literature/References.tsx) |
+
+Cited-reference rendering is provided by the Conversation `CitationLink` and `CitationSources` exports below, not by a public slot; `display.literature-references` is not registered. The authoritative public-slot list is `PUBLIC_COMPONENT_PROVIDERS` in [descriptor.py](../../apps/serve/service/capabilities/service/descriptor.py).
 
 To reference a public component, set `public: true`, specify the existing slot and scenario file, and omit `entry`. Follow the actual data and actions returned by the [component catalog](api.md#discover-components-and-slots).
 
@@ -73,17 +74,21 @@ The component previews retained in the [Chinese edition](cards.zh.md#公共卡�
 - **Full-text authorization:** `literature.authorization` shows the requested papers. Managed acquisition supports authorized reading; it does not write to the library or save files for the user.
 - **Research results:** the results view keeps explicit library actions and BibTeX export. References continue to link to their sources.
 
-## Unified Skill and Composition Slots
+## Unified Skill and Declarative Display
 
-The Agent loads the conversation-card guide through `scholarseed-product-operations`, discovers current official UI, and reads its three references. The entry is `skills/community/scholarseed-product-operations/references/scholarseed-chat-ui/guides/conversation.md`. The three formerly separate conversation skills are consolidated here and are not installed separately.
+The Agent loads the conversation-card guide through `scholarseed-product-operations`, discovers current official UI, and reads its references. The entry is `skills/community/scholarseed-product-operations/references/scholarseed-chat-ui/guides/conversation.md`. The three formerly separate conversation skills are consolidated here and are not installed separately.
 
-| Composition slot | Purpose | Contract and examples |
+The former composition slots `rich-content.compose`, `research-evidence.select`, and `artifacts-workbench.preview` are retired and not registered; never call them or send a blocks wrapper.
+
+| Current entry | Purpose | Contract and examples |
 | --- | --- | --- |
-| `rich-content.compose` | Charts, tables, formulas, diagrams, code, and prose | `references/scholarseed-chat-ui/guides/content.md` |
-| `research-evidence.select` | Complete evidence, locations, and selections | `references/scholarseed-chat-ui/guides/evidence.md` |
-| `artifacts-workbench.preview` | File paths, versions, and supplied previews | `references/scholarseed-chat-ui/guides/workbench.md` |
+| `conversation.ui` with `plot.view`, `formula.view`, and `markdown.view` | Charts, annotated formulas, and native Markdown display | `references/scholarseed-chat-ui/guides/content.md` |
+| `table.view` through `component/request` | Original-row selection and continuation | `references/scholarseed-chat-ui/guides/selection.md` |
+| Native file cards and workbench | Artifact publication, versions, and previews; there is no separate artifact slot | `references/scholarseed-chat-ui/guides/workbench.md` |
 
-Use schema-compliant JSON when a composition meets the need; do not generate another plugin. New interactions outside these compositions use `plugin-create` for creation, checks, and publication, followed by user installation confirmation. Domain slots remain driven by domain tools; an arbitrary Conversation export is not an invocable slot. Organize answers as explanation, component card, and interpretation rather than packing many unrelated components into one plugin page. Technical names and logs are debugging details.
+Citation and evidence rules live in `references/scholarseed-chat-ui/guides/evidence.md`; there is no standalone evidence-selection slot.
+
+Use schema-compliant JSON when declarative display meets the need; do not generate another plugin. New interactions outside these displays use `plugin-create` for creation, checks, and publication, followed by user installation confirmation. Domain slots remain driven by domain tools; an arbitrary Conversation export is not an invocable slot. Organize answers as explanation, component card, and interpretation rather than packing many unrelated components into one plugin page. Technical names and logs are debugging details.
 
 ## Conversation Components
 
@@ -91,9 +96,9 @@ Read components from `window.scholarseedUI.Conversation` and declare `Conversati
 
 | Category | Current exports | Your responsibility |
 | --- | --- | --- |
-| Prose and rich content | `Markdown`, `Code`, `Formula`, `Tabulation`, `Diagram`, `Canvas`, `Content` | Original content and controlled copy/open callbacks; display is not execution. Shared image implementations remain native; Markdown multi-image integration is separately planned. |
+| Prose and rich content | `Markdown`, `Formula`, `Tabulation`, `Canvas` | Original content and controlled copy/open callbacks; display is not execution. Shared image implementations remain native; Markdown multi-image integration is separately planned. |
 | Charts and tables | `Plot`, `BarChart`, `GroupedBarChart`, `StackedBarChart`, `LineChart`, `ScatterChart`, `PieChart`, `DonutChart`, `Histogram`, `BoxPlot`, `Heatmap`, `DataTable` | Explicit columns, units, missing values, and sources; use official ECharts/TanStack components, not executable configuration. |
-| Research results | `Results`, `Details`, `References`, `Downloads`, `Delivery`, `Review` | Real domain data and operation ports, normally supplied as `content` and `ports`. |
+| Research results | `Results`, `Details`, `Review` | Real domain data and operation ports, normally supplied as `content` and `ports`. |
 | Citations and evidence | `CitationLink`, `CitationSources` | Complete excerpts, locations, historical snapshots, and navigation; labels are not read permission. |
 | Artifacts and workbench | `FileFormatIcon`, `Artifact`, `ArtifactGroup`, `ArtifactMenuItems`, `FileMenuItems`, `ArtifactDestination` | Immutable file/version identities and save/import/open outcomes; icons, groups, and menus are not independent business cards. |
 
@@ -115,7 +120,7 @@ Schema-backed seeded random data and JSON editing are preview tools, not real pa
 
 ### Copy Content, Not Interface Controls
 
-Whole-message copying merges prose and registered card text in turn order, with no separate card copy button. Charts and tables retain complete data and units, code retains collapsed lines, evidence retains excerpts and saved selections, and artifact previews retain supplied content and versions without reading linked files.
+Whole-message copying merges prose and registered card text in turn order, with no separate card copy button. Charts and tables retain complete data and units, code retains collapsed lines, and artifact previews retain supplied content and versions without reading linked files.
 
 Layout, icons, and menus have no copyable business text. Register custom content through the [copy SDK](api.md#register-copyable-card-content). Automatic registration uses `mount()` context; do not overwrite sibling components with `setCopyContent()`.
 

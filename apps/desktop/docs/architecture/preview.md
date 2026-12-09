@@ -1,4 +1,4 @@
-<a id="desktop-pdfe-工作台架构"></a>
+<a id="desktop-pdfe-workbench-architecture"></a>
 # Desktop PDFE Workbench Architecture
 
 The PDFE scenario for authorizing full-text reading in literature reviews uses a simplified presentation: the pending card hides the duplicate literature list while retaining the search results above it and the original authorization scope. The approval and rejection receipts reuse the icons, titles, and descriptions of the generic interaction receipts; they provide no scope-expansion or reauthorization button. This styling has been moved into the real desktop app's shared policy and Stream. PDFE no longer uses a temporary Provider or hidden selector. Authorization data is unchanged, and per-paper selection in precise search and historical comparison scenarios are unaffected.
@@ -21,14 +21,14 @@ Full-text operation confirmation also has three directly viewable conversation s
 Literature reviews have three additional scenarios—`conversation-review-fulltext-pending`, `conversation-review-fulltext-authorized`, and `conversation-review-fulltext-rejected`—that reuse the same simulated ledger and literature collection, with data policy selecting the real `literature-review-fulltext:` prompt and `literature-review` source. The scope is read-only, with no per-paper selection; reauthorization after rejection retains the review identity and full scope. This is not a separate “prevent download” permission and does not generate a real review.
 **current (migrated to the shared renderer)**: The current literature authorization card contributes through the domain policy's `composerAttached`, positioned in the original Stream/Composer Owner after the execution plan and before the input. In accordance with the user's latest request on 2026-11-03, it keeps 8px above and below and no longer overlaps the input. While confirmation is pending, the old negative margin that compensated for execution-plan/input spacing is removed so the actually visible gap above does not shrink. Wide containers place the description on the left and buttons on the right; narrow containers retain a vertical layout. Authorization logic, content, colors, and button variants remain unchanged, and other confirmation cards do not use this layout. The shared `ComposerConfirmationContext` places the confirmation area after the execution plan and before the input without removing or hiding the plan. The Stream follow observer watches both the content column and session viewport to support collapse/expand; manually pausing follow does not force scrolling to the bottom. Layout integration and scroll adaptation now consume the real shared implementation directly instead of maintaining a PDFE-local wrapper or source-replacement plugin; they do not load a Git history module or replace the old Stream/domain policy. Simulated validation still does not replace real desktop validation.
 **current (receipt spacing migrated to the shared renderer)**: The literature authorization receipt component uses `--space-2` (8px) above it, separating authorized/rejected cards from the result above; the temporary PDFE override has been removed. The pending-card layout, receipt content, and authorization logic are unchanged; PDFE and the real desktop app share this implementation.
-Cancellation and instance disposal revoke unaccepted submissions, and turn callbacks remain bound to the original identity; see the [interface adaptation checklist](../work/preview-contracts.md#会话执行与传输政策) for the specific consumption contract and validation boundary.
+Cancellation and instance disposal revoke unaccepted submissions, and turn callbacks remain bound to the original identity; see the [interface adaptation checklist](../work/preview-contracts.md#session-execution-and-transport-policies) for the specific consumption contract and validation boundary.
 The current Goal authorizes the related code, scenarios, tests, documentation, and isolated runtime validation. Dependency installation, deployment, real model calls, personal configuration changes, and Git delivery must still be checked separately against this task's authorization and repository rules; historical operation authorization does not carry over.
 
 “All pages” includes normal navigation, settings subpages, workspace viewers, and auxiliary surfaces such as login, popovers, and errors. Renderer pages hidden by product policy must still document how they are presented; counting only currently clickable navigation items is insufficient. Native window decorations, system pickers, and WebContentsView content are not renderer pages: the preview may show a reusable shell and explicitly marked substitute areas, while native effects are accepted separately. They must not be silently removed from the coverage list.
 
 Non-goals: rewriting Serve, reproducing real model or tool execution, bypassing product security policy, fully splitting the Store, or creating role-specific pages or a separate design system. The first release is a local development preview; it does not promise static hosting, offline distribution, or public sharing.
 
-<a id="使用者与协作闭环"></a>
+<a id="users-and-collaboration-loop"></a>
 ### Users and Collaboration Loop
 
 The workbench is a shared environment for product review, visual design, and frontend development—not a designer-only tool or a separate product. The [role knowledge and change scope](../work/pdfe.md) for the PDFE upgrade maintains knowledge navigation, scope, and handoff contracts for the three Agent task types; different roles do not imply different product code or data sources of truth.
@@ -94,7 +94,7 @@ Collapsing or closing the control window only hides it; F8 restores it according
 The PDFE product renderer mounts the shared feedback form and recorder in its common host, including the design system and standalone preview surfaces. The workbench toolbar opens the form on the current product surface. Either focused native view forwards the feedback shortcut (Command+Option+F on macOS, Ctrl+Alt+F on Windows) to the product renderer through the native preload and preview bridge. The production key matcher handles modifiers and repeat events. With the scenario account authenticated, the first press starts recording and a press during recording opens screenshot annotation.
 **required**: Closing returns to the original page and focus; do not close and rebuild the page to pretend to retry. Explicit simulated-failure recovery applies only to the current instance and policy. It does not change projects, user preferences, or production data sources, and does not infer recovery timing from request counts. Shortcuts and control endpoints exist only in the preview assembly. Runtime validation and screenshots must be recorded separately for the current version.
 
-<a id="翻译配置-mock-切片"></a>
+<a id="translation-settings-mock-slice"></a>
 ### Translation Settings Mock Slice
 
 **current (Mock, not a real translation service)**: Translation settings and the PDF entry point consume the shared renderer. `features/translation` owns presentation, language direction, service selection, and per-literature memory rules; `src/web/features/translation/scenarios/translation.ts` injects simulated capabilities only into the PDFE host. The normal product has no such adapter; simulated verification, installation, or translated text must not be presented as real capability. AI translation continues to use the original model request path.
@@ -106,7 +106,7 @@ Simulated settings are stored in this window's sessionStorage. Keys include the 
 
 **gap**: This work does not download real language packs, save real service credentials, or connect to an external translation service. Markdown retains the original AI translation path, with its prompt entry pointing to the new settings page; service-engine consumption has not yet been extended to Markdown. The simulated catalog is not a provider's actual language capability list and does not prove Windows support or real translation quality.
 
-<a id="pdfe-独立视口与通信边界"></a>
+<a id="pdfe-isolated-viewport-and-communication-boundaries"></a>
 ### PDFE Isolated Viewport and Communication Boundaries
 
 **current**: `src/common/contracts/pdfe.ts` validates the frozen catalog projection, loopback origin, instance, and page/scenario identity. `src/electron/main/pdfe.ts` creates the product and control windows with private temporary userData/sessionData, a non-persistent isolated Session, and a restricted request egress; `src/electron/preload/pdfe.ts` exposes only fixed native methods. IPC also validates registered webContents, the top-level frame, origin, instance, role, and catalog target, and accepts no arbitrary URL or command. Selecting a scenario resets the isolated Mock instance, loads the product document, and publishes the validated target to the mounted workbench. The workbench updates its URL and active scene in place. Reloading the product preserves the current Mock generation. Appearance and simulated login changes preserve the workbench document and load the product with the saved settings. The product fades in using the shared motion duration and honors reduced-motion preferences.
@@ -123,7 +123,7 @@ This is an explicit difference of the hidden-module demo host. It does not chang
 **current**: Scenario-consumption tests drive only native Electron PDFE; they do not maintain an iframe viewport protocol, a separate Web consumer fixture, or an old screenshot waiter. The native test Owner handles isolation and cleanup. Component development examples and necessary diagnostic hosts continue to be used within their explicit boundaries and are not presented as product entry points.
 **gap**: Ongoing execution closure for all page states, same-condition visual comparison with the real product, and Windows acceptance remain incomplete.
 
-<a id="pdfe-功能导航与说明"></a>
+<a id="pdfe-feature-navigation-and-guidance"></a>
 ### PDFE Feature Navigation and Guidance
 
 **current (dialog applications)**: Feature navigation adds “Dialog Applications → Business Groups → Dialog Scenarios.” The registration source of truth is `src/pdfe/scenarios/dialogs.ts`; it reuses the target, sample policy, and simulated ledger through the original page/scenario identity, preserving the original category and entry point. Each item provides entry steps in Chinese and English; after entry, the original menu opens the dialog. It does not pop dialogs up automatically, copy business components, or inject the product Store. Business grouping and search consume the same catalog; expanding a category does not start a scenario. The initial `dialog-projects / dialog-project-create` identity remains unchanged.
@@ -219,7 +219,7 @@ Web root synchronization only validates a virtual root in the instance ledger an
 Background catalog invalidation may coalesce archive reads, but must not periodically discard in-flight responses and leave the UI loading forever. Local mutations and unmounts still isolate stale results. Historical user identity is interpreted using the shared projection criteria. Dangerous confirmations close only after the business operation reaches an asynchronous terminal state; simulated data must not be used to dodge a production interaction issue.
 Dynamic session and project catalogs explicitly opt out of caching in their owning HTTP clients; they do not rely on a `Cache-Control:no-store` header that takes effect only after a response arrives to avoid the browser's same-URL cache lock. This policy applies only to catalog consumption; defaults, credentials, timeouts, and authentication-error propagation for other requests remain unchanged, and no preview branch is added to the page.
 
-<a id="共享代码与环境装配"></a>
+<a id="shared-code-and-environment-assembly"></a>
 ### Shared Code and Environment Assembly
 
 ```text
@@ -240,7 +240,7 @@ Web preview entry → preview bridge + scenario service ────┘     → 
 The PDFE development entry, host, and catalog live in `src/pdfe/`. The console owns presentation, diagnostics, and localized guidance. The bridge adapts the product host contract in the client, and the server owns Vite middleware, simulated HTTP/SSE, and instance state. The catalog explicitly imports each domain's declarations from its feature's `scenarios/`; cross-feature flows live in `src/pdfe/scenarios/`. The Node service reads the same declarations without mounting React. Production entries do not import these modules or samples. Existing PDFE test discovery still uses `preview/`.
 The production dependency graph must not import the scenario service, samples, or console; Node capabilities for development preview exist only in the Vite process.
 
-<a id="d1先隔离启动不先重写状态层"></a>
+<a id="d1-isolate-startup-first-do-not-rewrite-the-state-layer-first"></a>
 ### D1: Isolate Startup First; Do Not Rewrite the State Layer First
 
 Add an explicit development-preview entry while preserving the real integration semantics of `dev:web`. The preview bridge must be installed before policy, Store, and registry evaluation; do not rely only on a post-mount effect to replace `window.scholarseed`. Ensure ordering through entry/build assembly and verify it with an actual startup assertion; script-tag order alone does not prove correctness.
@@ -250,7 +250,7 @@ Fully splitting large Store/API files is not a prerequisite; make local changes 
 
 Production product policy remains unchanged. Preview-only presentation configuration distinguishes “renderer can be displayed” from “real capability is available”; do not set `browserEnabled` to true alone to impersonate a native browser. Integrate hidden pages through their Owner's public presentation entry or restricted assembly; the console must not deep-import private implementations or bypass production authorization. Explicitly list entry points that cannot be shared as gaps.
 
-<a id="d2同源场景服务而非页面内拦截"></a>
+<a id="d2-same-origin-scenario-service-not-in-page-interception"></a>
 ### D2: Same-Origin Scenario Service, Not In-Page Interception
 
 For the first release, use a development-only Vite scenario service to handle HTTP, file responses, and SSE required by real EventSource; do not change production API clients, authentication-failure branches, or recovery policies. Include Skills/MCP bridge fetches and direct account requests in scenario mapping; account origins must point to an isolated local endpoint and provide no real token.
@@ -270,7 +270,7 @@ Do not read real Cookies, tokens, personal settings, or the user's Home director
 
 The first-release entry point is development-only; it does not change `build:web` / `preview:web` by default and does not promise that static builds can run. Future shared deployment needs a separate design for explicit preview artifacts, server, access boundaries, and data lifecycle. It must not be mixed into Electron or real Web artifacts; artifact checks must prove that scenario samples, control endpoints, and preview capability switches are absent from production output.
 
-<a id="d3数据与事件来自同一场景状态"></a>
+<a id="d3-data-and-events-come-from-one-scenario-state"></a>
 ### D3: Data and Events Come from One Scenario State
 
 Scenario declarations must include at least a stable ID, page target, requirement/acceptance association, domain seed, protocol mapping, supported actions/branches, timing controls, expected UI, and consumer tests. If no formal requirement ID exists yet, record the specific source and follow-up item; do not invent an ID.
@@ -289,12 +289,12 @@ Errors, delays, and stream disconnections use scenario parameters; production ti
 
 On initial deep-link startup, only the App recovery Progress is present before `navigationRestored`; the workspace mounts only after the document opens. Therefore the loading surface in a delayed scenario is the App's `progress-screen`: consumer tests require the recovery Progress to be visible after the target content GET starts but before its response arrives, while the original viewer is still absent; once content returns, the recovery surface exits and the original viewer appears. This is not Dock or format-internal loading. Real resource actions also activate the document only after the open Promise resolves. Attempts to prove Dock loading by closing and reopening from the resource list have not done so; do not loosen thresholds or alter production assembly to fabricate this state.
 
-After a PDF is displayed normally, its region list also follows the original HTTP contract. Preview reads only the real page count of the same PDF and explicitly returns `unavailable:true` with empty regions for each page, marked `detector_version:preview-unavailable`. It does not claim successful region detection or fabricate formula/image/crop results. Source revision, instance, file identity, and page range remain fenced. See the [backend contract notes](../work/preview-contracts.md#文档内容读取与-pdf-区域清单) for fields and error boundaries.
+After a PDF is displayed normally, its region list also follows the original HTTP contract. Preview reads only the real page count of the same PDF and explicitly returns `unavailable:true` with empty regions for each page, marked `detector_version:preview-unavailable`. It does not claim successful region detection or fabricate formula/image/crop results. Source revision, instance, file identity, and page range remain fenced. See the [backend contract notes](../work/preview-contracts.md#document-content-reads-and-pdf-region-manifest) for fields and error boundaries.
 **gap**: This does not cover format-internal parse/encryption errors or prove that the real Serve, disk failures, or Electron have passed.
 
 Real Markdown/PDF/Office samples use reviewed test assets or minimal synthetic bytes; personal materials are not packaged. Native fonts, clipboard, disk saves, and system dialogs are labeled simulated/unsupported according to actual capability. Do not claim equivalence by substituting a diagram for a successful real viewer state. When a viewer cannot run on the Web, record its specific limitations and Electron acceptance separately.
 
-<a id="d4完整覆盖是清单契约不是主观承诺"></a>
+<a id="d4-complete-coverage-is-a-catalog-contract-not-a-subjective-promise"></a>
 ### D4: Complete Coverage Is a Catalog Contract, Not a Subjective Promise
 
 The page inventory checks the feature registry, navigation/settings catalogs, viewer contributions, standalone login and development entries, and important overlays; completeness cannot be inferred from a single registry. Record each item's Owner, production entry point, shared components, scenarios, supported actions, consumer spec, and coverage category: `交互预览` (interactive preview), `外壳/替代区域` (shell/substitute area), or `未接入` (not integrated). Establish a concrete count in the initial inventory; later pages must add scenarios or fail explicitly. Do not measure coverage against a fixed historical count.
@@ -303,9 +303,9 @@ Interim deliveries may disclose items not yet integrated, but the final claim �
 
 Scope includes project, resource, literature, and conversation pages; each workspace viewer; settings subpages; login/onboarding; and developer-tool surfaces. Use the actual inventory made during implementation; this document does not invent pages. Native capability limitations remain in the denominator and report. Each applicable page has at least normal, empty, loading, and error states; record a reason for inapplicable states. Conversations additionally cover tool/approval branches, and forms cover validation, submitting, and failure feedback. Merely entering a page does not count as passing all states.
 
-Verify light/dark themes, Chinese/English, default/minimum supported window sizes, long content, focus, and keyboard behavior against the current design standards. Refer to [window layout boundaries](../design/vibe-coding.md#desktop-窗口布局边界) for dimensions; do not maintain a second set of values. Retain Web scenario screenshots and final real Electron screenshots separately; shared source does not guarantee identical rendering in both hosts.
+Verify light/dark themes, Chinese/English, default/minimum supported window sizes, long content, focus, and keyboard behavior against the current design standards. Refer to [window layout boundaries](../design/vibe-coding.md#desktop-window-layout-boundaries) for dimensions; do not maintain a second set of values. Retain Web scenario screenshots and final real Electron screenshots separately; shared source does not guarantee identical rendering in both hosts.
 
-<a id="d5页面场景与后端契约同步交付"></a>
+<a id="d5-deliver-pages-scenarios-and-backend-contracts-together"></a>
 ### D5: Deliver Pages, Scenarios, and Backend Contracts Together
 
 For every page or interaction change, update the corresponding mock data, scenarios, and consumer tests in the same delivery. Cover new fields and applicable normal, empty, loading, failure, and submitting states. Mark whether the real backend supports each interface, field, event, state transition, and example or whether it still needs adaptation. Keep necessary conversions at the owning API boundary; do not scatter them across pages or maintain a page dedicated to real data.
@@ -313,7 +313,7 @@ For every page or interaction change, update the corresponding mock data, scenar
 At every milestone, ensure real Electron can start, affected pages are accessible, and existing real features do not regress. When a new contract is not adapted, show it explicitly as unavailable or failed; do not fall back to a mock, swallow errors, or fabricate success. After backend adaptation, use the same scenarios to compare layout, styling, copy, interactions, and states in both environments; UI should be reusable without rewriting except for explicit host differences.
 Before adaptation, report only completion of the UI/Mock phase; the adapted real path remains a condition for overall completion.
 
-<a id="隐藏设置的共享展示入口"></a>
+<a id="shared-presentation-entry-for-hidden-settings"></a>
 ### Shared Presentation Entry for Hidden Settings
 
 **current (source)**: Desktop and preview share [`app/mount.tsx`](../../src/web/app/mount.tsx) to mount their content. [`app/root.tsx`](../../src/web/app/root.tsx) exports the shared provider component and serves as a React Fast Refresh boundary. Settings content reuses the public `SettingsContent` entry in `AccountPanel`; the production panel first applies its original visibility policy and does not open product navigation for accounts, preferences, skills, permissions, or shortcuts just because preview is active.
@@ -327,7 +327,7 @@ Standalone HTTP consumer samples cannot replace actual selection and operation i
 **current (selectable account scenarios)**: The account page offers five scenarios: unconfigured address, simulated profile, bounded wait, persistent failure, and anonymous. The service and bridge pass a per-instance random, memory-only opaque capability over a validated isolated control plane; it is not a JWT or real token. The public `setAccountBase` points to the current same-origin loopback, then the original account client reads `GET /api/account/me`. Anonymous mode receives no capability; the unconfigured scenario keeps an empty address, and errors and refresh follow the original state machine.
 Real credentials are not accepted, and profile editing, login, and remote authorization are not exposed; unknown mutations fail explicitly. Ordinary scenarios do not receive a simulated account, and real Electron credentials and clients are unchanged. Default browser Cookie sending semantics are not rewritten; the simulated service does not authenticate with Cookies or read/proxy real account credentials.
 
-<a id="当前入口与兼容代码边界"></a>
+<a id="current-entry-points-and-compatibility-code-boundaries"></a>
 ### Current Entry Points and Compatibility-Code Boundaries
 
 **current**: Resource browsing opens a file in the same project through “Project Files → Directory.” `page-resource` directly uses the shared App and project target; it does not add an external panel or substitute button.
@@ -337,7 +337,7 @@ Real credentials are not accepted, and profile editing, login, and remote author
 **current**: PDFE does not attach the legacy `resource-tree` module or provide an “open hidden module panel” button. The old web-discovery form has no public entry for the current project or persistent result-restoration entry, so its dedicated scenarios, Mock candidates, request handling, and manual Sheet host are no longer maintained. Undeclared requests continue to fail explicitly; they do not fall back to real search or external websites.
 Production modules/search logic, compatibility state, and domain validation remain with their original Owner. Removing the PDFE-specific path does not remove the entire search product and cannot be used to claim real search acceptance. Reassess still-valid conditional settings, browser, and native capabilities separately; do not clear them merely because they are hidden by default. The catalog registers only valid entry points and does not mirror every registered/compatibility item.
 
-<a id="辅助表面与共享焦点"></a>
+<a id="auxiliary-surfaces-and-shared-focus"></a>
 ### Auxiliary Surfaces and Shared Focus
 
 **current**: Login is triggered from the real account menu and shows the unconfigured-entry hint; no account authorization is fabricated. The close demo reuses the typed content of `WindowCloseContent`, while the real `WindowCloseDialog` retains its Windows gate and bridge state machine. Preview close actions record only a local receipt and do not close the system window. The catalog declares delayed-receipt and first-failure policies; only the preview host owns pending/failed state, request identity, and remembered choice. Duplicate responses and Esc cancellation are rejected while submitting, and failures preserve the request for retry through the original button. This simulation does not prove acceptance of native exit, tray, or preference persistence.
@@ -346,7 +346,7 @@ The error demo uses a preview fault child component to trigger the real ErrorBou
 Feedback-failure regression found that dynamically disabling a control in the shared modal lost focus. The fix is in the UI focus scope, which observes DOM changes in the topmost visible modal and restores valid focus; it adds no preview-specific exception and does not patch focus in tests.
 Retry after simulated feedback errors and rate limits, input preservation, and Esc closing have been consumer-verified. The shared feedback form and operation recorder capture the active PDFE product view through a product-only native bridge. In direct submission mode, PDFE can send the user's description, images, and recording report after confirmation. Desktop diagnostic logs and conversation traces are unavailable in this mode. A simulated receipt is not evidence of external submission.
 
-<a id="示例工程与文件存储"></a>
+<a id="example-project-and-file-storage"></a>
 ### Example Project and File Storage
 
 The project center currently uses the [shared base project](../../../../examples/README.md) and reads the same original inputs through the public manifest; empty creation uses an empty VFS rather than loading the full sample and deleting it. The reviewed registry below continues to serve specialized scenarios for formats, history, and other areas; do not conflate the shared base project with the full-format inventory as one default seed.
@@ -363,7 +363,7 @@ DOCX, PPTX, and XLSX use read-only local previews. Legacy DOC, XLS, and PPT offe
 Annotations, a non-empty literature library, and task artifacts do not yet form a complete business example project. Versions/reviews and search results have separate slices; simulated search candidates are not treated as ingested literature. Future work should link files, literature, conversations, task artifacts, and versions in the same project source of truth rather than filling in the UI with static lists or a second writable file copy.
 Preview of the resource library, resource list, literature, task artifacts, and Explorer first opens the real project entry, then follows the console's “Entry steps” by clicking through real navigation. This is not production tab restoration and does not prove coverage of non-empty business data.
 
-<a id="正反例"></a>
+<a id="examples-and-anti-patterns"></a>
 ## Examples and anti-patterns
 
 Positive example: A product manager exercises an approval branch in the real Composer to review requirements, a designer reviews the card visuals in the same scenario, and a frontend developer debugs through the same request/event path. Electron continues to use the same Composer, card, and styles while receiving data from the real service.

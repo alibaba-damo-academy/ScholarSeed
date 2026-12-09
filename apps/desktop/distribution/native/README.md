@@ -230,11 +230,6 @@ rename responsibility. This avoids inheriting sandbox-only Windows file ACLs;
 it neither repairs existing directory ACLs nor grants sandbox access to records.
 Creation failure poisons the session under the same close rules as read failure.
 
-写入者准入后，`create(root, leaf, bytes)` 通过所选目录的保留句柄创建并刷盘私有记录，
-在 `createAt` 前后重新验证全部绑定。调用方仍负责原子重命名发布。此方式避免新文件
-继承只有沙箱读取权限的 Windows ACL，不修复已有目录 ACL，也不向沙箱开放记录。
-创建失败后会话失效，关闭规则与读取失败一致。
-
 A recheck pin or other resource close failure reports `ERR_DOMAIN_RELEASE`.
 The session becomes unusable and retains later qualifications until process
 exit, including when `beginDomains()` cannot return a session. Do not retry an
