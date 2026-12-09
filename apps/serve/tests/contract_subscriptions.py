@@ -31,7 +31,11 @@ from service.chat.service.completions import (
     CompletionCredentialError,
     mount_completion_bridge,
 )
-from service.chat.service.models import ModelService, SessionModelUnavailableError
+from service.chat.service.models import (
+    ModelService,
+    SessionModelUnavailableError,
+    SubscriptionAuthorizationError,
+)
 from service.chat.service.subscriptions import (
     SUBSCRIPTION_MODELS_RETRY_ATTEMPTS,
     SUBSCRIPTION_TRUST_ENV,
@@ -1780,6 +1784,60 @@ class SubscriptionContract(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(OAuthFailure):
                 native_upstream.request_policy({"model": "qwen3.8-flash"})
 
+    async def test_builtin_preparation_does_not_refresh_an_independent_subscription(self):
+        connection = await self.connected()
+        record = self.credentials.read(OWNER, connection)
+        self.credentials.replace(
+            OWNER,
+            connection,
+            OAuthTokens(
+                "expired",
+                "refresh",
+                time.time() - 1,
+                "account",
+                client_id="oaiapp_contract",
+                scopes=("chatgpt.tokens.use.direct",),
+            ),
+            expected_generation=record.generation,
+        )
+        self.reinstall(
+            lambda request: httpx.Response(
+                503 if request.method == "POST" else 200, json=UPSTREAM_MODELS_PAYLOAD
+            )
+        )
+        self.models._account_tokens = SimpleNamespace(current=lambda owner: "account-token")
+        config = {"model_name": "qwen3.8-flash", "base_url": DEEPRD_GATEWAY_BASE_URL}
+        with patch("service.chat.service.models.load_builtin_work_config", return_value=config):
+            builtin = self.models.session_spec("qwen3.8-flash", session_id="builtin", user_id=OWNER)
+            registration = self.bridge.bridge_id_of(builtin.codex_provider["base_url"])
+            result = await self.bridge.catalog(registration)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(json.loads(result.body), {"models": []})
+            self.assertEqual(self.requests, [])
+            self.assertTrue(
+                next(e for e in builtin.catalog_models if e.model_ref == MODEL).optional_preload
+            )
+
+            spec = self.models.session_spec(
+                personal_model_key(connection, MODEL), session_id="subscription", user_id=OWNER
+            )
+            registration = self.bridge.bridge_id_of(spec.codex_provider["base_url"])
+            result = await self.bridge.catalog(registration)
+            self.assertEqual(result.status_code, 401)
+            self.assertEqual(len(self.requests), 1)
+            with self.assertRaises(SubscriptionAuthorizationError):
+                await self.models.authorize_subscription(spec.key, user_id=OWNER)
+            self.credentials.replace(
+                OWNER,
+                connection,
+                record.tokens,
+                expected_generation=self.credentials.read(OWNER, connection).generation,
+            )
+            await self.models.authorize_subscription(spec.key, user_id=OWNER)
+            result = await self.bridge.catalog(registration)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(len(self.requests), 2)
+
     async def test_unselected_subscription_model_is_preloaded_without_granting_selection(self):
         connection = await self.connected()
         key = personal_model_key(connection, MODEL)
@@ -1808,7 +1866,7 @@ class SubscriptionContract(unittest.IsolatedAsyncioTestCase):
             resolved = await upstream.catalog_resolver(upstream.owner_id, upstream.connection_id)
             self.assertIn(MODEL, {row["slug"] for row in resolved["models"]})
             self.assertNotIn("retired-unselected", {row["slug"] for row in resolved["models"]})
-            with patch.object(self.subscriptions, "catalog", return_value={"models": []}):
+            with patch.object(self.subscriptions, "cached_catalog", return_value=None):
                 self.assertEqual(
                     await upstream.catalog_resolver(upstream.owner_id, upstream.connection_id),
                     {"models": []},
@@ -2108,15 +2166,13 @@ class SubscriptionContract(unittest.IsolatedAsyncioTestCase):
 
             with patch.object(self.subscriptions, "catalog", side_effect=catalog):
                 actual = await upstream.catalog_resolver(OWNER, first)
-            self.assertEqual(set(calls), {first, second})
+            self.assertEqual(calls, [first])
             self.assertEqual(
-                actual["models"], [UPSTREAM_MODELS_PAYLOAD["models"][0], second_definition]
+                actual["models"], [*UPSTREAM_MODELS_PAYLOAD["models"], second_definition]
             )
-            with patch.object(self.subscriptions, "catalog", return_value=UPSTREAM_MODELS_PAYLOAD):
-                with self.assertRaisesRegex(
-                    SessionModelUnavailableError, "model_catalog_unavailable"
-                ):
-                    await upstream.catalog_resolver(OWNER, first)
+            with patch.object(self.subscriptions, "cached_catalog", return_value=None):
+                actual = await upstream.catalog_resolver(OWNER, first)
+                self.assertNotIn(second_model, {row["slug"] for row in actual["models"]})
 
     async def test_native_catalog_same_slug_uses_selected_connection_definition(self):
         first = await self.connected()
@@ -2537,13 +2593,22 @@ class SharedOwnershipSubscriptionContract(unittest.IsolatedAsyncioTestCase):
                 seen.append((owner, identifier))
                 return {"models": [{"slug": MODEL, "vendor_extension": "machine"}]}
 
-            with patch.object(self.subscriptions, "catalog", side_effect=catalog):
+            with (
+                patch.object(self.subscriptions, "catalog", side_effect=catalog),
+                patch.object(
+                    self.subscriptions, "cached_catalog", wraps=self.subscriptions.cached_catalog
+                ) as cached,
+            ):
                 for upstream in upstreams.values():
                     payload = await upstream.catalog_resolver(
                         upstream.owner_id, upstream.connection_id
                     )
-                    self.assertEqual(payload["models"][0]["vendor_extension"], "machine")
-            self.assertEqual(seen, [(LOCAL_USER_ID, connection), (LOCAL_USER_ID, connection)])
+                    if upstream.session_id == "machine-native":
+                        self.assertEqual(payload["models"][0]["vendor_extension"], "machine")
+                    else:
+                        self.assertIn(MODEL, {row["slug"] for row in payload["models"]})
+            cached.assert_called_once_with(LOCAL_USER_ID, connection)
+            self.assertEqual(seen, [(LOCAL_USER_ID, connection)])
 
     async def test_connection_survives_the_account_logging_out(self) -> None:
         connection = await self.connected()

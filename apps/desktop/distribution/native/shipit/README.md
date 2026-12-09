@@ -28,6 +28,16 @@ an end record or classify missing evidence as zero duration. Value-producing cop
 before emitting their value, so downstream flatMap work cannot pollute their duration. Error codes have
 meaning only within the operation's existing diagnostic context.
 
+Desktop records macOS download, verification, handoff and recovery steps in
+`logs/update.log`. The handoff event links the candidate to the native request
+ID. ShipIt emits bound `[shipit-step]` JSON records when it opens the journal,
+checks previous work, prepares the candidate, verifies signatures, publishes
+readiness and replaces the installed application. A failed
+operation records its error domain and code when available. In About, **Diagnose
+update path** reads the retained log tail for the selected handoff and reports
+the latest observed steps. A start without an end has an unknown outcome.
+Recovery continues to validate the native request and its terminal evidence.
+
 `artifact.cjs` places the exact helper, framework and license/build evidence in the output
 App before the existing signing pass. Source, patch, header, executable and
 signature-independent code digests are frozen and checked again on the packaged

@@ -34,6 +34,12 @@ test('preparation failure feedback follows the recovery state, never a guessed m
     assert.equal(JSON.stringify(result).includes('private-token'), false)
   }
   assert.equal(runtimePreparationFailure().key, 'runtimePreparation.unknown')
+  const rejected = runtimePreparationFailure({
+    state: 'rejected',
+    error: RECONFIGURATION_ERRORS.modelCatalogUnauthorized,
+  })
+  assert.equal(rejected.ns, 'conversation')
+  assert.equal(rejected.key, 'models.connectionAuthorizationFailed')
 })
 
 test('confirmed sandbox policy rejection explains the permission check and preserves the restart fence', () => {

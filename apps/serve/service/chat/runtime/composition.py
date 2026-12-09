@@ -30,6 +30,7 @@ from scholarseed_runtime.contract import (
     OpenSessionRequest,
     PermissionIntent,
     ResumeSessionRequest,
+    RuntimeBinding,
     RuntimeCallbackRequest,
     RuntimeCallbackResponse,
     RuntimeCapabilityName,
@@ -61,6 +62,7 @@ from scholarseed_runtime.contract.mcp import RuntimeMcpConfiguration
 from scholarseed_runtime.contract.provider import (
     RUNTIME_HOST_RECONFIGURATION_COMMAND,
     RUNTIME_HOST_WARMUP_COMMAND,
+    RuntimeHistoryMissingError,
     RuntimeHostReconfiguration,
     RuntimeHostRetirement,
     RuntimeHostWarmup,
@@ -115,6 +117,7 @@ from service.chat.persistence.events import (
 )
 from service.chat.persistence.worker import PersistenceWorker
 from service.chat.runtime.activation import (
+    SESSION_HISTORY_UNAVAILABLE,
     SESSION_OPEN_UNKNOWN,
     ActivationPlan,
     ResourceWaitObserver,
@@ -142,7 +145,12 @@ from service.chat.runtime.tools import (
 from service.chat.runtime.utils import runtime_failure
 from service.chat.service.cards import CardRegistry
 from service.chat.service.coverage import CitationCoverage
-from service.chat.service.models import ModelService, SessionModelSpec, SessionModelUnavailableError
+from service.chat.service.models import (
+    SUBSCRIPTION_BILLING,
+    ModelService,
+    SessionModelSpec,
+    SessionModelUnavailableError,
+)
 from service.chat.service.publication import PublicationService
 from service.chat.service.recording import RecordingService
 from service.chat.utils import SESSION_FORK_COPIED_FIELD
@@ -451,6 +459,8 @@ class LiveSessionService:
             )
             if expected_model_id and model.key != expected_model_id:
                 raise ValueError(RECONFIGURATION_STALE)
+            if expected_model_id and model.billing == SUBSCRIPTION_BILLING:
+                await self._models.authorize_subscription(model.key, user_id=user_id)
             intent, credential_port = model.runtime_model()
             host = HostWarmupRequest(
                 request_id=request_id,
@@ -922,10 +932,7 @@ class LiveSessionService:
         user_id = caller.user_id
 
         def resolve() -> Mapping[str, Any] | None:
-            rows = self._skills.payloads(
-                inventory, load_skill_state(), script_path=path, user_id=user_id
-            )
-            return next(iter(rows), None)
+            return self._skills.admission(inventory, load_skill_state(), path, user_id=user_id)
 
         return await self._activities.finish_thread(ActivityDomain.BRIDGE, resolve)
 
@@ -1837,7 +1844,9 @@ class LiveSessionService:
                 live.replacement_proof = None
                 live.replacement_revision = None
 
-    def _activation_plan(self, live: LiveSession) -> ActivationPlan:
+    def _activation_plan(
+        self, live: LiveSession, missing_binding: RuntimeBinding | None = None
+    ) -> ActivationPlan:
         proof = live.replacement_proof
         manual = False
         if proof is None:
@@ -1944,6 +1953,17 @@ class LiveSessionService:
         )
         if proof is not None:
             replaces = proof.binding
+        if missing_binding is not None:
+            if (
+                binding != missing_binding
+                or proof is not None
+                or activation.open_state is not OpenState.BOUND
+                or live.interrupting
+                or live.closing
+                or live.active_product_turn_id
+            ):
+                raise SessionActivationError(SESSION_OPEN_UNKNOWN)
+            replaces = missing_binding
         request: OpenSessionRequest | ResumeSessionRequest
         if activation.open_state is OpenState.BOUND and replaces is None:
             if binding is None:
@@ -1976,6 +1996,7 @@ class LiveSessionService:
             )
             unimported_fork = (
                 origin is not None
+                and missing_binding is None
                 and self._events.by_key(live.id, SESSION_FORK_IMPORTED_KEY) is None
             )
             if native_fork and origin is not None and replaces is None:
@@ -2010,6 +2031,9 @@ class LiveSessionService:
                 skill_configurations=live.skill_configurations,
                 skill_policy=binding.skill_policy if binding else SkillPolicy.INHERIT,
                 required_capabilities=activation.required_capabilities,
+                optional_capabilities=(
+                    missing_binding.optional_capabilities if missing_binding else ()
+                ),
                 fork_source=fork_source,
                 initial_history=(
                     self._events.portable_history(
@@ -2038,6 +2062,8 @@ class LiveSessionService:
                 ),
             )
             provider = self._gateway.provider(live.runtime_id)
+            if missing_binding is not None and not request.initial_history:
+                raise SessionActivationError(SESSION_HISTORY_UNAVAILABLE)
         return ActivationPlan(
             provider,
             request,
@@ -2047,6 +2073,7 @@ class LiveSessionService:
             proof,
             manual,
             cli_context=live.cli_context,
+            rebuild_command=live.waiting_request_id if missing_binding is not None else "",
         )
 
     async def _attach_runtime(
@@ -2091,7 +2118,13 @@ class LiveSessionService:
                         manual=plan.replacement_manual,
                     )
                     replacement_claimed = True
-                if plan.replaces is None:
+                if plan.rebuild_command and plan.replaces is not None:
+                    if not self._catalog.begin_history_rebuild(
+                        plan.replaces, plan.rebuild_command, reservation_id
+                    ):
+                        raise SessionActivationError(SESSION_HISTORY_UNAVAILABLE)
+                    attempt_id = reservation_id
+                elif plan.replaces is None:
                     attempt_id = uuid.uuid4().hex
                     if self._catalog.begin_open(live.id, attempt_id) is None:
                         raise SessionActivationError(SESSION_OPEN_UNKNOWN)
@@ -2112,14 +2145,18 @@ class LiveSessionService:
                             ReplacementState.OPENING,
                             runtime_session.binding,
                         )
-                        if self._activation_revision(live) != plan.revision:
-                            raise SessionActivationError(SESSION_OPEN_UNKNOWN)
+                    if (
+                        plan.rebuild_command or plan.replacement_proof is not None
+                    ) and self._activation_revision(live) != plan.revision:
+                        raise SessionActivationError(SESSION_OPEN_UNKNOWN)
                     self._catalog.replace_runtime_binding(
                         plan.replaces,
                         runtime_session.binding,
                         proof=plan.replacement_proof,
                         revision=self._revision_digest(plan.revision),
                         manual=plan.replacement_manual,
+                        rebuild_attempt=attempt_id,
+                        rebuild_command=plan.rebuild_command,
                     )
                     self._logger.info(
                         "runtime_binding_replaced session=%s previous_thread=%s thread=%s retained_messages=%d",
@@ -2169,6 +2206,14 @@ class LiveSessionService:
             release_opening = True
         except BaseException as error:
             try:
+                if (
+                    isinstance(error, RuntimeHistoryMissingError)
+                    and isinstance(request, ResumeSessionRequest)
+                    and runtime_session is None
+                    and error.binding == request.binding
+                    and error.reservation_id == reservation_id
+                ):
+                    release_opening = True
                 if replacement_claimed and plan.replacement_proof is not None:
                     not_applied = (
                         isinstance(error, RuntimeOpenNotAppliedError)
@@ -2185,6 +2230,13 @@ class LiveSessionService:
                         release_opening = True
                 if attempt_id:
                     if (
+                        plan.rebuild_command
+                        and isinstance(error, RuntimeOpenNotAppliedError)
+                        and error.reservation_id == attempt_id
+                        and self._catalog.restore_rebuild_source(live.id, attempt_id)
+                    ):
+                        release_opening = True
+                    elif (
                         isinstance(error, RuntimeOpenNotAppliedError)
                         and error.reservation_id == reservation_id
                         and plan.replaces is None

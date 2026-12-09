@@ -66,7 +66,7 @@ export function assistantContextSaveError(
 }
 
 export type AssistantContextLoadState =
-  'idle' | 'loading' | 'refreshing' | 'ready' | 'saving' | 'error'
+  'idle' | 'loading' | 'refreshing' | 'ready' | 'saving' | 'load-error' | 'error'
 
 export function assistantContextLoadState(
   panel: AiPanelState,
@@ -144,7 +144,7 @@ export function loadedAssistantContext(
       : panel
   }
   if (!selection) {
-    return { ...panel, contextState: 'error', contextError: { key: 'contextErrors.loadFailed' } }
+    return { ...panel, contextState: 'load-error', contextError: null }
   }
   const sameSession = panel.sessionId === selection.session_id
   return {

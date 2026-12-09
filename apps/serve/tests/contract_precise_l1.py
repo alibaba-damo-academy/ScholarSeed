@@ -32,7 +32,9 @@ class PreciseL1MaterialsTests(unittest.IsolatedAsyncioTestCase):
             return "shared-model"
 
         actions = Mock(invoke_compiled=AsyncMock())
-        materials = ReviewMaterials(Path("."), actions, Mock(finish_thread=load))
+        materials = ReviewMaterials(
+            Path("."), actions, Mock(finish_thread=load), parse_index=Mock()
+        )
         source = SimpleNamespace(snapshot={"source_revision": "revision"})
         live = SimpleNamespace(user_id="user", project_id="project")
         client = materials._reading_client(live, "paper", source, AsyncMock())
@@ -69,7 +71,7 @@ class PreciseL1MaterialsTests(unittest.IsolatedAsyncioTestCase):
             return {"ready": True}
 
         activities = Mock(finish_thread=AsyncMock(side_effect=finish_thread))
-        materials = ReviewMaterials(Path("."), actions, activities)
+        materials = ReviewMaterials(Path("."), actions, activities, parse_index=Mock())
         with (
             patch(
                 "service.literature.service.preparation.prepare_pdf", return_value=source
@@ -83,7 +85,14 @@ class PreciseL1MaterialsTests(unittest.IsolatedAsyncioTestCase):
                 live, "paper", "fixture-revision", "en", "Paper", b"PDF", check
             )
         self.assertEqual(asset, {"ready": True})
-        prepare.assert_called_once_with(b"PDF", "Paper", language="en", database=materials.database)
+        prepare.assert_called_once_with(
+            b"PDF",
+            "Paper",
+            "",
+            language="en",
+            database=materials.database,
+            parse_index=materials._parse_index,
+        )
         activities.finish_thread.assert_has_awaits(
             [call(ActivityDomain.BRIDGE, str.upper, "worker")]
         )
@@ -107,7 +116,7 @@ class PreciseL1MaterialsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_revoked_grant_prevents_decode(self):
         activities = Mock(finish_thread=AsyncMock())
-        materials = ReviewMaterials(Path("."), Mock(), activities)
+        materials = ReviewMaterials(Path("."), Mock(), activities, parse_index=Mock())
         with self.assertRaises(PermissionError):
             await materials.precise_asset(
                 Mock(),
@@ -141,7 +150,9 @@ class PreciseL1MaterialsTests(unittest.IsolatedAsyncioTestCase):
                 Mock(), "paper", revision, "en", "Paper", revision.encode(), AsyncMock()
             )
 
-        materials = ReviewMaterials(Path("."), Mock(), Mock(finish_thread=decode))
+        materials = ReviewMaterials(
+            Path("."), Mock(), Mock(finish_thread=decode), parse_index=Mock()
+        )
         with patch("service.literature.service.preparation.material_asset", side_effect=extract):
             first = asyncio.create_task(request("first"))
             await asyncio.wait_for(entered.wait(), 1)
