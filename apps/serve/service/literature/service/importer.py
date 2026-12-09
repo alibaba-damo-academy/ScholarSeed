@@ -31,13 +31,13 @@ from service.literature.service.metadata import (
 from service.platform.content import ContentPort, ImportSourceContent
 from service.platform.pdf import PdfDocumentError, PdfPasswordError, pdf_document_info
 
-#: BibTeX 文件扩展名。
+#: BibTeX file extension.
 BIB_SUFFIXES = frozenset({".bib", ".bibtex"})
 
-#: RIS 文件扩展名。
+#: RIS file extension.
 RIS_SUFFIXES = frozenset({".ris"})
 
-#: PDF 扩展名。
+#: PDF extension.
 PDF_SUFFIXES = frozenset({".pdf"})
 
 MAX_BIBLIOGRAPHY_BYTES = 2 * 1024 * 1024
@@ -60,7 +60,7 @@ class ImportOutcome:
     """一次导入的结果。"""
 
     items: tuple[LiteratureItem, ...]
-    #: 解析出但缺标题、被丢弃的条数, 显式回报而不是静默吞掉。
+    #: Count of parsed records dropped for missing titles, reported explicitly rather than swallowed silently.
     skipped: int = 0
 
 

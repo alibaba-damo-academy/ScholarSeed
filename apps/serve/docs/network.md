@@ -1,4 +1,4 @@
-<a id="模型表单预置接收方登记"></a>
+<a id="preset-model-form-recipient-registry"></a>
 # Preset Model Form Recipient Registry
 
 [`providers.py`](../service/chat/service/providers.py) is the execution source of truth for preset IDs, complete addresses, protocols, and form hints. The table below registers preset recipient hosts only, for development review and validation by [`contract_model_profiles.py`](../tests/contract_model_profiles.py); it is not a runtime allowlist or default outbound-network list, and it does not authorize custom endpoints on the user's behalf. New presets must be registered here in sync and reviewed for data, credential, and protocol boundaries; credentials must not be inferred from hosts in the table.

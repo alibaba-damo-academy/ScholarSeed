@@ -139,7 +139,7 @@
       "selection_too_large": "选区及所在段落过长，请缩小选区后重试。",
       "literature_missing": "文献不存在，请重新打开文献。",
       "document_too_large": "文献处理超过限制，请重新尝试以获取具体原因。",
-      "file_too_large": "此文档级操作仅支持不超过 30 MiB 的 PDF。请使用更小的文献；图表解释不受此文件大小限制。",
+      "file_too_large": "此文档级操作仅支持不超过 100 MiB 的 PDF。请使用更小的文献；图表解释不受此文件大小限制。",
       "input_too_large": "本次分析的输入内容超过处理预算。请缩小选区或输入内容；全文解读可尝试切换长上下文模型。",
       "source_changed": "源 PDF 已变化，请重新打开文献后重试。",
       "page_out_of_range": "页码超出文献范围。",

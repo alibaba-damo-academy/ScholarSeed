@@ -25,10 +25,13 @@ from service.chat.persistence.events import ProductEventStore
 from service.chat.runtime.live import LiveSession
 from service.platform.activity import Activities, ActivityDomain
 from service.platform.bridge import ArtifactPublishFailure
+from service.platform.grants import BridgeGrant
 from service.platform.http_activity import ServeApplication
 from service.platform.vocabulary import (
+    BRIDGE_INVOCATION_HEADER,
     BRIDGE_SESSION_HEADER,
     BRIDGE_TOKEN_HEADER,
+    OBSERVATION_CONTEXT_ENV,
 )
 
 PREFIX = "/api/internal/bridge/"
@@ -71,6 +74,7 @@ class ScopedBridgeDrainContracts(unittest.IsolatedAsyncioTestCase):
         self.live.publish = AsyncMock()
         self.live.publish_artifact = AsyncMock(return_value={"id": "artifact"})
         self.live.display_card = AsyncMock(return_value={"id": "card"})
+        self.live.component_catalog = Mock(return_value=[{"id": "confirm"}])
         self.live.plans = SimpleNamespace(current=lambda: {"items": []}, enabled=lambda: True)
         self.live.skill_state_by_name = AsyncMock(return_value=None)
         self.live.set_task_lease = Mock(wraps=self.live.set_task_lease)
@@ -286,6 +290,130 @@ class ScopedBridgeDrainContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["reason"], "task_context_stale")
         self.live.set_task_lease.assert_not_called()
+
+    async def test_skill_admission_waits_for_the_original_native_turn(self):
+        for cancelled in (False, True):
+            with self.subTest(cancelled=cancelled):
+                self.runtime.skill_admission.reset_mock()
+                self.live.ledger.active_turn_id = ""
+                grant = BridgeGrant.create(
+                    "turn", self.live.id, "http://127.0.0.1", None, root=self.root
+                )
+                self.addCleanup(grant.close)
+                grant.activate(self.live)
+                self.live.cli_context = grant
+                headers = {
+                    **self.headers,
+                    BRIDGE_TOKEN_HEADER: grant.token,
+                    BRIDGE_INVOCATION_HEADER: "skill-start",
+                }
+                pending = asyncio.create_task(
+                    self.client.post(
+                        PREFIX + "skill/admit", json={"path": str(self.script)}, headers=headers
+                    )
+                )
+                try:
+                    done, _ = await asyncio.wait({pending}, timeout=0.05)
+                    self.assertFalse(done, pending.result().text if done else None)
+                    self.runtime.skill_admission.assert_not_awaited()
+                    if cancelled:
+                        self.live.close_cli_context()
+                    else:
+                        self.live.ledger.active_turn_id = "turn"
+                        grant.mark_turn_ready()
+                    response = await asyncio.wait_for(pending, timeout=1)
+                    self.assertEqual(response.status_code, 403 if cancelled else 200, response.text)
+                    if cancelled:
+                        self.runtime.skill_admission.assert_not_awaited()
+                    else:
+                        self.runtime.skill_admission.assert_awaited_once()
+                finally:
+                    pending.cancel()
+                    await asyncio.gather(pending, return_exceptions=True)
+
+    async def test_card_and_session_cli_routes_wait_for_native_turn_and_log_safe_denial(self):
+        for route in (PREFIX + "component/catalog", PREFIX + "plan/get"):
+            with self.subTest(route=route):
+                self.live.ledger.active_turn_id = ""
+                grant = BridgeGrant.create(
+                    "turn", self.live.id, "http://127.0.0.1", None, root=self.root
+                )
+                self.addCleanup(grant.close)
+                grant.activate(self.live)
+                self.live.cli_context = grant
+                headers = {
+                    **self.headers,
+                    BRIDGE_TOKEN_HEADER: grant.token,
+                    BRIDGE_INVOCATION_HEADER: "cli-startup",
+                }
+                pending = asyncio.create_task(self.client.post(route, json={}, headers=headers))
+                try:
+                    done, _ = await asyncio.wait({pending}, timeout=0.05)
+                    self.assertFalse(done, pending.result().text if done else None)
+                    self.live.ledger.active_turn_id = "turn"
+                    grant.mark_turn_ready()
+                    response = await asyncio.wait_for(pending, timeout=1)
+                    self.assertEqual(response.status_code, 200, response.text)
+                finally:
+                    pending.cancel()
+                    await asyncio.gather(pending, return_exceptions=True)
+
+        self.live.ledger.active_turn_id = ""
+        interrupted_grant = BridgeGrant.create(
+            "interrupt-turn", self.live.id, "http://127.0.0.1", None, root=self.root
+        )
+        self.addCleanup(interrupted_grant.close)
+        interrupted_grant.activate(self.live)
+        self.live.cli_context = interrupted_grant
+        interrupt_headers = {
+            **self.headers,
+            BRIDGE_TOKEN_HEADER: interrupted_grant.token,
+            BRIDGE_INVOCATION_HEADER: "cli-interrupted",
+        }
+        with self.assertLogs("service.chat.api.bridge", level="WARNING") as bridge_logs:
+            pending_interrupt = asyncio.create_task(
+                self.client.post(PREFIX + "component/catalog", json={}, headers=interrupt_headers)
+            )
+            try:
+                done, _ = await asyncio.wait({pending_interrupt}, timeout=0.05)
+                self.assertFalse(done)
+                self.live.interrupt_generation += 1
+                denied = await asyncio.wait_for(pending_interrupt, timeout=1)
+                self.assertEqual(denied.status_code, 403, denied.text)
+            finally:
+                pending_interrupt.cancel()
+                await asyncio.gather(pending_interrupt, return_exceptions=True)
+
+            observation_grant = BridgeGrant.create(
+                "obs-turn",
+                self.live.id,
+                "http://127.0.0.1",
+                None,
+                root=self.root,
+                context_env=OBSERVATION_CONTEXT_ENV,
+            )
+            self.addCleanup(observation_grant.close)
+            observation_grant.activate(self.live)
+            self.live.observation_context = observation_grant
+            misuse = await asyncio.wait_for(
+                self.client.post(
+                    PREFIX + "component/catalog",
+                    json={},
+                    headers={
+                        **self.headers,
+                        BRIDGE_TOKEN_HEADER: observation_grant.token,
+                        BRIDGE_INVOCATION_HEADER: "cli-obs-misuse",
+                    },
+                ),
+                timeout=0.5,
+            )
+            self.assertEqual(misuse.status_code, 403, misuse.text)
+
+        joined = "\n".join(bridge_logs.output)
+        self.assertIn("reason=snapshot_mismatch", joined)
+        self.assertIn("reason=observation_context_misuse", joined)
+        self.assertNotIn(interrupted_grant.token, joined)
+        self.assertNotIn(observation_grant.token, joined)
 
     async def test_skill_inventory_wait_cannot_grant_access_to_the_next_turn(self):
         async def admission(**kwargs):

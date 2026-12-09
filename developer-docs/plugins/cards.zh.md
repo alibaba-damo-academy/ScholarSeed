@@ -22,7 +22,7 @@ summary: 按要完成的交互选择公共业务卡片、Conversation 组件与�
 | --- | --- |
 | 复用检索、文献选择、授权或保存流程 | 由所属领域工具驱动公共 slot |
 | 自己组织已有对话 UI | Conversation 组件，并接入实际 props 和回调 |
-| 在回答中组合图表、数据表、证据或产物预览 | 先使用 `scholarseed-product-operations` 的对话卡片指南及现有组合 slot |
+| 在回答中组合图表、数据表、证据或产物预览 | 先使用 `scholarseed-product-operations` 的对话卡片指南及现有声明式展示 |
 | 收集自己的业务选择 | 自定义 slot、数据/动作 schema 和组件代码 |
 
 ## 公共业务 slot
@@ -34,7 +34,8 @@ summary: 按要完成的交互选择公共业务卡片、Conversation 组件与�
 | `preview.literature-results` | 完整结果、筛选、分页与来源 | 从检索摘要打开详情，可选择论文、查看来源或加入文献库。 | [Details.tsx:35](../../apps/desktop/src/web/features/literature/Details.tsx#L35) |
 | `literature.selection` | 论文子集选择 | 兼容已有文献流程；用户勾选后返回论文 ID 列表。 | [Choices.tsx:19](../../apps/desktop/src/web/features/literature/Choices.tsx#L19) |
 | `literature.authorization` | 全文授权涉及的论文 | 通过文献授权流程展示，用户确认后才获取全文。 | [Choices.tsx:19](../../apps/desktop/src/web/features/literature/Choices.tsx#L19) |
-| `display.literature-references` | 引用列表与来源操作 | 展示正文引用的文献，可打开来源、入库或设置分类。 | [References.tsx:131](../../apps/desktop/src/web/features/literature/References.tsx#L131) |
+
+引用列表由下文 Conversation 的 `CitationLink` 与 `CitationSources` 导出组件渲染，不是公共 slot；`display.literature-references` 未注册。公共 slot 的权威清单是 [descriptor.py](../../apps/serve/service/capabilities/service/descriptor.py) 中的 `PUBLIC_COMPONENT_PROVIDERS`。
 
 描述符引用公共组件时设置 `public: true`，指定 slot 和场景文件，不提供 entry。实际数据和动作以[组件目录](api.zh.md#查询组件与-slot)为准。
 
@@ -52,7 +53,7 @@ summary: 按要完成的交互选择公共业务卡片、Conversation 组件与�
 ```typescript
 const VIEWS = {
   'display.literature-search': LiteratureResults,
-  'display.literature-references': LiteratureReferences,
+  'display.literature-review': LiteratureReviewCard,
   'preview.literature-results': LiteratureDetails,
 };
 const CHOICES = ['interaction.question', 'literature.authorization'];
@@ -108,19 +109,23 @@ const LEGACY_SELECTION = 'literature.selection';
 科研结果保留添加到文献库、仅添加元信息和 BibTeX 导出。引用入口仍打开实际来源。
 
 
-![display.literature-references 的引用组件预览](../assets/plugins/cards/display.literature-references.png)
+![Conversation References 引用组件预览](../assets/plugins/cards/display.literature-references.png)
 
-## 统一技能与组合 slot
+## 统一技能与声明式展示
 
-Agent 通过 `scholarseed-product-operations` 按需加载对话卡片指南，发现当前官方 UI，并读取三类 reference。资料位于当前仓库的 `skills/community/scholarseed-product-operations/`，入口为 `references/scholarseed-chat-ui/guides/conversation.md`。原三个独立对话技能已经并入此技能，不再分别安装。
+Agent 通过 `scholarseed-product-operations` 按需加载对话卡片指南，发现当前官方 UI，并读取其 reference。资料位于当前仓库的 `skills/community/scholarseed-product-operations/`，入口为 `references/scholarseed-chat-ui/guides/conversation.md`。原三个独立对话技能已经并入此技能，不再分别安装。
 
-| 当前组合 slot | 用途 | 数据契约与示例 |
+原组合 slot `rich-content.compose`、`research-evidence.select`、`artifacts-workbench.preview` 已退役且未注册；不得调用它们，也不得发送 blocks 包装。
+
+| 当前入口 | 用途 | 数据契约与示例 |
 | --- | --- | --- |
-| `rich-content.compose` | 图表、表格、公式、流程图、代码与正文 | `references/scholarseed-chat-ui/guides/content.md` |
-| `research-evidence.select` | 完整证据、来源定位与用户选择 | `references/scholarseed-chat-ui/guides/evidence.md` |
-| `artifacts-workbench.preview` | 文件路径、版本及已提供内容的预览 | `references/scholarseed-chat-ui/guides/workbench.md` |
+| `conversation.ui` 搭配 `plot.view`、`formula.view`、`markdown.view` | 图表、带标注公式与原生 Markdown 展示 | `references/scholarseed-chat-ui/guides/content.md` |
+| `table.view` 走 `component/request` | 原始行选择与继续操作 | `references/scholarseed-chat-ui/guides/selection.md` |
+| 原生文件卡片与工作台 | 产物发布、版本与预览；没有独立的产物 slot | `references/scholarseed-chat-ui/guides/workbench.md` |
 
-已有组合能表达需求时只提供符合 schema 的 JSON，不重新生成插件。组合之外的新交互由 `plugin-create` 创建、检查和发布，再由用户确认安装。公共领域 slot 仍走领域工具；不得把任意 `Conversation` 导出当作可直接调用的 slot。
+引用与证据规则见 `references/scholarseed-chat-ui/guides/evidence.md`；没有独立的证据选择 slot。
+
+已有声明式展示能表达需求时只提供符合 schema 的 JSON，不重新生成插件。展示之外的新交互由 `plugin-create` 创建、检查和发布，再由用户确认安装。公共领域 slot 仍走领域工具；不得把任意 `Conversation` 导出当作可直接调用的 slot。
 
 按“自然说明—组件卡片—结果解释”组织回答，不把十几个独立组件塞进一个插件页面。技术名称、版本和日志只用于调试。
 
@@ -130,9 +135,9 @@ Agent 通过 `scholarseed-product-operations` 按需加载对话卡片指南，�
 
 | 类别 | 当前导出 | 开发者负责什么 |
 | --- | --- | --- |
-| 正文与富内容 | `Markdown`、`Code`、`Formula`、`Tabulation`、`Diagram`、`Canvas`、`Content` | 原始内容及受控复制/打开回调；显示代码或图形不等于执行代码；图片共享实现保留在原生宿主，Markdown 多图接入另行规划 |
+| 正文与富内容 | `Markdown`、`Formula`、`Tabulation`、`Canvas` | 原始内容及受控复制/打开回调；显示代码或图形不等于执行代码；图片共享实现保留在原生宿主，Markdown 多图接入另行规划 |
 | 图表与数据表 | `Plot`、`BarChart`、`GroupedBarChart`、`StackedBarChart`、`LineChart`、`ScatterChart`、`PieChart`、`DonutChart`、`Histogram`、`BoxPlot`、`Heatmap`、`DataTable` | 明确数据列、单位、缺失值与来源；复用官方 ECharts/TanStack 能力，不传任意可执行配置 |
-| 科研结果 | `Results`、`Details`、`References`、`Downloads`、`Delivery`、`Review` | 真实业务数据与领域操作端口；通常接收 `content` 与 `ports` |
+| 科研结果 | `Results`、`Details`、`Review` | 真实业务数据与领域操作端口；通常接收 `content` 与 `ports` |
 | 引用与证据 | `CitationLink`、`CitationSources` | 完整摘录、来源定位、历史快照与跳转；前端标签不是读取权限 |
 | 产物与工作台 | `FileFormatIcon`、`Artifact`、`ArtifactGroup`、`ArtifactMenuItems`、`FileMenuItems`、`ArtifactDestination` | 不可变文件/版本身份、保存/导入/打开结果；图标、分组与菜单不是新业务卡片 |
 
@@ -154,7 +159,7 @@ Schema 规则支持种子随机数据及 JSON 编辑；随机材料只是预览�
 
 ### 复制正文而不是界面
 
-书深的“复制消息”按本轮顺序合并自然语言与卡片文本，没有独立的卡片复制按钮。官方组件登记原始数据而不是抓取 DOM：图表与数据表保留完整数据及单位，代码保留折叠行，证据保留完整摘录、来源定位与已保存选择，产物预览保留路径、版本和已提供内容，不读取所链接文件。
+书深的“复制消息”按本轮顺序合并自然语言与卡片文本，没有独立的卡片复制按钮。官方组件登记原始数据而不是抓取 DOM：图表与数据表保留完整数据及单位，代码保留折叠行，产物预览保留路径、版本和已提供内容，不读取所链接文件。
 
 布局容器、图标和菜单本身没有可复制业务正文；自定义内容需要按[复制 SDK](api.zh.md#提供卡片的复制内容)补充登记。自动登记的组件使用 `mount()` 的上下文；不要再用 `setCopyContent()` 覆盖同一界面的其他组件。
 

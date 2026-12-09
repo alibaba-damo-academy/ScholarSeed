@@ -395,8 +395,8 @@ def register_reading_routes(
                 or replacement_projection.viewer != current_projection.viewer
             ):
                 raise ContentError("literature_attachment_invalid")
-            # 换内容 = 换一份独占文件: 旧文件与它派生的全文索引都在这一步里收掉,
-            # 否则旧 revision 的索引行会永远留在库里, 再也没人能指认它。
+            # Replacing content means a new exclusive file: the old file and its derived full-text index are cleared in this step,
+            # otherwise the old revision's index rows stay in the library forever with nothing able to identify them.
             revision = attachments.commit_attachment(
                 literature_id,
                 attachment_id,

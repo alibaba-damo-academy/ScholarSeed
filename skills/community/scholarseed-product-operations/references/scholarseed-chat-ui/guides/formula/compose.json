@@ -3,7 +3,7 @@
   "slot": "formula.view",
   "title": "formula",
   "data": {
-    "caption": "Percentage",
+    "caption": "百分比 / Percentage",
     "source": "\\frac{80}{100}\\times100\\%"
   }
 }

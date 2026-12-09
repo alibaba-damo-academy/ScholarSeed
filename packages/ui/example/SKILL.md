@@ -1,13 +1,17 @@
 ---
 name: method-comparison
 version: 1.0.0
-description: 先由用户选择对比维度，再按用户确认的范围组织论文方法对比。
+description: Let the user choose comparison dimensions first, then organize the paper method comparison within the user-confirmed scope.
 ---
 
-# 方法对比
+# Method comparison
 
-先读取宿主组件目录并查找 `methods.comparison`。使用组件请求入口展示候选对比维度，
-等待其确认结果；候选项由本次论文内容决定，不把预览样例当作真实证据。
+First read the host component catalog and look up `methods.comparison`. Use the
+component request entry to present candidate comparison dimensions and wait for
+the confirmation result; candidates are determined by the current papers'
+content, and preview samples must not be treated as real evidence.
 
-用户在卡片确认后，直接使用返回的 `selected` 维度继续方法对比，不再次要求文字确认。
-取消或请求失败时不要假装收到确认，也不要执行保存或入库操作。
+After the user confirms on the card, continue the method comparison directly
+with the returned `selected` dimensions without asking for textual confirmation
+again. On cancellation or request failure, do not pretend a confirmation was
+received, and do not perform save or library-ingestion operations.

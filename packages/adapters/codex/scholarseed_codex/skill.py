@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import replace
+from functools import cache
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Mapping
 
@@ -54,31 +55,33 @@ def session_skill_inventory(
 ) -> SkillInventory:
     if not configurations:
         return inventory
+
+    # Reuse identities within this snapshot. A later refresh must resolve symlinks again.
+    @cache
+    def identity(spelling: str) -> str:
+        return path_identity(Path(spelling))
+
     enabled_by_path = {
-        path_identity(configuration.path): configuration.enabled for configuration in configurations
+        identity(str(configuration.path)): configuration.enabled for configuration in configurations
     }
-    skills = tuple(
-        (
+    skills = []
+    for skill in inventory.skills:
+        enabled = enabled_by_path.get(identity(str(skill.path)))
+        if enabled is None or skill.availability is SkillAvailability.ERROR:
+            skills.append(skill)
+            continue
+        skills.append(
             replace(
                 skill,
-                enabled=enabled_by_path[path_identity(skill.path)],
-                availability=(
-                    SkillAvailability.AVAILABLE
-                    if enabled_by_path[path_identity(skill.path)]
-                    else SkillAvailability.DISABLED
-                ),
+                enabled=enabled,
+                availability=SkillAvailability.AVAILABLE if enabled else SkillAvailability.DISABLED,
             )
-            if path_identity(skill.path) in enabled_by_path
-            and skill.availability is not SkillAvailability.ERROR
-            else skill
         )
-        for skill in inventory.skills
-    )
     revision_payload = json.dumps(
         [inventory.revision, session_skill_config(configurations)], sort_keys=True
     )
     revision = hashlib.sha256(revision_payload.encode(SKILL_REVISION_ENCODING)).hexdigest()
-    return replace(inventory, skills=skills, revision=revision)
+    return replace(inventory, skills=tuple(skills), revision=revision)
 
 
 class CodexSkillControl:

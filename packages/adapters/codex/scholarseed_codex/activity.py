@@ -13,7 +13,7 @@ from scholarseed_codex.protocol.mcp import JsonValue
 from scholarseed_codex.protocol.session import CodexNativeActivityCategory
 from scholarseed_codex.protocol.state import AppServerError
 from scholarseed_codex.rpc import RPC_INTERNAL_ERROR
-from scholarseed_codex.utils import path_identity
+from scholarseed_codex.utils import path_identity, rpc_thread_scope
 from scholarseed_runtime.contract.session import RuntimeExecutionThread, RuntimeExecutionTreeBlocker
 
 NATIVE_ACTIVITY_PAGE_SIZE = 100
@@ -231,26 +231,27 @@ class NativeActivity:
         """Check a verified descendant's execution without using its parent's activity."""
         generation = self._host.process_generation
         try:
-            if not actor_id or actor_id == self._root_thread_id:
-                raise _NativeActivityError(NativeActivityBlocker.UNKNOWN_OWNERSHIP)
-            if self._root_thread_id not in await self._loaded(generation):
-                raise _NativeActivityError(NativeActivityBlocker.THREAD_NOT_LOADED)
-            scope = self._actor_scope(await self.descendants(), actor_id)
-            revision = sum(activity_revision(node.thread_id) for node in scope[1])
-            state = await NativeActivity(
-                self._host, actor_id, known_roots=tuple(self._known_roots)
-            ).inspect()
-            self._require_generation(generation)
-            if not state.complete:
-                return state
-            if self._root_thread_id not in state.loaded_thread_ids:
-                raise _NativeActivityError(NativeActivityBlocker.THREAD_NOT_LOADED)
-            if scope != self._actor_scope(await self.descendants(), actor_id):
-                raise _NativeActivityError(NativeActivityBlocker.UNKNOWN_OWNERSHIP)
-            if revision != sum(activity_revision(node.thread_id) for node in scope[1]):
-                raise _NativeActivityError(NativeActivityBlocker.LOADED_THREADS_CHANGED)
-            self._require_generation(generation)
-            return replace(state, revision=revision)
+            with rpc_thread_scope(self._root_thread_id):
+                if not actor_id or actor_id == self._root_thread_id:
+                    raise _NativeActivityError(NativeActivityBlocker.UNKNOWN_OWNERSHIP)
+                if self._root_thread_id not in await self._loaded(generation):
+                    raise _NativeActivityError(NativeActivityBlocker.THREAD_NOT_LOADED)
+                scope = self._actor_scope(await self.descendants(), actor_id)
+                revision = sum(activity_revision(node.thread_id) for node in scope[1])
+                state = await NativeActivity(
+                    self._host, actor_id, known_roots=tuple(self._known_roots)
+                ).inspect()
+                self._require_generation(generation)
+                if not state.complete:
+                    return state
+                if self._root_thread_id not in state.loaded_thread_ids:
+                    raise _NativeActivityError(NativeActivityBlocker.THREAD_NOT_LOADED)
+                if scope != self._actor_scope(await self.descendants(), actor_id):
+                    raise _NativeActivityError(NativeActivityBlocker.UNKNOWN_OWNERSHIP)
+                if revision != sum(activity_revision(node.thread_id) for node in scope[1]):
+                    raise _NativeActivityError(NativeActivityBlocker.LOADED_THREADS_CHANGED)
+                self._require_generation(generation)
+                return replace(state, revision=revision)
         except _NativeActivityError as error:
             reason = error.blocker
         except AppServerError:
@@ -425,7 +426,8 @@ class NativeActivity:
         self, method: str, params: dict[str, Any], generation: int
     ) -> dict[str, Any]:
         self._require_generation(generation)
-        result = await self._host.request(method, params, generation=generation)
+        with rpc_thread_scope(self._root_thread_id):
+            result = await self._host.request(method, params, generation=generation)
         self._require_generation(generation)
         if not isinstance(result, dict):
             raise _NativeActivityError(NativeActivityBlocker.INVALID_RESPONSE)

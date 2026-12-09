@@ -643,11 +643,15 @@
   --assistant-floating-panel-max-height: calc(100vh - 60px);
   --assistant-floating-panel-radius: 16px;
   --assistant-floating-panel-shadow: 0 16px 42px rgb(30 28 18 / 16%), 0 2px 8px rgb(30 28 18 / 8%);
+  /* Fallback for the runtime-injected --floating-available-height when no floating host is present. */
+  --floating-available-height-default: 100vh;
   --assistant-stream-empty-line-height: 1.7;
   --assistant-stream-empty-heading-size: var(--font-display-lv1);
   --assistant-stream-empty-description-size: var(--font-body-lv1);
   --literature-author-tooltip-max-height: 240px;
   --literature-search-query-max-width: 350px;
+  /* Thumb stays narrower than the --space-2 overlay track to keep the hover hit area. */
+  --literature-panel-scrollbar-thumb-width: 5px;
   /* Keeps optional metadata from displacing the primary status in compact rows. */
   --layout-inline-metadata-max-width: min(180px, 28vw);
   --layout-reading-width: 720px;
@@ -659,6 +663,8 @@
   --conversation-interaction-reply-max-width: 100%;
   --conversation-inline-gutter: var(--space-6);
   --conversation-scrollbar-width: 9px;
+  /* Fallback for the consumer-set --scroll-area-vertical-control-inset; never set the original at :root. */
+  --scroll-area-vertical-control-inset-default: 0px;
 }
 
 :root[data-theme='dark'] {

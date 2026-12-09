@@ -816,7 +816,7 @@ export function LiteraturePanel(): React.JSX.Element {
       </div>
       <ScrollArea
         overlay
-        className="-mr-[var(--space-4)] flex-1 [--overlay-scrollbar-size:var(--space-2)] [&>[role=scrollbar]]:invisible group-hover/literature-panel:[&>[role=scrollbar]]:visible [&_[data-scroll-thumb]]:right-0 [&_[data-scroll-thumb]]:!w-[5px]"
+        className="-mr-[var(--space-4)] flex-1 [--overlay-scrollbar-size:var(--space-2)] [&>[role=scrollbar]]:invisible group-hover/literature-panel:[&>[role=scrollbar]]:visible [&_[data-scroll-thumb]]:right-0 [&_[data-scroll-thumb]]:!w-[var(--literature-panel-scrollbar-thumb-width)]"
         viewportClassName="lit-side-scroll h-full pr-[var(--space-4)] [&>div]:content-start [&>div]:pb-[var(--space-4)]"
       >
         <Collapsible

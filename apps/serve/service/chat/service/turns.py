@@ -2156,11 +2156,17 @@ class TurnService:
     ) -> tuple[dict[str, Any], int]:
         queued_message_id = queued.queued_message_id
         try:
-            admission = await self._typed_input(live, body)
+            has_snapshot = bool(body.get(QUEUED_ASSISTANT_SNAPSHOT_ID))
+            admission = await self._typed_input(live, body, allow_context_only=has_snapshot)
             revision = self._expected_context_revision(body)
             active_revision = getattr(live, "active_assistant_revision", None)
             active_snapshot_id = str(getattr(live, "active_assistant_snapshot_id", ""))
-            if revision is not None and revision != active_revision:
+            context = self._freeze_context(live, body, admission) if has_snapshot else None
+            if isinstance(context, tuple):
+                failure, status = context
+                await self._reject_steer(live, queued, failure["error"])
+                return failure, status
+            if context is None and revision is not None and revision != active_revision:
                 await self._reject_steer(
                     live,
                     queued,
@@ -2171,18 +2177,21 @@ class TurnService:
                     "error": "assistant_context_revision_not_active",
                     "active_revision": active_revision,
                 }, HTTP_CONFLICT
-            admission = TurnAdmission(
-                turn_input=admission.turn_input,
-                display_text=admission.display_text,
-                skill_versions=admission.skill_versions,
-                references=admission.references,
-                assistant_snapshot_id=active_snapshot_id,
-                assistant_context_revision=active_revision,
-            )
+            self._require_turn_content(live, admission, context)
+            if context is not None and (context.snapshot.items or revision != active_revision):
+                admission = self._with_context(admission, context)
+            else:
+                context = None
+                admission = replace(
+                    admission,
+                    assistant_snapshot_id=active_snapshot_id,
+                    assistant_context_revision=active_revision,
+                )
             live.trace_turn_input(
                 admission.turn_input,
                 user_text=admission.display_text,
                 steer=True,
+                product_context=context.model_context if context is not None else "",
                 skill_versions=admission.skill_versions,
                 assistant_snapshot_id=admission.assistant_snapshot_id,
                 assistant_context_revision=admission.assistant_context_revision,
@@ -2261,6 +2270,9 @@ class TurnService:
                 "ok": False,
                 "error": RUNTIME_TURN_STEER_FAILED,
             }, HTTP_CONFLICT
+        if context is not None and live.ledger.active_turn_id == expected_turn_id:
+            live.active_assistant_snapshot_id = admission.assistant_snapshot_id
+            live.active_assistant_revision = admission.assistant_context_revision
         await live.record_user_history(
             admission.display_text,
             references=admission.references,
@@ -2271,7 +2283,10 @@ class TurnService:
             origin=USER_MESSAGE_ORIGIN_STEER,
         )
         await live.bind_user_history(client_turn_id, vendor_turn_id=turn_id)
-        self._release_queued_context(live, client_turn_id)
+        if context is not None:
+            self._finalize_context(live.id, client_turn_id, AssistantTurnFinalization.ACCEPTED)
+        else:
+            self._release_queued_context(live, client_turn_id)
         if not live.catalog.remove_queued_message(live.id, queued_message_id):
             await live.persistence.run(
                 live.catalog.fail_queued_submission,

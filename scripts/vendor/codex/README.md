@@ -1,7 +1,7 @@
-<a id="codex-runtime-制品维护"></a>
+<a id="codex-runtime-artifact-maintenance"></a>
 # Codex Runtime Artifact Maintenance
 
-<a id="macos-packaging-profile--macos-打包策略"></a>
+<a id="macos-packaging-profile"></a>
 ## macOS Packaging Profile
 
 The product supports macOS 13 and does not expose Codex voice. The macOS bundle
@@ -29,11 +29,11 @@ This pin includes the upstream context-usage boundary fix: failed output remains
 
 The Windows binding was computed on macOS from the verified official archive and the canonical reproducible packaging recipe. Its predicted receipt bytes do not replace the official executable's Windows version probe; native Windows builds must execute that probe and match the bound tree and ZIP digests. The component ZIP has not been published or accepted as an installed Windows runtime.
 
-中文：当前三平台固定官方 0.171.0，包含失败输出的原生上下文估算边界修复；自动压缩由 Codex Harness 统一处理，适配层只负责消耗统计与事件投影。Windows 组件绑定来自已校验原包和可复现打包规则；macOS 静态生成的预期字节不替代 Windows 原生版本探测、安装或沙箱验收，组件 ZIP 尚未发布。
+All three platforms are currently pinned to official 0.171.0, which includes the native context-estimate boundary fix for failed output; automatic compaction is handled uniformly by the Codex Harness, and the adapter is responsible only for spending statistics and event projection. The Windows component binding comes from the verified original package and the reproducible packaging recipe; the expected bytes statically generated on macOS do not replace Windows native version probing, installation, or sandbox acceptance, and the component ZIP has not been published.
 When a platform entry does not specify a version, the manifest's top-level version is used; cache identity and version probing both use the selected platform's version.
 Windows upgrades also verify the complete official archive, the component content binding, and exact sandbox-version admission. macOS verification cannot be used to claim acceptance of the Windows native privilege helper or installed build.
 
-The Windows sandbox resource interface retains the version compatibility reviewed in the Adapter. The currently packaged native helper accepts only `0.171.0` from the frozen manifest; the Adapter's compatibility with older interface versions does not expand helper admission. The helper must match the signed component for the requested version; path, entrypoint digest, Owner-only repair, and DACL checks remain unchanged. See [Adapter compatibility notes](../../../packages/adapters/codex/README.md#windows-01710-沙箱适配) for the official source comparison and boundaries.
+The Windows sandbox resource interface retains the version compatibility reviewed in the Adapter. The currently packaged native helper accepts only `0.171.0` from the frozen manifest; the Adapter's compatibility with older interface versions does not expand helper admission. The helper must match the signed component for the requested version; path, entrypoint digest, Owner-only repair, and DACL checks remain unchanged. See [Adapter compatibility notes](../../../packages/adapters/codex/README.md#windows-01710-sandbox-compatibility) for the official source comparison and boundaries.
 
 **gap**: Windows device testing, component publication, installation, and real model/tool turns have not yet been accepted. macOS arm64 / x64 have passed complete Runtime extraction and version probing; these checks do not establish Desktop model or tool acceptance, which requires separate real-product evidence.
 
@@ -41,7 +41,7 @@ This changes build inputs; it does not install a client or migrate data. Do not 
 
 The product accepts only official artifacts pinned in this manifest; it provides no custom native candidate source selection or compatible-version override.
 
-<a id="当前平台"></a>
+<a id="current-platforms"></a>
 ## Current Platforms
 
 ```text
@@ -50,7 +50,7 @@ codex-<version>-darwin-x64.tgz
 codex-<version>-win32-x64.tgz
 ```
 
-<a id="官方来源"></a>
+<a id="official-source"></a>
 ## Official Source
 
 First query the official stable version:
@@ -85,7 +85,7 @@ curl -fL --retry 3 \
   -o "scripts/vendor/codex/codex-${VERSION}-win32-x64.tgz"
 ```
 
-<a id="完整性记录"></a>
+<a id="integrity-records"></a>
 ## Integrity Records
 
 Read the official SHA-512 integrity values from npm metadata:
@@ -111,9 +111,10 @@ resolver receipt. Derive it from the reviewed archive, including voice files,
 before seeding the shared CI cache. The following command takes the platform
 key and reads the archive identified by the updated manifest.
 
-macOS 升级 Codex 时，还需从已审核的官方包计算各架构的 `receiptSha256` 并写入
-`manifest.json`。清单涵盖完整运行时，包括打包时会排除的 voice 文件。在仓库根目录执行以下命令，
-分别传入 `darwin-arm64` 和 `darwin-x64`。
+When upgrading Codex on macOS, also compute each architecture's `receiptSha256` from the reviewed
+official package and write it into `manifest.json`. The manifest covers the complete runtime, including
+the voice files excluded during packaging. Run the following command from the repository root, passing
+`darwin-arm64` and `darwin-x64` respectively.
 
 ```bash
 python3 - darwin-arm64 <<'PYTHON'
@@ -145,7 +146,7 @@ print(hashlib.sha256(json.dumps(receipt, separators=(",", ":"), ensure_ascii=Fal
 PYTHON
 ```
 
-<a id="内容检查"></a>
+<a id="content-checks"></a>
 ## Content Checks
 
 The platform package must contain the complete Runtime, not just the main executable:
@@ -158,13 +159,13 @@ tar -tzf "codex-${VERSION}-win32-x64.tgz"
 
 Check at least:
 
-- `codex-package.json`；
+- `codex-package.json`;
 - `bin/codex` or `bin/codex.exe`;
-- code-mode host；
+- code-mode host;
 - platform helper programs such as the command runner and sandbox;
 - `target` and `entrypoint` in the manifest match the platform in the filename.
 
-<a id="更新步骤"></a>
+<a id="update-steps"></a>
 ## Update Steps
 
 1. Query the stable version of `@openai/codex@latest`.
@@ -175,7 +176,7 @@ Check at least:
 7. Run Desktop packaging contract tests and real builds on both platforms.
 6. Commit the manifest, documentation, and code changes; do not commit tgz files.
 
-<a id="验证"></a>
+<a id="verification"></a>
 ## Verification
 
 ```bash

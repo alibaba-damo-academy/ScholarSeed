@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -80,6 +81,9 @@ class BridgeGrant:
     snapshot: tuple[Any, ...] = field(default=(), repr=False)
     native_turn: str = ""
     revoked: bool = False
+    _turn_ready: asyncio.Event = field(
+        default_factory=asyncio.Event, repr=False, init=False, compare=False
+    )
 
     @classmethod
     def create(
@@ -178,27 +182,64 @@ class BridgeGrant:
         self.native_turn = native_turn
         self.snapshot = self._snapshot(owner)
 
-    def authenticates(self, owner: Any, token: str) -> bool:
-        turn = owner.publication_turn_id
-        if (
+    def _matches_owner(self, owner: Any, token: str) -> bool:
+        return not (
             self.revoked
             or self.owner is not owner
             or not token
             or not secrets.compare_digest(token.encode(), self.token.encode())
             or self.snapshot != self._snapshot(owner)
             or owner.bridge_activity is None
-            or not turn
             or getattr(owner, "user_interrupted", False)
-        ):
+        )
+
+    def mark_turn_ready(self) -> None:
+        self._turn_ready.set()
+
+    async def wait_for_turn(self, owner: Any, token: str, timeout: float) -> None:
+        """Wait for startup projection of the same grant without authorizing execution."""
+        if self.native_turn or owner.publication_turn_id or not self._matches_owner(owner, token):
+            return
+        try:
+            await asyncio.wait_for(self._turn_ready.wait(), timeout)
+        except TimeoutError:
+            return
+
+    def authenticates(self, owner: Any, token: str) -> bool:
+        turn = owner.publication_turn_id
+        if not turn or not self._matches_owner(owner, token):
             return False
         if not self.native_turn:
             self.native_turn = turn
         return self.native_turn == turn
 
+    def denial_reason(self, owner: Any, token: str) -> str:
+        if self.revoked:
+            return "grant_revoked"
+        if self.owner is not owner:
+            return "owner_mismatch"
+        if not token:
+            return "missing_token"
+        if not secrets.compare_digest(token.encode(), self.token.encode()):
+            return "token_mismatch"
+        if self.snapshot != self._snapshot(owner):
+            return "snapshot_mismatch"
+        if owner.bridge_activity is None:
+            return "missing_bridge_activity"
+        if getattr(owner, "user_interrupted", False):
+            return "user_interrupted"
+        turn = owner.publication_turn_id
+        if not turn:
+            return "missing_publication_turn"
+        if self.native_turn and self.native_turn != turn:
+            return "native_turn_mismatch"
+        return "access_denied"
+
     def close(self) -> None:
         self.revoked = True
         self.owner = None
         self.snapshot = ()
+        self._turn_ready.set()
         try:
             if self.shared:
                 with shared_context_lock(self.path.parent.parent):

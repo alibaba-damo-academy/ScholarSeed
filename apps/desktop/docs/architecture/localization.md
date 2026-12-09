@@ -1,4 +1,4 @@
-<a id="国际化开发接入规范"></a>
+<a id="localization-integration-guidelines"></a>
 # Localization Integration Guidelines
 
 ## Scope / Non-goals
@@ -20,16 +20,16 @@ This document is a consumer guide for the [i18n architecture](i18n.md); it does 
 
 React business code uses `react-i18next` directly; plain TypeScript receives an i18next translator or fixed-namespace function and does not read a store; main uses its own `mainLocalization()`. UI primitives consume messages through the standard provider or explicit props and do not import app/store. Pages do not create their own instance, language cache, or detector.
 
-<a id="最短接入流程"></a>
+<a id="minimal-integration-flow"></a>
 ### Minimal Integration Flow
 
 1. Add complete sentences under the owning namespace in `src/common/localization/locales/zh/*.json` and `en/*.json`. The resource aggregation module is generated from the JSON inventory and statically imports resources into the package. When adding a language, also update `LOCALES`; checks reject mismatches between registration and resources.
 2. Consume messages with `useTranslation(namespace)` or `Trans`; remove the old branch/dictionary from the unit migrated in this change. Do not concatenate fragments to imitate word order.
 3. Run `npm run i18n:generate` to generate types and runtime resource imports. Do not edit `types.d.ts` or `resources.ts` by hand.
-4. Run `pnpm ops ci check i18n --base <明确的Git-ref>`, `pnpm ops ci check types desktop`, domain checks, and applicable real-product verification.
+4. Run `pnpm ops ci check i18n --base <explicit-git-ref>`, `pnpm ops ci check types desktop`, domain checks, and applicable real-product verification.
 5. Review tooltips, placeholders, aria-labels, errors, toasts, status notices, and formatting; check translation meaning and long-copy layout.
 
-<a id="react-与普通-ts"></a>
+<a id="react-and-plain-ts"></a>
 ### React and Plain TypeScript
 
 ```tsx
@@ -45,7 +45,7 @@ const text = mainLocalization().t('preferences.failed')
 
 The existing foundation message is actually used for preference-sync failure; it is not demo data. Create message resources for business keys used in other examples before using them; do not copy an example verbatim if its key does not exist.
 
-<a id="插值复数与富文本"></a>
+<a id="interpolation-plurals-and-rich-text"></a>
 ### Interpolation, Plurals, and Rich Text
 
 JSON example: `"welcome": "你好 {{name}}"` / `"welcome": "Hello {{name}}"`; call `t('welcome', { name })`. Do not concatenate `name` in advance. Resource literals generate types; an additional call check covers cases where the library allows options to be omitted, and missing parameters must fail.
@@ -57,21 +57,21 @@ Use controlled `components` and `values` in `Trans` for rich text: put registere
 `Trans` does not subscribe to language changes by itself. Ordinary render trees are driven by the calling component's `useTranslation`. When storing a ReactNode in long-lived state such as a toast or notification queue, store an element whose owning display component consumes `useTranslation`, and render the message or `Trans` inside that component. Do not cache `t()` results or assume a cached `<Trans>` updates itself. Notification action buttons must also consume language in the display component. Existing `ToastExampleMessage`, `ToastExampleAction`, and preference failure/retry display components use this pattern; it is not an additional translation engine.
 
 
-<a id="持久化引用的展示来源与身份"></a>
+<a id="display-provenance-and-identity-of-persisted-references"></a>
 ### Display Provenance and Identity of Persisted References
 
 Assistant reference display provenance must not be inferred by matching “Untitled conversation” or stripping the “Text selection” suffix, or same-named user content could be modified by mistake. Under the required reference type and anchor conditions, `features/assistant/text.ts` renders explicit `label_fallback` or `selection_source_label`; an empty string is an explicit provenance value, not absence. Unknown markers fall back to the original label/title and do not automatically translate user titles.
 
 See the [provenance section of the i18n architecture](i18n.md#label-provenance-and-frozen-business-identity) for the full contract on provenance, admission identity, persistence, and model context; do not maintain a second Serve mechanism description in this integration guide. When changing display or restoration flows, check Desktop's `provenance.test.ts` and the Serve contracts listed in that section, and add evidence for real selection, sending, language switching, preview, and cold recovery as applicable to the current scope. Historical screenshots or contract tests do not replace real acceptance.
 
-<a id="错误状态与业务格式"></a>
+<a id="error-states-and-business-formatting"></a>
 ### Error States and Business Formatting
 
 Persisted or redrawable state stores a stable error code/message ID plus parameters and is translated at display time; do not permanently store the current Chinese copy in the business database or session. Preserve raw upstream errors in diagnostic details and localize the application's own explanation. Do not translate protocol states, paths, code, logs, user messages, or AI-generated content.
 
 `createFormatters(language)` provides `.number(value, options)`, `.date(value, options)`, and `.relative(value, unit, options)`. Pass the original business currency and precision for amounts, and preserve the original timeZone for dates; an English UI does not imply USD or a different time zone. Do not change search tokenization or file-sorting semantics.
 
-<a id="可执行接入示例"></a>
+<a id="executable-integration-example"></a>
 ### Executable Integration Example
 
 The `example` namespace below exists only in virtual resources for the document contract test and is not included in the product package. The test extracts code from this document and checks it using actual i18next/react-i18next types, the resource generator, and parameter checker. To use this pattern in the project, first create English and Chinese JSON for the actual business namespace, then adjust relative imports for the module location. The relative paths below assume `src/common/localization/`.
@@ -123,12 +123,12 @@ export function formatted(language: 'zh' | 'en', amount: number, timestamp: numb
 }
 ```
 
-<a id="增量检查与债务收紧"></a>
+<a id="incremental-checks-and-debt-tightening"></a>
 ### Incremental Checks and Debt Tightening
 
 `npm run i18n:check -- --base <ref>` uses an explicit commit/ref; `I18N_BASE_REF` can also be set. An explicit missing or invalid ref must fail. Without an override, use the immutable baseCommit recorded in the debt inventory. If that exact audited commit is absent, the checker uses its checked-in, integrity-verified finding snapshot; a missing, changed, or detector-incompatible snapshot fails closed. CI uses the MR diff base, before SHA, or default-branch merge-base; do not hard-code a branch name.
 
-显式指定的基线不存在时必须报错；默认审计提交缺失时，仅允许使用校验完整性及检测规则版本的原始快照，不能将当前代码作为新基线。
+An explicitly specified baseline that does not exist must fail; when the default audited commit is missing, only the original snapshot with verified integrity and detector rule version may be used, and the current code must not be adopted as a new baseline.
 
 To regenerate the snapshot after a detector change, obtain the exact audited commit, run
 `node apps/desktop/scripts/ci/localization/snapshot.mjs`, review the generated identities, and
@@ -140,7 +140,7 @@ Visible sinks include JSX text, common display attributes, Tooltip `content`, fe
 
 Feature-owned PDFE `scenarios/` are development inputs. The product copy check excludes those paths in both the worktree and the index. PDFE's locale tests verify its Chinese and English console resources.
 
-The debt inventory is initially derived from the real baseline AST and is not updated by default checks. After reviewing a migration commit, run `node scripts/ci/localization.mjs --tighten --base <已迁移commit>` to remove disappeared nodes only, without increasing counts. Review the diff; do not add records manually or expand exclusions. Legacy `I18N` consumers may only decrease.
+The debt inventory is initially derived from the real baseline AST and is not updated by default checks. After reviewing a migration commit, run `node scripts/ci/localization.mjs --tighten --base <migrated-commit>` to remove disappeared nodes only, without increasing counts. Review the diff; do not add records manually or expand exclusions. Legacy `I18N` consumers may only decrease.
 
 When reviewed debt files already exist in the comparison baseline, neither the current nor staged debt files may increase node identities or counts; changing their baseCommit cannot relax this constraint. The source of an inventory must still be manually verified when first created; tooling does not replace review of changes to the gate itself.
 
@@ -148,7 +148,7 @@ Fallback with `??` / `||` between complete message keys is not dynamic concatena
 
 The checker is not an automatic translator: Codex reads these rules and applies remediation in later authorized development tasks, while the gate detects omissions. It does not start background edits, scheduled monitoring, automatic commits, or remote translation. People verify the units touched in the current change and string sources that machines cannot identify.
 
-<a id="正反例"></a>
+<a id="good-and-bad-examples"></a>
 ## Good and Bad Examples
 
 ```text

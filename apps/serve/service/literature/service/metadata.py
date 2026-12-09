@@ -17,21 +17,21 @@ from dataclasses import dataclass
 
 from service.literature.schema import FulltextStatus, LiteratureItem, new_item_id
 
-#: BibTeX 条目起始, 例如 `@article{key,`。
+#: BibTeX entry start, for example `@article{key,`.
 _BIB_ENTRY = re.compile(r"@(\w+)\s*\{\s*([^,]*),", re.IGNORECASE)
 _BIB_NON_RECORD_TYPES = frozenset({"comment", "preamble", "string"})
 
-#: RIS 行格式 `TY  - JOUR`。
+#: RIS line format `TY  - JOUR`.
 _RIS_LINE = re.compile(r"^([A-Z][A-Z0-9])\s{2}-\s?(.*)$")
 
-#: RIS 记录结束标记。
+#: RIS record end marker.
 _RIS_END_TAG = "ER"
 _RIS_START_TAG = "TY"
 
-#: RIS 作者类标签, 多次出现需累积。
+#: RIS author-type tags, accumulated across multiple occurrences.
 _RIS_AUTHOR_TAGS = frozenset({"AU", "A1", "A2"})
 
-#: RIS → 统一字段名。
+#: RIS → unified field names.
 _RIS_FIELDS = {
     "TI": "title",
     "T1": "title",
@@ -46,7 +46,7 @@ _RIS_FIELDS = {
     "KW": "keywords",
 }
 
-#: BibTeX → 统一字段名。
+#: BibTeX → unified field names.
 _BIB_FIELDS = {
     "title": "title",
     "author": "authors",
@@ -60,7 +60,7 @@ _BIB_FIELDS = {
     "url": "url",
 }
 
-#: 作者串接分隔符, 统一成「, 」以便列表列直接展示。
+#: Author join separator, normalized to ", " for direct list-column display.
 AUTHOR_SEPARATOR = ", "
 
 _YEAR_PATTERN = re.compile(r"(19|20)\d{2}")
@@ -281,7 +281,7 @@ def parse_ris(text: str) -> tuple[ParsedRecord, ...]:
         line = raw_line.rstrip()
         match = _RIS_LINE.match(line)
         if not match:
-            # RIS 允许字段续行 (缩进无标签), 续到上一个字段尾部。
+            # RIS allows field continuation lines (indented, untagged), appended to the previous field.
             if last_field and line.strip():
                 current[last_field] = f"{current.get(last_field, '')} {line.strip()}".strip()
             continue
@@ -299,8 +299,8 @@ def parse_ris(text: str) -> tuple[ParsedRecord, ...]:
             continue
         if tag in _RIS_AUTHOR_TAGS:
             if value:
-                # RIS 每行一个作者, 且为 `Last, First` 语序。先归一化再拼接,
-                # 否则拼出来的串分不出作者边界。
+                # RIS has one author per line in `Last, First` order. Normalize before joining,
+                # otherwise the joined string has no author boundaries.
                 authors.append(_normalize_person(value))
             last_field = ""
             continue
@@ -311,7 +311,7 @@ def parse_ris(text: str) -> tuple[ParsedRecord, ...]:
             last_field = ""
             continue
         if field:
-            # 同一字段重复出现时保留首个, 例如 TI/T1 同时存在。
+            # Keep the first occurrence of a repeated field, for example when TI/T1 both appear.
             current.setdefault(field, value)
             last_field = field
     flush()

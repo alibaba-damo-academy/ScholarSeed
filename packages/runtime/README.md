@@ -7,7 +7,7 @@ The neutral integration protocol and Gateway for external agent Harnesses. This 
 `contract.incident.RUNTIME_TURN_NOT_SUBMITTED` is an explicit negative-proof error code for a Turn: it may be reported in `safe_error` and `error_code` of `TURN_FAILED` only when the executor proves that it did not attempt the write, or the vendor explicitly did not accept it. `USER_RETRYABLE` by itself is not proof of non-submission; if a write was attempted but the acceptance result is missing, the status must still be `TURN_UNKNOWN`. This error code does not grant automatic retry permission, rewrite historical unknown results, or replace host admission and safety checks.
 `CommandReceipt.ACCEPTED` or product-recorded input alone cannot prove that the vendor accepted the Turn.
 
-<a id="代码入口"></a>
+<a id="code-entry-points"></a>
 ## Code Entry Points
 
 - `scholarseed_runtime/contract/`: Public data contracts for Providers, Sessions, commands, events, approval callbacks, capability declarations, session bindings, and related items.
@@ -20,8 +20,7 @@ Product manifest enablement policy, user authentication, message queues, SSE, an
 
 `ModelCapabilities.native_agent_messages` declares whether the connection supports native multi-agent communication input; `None` preserves the vendor default, while `False` requires the Adapter to use a compatible local-tool collaboration protocol and does not mean that subtasks are disabled. The declaration belongs to both the model catalog entry and the current model intent, and participates in frozen-catalog and reconfiguration identity; it does not authorize transforming ciphertext or rewriting persisted history.
 
-<a id="接入一个 Harness"></a>
-<a id="接入一个-harness"></a>
+<a id="integrating-a-harness"></a>
 ## Integrating a Harness
 
 The optional `contract.session.RuntimeActorObservation` protocol exposes
@@ -42,20 +41,6 @@ through the actor observation's admitted event watermark without taking another
 native activity snapshot. It rejects invalid watermarks, missing or closed consumers,
 and consumer failure/cancellation. Cancelling the waiter does not cancel event
 consumption. `drain_observations()` retains its full-session activity snapshot barrier.
-
-
-可选协议 `contract.session.RuntimeActorObservation` 提供 `observe_actor(actor_id)`，
-观测已验证的原生后代及其执行后代。冻结的 `ActorObservation` 包含 `actor_id`、
-`state`、`generation`、`revision`、`watermark` 和 `safe_error`，状态枚举为
-`active`、`inactive`、`unknown`。执行器先验证原生归属，读取期间附件、代次、
-执行修订号或已验证的 actor 祖先链及子树变化时使观测失效。已知内容增量可使返回
-水位推进至最新已入队事件，同时保留执行证据的有效性；该水位仍是产品的投影屏障。
-空闲执行的逻辑完成结果由产品持久终态决定。
-产品仍须在观测前后验证当前任务及执行归属。该增量协议保留必需的 Session SPI 和 ABI 6。
-`RuntimeDriver.wait_for_projection(watermark)` 等待产品持久投影达到 actor 观测返回的
-已入队事件水位，不重新读取原生活动快照。水位无效、消费者缺失或已关闭、消费失败或被取消
-均会拒绝；取消等待者不会取消事件消费。`drain_observations()` 保持整个会话的活动快照屏障。
-
 
 `ResourcePolicy.refresh_before_turn` is an explicit Provider opt-in, not an operating-system switch. Healthy session attachments are reused by default; only a Provider that declares it needs reattachment requests safe suspension before admission of a new Turn on an idle Thread, and the suspension and subsequent resource request use the same deadline. Codex does not enable this on either macOS or Windows.
 
@@ -89,7 +74,7 @@ example = "example_adapter.provider:provider"
 
 The factory descriptor's runtime ID must match the entry point name, and its ABI must equal the host's current version. Actual capabilities are declared through capability declarations; unsupported capabilities must explicitly return unsupported, not simulate an implementation.
 
-<a id="边界与验证"></a>
+<a id="boundaries-and-verification"></a>
 ## Boundaries and Verification
 
 The optional `process_sharing_scope` in an Open/Resume request is a process-sharing authorization domain declared by the trusted host; it does not replace `execution_scope`, the product session, or native session identity. An empty value does not authorize sharing across execution scopes; a non-empty value is not a mandatory sharing requirement either. The Provider must still check platform, authentication, and process-configuration compatibility, and must remain exclusive if sharing is unsupported. The shared domain is not a credential and must not be used to infer or combine permissions; credential-value changes must still be resolved through the existing security port and admitted again. This additive intent does not require older Providers to implement reuse; the ABI is unchanged.

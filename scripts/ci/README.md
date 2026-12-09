@@ -1,11 +1,11 @@
-<a id="ci-脚本目的分工与使用方式"></a>
+<a id="ci-scripts-purpose-responsibilities-and-usage"></a>
 # CI Scripts: Purpose, Responsibilities, and Usage
 
 This directory connects existing automated test and packaging entry points into a traceable quality workflow. It **does not fill test-coverage gaps or implement business functionality**. Each macOS / Windows runner executes and determines results independently; no cross-platform summary report is required.
 
 See [Development and Delivery Entry Points](../../docs/runbooks/development.md#ci-modes-temporary-quarantine-and-quality-conclusions) for the current quality-determination boundaries. This document describes current code behavior; the actual execution plan is defined by `planStages()` in `test.cjs`. It does not mean every platform has completed on-device acceptance.
 
-<a id="从哪里开始"></a>
+<a id="getting-started"></a>
 ## Getting Started
 
 Run from the repository root. First install the repository-required Node/npm, Desktop dependencies, Python `.venv`, Bun, and managed runtime toolchain. Scripts do not install dependencies for you; the `ci:test` entry point itself also depends on Desktop TypeScript.
@@ -17,7 +17,7 @@ Run from the repository root. First install the repository-required Node/npm, De
 | `pnpm ops ci test --profile quality --strict` | Offline tests without temporary isolation | Checks whether isolated items can be restored; still does not run external-model or SkillHub acceptance |
 | `pnpm ops ci test --profile quality --with-external` | Full-configuration mode without temporary isolation | Includes orchestrated real-model and SkillHub acceptance; missing configuration fails, with no automatic downgrade |
 | `pnpm ops cd build local --workflow package-acceptance` | Full tests → Desktop installer's fixed smoke gate → packaging → new-package E2E | Build-delivery gate; proceeds only after each prerequisite stage passes |
-| `pnpm ops cd build release --workflow distribution <构建参数>` | Prepare dependencies → Desktop builder runs fixed smoke → release package | Smoke prerequisite before release packaging; does not replace full CI or release acceptance |
+| `pnpm ops cd build release --workflow distribution <build-arguments>` | Prepare dependencies → Desktop builder runs fixed smoke → release package | Smoke prerequisite before release packaging; does not replace full CI or release acceptance |
 
 The [distribution workflow](../cd/distribution.cjs) prepares the locked toolchain and Python environment, then invokes Desktop release packaging. It forwards extra arguments only to the build. The [Desktop builder](../../apps/desktop/scripts/cd/build.cjs) runs a fresh fixed smoke check once before every installer build, including direct and distribution builds. The builder does not run installer smoke for the app, backend, unpacked-directory, or unsigned candidate stages.
 
@@ -34,7 +34,7 @@ Use the root `pnpm ops` entry point, or that same entry point with `--package-ma
 
 **A clean Git worktree is required before full `quality` execution.** `ci:test` checks the commit and worktree state at both the beginning and end; code changes during tests invalidate a passing conclusion. Write the specified report into an ignored artifact directory.
 
-<a id="冒烟检查"></a>
+<a id="smoke-checks"></a>
 ## Smoke Checks
 
 Run `pnpm ops ci test smoke` (or `pnpm ops ci`) from the root of a checkout whose dependencies are already prepared. The starting worktree may contain uncommitted changes; the starting and ending HEAD, index, and actual source fingerprint must match, and files must not be edited during the run. The report preserves the actual dirty state and fingerprint; do not treat a smoke result as release admission. First verify the repository-required Node, Python `.venv`, and Desktop test dependencies; the entry point does not install dependencies or download browsers. Missing dependencies are an environment failure and must not be replaced by skipping required items. A failure before the entry module loads may produce only stderr and a nonzero exit code; in that case, an old summary file is not a result from this run.
@@ -53,7 +53,7 @@ Smoke always writes its summary to `tmp/ci-smoke/quality.json`; each run's raw r
 
 At command completion, print PASS/FAIL directly, the observed pass/fail/skip counts (including prerequisite checks), total duration, and the report's absolute path. Print the summary after writing the report and cleaning up locks, and retain a final-line JSON object for machine consumption. Statistics do not change decision rules: report missing results separately, and executor or cleanup failure remains FAIL even if no test cases failed. If results are not yet available, show the counts as unknown; do not read a report from a concurrent run. If the report is unavailable, explicitly warn against using a historical file. Terminal total duration includes final report writing and lock cleanup, so its boundary differs from the duration snapshot in the JSON.
 
-<a id="smoke-运行中进度与隔离用例并发"></a>
+<a id="smoke-progress-and-isolated-case-concurrency"></a>
 ### Smoke Progress and Isolated-Case Concurrency
 
 The Python stage uses a separate progress channel to report suite/case start, completion, and duration in real time. When no event arrives, it reports elapsed time and active cases every 10 seconds. Raw stdout/stderr and per-case JSON are still stored separately; progress text does not affect quality decisions.
@@ -71,7 +71,7 @@ Other entry points run cases serially by default. Preserve every case's original
 
 For concurrent cases, `childObservation.executionMs` includes subprocess creation, execution, and report collection; the child report retains actual setup/test/teardown/cleanup durations. The outer case duration represents only waiting to consume results in order and cleanup; it is no longer equal to total subprocess execution time. Do not add overlapping subprocess durations and call the result wall-clock time.
 
-<a id="总预算参考环境与验收"></a>
+<a id="total-budget-reference-environment-and-acceptance"></a>
 ### Total Budget, Reference Environment, and Acceptance
 
 The total budget is 900 seconds (15 minutes), owned exclusively by `budget.targetMs` in `smoke.json`. It leaves headroom for slower or resource-contended hosts but does not guarantee a pass under arbitrary load. Only the total wall-clock budget is relaxed; the case manifest, concurrency capacity, per-case timeouts, assertions, result completeness, and cleanup gates do not change.
@@ -84,7 +84,7 @@ Timing interpretation: summary `phaseDurations` separately records preparation/s
 
 Record the final three-run measurements, preparation/cache and host-load notes, command-exit evidence, and corresponding immutable run directories in the cumulative acceptance record for this same MR; retain them in an ignored local archive. Do not change the source version used for the completed three-run sample merely to backfill numbers. The final conclusion must be tied to the commit and all three original evidence sets; earlier M1 or rule-test timings are not substitutes for final samples.
 
-<a id="失败排查与追加验证"></a>
+<a id="failure-diagnosis-and-additional-verification"></a>
 ### Failure Diagnosis and Additional Verification
 
 - First inspect the exit code and this run's summary, then read raw reports and stdout/stderr for the failed stage. Distinguish assertion failures, missing environment prerequisites, timeouts, runner errors, and cleanup failures.
@@ -93,7 +93,7 @@ Record the final three-run measurements, preparation/cache and host-load notes, 
 - For data/transaction/persistence changes, add the owning data integration checks; for process, permission, lock, platform/native changes, add native and target-platform verification; for renderer/user interaction, add real render/E2E; package, external-model, and release requirements continue through the existing full entry points.
 - Final integration still runs `pnpm ops ci test --profile quality` to check the original plan and report semantics. A passing smoke run cannot turn a baseline failure in the full entry point into a full green result. Record unrelated existing failures separately for comparison; do not automatically expand this task's scope.
 
-<a id="为什么拆成这些文件"></a>
+<a id="why-the-scripts-are-split-across-these-files"></a>
 ## Why the Scripts Are Split Across These Files
 
 | File | Responsibility | Design rationale |
@@ -111,7 +111,7 @@ Record the final three-run measurements, preparation/cache and host-load notes, 
 
 This directory reuses existing entry points such as `apps/serve/tests/run_all.py`, Desktop unit tests, and Playwright; it does not duplicate test implementations. Package startup and operations are owned by `apps/desktop/tests/e2e/package.spec.ts` and its fixtures.
 
-<a id="执行链路与平台边界"></a>
+<a id="execution-flow-and-platform-boundaries"></a>
 ## Execution Flow and Platform Boundaries
 
 ```text
@@ -137,7 +137,7 @@ The native PDFE stage runs the shared regression selection on both platforms. On
 
 Linux is not a supported platform. Platform not-applicable cases, external-dependency skips, and temporary quarantine are three different rules. Do not treat macOS results as Windows acceptance or interpret the currently selected stages as complete coverage.
 
-<a id="如何判断成功"></a>
+<a id="determining-success"></a>
 ## Determining Success
 
 When report generation completes normally, `pass` corresponds to exit code `0` and `fail` to `1`. Callers must check both the exit status and JSON; a command may fail during startup or argument parsing and produce no final report.
@@ -153,7 +153,7 @@ When report generation completes normally, `pass` corresponds to exit code `0` a
 
 `package.cjs` does not trust `quality.verdict` alone: it also checks full mode, platform, commit, stage plan, and report presence, then reruns the decision rules. It next validates the build's platform, architecture, commit, package path, and SHA-256, and requires the designated post-install main-flow E2E to have actually run and passed.
 
-<a id="报告在哪里应该读什么"></a>
+<a id="report-locations-and-what-to-read"></a>
 ## Report Locations and What to Read
 
 By default, the quality summary is written to a fixed path and overwritten after each run; stage evidence remains in a separate run directory:
@@ -169,7 +169,7 @@ Important `quality.json` fields: `schemaVersion`, `profile`, `validationScope`, 
 
 Even if default quarantine mode returns `pass`, it means only that the `deterministic_with_declared_quarantine` scope passed; `--strict` is still an offline scope. **Neither means strict package acceptance passed.** `reviewAfter` in `quarantine.json` is a manual-review date; current code does not automatically restore cases when it expires.
 
-<a id="测试数据与凭据"></a>
+<a id="test-data-and-credentials"></a>
 ## Test Data and Credentials
 
 - **Test workspace / user state:** Desktop fixtures create an isolated home, workspace, userData, sessions, and artifact directories for each case. Initialize them through public configuration; do not change production path precedence for tests. Repository test user state is not real-model authorization.
@@ -180,7 +180,7 @@ Even if default quarantine mode returns `pass`, it means only that the `determin
 
 Provide credentials through the runner's secure files or existing local configuration. Do not write them to the repository or treat a temporary home containing credentials as an uploadable artifact. If real configuration is missing, use the offline entry point rather than mocking a “successful model” as final acceptance.
 
-<a id="修改这些脚本时"></a>
+<a id="when-changing-these-scripts"></a>
 ## When Changing These Scripts
 
 When adding a stage, update the execution plan, report adapter, dependencies, and rule tests together. Any newly allowed skip must have a precisely registered reason; broad matching must not hide failures. Do not maintain pass counts that quickly drift in the README or claim that all CI is green.
@@ -194,7 +194,7 @@ node --experimental-transform-types --test apps/desktop/tests/e2e/fixtures/runti
 
 These are deterministic checks of orchestration and isolation; they do not replace `pnpm ops ci test --profile quality`, real Desktop workflows, or acceptance of a newly installed package.
 
-<a id="chimp-出包与独立-e2e-job"></a>
+<a id="chimp-packaging-and-standalone-e2e-job"></a>
 ## Chimp Packaging and Standalone E2E Job
 
 The packaging job retains the existing command:

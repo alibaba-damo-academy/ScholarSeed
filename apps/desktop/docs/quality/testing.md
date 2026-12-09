@@ -1,4 +1,4 @@
-<a id="desktop-测试与验收规范"></a>
+<a id="desktop-testing-and-acceptance-guidelines"></a>
 # Desktop Testing and Acceptance Guidelines
 
 ## Scope / Non-goals
@@ -87,7 +87,7 @@ includes `open_global_literature` before starting the Driver.
 
 The tests launch isolated Electron instances with `--enable-blink-features=WebMCP` and verify the visible destination. The AI prompts case alternates one WebMCP execution with three Playwright clicks from the same home state and attaches raw timings and screenshots. The scripted comparison measures the action paths and page assertions. A model-driven evaluation needs a separate agent run and per-call usage records.
 
-<a id="工程脚本接口"></a>
+<a id="engineering-script-interfaces"></a>
 ### Engineering Script Interfaces
 
 **current (directory contract runs on request)**: `directory-test` is not part of the default quality/security build gate.
@@ -138,7 +138,7 @@ the signature. Run only these exact artifacts with a fresh private fixture; reco
 If the user explicitly requests full helper verification, rerun the original helper build and all 13 contract groups, checking each newly compiled artifact against the inventory.
 Approval to run one test program does not authorize changing security policy, adding broad exceptions, deleting provenance, or switching launchers to evade rejection. Unattended tasks require a host with appropriate execution authorization; this development-host procedure does not replace acceptance of a formally signed App update or Windows product.
 
-<a id="typescript-检查归属"></a>
+<a id="typescript-check-ownership"></a>
 ### TypeScript Check Ownership
 
 `tsconfig.json.references` is the project inventory; `scripts/ci/types.cjs` uses TypeScript's native config parser, preserving JSONC comments and trailing-comma support. The localization call checker reads the same inventory, so adding a project requires updating both package scripts and the scanner. `typecheck` runs serially and stops on failure; explicitly appended tsc arguments are still passed only to the final node project, preserving their original position in the web → node shell chain.
@@ -186,7 +186,7 @@ random owned directory outside the renderer source root. Within a file, compiled
 - **required**: For a change to a standard or gate, run its affected checks and regression cases. Use `pnpm ops ci check docs desktop` for Desktop standards documentation and `pnpm ops ci check types desktop` for changes affecting TypeScript contracts.
 - **required**: Do not claim product acceptance based on a fake provider, static fixture, direct dispatch call, or hand-written bridge JSONL.
 - **required**: Source-text regex assertions (`readFileSync` + `match`) MUST NOT exceed 30% of a single feature's total tests. Regex MUST pin semantic invariants (wiring, channel registration), not whitespace or statement order; new tests SHOULD prefer behavioral assertions.
-- **required**: A newly added test fixture, builder, or eval scenario MUST have at least one consuming spec in the same MR; test infrastructure without a consumer must not be merged. See [test layers and shared contracts](../architecture/testing-strategy.md#测试分层与共享契约) for testability details, and the [LLM evaluation overview](../architecture/evaluation.md) for model evaluation.
+- **required**: A newly added test fixture, builder, or eval scenario MUST have at least one consuming spec in the same MR; test infrastructure without a consumer must not be merged. See [test layers and shared contracts](../architecture/testing-strategy.md#test-layers-and-shared-contracts) for testability details, and the [LLM evaluation overview](../architecture/evaluation.md) for model evaluation.
 - **gap**: Not all preview-grade complex components have full Electron interaction coverage; explicitly report them as unaccepted when evidence is missing.
 - **advisory**: Report which checks ran and which affected behavior remains unverified. If a check fails, include its command, error and any missing prerequisite.
 
@@ -198,7 +198,7 @@ Feature-owned tests and dedicated fixtures live under `src/web/features/<feature
 
 See the [preview architecture](../architecture/preview.md#enforced-by) for layered verification boundaries in the product collaboration Web + mock workbench, and the [development plan](../work/plan/preview.md) for phases. Report preview-scenario regression, real Web-service integration, and real Electron acceptance separately. Full-page coverage must link the page inventory, scenarios, and consuming specs; native shells/substitute areas and unintegrated items do not count as complete interaction passes. Mock data does not prove real execution, saving, security authorization, or native-platform behavior.
 
-<a id="内置浏览器验收"></a>
+<a id="built-in-browser-acceptance"></a>
 ## Built-in Browser Acceptance
 
 - **required**: When changing native overlays or web-content occlusion classification, regress the `native activity tooltips` case in `tests/e2e/browser-cdp.spec.ts`, covering slight overlap with the literature overview on hover, pointer exit, and repeated switching. Verify that native web bounds/visibility, page dimensions, and scroll position remain unchanged, while also checking native tooltip content, theme, geometry, and dismissal. Failure display for text-only tooltips needs a deterministic test; do not assert only that the webpage remains visible while missing that it covers the tooltip.
@@ -210,7 +210,7 @@ See the [preview architecture](../architecture/preview.md#enforced-by) for layer
 - **gap**: The macOS native download-directory chooser and restart-persistence case must be explicitly run on an unlocked desktop without a system credential prompt using `SCHOLARSEED_NATIVE_CHOOSER_E2E=1 npx playwright test tests/e2e/browser-download.spec.ts --project=workbench -g 'chooser persists'`. The current host's Google Chrome for Testing keychain prompt obscures the directory chooser, so the test's default skip cannot be counted as a pass.
 - **gap**: If macOS is locked, screen-recording permission is missing, or a Windows host is unavailable, record the exact blocker and independently passed checks; do not downgrade to protocol probes or split screenshots and present them as complete product acceptance.
 
-<a id="正反例"></a>
+<a id="examples-and-counterexamples"></a>
 ## Examples and anti-patterns
 
 ```text
@@ -228,10 +228,10 @@ The Desktop standards check scans `src/common` for host dependencies in imports,
 
 Update this document when the test aggregate entry point, e2e project, harness flag, real acceptance definition, or standards gate changes.
 
-<a id="desktop-布局验收"></a>
+<a id="desktop-layout-acceptance"></a>
 ## Desktop Layout Acceptance
 
-Desktop layout acceptance follows the [window layout boundaries](../design/vibe-coding.md#desktop-窗口布局边界).
+Desktop layout acceptance follows the [window layout boundaries](../design/vibe-coding.md#desktop-window-layout-boundaries).
 Use `WORKSPACE_WINDOW_SIZE` and `WORKSPACE_WINDOW_MINIMUM` from `src/common/contracts/window.ts`,
 Use the real main window at default and minimum supported sizes; do not require 480px / 600px viewports below the native minimum.
 Validate container split panes, long text, and text scaling within supported window sizes. Gather macOS and Windows evidence separately; screenshots made with `page.setViewportSize()` that bypasses native constraints do not establish product support.
@@ -240,7 +240,7 @@ Validate container split panes, long text, and text scaling within supported win
 
 Once the smallest sufficient verification matrix is selected, proceed to the test source. If the environment blocks product acceptance, retain deterministic evidence and explicitly report it as unpassed; do not lower the bar and claim completion.
 
-<a id="主界面就绪与启动截图"></a>
+<a id="main-interface-readiness-and-startup-screenshots"></a>
 ## Main Interface Readiness and Startup Screenshots
 
 - **current**: `--shoot` and `--package-check` use `showInactive()` to display the real window without stealing focus, avoiding stale content in a hidden window. Before and after the scenario, `--shoot` waits for the real workbench and navigation controls to mount and for full-screen loading/error pages to disappear, rechecks across two animation frames, and requires two consecutive passing probes. On timeout it saves `workspace-not-ready.png` and exits nonzero; the diagnostic image is not successful acceptance evidence.
