@@ -193,10 +193,14 @@ class OneShotExecution:
             and observation.kind is RuntimeEventKind.TURN_STARTED
         ):
             self.active_vendor_turn_id = observation.native_turn_id
+            if self.cli_context is not None:
+                self.cli_context.mark_turn_ready()
         elif isinstance(observation, RuntimeCallbackRequest):
             self.pending_callbacks[observation.request_id] = observation
             if observation.native_turn_id:
                 self.active_vendor_turn_id = observation.native_turn_id
+                if self.cli_context is not None:
+                    self.cli_context.mark_turn_ready()
         event = self.projector.project(observation)
         if event is not None:
             await self.emit(event)
@@ -391,6 +395,8 @@ class InvocationService:
         finally:
             execution.user_interrupted = not task.done()
             execution.closed.set()
+            if execution.cli_context is not None:
+                execution.cli_context.mark_turn_ready()
             if not task.done():
                 try:
                     interrupted = await self._runtime.cancel_once(
@@ -624,6 +630,8 @@ class InvocationService:
         if execution is None or execution.record.owner_id != owner_id or execution.activity is None:
             return False
         execution.user_interrupted = True
+        if execution.cli_context is not None:
+            execution.cli_context.mark_turn_ready()
         with self._activities.continue_from(execution.activity, ActivityDomain.INVOCATION):
             return await self._runtime.cancel_once(invocation_id, owner_id=owner_id)
 
