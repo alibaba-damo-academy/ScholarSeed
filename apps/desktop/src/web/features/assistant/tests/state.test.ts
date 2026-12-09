@@ -112,8 +112,9 @@ test('an older context response settles a read without rolling back refs or an a
   const saving = { ...panel, contextState: 'saving' as const }
   assert.equal(loadedAssistantContext(saving, selection, [], []), saving)
   const failed = loadedAssistantContext({ ...panel, contextState: 'refreshing' }, null, [], [])
-  assert.equal(failed.contextState, 'error')
+  assert.equal(failed.contextState, 'load-error')
   assert.deepEqual(failed.refs, panel.refs)
+  assert.equal(assistantContextLoadState(failed, 'session'), 'loading')
 })
 
 test('a late context read cannot roll a newer selection back after consumption', () => {
@@ -163,8 +164,17 @@ test('settled context removes consumed refs while retaining references for a lat
   assert.deepEqual(settled.refs, [fresh])
   assert.deepEqual(settled.submittedRefIds, [])
   const failed = loadedAssistantContext(settled, null, [], [])
-  assert.equal(failed.contextState, 'error')
+  assert.equal(failed.contextState, 'load-error')
   assert.deepEqual(failed.refs, [fresh])
+
+  const retrying = { ...failed, contextState: assistantContextLoadState(failed, 'session') }
+  const recovered = loadedAssistantContext(retrying, selection, [], [])
+  assert.equal(recovered.contextState, 'ready')
+  assert.deepEqual(recovered.refs, [fresh])
+
+  const empty = loadedAssistantContext(retrying, { ...selection, refs: [] }, [], [])
+  assert.equal(empty.contextState, 'ready')
+  assert.deepEqual(empty.refs, [])
 })
 
 test('submitted refs include claimed running-turn refs without hiding fresh refs', () => {
