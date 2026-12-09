@@ -1,4 +1,4 @@
-import { StrictMode, useState } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../../browser'
 import { StoreProvider, useApp } from '../../store'
@@ -21,7 +21,7 @@ import { LiteratureAuthorizationCard } from '../../features/literature/Scope'
 import { LiteratureCard } from '../../features/literature/Card'
 import { LiteratureResultTab } from '../../features/literature/Results'
 import reviewScenario from '../../../../../../skills/community/literature-review/components/review.json'
-import { HilCard, type HilController } from './Stream'
+import { HilCard, Stream, type HilController } from './Stream'
 import { InteractionPolicyProvider } from './Interactions'
 import { preciseFulltextSubsetAuthorization } from '../../features/literature/interaction'
 import type { ConvItem, Thread } from '../../model'
@@ -88,6 +88,12 @@ const component: PluginComponent = {
 }
 if (mode === 'installation') installationReport.descriptor!.components = [component]
 if (mode === 'readonly') component.actions = []
+if (mode === 'custom-cancel') {
+  component.actions = [
+    { id: 'export', capability: 'interaction.answer' },
+    { id: 'cancel', capability: 'interaction.answer' },
+  ]
+}
 const mount = {
   descriptor: {
     schema: 2,
@@ -461,6 +467,7 @@ function GenericFixture() {
             },
           ]
         : [question]
+  const { set } = useApp()
   const [thread, setThread] = useState<Thread>({
     id: 'generic',
     sessionId: 'generic',
@@ -477,6 +484,9 @@ function GenericFixture() {
       },
     ],
   })
+  useEffect(() => {
+    if (mode === 'custom-cancel') set({ activeSession: 'generic', threads: { generic: thread } })
+  }, [set, thread])
   const controller: HilController = {
     sessionId: 'generic',
     threadId: 'generic',
@@ -489,15 +499,23 @@ function GenericFixture() {
       requests.push(body)
       return { ok: true, request_id: request }
     },
-    interrupt: async () => ({ ok: true }),
+    interrupt: async () => {
+      requests.push({ operation: 'interrupt' })
+      return { ok: true }
+    },
   }
+  const item = thread.conversation[0] as Extract<ConvItem, { kind: 'hil' }>
   return (
     <InteractionPolicyProvider policies={[preciseFulltextSubsetAuthorization]}>
-      <HilCard
-        item={thread.conversation[0] as Extract<ConvItem, { kind: 'hil' }>}
-        controller={controller}
-        presentation={mode === 'pagination' ? 'dock' : undefined}
-      />
+      {mode === 'custom-cancel' && item.hilState === 'resolved' ? (
+        <Stream />
+      ) : (
+        <HilCard
+          item={item}
+          controller={controller}
+          presentation={mode === 'pagination' ? 'dock' : undefined}
+        />
+      )}
     </InteractionPolicyProvider>
   )
 }
@@ -835,6 +853,7 @@ function Fixture() {
   if (mode === 'public') return <PublicFixture />
   if (
     mode === 'generic' ||
+    mode === 'custom-cancel' ||
     mode === 'installation' ||
     mode === 'pagination' ||
     mode === 'authorization'

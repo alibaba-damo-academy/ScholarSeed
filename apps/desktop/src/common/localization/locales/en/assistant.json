@@ -220,6 +220,8 @@
     "directorySnapshot": "Read-only directory snapshot captured at publication. Later source changes or deletion do not change this version. Open a file in the workbench to inspect it.",
     "directoryLabel": "Read-only directory snapshot",
     "directoryReadOnly": "Read-only snapshot",
+    "directorySourceMissingTitle": "Source folder “{{name}}” no longer exists or was moved",
+    "directorySourceMissingDescription": "The editable source folder is unavailable. Showing the published read-only directory snapshot.",
     "directoryOpenSourceMac": "Open source folder in Finder",
     "directoryOpenSource": "Open source folder",
     "directoryLoading": "Loading directory snapshot…",

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import { chromium, expect } from '@playwright/test'
 import { createServer } from 'vite'
 import { closedOpenUI } from '../../../../scripts/shared/openui.mjs'
@@ -9,45 +9,46 @@ import { renderFixture } from '../../../../tests/helpers/render.ts'
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const FIXTURE = '/components/business/declarative.render.fixture.html'
 
+async function openFixture(context: TestContext) {
+  const fixture = await renderFixture(ROOT, {
+    launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
+    create: (config) =>
+      createServer({
+        ...config,
+        optimizeDeps: {
+          include: ['@openuidev/react-lang', '@openuidev/react-ui', '@openuidev/lang-core'],
+          esbuildOptions: { plugins: [closedOpenUI()] },
+        },
+        resolve: {
+          dedupe: [
+            'react',
+            'react-dom',
+            '@openuidev/react-lang',
+            '@openuidev/react-ui',
+            '@openuidev/lang-core',
+            'zod',
+          ],
+        },
+        server: {
+          ...config.server,
+          fs: {
+            allow: [path.resolve(ROOT, '../..'), path.resolve(ROOT, '../../../../packages/ui')],
+          },
+        },
+      }),
+  })
+  context.after(() => fixture.close())
+  return { page: await fixture.page(context), url: fixture.url }
+}
+
 test(
   'official display updates are isolated from native clarification and reject removed forms',
   { timeout: 90000 },
   async (context) => {
-    const fixture = await renderFixture(ROOT, {
-      launch: () => chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL }),
-      create: (config) =>
-        createServer({
-          ...config,
-          optimizeDeps: {
-            include: ['@openuidev/react-lang', '@openuidev/react-ui', '@openuidev/lang-core'],
-            esbuildOptions: { plugins: [closedOpenUI()] },
-          },
-          resolve: {
-            dedupe: [
-              'react',
-              'react-dom',
-              '@openuidev/react-lang',
-              '@openuidev/react-ui',
-              '@openuidev/lang-core',
-              'zod',
-            ],
-          },
-          server: {
-            ...config.server,
-            fs: {
-              allow: [
-                path.resolve(ROOT, '../..'),
-                path.resolve(ROOT, '../../../../packages/ui'),
-              ],
-            },
-          },
-        }),
-    })
-    context.after(() => fixture.close())
-    const page = await fixture.page(context)
+    const { page, url } = await openFixture(context)
     const failures: string[] = []
     page.on('pageerror', (error) => failures.push(error.message))
-    await page.goto(new URL(FIXTURE, fixture.url).href)
+    await page.goto(new URL(FIXTURE, url).href)
     await expect(page.locator('[data-conversation-ui]')).toHaveAttribute('data-state', 'ready', {
       timeout: 45000,
     })
@@ -116,6 +117,58 @@ test(
     await expect(
       page.getByRole('checkbox', { name: '论文一 证据说明一', exact: true })
     ).toBeDisabled()
+    assert.deepEqual(failures, [])
+  }
+)
+
+test(
+  'declarative tables stay inside the reading column and wrap long literal entries',
+  { timeout: 90000 },
+  async (context) => {
+    const { page, url } = await openFixture(context)
+    const failures: string[] = []
+    page.on('pageerror', (error) => failures.push(error.message))
+    await page.goto(new URL(FIXTURE, url).href)
+    await expect(page.locator('[data-conversation-ui]')).toHaveAttribute('data-state', 'ready', {
+      timeout: 45000,
+    })
+    await page.getByRole('button', { name: '宽表格', exact: true }).click()
+    await expect(page.getByTestId('conversation-plot')).toHaveCount(0)
+    const table = page.getByTestId('conversation-table')
+    await expect(table).toHaveCount(1)
+    await expect(table).toContainText('Deep Learning for X')
+    const layout = await page.evaluate(() => {
+      const column = document
+        .querySelector('[data-testid="reading-column"]')!
+        .getBoundingClientRect()
+      const frame = document
+        .querySelector('[data-testid="conversation-table"]')!
+        .getBoundingClientRect()
+      const narrative = [...document.querySelectorAll('[data-conversation-ui] p')].map(
+        (paragraph) => paragraph.getBoundingClientRect().right
+      )
+      const heights = [...document.querySelectorAll('[data-testid="conversation-table"] th')].map(
+        (head) => head.getBoundingClientRect().height
+      )
+      const entry = [...document.querySelectorAll('[data-testid="conversation-table"] td')].find(
+        (cell) => cell.textContent?.startsWith('@article')
+      )!
+      return {
+        columnRight: column.right,
+        frameRight: frame.right,
+        narrativeRight: Math.max(...narrative),
+        headHeights: heights,
+        entryLines: Math.round(
+          entry.getBoundingClientRect().height / parseFloat(getComputedStyle(entry).lineHeight)
+        ),
+      }
+    })
+    assert.ok(layout.frameRight <= layout.columnRight + 1, JSON.stringify(layout))
+    assert.ok(layout.narrativeRight <= layout.columnRight + 1, JSON.stringify(layout))
+    assert.equal(new Set(layout.headHeights.map(Math.round)).size, 1, JSON.stringify(layout))
+    assert.ok(layout.entryLines > 1, JSON.stringify(layout))
+    await table.hover()
+    await expect(page.getByTestId('table-copy-control')).toBeVisible()
     assert.deepEqual(failures, [])
   }
 )

@@ -81,6 +81,39 @@ export async function resolveArtifactDirectorySource(
   return listing?.path === artifact.path ? source : undefined
 }
 
+export type ChatFileLinkKind = 'file' | 'directory' | 'missing'
+
+export interface ChatFileLinkResolution {
+  path: string
+  kind?: ChatFileLinkKind
+  root?: string | null
+  directory_artifact?: SessionArtifact | null
+}
+
+export async function describeChatFileLink(
+  sessionId: string,
+  path: string
+): Promise<ChatFileLinkResolution> {
+  try {
+    const response = await apiFetch(
+      `/api/serve/sessions/${encodeURIComponent(sessionId)}/files/chat-link?${new URLSearchParams({ path })}`
+    )
+    if (!response.ok) return { path }
+    const result = (await response.json()) as Partial<ChatFileLinkResolution> | null
+    if (result?.root) {
+      await window.scholarseed?.addAuthorizedRoot?.('session', result.root).catch(() => false)
+    }
+    return {
+      path: typeof result?.path === 'string' && result.path ? result.path : path,
+      kind: result?.kind,
+      root: result?.root ?? null,
+      directory_artifact: result?.directory_artifact ?? null,
+    }
+  } catch {
+    return { path }
+  }
+}
+
 export async function fetchArtifactDirectory(
   sessionId: string,
   artifactId: string,

@@ -104,6 +104,7 @@ from service.chat.constants import (
     TURN_UNKNOWN_CONFIRM_DECISION,
     TURN_UNKNOWN_CONFIRM_INVALID,
     TURN_UNKNOWN_NOT_FOUND,
+    ChatLinkKind,
     SessionTitleFallback,
 )
 from service.chat.persistence.artifacts import ArtifactStatus, SessionArtifactStore
@@ -156,6 +157,7 @@ from service.chat.runtime.interaction import (
 from service.chat.runtime.ledger import SessionLedger
 from service.chat.runtime.live import LiveSession
 from service.chat.runtime.projection import (
+    ARTIFACT_STATUS_AVAILABLE,
     artifact_snapshot_payload,
     queued_message_payload,
     readiness_payload,
@@ -234,7 +236,7 @@ from service.platform.activity import (
 from service.platform.bridge import (
     COMPONENT_REQUEST_MARKER,
 )
-from service.platform.content import BuiltinProjectRole
+from service.platform.content import ArtifactContentKind, BuiltinProjectRole
 from service.platform.files import (
     MAX_DIRECTORY_ITEMS,
     guess_media_type,
@@ -3686,8 +3688,8 @@ class SessionService:
             return read_file_raw(local_file.parent, local_file.name)
         return read_file_raw(*self._session_file_path(session_id, path))
 
-    def resolve_chat_file_link(self, session_id: str, path: str) -> str:
-        """Resolve one missing chat link against its session's persisted output binding."""
+    @staticmethod
+    def _valid_chat_link_parts(path: str) -> tuple[str, ...] | None:
         relative = PurePosixPath(path)
         parts = relative.parts
         # generate by onesec-code-guardian skill
@@ -3696,9 +3698,16 @@ class SessionService:
             or relative.is_absolute()
             or ".." in parts
             or any(character in path for character in "\\:\x00")
-            or parts[0] == PROJECT_SESSION_OUTPUT_DIRNAME
         ):
+            return None
+        return parts
+
+    def resolve_chat_file_link(self, session_id: str, path: str) -> str:
+        """Resolve one missing chat link against its session's persisted output binding."""
+        parts = self._valid_chat_link_parts(path)
+        if parts is None or parts[0] == PROJECT_SESSION_OUTPUT_DIRNAME:
             return path
+        relative = PurePosixPath(*parts)
         record = self._access.get(session_id)
         if record is None or not record.managed_output_path:
             return path
@@ -3717,11 +3726,108 @@ class SessionService:
             with managed_output_directory(root, record.managed_output_path, record.title) as bound:
                 resolved = PurePosixPath(bound) / relative
                 with closing(open_directory(root, resolved.parts[:-1])) as directory:
-                    os.close(directory.open_regular(resolved.name))
+                    try:
+                        os.close(directory.open_regular(resolved.name))
+                    except OSError:
+                        with closing(directory.directory(resolved.name)):
+                            pass
         except (OSError, ValueError):
             return path
         self._logger.info("session_chat_file_link_resolved session_id=%s", session_id)
         return resolved.as_posix()
+
+    def describe_chat_file_link(self, session_id: str, path: str) -> dict[str, Any]:
+        """Resolve and classify a session chat link, pairing any published directory snapshot."""
+        resolved = self.resolve_chat_file_link(session_id, path)
+        parts = self._valid_chat_link_parts(resolved)
+        if parts is None:
+            return {
+                "path": resolved,
+                "kind": ChatLinkKind.MISSING.value,
+                "root": None,
+                "directory_artifact": None,
+            }
+        root = self._session_root(session_id)
+        effective = resolved
+        origin = self._events.by_key(session_id, SESSION_FORK_KEY)
+        if origin is not None and origin.payload.get(SESSION_FORK_COPIED_FIELD):
+            copied = copied_session_path(
+                resolved, Path(origin.payload[SESSION_FORK_COPIED_FIELD]), root
+            )
+            copied_candidate = Path(copied)
+            if copied_candidate.is_absolute() and copied_candidate.is_relative_to(root):
+                effective = copied_candidate.relative_to(root).as_posix()
+            elif not copied_candidate.is_absolute():
+                effective = PurePosixPath(copied).as_posix()
+        effective_parts = self._valid_chat_link_parts(effective)
+        if effective_parts is None:
+            return {
+                "path": resolved,
+                "kind": ChatLinkKind.MISSING.value,
+                "root": None,
+                "directory_artifact": None,
+            }
+        canonical_rel = PurePosixPath(*effective_parts).as_posix()
+        kind = ChatLinkKind.MISSING
+        try:
+            with closing(open_directory(root, effective_parts[:-1])) as parent:
+                try:
+                    os.close(parent.open_regular(effective_parts[-1]))
+                    kind = ChatLinkKind.FILE
+                except OSError:
+                    with closing(parent.directory(effective_parts[-1])):
+                        kind = ChatLinkKind.DIRECTORY
+        except (OSError, ValueError):
+            kind = ChatLinkKind.MISSING
+
+        candidate_paths = [canonical_rel]
+        record = self._access.get(session_id)
+        if (
+            kind is ChatLinkKind.MISSING
+            and effective_parts[0] != PROJECT_SESSION_OUTPUT_DIRNAME
+            and record is not None
+            and record.managed_output_path
+            and record.project_path == str(root)
+            and record.runtime_workdir == str(root)
+        ):
+            managed_parts = self._valid_chat_link_parts(record.managed_output_path)
+            if managed_parts is not None:
+                candidate_paths.append(PurePosixPath(*managed_parts, *effective_parts).as_posix())
+
+        directory_artifact: dict[str, Any] | None = None
+        published_records = tuple(
+            artifact
+            for artifact in self._artifacts.list_session(session_id)
+            if artifact.status is ArtifactStatus.PUBLISHED
+        )
+        for payload in reversed(artifact_snapshot_payload(published_records)):
+            if (
+                payload.get("kind") != ArtifactContentKind.DIRECTORY.value
+                or not payload.get("publication_id")
+                or payload.get("status") != ARTIFACT_STATUS_AVAILABLE
+            ):
+                continue
+            artifact_rel: str | None = None
+            raw_parts = self._valid_chat_link_parts(str(payload.get("path") or ""))
+            if raw_parts is not None:
+                artifact_rel = PurePosixPath(*raw_parts).as_posix()
+            else:
+                abs_raw = payload.get("absolute_path")
+                if isinstance(abs_raw, str) and abs_raw:
+                    abs_path = Path(abs_raw)
+                    if abs_path.is_absolute() and abs_path.is_relative_to(root):
+                        artifact_rel = abs_path.relative_to(root).as_posix()
+            if artifact_rel in candidate_paths:
+                directory_artifact = payload
+                canonical_rel = artifact_rel
+                break
+
+        return {
+            "path": canonical_rel,
+            "kind": kind.value,
+            "root": str(root) if kind is not ChatLinkKind.MISSING else None,
+            "directory_artifact": directory_artifact,
+        }
 
     def _session_file_path(self, session_id: str, path: str) -> tuple[Path, str]:
         root = self._session_root(session_id)

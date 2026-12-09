@@ -10,6 +10,7 @@ import { literatureResultAuthorization } from '../../features/literature/interac
 import { copyCitationLinks } from '../markdown/citations.ts'
 import { referenceRanges, visibleMarkdownText } from '../../../common/markdown/source.ts'
 import { artifactText, deliveryText } from './representation.ts'
+import { submittedPluginReceipt } from '../../hil.ts'
 
 const CITATION_AT_END = /\[(\d+)\](?:\([^\n)]*\)|\[[^\n\]]*\])?$/
 
@@ -151,12 +152,26 @@ export async function replyCopyText(
         if (seen.has(identity)) continue
         seen.add(identity)
         const rawAnswer = interaction.answers?.[question.id || question.header || question.question]
+        const pluginReceipt = submittedPluginReceipt(question, rawAnswer)
+        const pluginAnswer =
+          pluginReceipt &&
+          presentation?.localization.exists(
+            pluginReceipt.status === 'cancelled' ? 'reply.cancelled' : 'reply.submitted',
+            { ns: 'conversation' }
+          )
+            ? presentation.localization.getFixedT(
+                null,
+                'conversation'
+              )(pluginReceipt.status === 'cancelled' ? 'reply.cancelled' : 'reply.submitted')
+            : undefined
         const displayed =
           presentation && policy?.presentQuestion?.(question, presentation.localization)
         const questionText = displayed?.question ?? question.question
         const answerText =
           rawAnswer && presentation
-            ? (policy?.presentAnswer?.(question, rawAnswer, presentation.localization) ?? rawAnswer)
+            ? (policy?.presentAnswer?.(question, rawAnswer, presentation.localization) ??
+              pluginAnswer ??
+              rawAnswer)
             : rawAnswer
         const data = {
           question: question.question,

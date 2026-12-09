@@ -24,6 +24,7 @@ import {
   openWorkbenchTab,
   newProjectTab,
   OVERVIEW_TAB,
+  projectExplorerNavigation,
   projectExplorerTab,
   reviewTab,
   selectProjectTab,
@@ -858,4 +859,42 @@ test('retained web search tabs preserve project ownership, reuse and close indep
     closed.tabs.find((tab) => tab.id === beta.id),
     beta
   )
+})
+
+test('project explorer navigation focuses the requested directory per project and reuses existing explorer tabs', () => {
+  const first = projectExplorerNavigation(
+    [OVERVIEW_TAB],
+    'alpha',
+    'output/session（64）/plugin',
+    10
+  )
+  assert.equal(first.mainView, 'resource')
+  assert.equal(first.tabs.length, 2)
+  const alphaExplorer = first.tabs[1]
+  assert.equal(first.activeTab, alphaExplorer.id)
+  assert.equal(alphaExplorer.kind, 'explorer')
+  assert.equal(alphaExplorer.projectId, 'alpha')
+  assert.equal(alphaExplorer.titleFallback, 'projectExplorer')
+  assert.equal(alphaExplorer.keepVisibleWhenNarrow, true)
+  assert.deepEqual(alphaExplorer.explorerDirectory, {
+    path: 'output/session（64）/plugin',
+    revision: 10,
+  })
+
+  const other = projectExplorerNavigation(first.tabs, 'beta', 'output/other/plugin', 20)
+  assert.equal(other.tabs.length, 3)
+  assert.notEqual(other.activeTab, alphaExplorer.id)
+
+  const updated = projectExplorerNavigation(
+    other.tabs,
+    'alpha',
+    'output/session（64）/plugin-v2',
+    30
+  )
+  assert.equal(updated.tabs.length, 3)
+  assert.equal(updated.activeTab, alphaExplorer.id)
+  assert.deepEqual(updated.tabs.find((tab) => tab.id === alphaExplorer.id)?.explorerDirectory, {
+    path: 'output/session（64）/plugin-v2',
+    revision: 30,
+  })
 })

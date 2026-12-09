@@ -12,13 +12,19 @@ import {
   type ConversationDocument,
   type ConversationLayout,
 } from '../../../../../../packages/ui/document'
+import {
+  ConversationTableContext,
+  type ConversationTableProps,
+} from '../../../../../../packages/ui/tables'
 import { bindConversationLayout } from '../../../../../../packages/ui/layout'
 import { validateEnvelope } from '../../../../../../packages/ui/validation'
 import type { PublicComponentProps } from '../../contracts/components'
 import { conversationTheme, useConversationMode } from '../../design/conversation'
 import { PublicComponentsContext } from './publicComponents'
 import { PlotFrame } from '../primitive/Plot'
+import { Tabulation } from '../primitive/Tabulation'
 import { writeClipboard } from '../primitive/clipboard'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui'
 
 export const registeredConversationLibrary = conversationLibrary
 
@@ -33,6 +39,31 @@ function ConversationChart(props: ConversationChartProps): React.JSX.Element {
     <PlotFrame dataset={dataset} title={props.title || t('chart.label')} onCopy={writeClipboard}>
       {props.children}
     </PlotFrame>
+  )
+}
+
+function ConversationTable({ columns, rows, copyText }: ConversationTableProps): React.JSX.Element {
+  return (
+    <Tabulation copyText={copyText} onCopy={writeClipboard}>
+      <Table density="compact">
+        <TableHeader>
+          <TableRow>
+            {columns.map((label, index) => (
+              <TableHead key={index}>{label}</TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((cells, row) => (
+            <TableRow key={row}>
+              {cells.map((cell, column) => (
+                <TableCell key={column}>{cell}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Tabulation>
   )
 }
 
@@ -64,15 +95,17 @@ export function DeclarativeContent({
   if (!description) return <p role="alert">{errorLabel}</p>
   return (
     <ConversationChartContext.Provider value={ConversationChart}>
-      <ConversationSurface
-        document={description}
-        library={registeredConversationLibrary}
-        mode={mode}
-        theme={conversationTheme}
-        loadingLabel={t('plugin.loading')}
-        errorLabel={errorLabel}
-        onError={(code) => console.info('[conversation-ui]', { code })}
-      />
+      <ConversationTableContext.Provider value={ConversationTable}>
+        <ConversationSurface
+          document={description}
+          library={registeredConversationLibrary}
+          mode={mode}
+          theme={conversationTheme}
+          loadingLabel={t('plugin.loading')}
+          errorLabel={errorLabel}
+          onError={(code) => console.info('[conversation-ui]', { code })}
+        />
+      </ConversationTableContext.Provider>
     </ConversationChartContext.Provider>
   )
 }
