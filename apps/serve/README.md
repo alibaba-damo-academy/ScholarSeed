@@ -473,6 +473,14 @@ uncertain state. Status checks read durable facts even for cold sessions; they r
 `still_unknown` without activation, fence clearing or replay. Without not-applied proof,
 the UI directs users to diagnostics; checking status does not promise automatic recovery.
 
+When a follow-up resumes an old task and the provider confirms that the bound thread's
+history is missing, Serve can open a replacement under the same product task. This
+requires a queued message that has never entered submission, a nonempty portable
+conversation history, and no unresolved execution or approval. The replacement gets
+a fresh reservation and the saved dialogue with references. The catalog switches the
+binding after history injection succeeds, then the ordinary queue submits the pending
+message once. An ambiguous replacement open retains the existing unknown-open fence.
+
 Queue reads and failure events project retry restrictions for sessions with an unknown open separately through `retry_blocked_error`, retaining the original `safe_error`. Ordinary send/retry admission rejects this state. Status checks read only durable facts; cold sessions also return `still_unknown` without activating the native session, clearing the fence, or replaying messages. Without proof that the open was not applied, the UI only directs users to feedback diagnostics; checking status does not mean automatic recovery is available.
 
 For a single Turn submission, transport-unknown and process-exit-unknown outcomes are normalized into one pending-settlement boundary by exact session, command, and generation. The authoritative recovery association from the ambiguous-submission incident takes precedence; both original Trace records are retained. Duplicate reports do not remove the unknown fence or fabricate a terminal state; other identities or conflicting terminal states remain rejected. On Gateway consumption failure, immediately record a redacted type and projection sequence and stop; do not skip the failed event. Resuming normal consumption does not mean the manual-confirmation loop has passed acceptance. A late report for an already closed old unknown must not overwrite a later turn's state or clear another turn's active identity.
