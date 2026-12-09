@@ -43,6 +43,7 @@ from scholarseed_codex.protocol.state import (
     logger,
     normalized_roots,
 )
+from scholarseed_codex.utils import rpc_thread_scope
 from scholarseed_runtime.contract.evidence import RuntimeProcessEvent, RuntimeRpcEvidence
 from scholarseed_runtime.contract.history import HistoryEntry, ResumeTurnSnapshot
 from scholarseed_runtime.contract.incident import (
@@ -110,6 +111,7 @@ class CodexThreadSession:
         self._owns_pool = host_pool is None and lease is None and host is None
         self._pooled_host = host is None
         self._opened = False
+        self._attached_evidence_seq = 0
         self.submission_deadline = 0.0
         self.submission_attempts = 0
         self.mcp_control: CodexMcpControl | None = None
@@ -138,6 +140,16 @@ class CodexThreadSession:
     @property
     def rpc_evidence(self) -> tuple[RuntimeRpcEvidence, ...]:
         return self.host.rpc_evidence if self._host is not None else ()
+
+    def thread_rpc_evidence(self, thread_id: str = "") -> tuple[RuntimeRpcEvidence, ...]:
+        if self._host is None:
+            return ()
+        target = thread_id or self.session_id
+        if hasattr(self._host, "thread_rpc_evidence"):
+            return self._host.thread_rpc_evidence(target, after_seq=self._attached_evidence_seq)
+        return tuple(
+            row for row in self._host.rpc_evidence if row.evidence_seq > self._attached_evidence_seq
+        )
 
     @property
     def host(self) -> CodexProcessHost:
@@ -175,6 +187,7 @@ class CodexThreadSession:
                 )
             self._lease = None
         self._host = None
+        self._attached_evidence_seq = 0
         self.mcp_control = None
 
     async def open(self) -> None:
@@ -195,6 +208,7 @@ class CodexThreadSession:
             raise
 
     async def _attach(self) -> None:
+        self._attached_evidence_seq = int(getattr(self.host, "last_evidence_seq", 0) or 0)
         self.session_id, self.model, self._history = await self.host.open_thread(
             self.request,
             self._on_event,
@@ -264,13 +278,14 @@ class CodexThreadSession:
         )
 
     async def _thread_request(self, method: str, params: Any) -> dict[str, Any]:
-        if method == MCP_STATUS_LIST_METHOD:
-            async with self.inventory_control() as control:
-                async with control.reading():
-                    await self.host.ensure_attached(self.session_id)
-                    return await control.request(method, params)
-        generation = await self.host.ensure_attached(self.session_id)
-        return await self.host.request(method, params, generation=generation)
+        with rpc_thread_scope(self.session_id):
+            if method == MCP_STATUS_LIST_METHOD:
+                async with self.inventory_control() as control:
+                    async with control.reading():
+                        await self.host.ensure_attached(self.session_id)
+                        return await control.request(method, params)
+            generation = await self.host.ensure_attached(self.session_id)
+            return await self.host.request(method, params, generation=generation)
 
     @asynccontextmanager
     async def inventory_control(self) -> AsyncIterator[CodexRuntimeControl]:
