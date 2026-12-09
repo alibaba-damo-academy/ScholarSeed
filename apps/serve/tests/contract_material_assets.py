@@ -39,6 +39,7 @@ from service.literature.service.preparation import ReviewMaterials
 from service.literature.service.review import CORPUS, review_source_digest
 from service.platform.activity import Activities, ActivityDomain
 from service.workbench.service.extraction import extract
+from service.workbench.service.indexing import PdfIndexService
 
 
 class MaterialContracts(unittest.IsolatedAsyncioTestCase):
@@ -47,6 +48,8 @@ class MaterialContracts(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.folder.cleanup)
         self.database = Path(self.folder.name) / "literature.sqlite3"
         self.repository = LiteratureRepository(self.database)
+        self.indexes = PdfIndexService(SimpleNamespace(), activities=Activities())
+        self.addCleanup(self.indexes.close)
         self.payload = document()
         index = extract(self.payload)
         self.source = prepare_reading(
@@ -99,7 +102,9 @@ class MaterialContracts(unittest.IsolatedAsyncioTestCase):
                 ]
             )
         )
-        service = ReviewMaterials(self.database, actions, Activities())
+        service = ReviewMaterials(
+            self.database, actions, Activities(), parse_index=self.indexes.parse_index
+        )
 
         async def authorize(ref, digest, library_refs):
             if ref != "paper:p1" or digest != "artifact:" + review_source_digest("p1", paper):
@@ -116,12 +121,22 @@ class MaterialContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(actions.invoke_compiled.await_count, 2)
         self.assertNotEqual(actions.invoke_compiled.await_args.kwargs["model_key"], live.model_id)
         self.assertEqual(MaterialAssets(self.database).source_for(paper), self.payload)
+        with patch.object(
+            self.indexes, "_run_parser", side_effect=AssertionError("reparsed cached PDF")
+        ):
+            reading = await service._prepare_pdf(self.payload, "Paper")
+        self.assertEqual(reading.snapshot["source_revision"], f"sha256:{revision}")
 
     async def test_review_batch_joins_active_paper_before_propagating_failure_or_cancellation(self):
         async def check_cleanup(cancel_request):
             with self.subTest(cancel_request=cancel_request):
                 activities = Activities()
-                service = ReviewMaterials(self.database, SimpleNamespace(), activities)
+                service = ReviewMaterials(
+                    self.database,
+                    SimpleNamespace(),
+                    activities,
+                    parse_index=self.indexes.parse_index,
+                )
                 running = asyncio.Event()
                 fail = asyncio.Event()
                 cleaning = asyncio.Event()
@@ -197,7 +212,9 @@ class MaterialContracts(unittest.IsolatedAsyncioTestCase):
 
         async def check_thread(target, result):
             activities = Activities()
-            service = ReviewMaterials(self.database, SimpleNamespace(), activities)
+            service = ReviewMaterials(
+                self.database, SimpleNamespace(), activities, parse_index=self.indexes.parse_index
+            )
             entered = asyncio.Event()
             release = threading.Event()
             exited = threading.Event()
@@ -264,7 +281,9 @@ class MaterialContracts(unittest.IsolatedAsyncioTestCase):
         (workspace / MATERIAL_REQUEST).write_text(json.dumps({"p": revision}))
         (workspace / material_source(revision)).write_bytes(self.payload)
         live = SimpleNamespace(runtime_workdir=root)
-        service = ReviewMaterials(self.database, SimpleNamespace(), Activities())
+        service = ReviewMaterials(
+            self.database, SimpleNamespace(), Activities(), parse_index=self.indexes.parse_index
+        )
         failure = ComprehensionError(
             "pdf_ai_l1_incomplete",
             diagnostics={

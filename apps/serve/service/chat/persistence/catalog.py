@@ -2018,23 +2018,24 @@ class SessionCatalogStore:
         connection: sqlite3.Connection,
         session_id: str,
         command_id: str,
-        operation_seq: int,
+        operation_seq: int | None,
     ) -> bool:
         return (
             connection.execute(
                 f"SELECT 1 FROM {SESSION_MESSAGE_QUEUE_TABLE} WHERE session_id = ? AND queued_message_id != ? "
-                "AND (state IN (?, ?, ?, ?, ?) OR operation_seq > ?) UNION ALL "
+                "AND (state IN (?, ?, ?) OR (? IS NOT NULL AND (state IN (?, ?) OR operation_seq > ?))) UNION ALL "
                 f"SELECT 1 FROM {SESSION_HIL_TABLE} WHERE session_id = ? AND status IN (?, ?, ?) UNION ALL "
                 f"SELECT 1 FROM {SESSION_TASK_BINDING_TABLE} WHERE session_id = ? UNION ALL "
                 f"SELECT 1 FROM {SESSION_CATALOG_TABLE} WHERE session_id = ? AND archived != 0 LIMIT 1",
                 (
                     session_id,
                     command_id,
-                    QueuedMessageState.QUEUED.value,
-                    QueuedMessageState.WAITING_RESOURCES.value,
                     QueuedMessageState.SUBMITTING.value,
                     QueuedMessageState.RUNNING.value,
                     QueuedMessageState.OUTCOME_UNKNOWN.value,
+                    operation_seq,
+                    QueuedMessageState.QUEUED.value,
+                    QueuedMessageState.WAITING_RESOURCES.value,
                     operation_seq,
                     session_id,
                     HilStatus.PENDING.value,
@@ -3763,6 +3764,88 @@ class SessionCatalogStore:
             raise SessionAccessError("session disappeared after allocation")
         return record
 
+    def begin_history_rebuild(
+        self, binding: RuntimeBinding, command_id: str, attempt_id: str
+    ) -> bool:
+        """Fence a missing-history replacement before opening its new native thread."""
+        session_id = binding.product_session_id
+        with closing(self._connect()) as connection, connection:
+            begin_write(connection, _body_database(connection))
+            source = self._runtime_binding(
+                connection.execute(
+                    f"SELECT * FROM {SESSION_RUNTIME_BINDING_TABLE} WHERE product_session_id = ?",
+                    (session_id,),
+                ).fetchone()
+            )
+            if (
+                source != binding
+                or not attempt_id
+                or not self._can_rebuild_before_submission(connection, session_id, command_id)
+            ):
+                return False
+            return (
+                connection.execute(
+                    f"UPDATE {SESSION_ACTIVATION_TABLE} SET open_state = ?, open_attempt_id = ? "
+                    "WHERE session_id = ? AND open_state = ?",
+                    (OpenState.OPENING.value, attempt_id, session_id, OpenState.BOUND.value),
+                ).rowcount
+                == 1
+            )
+
+    @classmethod
+    def _can_rebuild_before_submission(
+        cls, connection: sqlite3.Connection, session_id: str, command_id: str
+    ) -> bool:
+        queued = connection.execute(
+            f"SELECT state, native_turn_id, operation_seq, purpose FROM {SESSION_MESSAGE_QUEUE_TABLE} "
+            "WHERE session_id = ? AND queued_message_id = ?",
+            (session_id, command_id),
+        ).fetchone()
+        return (
+            queued is not None
+            and queued["purpose"] == QUEUE_PURPOSE_TURN
+            and queued["state"] in QUEUE_SUBMITTABLE_STATES
+            and queued["operation_seq"] is None
+            and not queued["native_turn_id"]
+            and not cls._rebuilding_blocked(connection, session_id, command_id, None)
+            and connection.execute(
+                f"SELECT 1 FROM {SESSION_UNCERTAINTY_TABLE} WHERE session_id = ? AND state IN (?, ?, ?) "
+                f"UNION ALL SELECT 1 FROM {SESSION_TURN_SETTLEMENT_TABLE} WHERE session_id = ? LIMIT 1",
+                (
+                    session_id,
+                    UncertaintyState.EXECUTING.value,
+                    UncertaintyState.UNKNOWN.value,
+                    UncertaintyState.STALE.value,
+                    session_id,
+                ),
+            ).fetchone()
+            is None
+        )
+
+    def restore_rebuild_source(self, session_id: str, attempt_id: str) -> bool:
+        with closing(self._connect()) as connection, connection:
+            return self._finish_history_rebuild(connection, session_id, attempt_id)
+
+    @staticmethod
+    def _finish_history_rebuild(
+        connection: sqlite3.Connection, session_id: str, attempt_id: str
+    ) -> bool:
+        return (
+            connection.execute(
+                f"UPDATE {SESSION_ACTIVATION_TABLE} SET open_state = ? "
+                "WHERE session_id = ? AND open_state = ? AND open_attempt_id = ? "
+                f"AND EXISTS (SELECT 1 FROM {SESSION_RUNTIME_BINDING_TABLE} WHERE product_session_id = ?)",
+                (
+                    OpenState.BOUND.value,
+                    session_id,
+                    OpenState.OPENING.value,
+                    attempt_id,
+                    session_id,
+                ),
+            ).rowcount
+            == 1
+        )
+
     def begin_open(self, session_id: str, attempt_id: str) -> ActivationRecord | None:
         """Claim the only permitted first-open attempt before calling the provider."""
 
@@ -4171,6 +4254,8 @@ class SessionCatalogStore:
         proof: EmptyThreadReplacementProof | ThreadReplacementProof | None = None,
         revision: str = "",
         manual: bool = False,
+        rebuild_attempt: str = "",
+        rebuild_command: str = "",
     ) -> None:
         """CAS a fully initialized replacement; retain all product messages and decisions."""
         if (
@@ -4190,6 +4275,15 @@ class SessionCatalogStore:
             )
             if source != previous:
                 raise SessionBindingConflictError("runtime replacement binding changed")
+            if rebuild_attempt and (
+                not self._can_rebuild_before_submission(
+                    connection, previous.product_session_id, rebuild_command
+                )
+                or not self._finish_history_rebuild(
+                    connection, previous.product_session_id, rebuild_attempt
+                )
+            ):
+                raise SessionBindingConflictError("history rebuild attempt changed")
             if proof is not None:
                 operation_seq, generation = self._replacement_source(
                     connection, proof, manual=manual

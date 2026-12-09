@@ -301,6 +301,13 @@ The [capability Owner](../../apps/serve/service/settings/capabilities.py) declar
 
 ## Connection-Domain Model Snapshots and Codex Host Sharing
 
+Preparing a model can refresh the subscription that owns it. Other subscription
+connections contribute optional native definitions from their owner-scoped directory
+cache, including the native response retained when listing models. A cold cache or
+an unavailable independent connection leaves those preloads out of the compiled
+catalog. Selecting a subscription checks its credentials even when the host already
+has its model metadata.
+
 [ModelService](../../apps/serve/service/chat/service/models.py) `_catalog_entries` gathers bridge-safe candidates for the same product that are available to the current principal; direct catalogs are isolated by connection. Each entry carries its protocol, context, input/reasoning capabilities, and approval model. The runtime catalog is indexed by normalized upstream model name. If a shared catalog contains same-name models with different definitions, or multiple subscription connections declare the same model name, build the catalog from the selected connection and retain its approval dependency. If duplicate names remain within one connection, the model key explicitly selected by the user determines the execution definition. Enumeration does not register another bridge or obtain secrets; catalog visibility does not grant call permission, and each session bridge allows only its own selected and approval models.
 
 The [Adapter catalog](../../packages/adapters/codex/scholarseed_codex/catalog.py) compiles each snapshot entry into a stably ordered, content-addressed file. Native entries obtain their complete declaration from the existing catalog resolver for the corresponding connection, retaining future vendor fields; custom entries are generated from their own capabilities. A native entry's execution window, modalities, and reasoning levels come from that slug's complete native declaration, not a potentially incomplete product-registry fallback or override from the currently selected model. Product-entry declarations still participate in detecting changes to the frozen catalog. An independent Adapter can continue to use native catalog semantics when no unified snapshot is declared; that does not mean the product can fall back to an unknown model. The selected and review models must both be valid candidates. Do not delete catalog entries, alter path fingerprints, or downgrade native entries to generic `direct` to manufacture consistency. Files are frozen by version; do not overwrite existing files with different content or assume a resident executor supports hot reload.

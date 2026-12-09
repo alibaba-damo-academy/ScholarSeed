@@ -1869,6 +1869,12 @@ def test_update_evidence() -> None:
         (root / "install.log").write_text(
             '{"phase":"installer-ready","updateId":"attempt-1"}\n', encoding="utf-8"
         )
+        with update.open("a", encoding="utf-8") as output:
+            output.write(
+                '[shipit-step] {"phase":"shipit","step":"copy-and-sync-candidate",'
+                '"event":"step-end","result":"failed","requestId":"request-1",'
+                '"errorDomain":"NSPOSIXErrorDomain","errorCode":70}\n'
+            )
         (root / "components.log").write_text("component cache hit\n", encoding="utf-8")
         with gzip.open(root / "update.log.1.gz", "wb") as rotated:
             rotated.write(b'{"phase":"recover","updateId":"previous-attempt"}\n')
@@ -1909,6 +1915,16 @@ def test_update_evidence() -> None:
             ),
         )
         summary = json.loads(entries["feedback/update-summary.json"])
+        check(
+            "native preparation failure retains step, request and error domain",
+            any(
+                event.get("step") == "copy-and-sync-candidate"
+                and event.get("requestId") == "request-1"
+                and event.get("errorDomain") == "NSPOSIXErrorDomain"
+                and event.get("errorCode") == 70
+                for event in summary["events"]
+            ),
+        )
         check(
             "summary correlates events without raw nonce",
             any(event.get("updateId") == "attempt-1" for event in summary["events"])

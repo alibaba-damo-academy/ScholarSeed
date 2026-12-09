@@ -78,7 +78,11 @@ import { AsyncFileLog } from './logging'
 import { classifyBackendFailure, type BackendFailure } from './failure'
 import { redactDiagnosticError } from './redaction.ts'
 import { projectCodexRuntimeEnvironment } from './runtime'
-import { bundledCodex, CACHE_VALIDATION, resolveVendoredCodex } from '../../../distribution/runtime/codex.cjs'
+import {
+  bundledCodex,
+  CACHE_VALIDATION,
+  resolveVendoredCodex,
+} from '../../../distribution/runtime/codex.cjs'
 import {
   PYLIBS_DIRNAME,
   bundledWindowsRuntime,
@@ -1252,6 +1256,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
               navigationEnabled: productConfig.features.browserAgentNavigation,
               workbench: options.workbenchToolAction,
               componentCheck: options.componentCheck,
+              componentCheckLog: log,
             }
           )
         : null

@@ -8,7 +8,12 @@ int main(void) {
         [SSShipItTiming(@"success", [RACSignal empty]) subscribeCompleted:^{ completed++; }];
         NSError *expected = [NSError errorWithDomain:@"timing-test" code:7 userInfo:nil];
         __block NSError *observed = nil;
-        [SSShipItTiming(@"error", [RACSignal error:expected]) subscribeError:^(NSError *error) { observed = error; }];
+        NSDictionary *binding = @{
+            @"schema": @1, @"size": @1, @"candidate": @"candidate",
+            @"requestId": [@"" stringByPaddingToLength:64 withString:@"a" startingAtIndex:0],
+            @"sha512": [@"" stringByPaddingToLength:128 withString:@"b" startingAtIndex:0],
+        };
+        [SSShipItBoundTiming(binding, @"error", [RACSignal error:expected]) subscribeError:^(NSError *error) { observed = error; }];
         RACDisposable *pending = [SSShipItTiming(@"dispose", [RACSignal never]) subscribeCompleted:^{ abort(); }];
         [pending dispose];
         __block NSUInteger subscriptions = 0;

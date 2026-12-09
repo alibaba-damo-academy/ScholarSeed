@@ -43,6 +43,7 @@ import { sessionNeedsAttention } from '../../attention'
 import { PRODUCT_MENU_CONTENT_CLASS } from '../../components/primitive/menu'
 import { IconFont } from '../../components/primitive/Iconfont'
 import {
+  Alert,
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbList,
@@ -939,6 +940,30 @@ export function AiPanel({
       })(),
     }
   })
+  const retryContextSession =
+    ai.contextState === 'load-error' && ai.sessionId === state.activeSession
+      ? state.activeSession
+      : null
+  const contextRecovery = retryContextSession && (
+    <div className="mx-auto w-full max-w-[var(--conversation-content-width)] px-[var(--conversation-inline-gutter)]">
+      <Alert
+        tone="error"
+        data-testid="ai-context-error"
+        description={t('contextErrors.loadFailed')}
+        actionLayout="responsive"
+        action={
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void act.loadAiContext(retryContextSession)}
+          >
+            {t('contextErrors.retryLoad')}
+          </Button>
+        }
+      />
+    </div>
+  )
   const contextWorkspace = (
     <div className="contents" data-testid="ai-context-workspace">
       {ai.contextError && (
@@ -1537,6 +1562,7 @@ export function AiPanel({
                       </div>
                     )
                   }
+                  notice={thread.readOnly ? undefined : contextRecovery}
                   contextTray={thread.readOnly || !ai.contextError ? undefined : contextWorkspace}
                   inputBoxRef={composerInputBoxRef}
                 />

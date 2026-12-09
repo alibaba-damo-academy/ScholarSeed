@@ -585,6 +585,7 @@ test(
       import { createPluginHost } from ${JSON.stringify(resolve(DESKTOP, 'src/electron/main/plugins.ts'))};
       import { PLUGIN_SCHEME, PLUGIN_SCHEME_PRIVILEGES } from ${JSON.stringify(resolve(DESKTOP, 'src/common/contracts/plugins.ts'))};
       app.setPath('userData', ${JSON.stringify(join(directory, 'profile'))});
+      app.on('window-all-closed', () => {});
       protocol.registerSchemesAsPrivileged([{scheme: PLUGIN_SCHEME, privileges: PLUGIN_SCHEME_PRIVILEGES}]);
       app.whenReady().then(async () => {
         const host = createPluginHost();
@@ -664,6 +665,251 @@ test(
         )
         await expect(heading).toHaveText('Plugin ready')
       }
+    } finally {
+      await application.close()
+      await rm(directory, { recursive: true, force: true })
+    }
+  }
+)
+
+test(
+  'background render verification defaults interactive components to pending and reports failure stages',
+  { timeout: 90_000 },
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'plugin-check-stages-'))
+    const fixture = join(directory, 'main.cjs')
+    await build({
+      stdin: {
+        contents: `
+      import { app, protocol } from 'electron';
+      import { renderComponent } from ${JSON.stringify(resolve(DESKTOP, 'src/electron/main/componentcheck.ts'))};
+      import {
+        PLUGIN_SCHEME,
+        PLUGIN_SCHEME_PRIVILEGES,
+        componentCheckFailureBody,
+      } from ${JSON.stringify(resolve(DESKTOP, 'src/common/contracts/plugins.ts'))};
+      app.setPath('userData', ${JSON.stringify(join(directory, 'profile'))});
+      app.on('window-all-closed', () => {});
+      protocol.registerSchemesAsPrivileged([{scheme: PLUGIN_SCHEME, privileges: PLUGIN_SCHEME_PRIVILEGES}]);
+      const interactiveEntry = \`
+        window.plugin.onState((host) => {
+          const root = document.getElementById('root');
+          if (host.status === 'resolved') {
+            if (typeof host.draft?.selected === 'boolean') {
+              root.innerHTML = '<p class="confirmed">' + host.data.label + ': ' + host.draft.selected + '</p>';
+              return;
+            }
+            root.innerHTML = '<p role="alert">missing confirmed selection</p>';
+            return;
+          }
+          if (host.status !== 'pending') {
+            root.innerHTML = '<p role="status">closed</p>';
+            return;
+          }
+          root.innerHTML = '<fieldset><legend>' + host.data.label + '</legend><p class="row-a">A</p><p class="row-b">B</p></fieldset>';
+        });
+      \`;
+      const displayEntry = \`
+        window.plugin.onState((host) => {
+          document.getElementById('root').innerHTML =
+            '<div class="status-text" data-status="' + host.status + '">' + host.status + '</div>';
+        });
+      \`;
+      const brokenEntry = 'throw new TypeError("startup exploded");';
+      const blankEntry =
+        'document.body.style.background="#ffffff";' +
+        'const box=document.createElement("div");' +
+        'box.className="blank";' +
+        'box.style.width="100px";box.style.height="100px";box.style.background="#ffffff";' +
+        'document.getElementById("root").append(box);';
+      const makeSnapshot = (id, entry, actions) => ({
+        descriptor: {
+          id,
+          version: '1.0.0',
+          capabilities: actions.map((action) => action.capability),
+          components: [{ id: 'card', entry: 'card.js', preview: 'card.json', actions }],
+        },
+        fingerprint: id,
+        scenarios: {},
+        files: { 'card.js': Buffer.from(entry).toString('base64') },
+      });
+      const interactiveSnapshot = makeSnapshot('interactive-check', interactiveEntry, [
+        { id: 'apply', capability: 'interaction.answer' },
+      ]);
+      const displaySnapshot = makeSnapshot('display-check', displayEntry, []);
+      const brokenSnapshot = makeSnapshot('broken-check', brokenEntry, []);
+      const blankSnapshot = makeSnapshot('blank-check', blankEntry, []);
+      const captureError = async (job) => {
+        try {
+          await renderComponent(job);
+          return { threw: false };
+        } catch (error) {
+          return { threw: true, ...componentCheckFailureBody(error) };
+        }
+      };
+      app.whenReady().then(() => {
+        globalThis.fixture = {
+          interactiveDefault: async (width) => {
+            const { receipt, screenshot } = await renderComponent({
+              snapshot: interactiveSnapshot,
+              component: 'card',
+              data: { label: 'Sample item' },
+              readySelector: 'fieldset',
+              checks: [{ name: 'rows', selectors: ['.row-a', '.row-b'], tolerance: 1 }],
+              ...(width ? { viewport: { width } } : {}),
+            });
+            return {
+              ok: receipt.ok,
+              viewport: receipt.viewport,
+              hasScreenshot: screenshot.length > 0,
+            };
+          },
+          interactiveExplicitResolved: async () => {
+            const { receipt, screenshot } = await renderComponent({
+              snapshot: interactiveSnapshot,
+              component: 'card',
+              data: { label: 'Sample item' },
+              status: 'resolved',
+              draft: { selected: true },
+              readySelector: '.confirmed',
+              checks: [],
+            });
+            return { ok: receipt.ok, hasScreenshot: screenshot.length > 0 };
+          },
+          displayDefaultResolved: async () => {
+            const { receipt } = await renderComponent({
+              snapshot: displaySnapshot,
+              component: 'card',
+              data: {},
+              readySelector: '.status-text[data-status="resolved"]',
+              checks: [],
+            });
+            return { ok: receipt.ok };
+          },
+          hostRootStatic: () =>
+            captureError({
+              snapshot: interactiveSnapshot,
+              component: 'card',
+              data: { label: 'Sample item' },
+              readySelector: '#root',
+              checks: [],
+            }),
+          hostRootDynamic: () =>
+            captureError({
+              snapshot: interactiveSnapshot,
+              component: 'card',
+              data: { label: 'Sample item' },
+              readySelector: '[id="root"]',
+              checks: [],
+            }),
+          scriptFailure: () =>
+            captureError({
+              snapshot: brokenSnapshot,
+              component: 'card',
+              data: {},
+              readySelector: '.never',
+              checks: [],
+            }),
+          selectorTimeout: () =>
+            captureError({
+              snapshot: interactiveSnapshot,
+              component: 'card',
+              data: { label: 'Sample item' },
+              readySelector: '.never-rendered',
+              checks: [],
+            }),
+          paintTimeout: () =>
+            captureError({
+              snapshot: blankSnapshot,
+              component: 'card',
+              data: {},
+              readySelector: '.blank',
+              checks: [],
+            }),
+        };
+      });`,
+        resolveDir: DESKTOP,
+        sourcefile: 'plugin-check-stages.ts',
+      },
+      outfile: fixture,
+      bundle: true,
+      platform: 'node',
+      format: 'cjs',
+      external: ['electron'],
+    })
+    const application = await _electron.launch({ args: [fixture], env: electronEnvironment })
+    try {
+      await application.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            const poll = () => {
+              if ((globalThis as { fixture?: unknown }).fixture) resolve()
+              else setTimeout(poll, 20)
+            }
+            poll()
+          })
+      )
+      const call = <T>(name: string, arg?: unknown) =>
+        application.evaluate(
+          (_, payload: { name: string; arg: unknown }) =>
+            (
+              globalThis as unknown as {
+                fixture: Record<string, (input?: unknown) => Promise<unknown>>
+              }
+            ).fixture[payload.name](payload.arg),
+          { name, arg }
+        ) as Promise<T>
+
+      const wide = await call<{ ok: boolean; viewport: { width: number }; hasScreenshot: boolean }>(
+        'interactiveDefault',
+        900
+      )
+      assert.equal(wide.ok, true)
+      assert.equal(wide.viewport.width, 900)
+      assert.equal(wide.hasScreenshot, true)
+
+      const narrow = await call<{
+        ok: boolean
+        viewport: { width: number }
+        hasScreenshot: boolean
+      }>('interactiveDefault', 336)
+      assert.equal(narrow.ok, true)
+      assert.equal(narrow.viewport.width, 336)
+      assert.equal(narrow.hasScreenshot, true)
+
+      assert.deepEqual(await call('interactiveExplicitResolved'), { ok: true, hasScreenshot: true })
+      assert.deepEqual(await call('displayDefaultResolved'), { ok: true })
+
+      const rootStatic = await call<{ threw: boolean; stage: string; message: string }>(
+        'hostRootStatic'
+      )
+      assert.equal(rootStatic.threw, true)
+      assert.equal(rootStatic.stage, 'request')
+      assert.match(rootStatic.message, /#root/)
+
+      const rootDynamic = await call<{ threw: boolean; stage: string; message: string }>(
+        'hostRootDynamic'
+      )
+      assert.equal(rootDynamic.threw, true)
+      assert.equal(rootDynamic.stage, 'request')
+      assert.match(rootDynamic.message, /#root/)
+
+      const script = await call<{ threw: boolean; stage: string; message: string }>('scriptFailure')
+      assert.equal(script.threw, true)
+      assert.equal(script.stage, 'script')
+      assert.match(script.message, /startup exploded/)
+
+      const timeout = await call<{ threw: boolean; stage: string; message: string }>(
+        'selectorTimeout'
+      )
+      assert.equal(timeout.threw, true)
+      assert.equal(timeout.stage, 'ready_selector')
+      assert.match(timeout.message, /\.never-rendered/)
+
+      const paint = await call<{ threw: boolean; stage: string; message: string }>('paintTimeout')
+      assert.equal(paint.threw, true)
+      assert.equal(paint.stage, 'paint')
+      assert.match(paint.message, /painted screenshot/)
     } finally {
       await application.close()
       await rm(directory, { recursive: true, force: true })

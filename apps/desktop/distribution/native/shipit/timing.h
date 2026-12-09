@@ -4,7 +4,19 @@
 #import <ReactiveObjC/RACDisposable.h>
 #import <ReactiveObjC/RACSubscriber.h>
 #import <ReactiveObjC/RACSignal+Operations.h>
+#import <objc/runtime.h>
+#import "binding.h"
 #include <stdatomic.h>
+
+// SQRLInstaller's shared operation methods receive URLs but no request. Capture
+// the current request when constructing each signal, before it can be subscribed.
+static char SSInstallerDiagnosticKey;
+static inline void SSSetInstallerDiagnosticBinding(id installer, NSDictionary *binding) {
+    objc_setAssociatedObject(installer, &SSInstallerDiagnosticKey, binding, OBJC_ASSOCIATION_COPY);
+}
+static inline NSDictionary *SSInstallerDiagnosticBinding(id installer) {
+    return objc_getAssociatedObject(installer, &SSInstallerDiagnosticKey);
+}
 
 static void SSShipItTimingLog(NSString *stage, unsigned long long identifier,
                             NSString *event, NSString *result,
@@ -43,28 +55,34 @@ static void SSShipItEnd(NSString *stage, SSShipItSpan span, BOOL success, NSInte
 
 // Only for completion-only signals. Value-producing native operations must end
 // before sendNext, since a synchronous downstream flatMap can do expensive work.
-static RACSignal *SSShipItTiming(NSString *stage, RACSignal *source) {
+static RACSignal *SSShipItBoundTiming(NSDictionary *binding, NSString *stage, RACSignal *source) {
     return [RACSignal createSignal:^(id<RACSubscriber> subscriber) {
+        if (binding) SSPreparationEvent(binding, stage, nil, nil);
         const SSShipItSpan span = SSShipItBegin(stage);
         NSObject *lock = [NSObject new];
         __block BOOL ended = NO;
-        void (^finish)(NSString *, NSInteger) = ^(NSString *result, NSInteger errorCode) {
+        void (^finish)(NSString *, NSError *) = ^(NSString *result, NSError *error) {
             @synchronized (lock) {
                 if (ended) return;
                 ended = YES;
-                SSShipItTimingLog(stage, span.identifier, @"end", result, span.started, errorCode);
+                if (binding) SSPreparationEvent(binding, stage, error ? @"failed" : result, error);
+                SSShipItTimingLog(stage, span.identifier, @"end", result, span.started, error.code);
             }
         };
         // Log before forwarding the terminal event: downstream concat/then may
         // synchronously run another expensive stage before finally is called.
         RACDisposable *subscription = [[[source doCompleted:^{
-            finish(@"success", 0);
+            finish(@"success", nil);
         }] doError:^(NSError *error) {
-            finish(@"error", error.code);
+            finish(@"error", error);
         }] subscribe:subscriber];
         return [RACDisposable disposableWithBlock:^{
             [subscription dispose];
-            finish(@"disposed", 0);
+            finish(@"disposed", nil);
         }];
     }];
+}
+
+static RACSignal *SSShipItTiming(NSString *stage, RACSignal *source) {
+    return SSShipItBoundTiming(nil, stage, source);
 }

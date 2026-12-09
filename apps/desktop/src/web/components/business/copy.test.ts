@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { createInstance } from 'i18next'
 import en from '../../../common/localization/locales/en/literature.json' with { type: 'json' }
 import zh from '../../../common/localization/locales/zh/literature.json' with { type: 'json' }
+import conversationEn from '../../../common/localization/locales/en/conversation.json' with { type: 'json' }
+import conversationZh from '../../../common/localization/locales/zh/conversation.json' with { type: 'json' }
 import {
   literatureOutlineConfirmation,
   literatureRetrievalAuthorization,
@@ -712,4 +714,72 @@ test('native artifact, delivery and review cards remain in the copied conversati
   assert.ok(copied.indexOf('outputs/plan.md') < copied.indexOf('outputs/checklist.md'))
   assert.ok(copied.indexOf('outputs/review.md') < copied.indexOf('请检查对照实验'))
   assert.doesNotMatch(copied, /material|version|project|batch|missing/)
+})
+
+test('custom plugin cancel and submit receipts copy localized status instead of raw JSON', async () => {
+  const localization = createInstance()
+  await localization.init({
+    lng: 'zh',
+    fallbackLng: 'en',
+    ns: ['conversation'],
+    defaultNS: 'conversation',
+    resources: {
+      zh: { conversation: conversationZh },
+      en: { conversation: conversationEn },
+    },
+    interpolation: { escapeValue: false },
+  })
+  const customReference = {
+    plugin: 'interview-excerpt-review',
+    component: 'review',
+    fingerprint: 'sha256:review',
+    binding: 'review-binding',
+  }
+  const makeItems = (action: 'cancel' | 'export'): ConvItem[] => [
+    {
+      kind: 'interaction_reply',
+      turnId: 'one',
+      requestId: 'req-review',
+      questions: [
+        {
+          id: 'req-review',
+          question: '访谈片段复核',
+          component: customReference,
+          options: [],
+        },
+      ],
+      answers: {
+        'req-review': JSON.stringify({ action, values: { selected_ids: ['P01', 'P03'] } }),
+      },
+    },
+  ]
+  const cancelledZh = await replyCopyText(
+    makeItems('cancel'),
+    'one',
+    async () => ({ text: '已选 2 条：P01、P03' }),
+    'missing',
+    undefined,
+    { policies: [], localization }
+  )
+  assert.equal(cancelledZh, '访谈片段复核\n已选 2 条：P01、P03\n已取消')
+  assert.doesNotMatch(cancelledZh, /selected_ids|"action"/)
+  const submittedZh = await replyCopyText(
+    makeItems('export'),
+    'one',
+    async () => ({ text: '已选 2 条：P01、P03' }),
+    'missing',
+    undefined,
+    { policies: [], localization }
+  )
+  assert.equal(submittedZh, '访谈片段复核\n已选 2 条：P01、P03\n已提交')
+  await localization.changeLanguage('en')
+  const cancelledEn = await replyCopyText(
+    makeItems('cancel'),
+    'one',
+    async () => ({ text: 'Selected 2: P01, P03' }),
+    'missing',
+    undefined,
+    { policies: [], localization }
+  )
+  assert.equal(cancelledEn, '访谈片段复核\nSelected 2: P01, P03\nCancelled')
 })

@@ -62,6 +62,7 @@ import {
 // import { BrainCircuit, Mail, Palette, UserRound, Zap, type LucideIcon } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import {
   canonicalSettingsPage,
   type SettingsActions,
@@ -257,8 +258,39 @@ const FILE_VERSION_ERROR_KEYS = {
 } as const
 type RendererUpdateDiagnosis = Awaited<ReturnType<ScholarSeedBridge['diagnoseUpdate']>>
 
+const DIAGNOSTIC_STEP_KEYS = {
+  'fetch-package-metadata': 'update.diagnosticSteps.fetch-package-metadata',
+  'download-archive': 'update.diagnosticSteps.download-archive',
+  'verify-archive': 'update.diagnosticSteps.verify-archive',
+  'prune-update-cache': 'update.diagnosticSteps.prune-update-cache',
+  'check-package-size': 'update.diagnosticSteps.check-package-size',
+  'check-previous-handoff': 'update.diagnosticSteps.check-previous-handoff',
+  'read-failed-handoff': 'update.diagnosticSteps.read-failed-handoff',
+  'check-native-outcome': 'update.diagnosticSteps.check-native-outcome',
+  'release-failed-handoff': 'update.diagnosticSteps.release-failed-handoff',
+  'open-preparation-journal': 'update.diagnosticSteps.open-preparation-journal',
+  'inspect-previous-preparation': 'update.diagnosticSteps.inspect-previous-preparation',
+  'retire-previous-candidate': 'update.diagnosticSteps.retire-previous-candidate',
+  'register-preparation-directory': 'update.diagnosticSteps.register-preparation-directory',
+  'verify-preparation-identity': 'update.diagnosticSteps.verify-preparation-identity',
+  'copy-and-sync-candidate': 'update.diagnosticSteps.copy-and-sync-candidate',
+  'save-ready-journal': 'update.diagnosticSteps.save-ready-journal',
+  'recover-previous-failure': 'update.diagnosticSteps.recover-previous-failure',
+  'publish-failure-receipt': 'update.diagnosticSteps.publish-failure-receipt',
+  'publish-ready-receipt': 'update.diagnosticSteps.publish-ready-receipt',
+  'publish-witness-receipt': 'update.diagnosticSteps.publish-witness-receipt',
+  'clear-quarantine': 'update.diagnosticSteps.clear-quarantine',
+  'read-signature': 'update.diagnosticSteps.read-signature',
+  'verify-signature': 'update.diagnosticSteps.verify-signature',
+  'take-ownership': 'update.diagnosticSteps.take-ownership',
+  'replace-bundle': 'update.diagnosticSteps.replace-bundle',
+} as const
+
 // 诊断输出是协议对照（字段名即契约字段），按本地化规范不翻译。
-function formatUpdateDiagnosis(diagnosis: RendererUpdateDiagnosis): string {
+function formatUpdateDiagnosis(
+  diagnosis: RendererUpdateDiagnosis,
+  t: TFunction<'components'>
+): string {
   const server = diagnosis.server
   const lines = [
     `url: ${diagnosis.url || '-'}`,
@@ -270,6 +302,26 @@ function formatUpdateDiagnosis(diagnosis: RendererUpdateDiagnosis): string {
     `mismatches: ${diagnosis.mismatches.length ? diagnosis.mismatches.join(', ') : 'none'}`,
   ]
   if (diagnosis.error) lines.push(`error: ${diagnosis.error}`)
+  if (diagnosis.recordedUpdate) lines.push(t('update.recordedUpdate', diagnosis.recordedUpdate))
+  if (diagnosis.lastSteps?.length === 0) lines.push(t('update.stepsUnavailable'))
+  for (const step of diagnosis.lastSteps ?? []) {
+    const status =
+      step.event === 'step-start'
+        ? t('update.stepStartedOnly')
+        : step.phase === 'recovery' && (step.result === 'failed' || step.result === 'unconfirmed')
+          ? t('update.recoveryUnconfirmed')
+          : step.result === 'failed'
+            ? t('update.titleFailed')
+            : t('update.stepEnded')
+    const label = Object.hasOwn(DIAGNOSTIC_STEP_KEYS, step.step)
+      ? t(DIAGNOSTIC_STEP_KEYS[step.step as keyof typeof DIAGNOSTIC_STEP_KEYS])
+      : step.step
+    lines.push(
+      [step.timestampUtc, label, status, step.result, step.reason, step.errorDomain, step.errorCode]
+        .filter(Boolean)
+        .join(' · ')
+    )
+  }
   return lines.join('\n')
 }
 
@@ -984,7 +1036,20 @@ function AboutPage(): React.JSX.Element {
               </div>
               {versionSub}
             </div>
-            <div className={ABOUT_VERSION_CONTROL_CLASS_NAME}>{versionControl}</div>
+            <div className={ABOUT_VERSION_CONTROL_CLASS_NAME}>
+              {versionControl}
+              {window.scholarseed.platform === 'darwin' && phase !== 'unsupported' && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={diagnose}
+                  data-testid="version-diagnose"
+                >
+                  {t('update.diagnose')}
+                </Button>
+              )}
+            </div>
           </div>
           <SettingsRow
             title={t('update.autoDownload')}
@@ -1002,10 +1067,10 @@ function AboutPage(): React.JSX.Element {
           {diagnosis ? (
             <pre
               className={ABOUT_ROW_DESCRIPTION_CLASS_NAME}
-              style={{ whiteSpace: 'normal' }}
+              style={{ whiteSpace: 'pre-wrap' }}
               data-testid="version-diagnosis"
             >
-              {formatUpdateDiagnosis(diagnosis)}
+              {formatUpdateDiagnosis(diagnosis, t)}
             </pre>
           ) : null}
           <Button
