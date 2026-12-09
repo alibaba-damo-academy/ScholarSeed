@@ -113,7 +113,7 @@ import {
   canReplayQuestionForm,
   componentOptionAnswers,
   declarativeAnswer,
-  submittedPluginValues,
+  submittedPluginReceipt,
   hasHostQuestions,
   browserApprovalCardRole,
   browserApprovalSubmission,
@@ -6084,7 +6084,10 @@ function HilCard({
                           item.hilState === 'cancelled'
                             ? 'cancelled'
                             : done
-                              ? 'resolved'
+                              ? (submittedPluginReceipt(
+                                  q,
+                                  item.answers?.[q.id || q.header || q.question]
+                                )?.status ?? 'resolved')
                               : submitting
                                 ? 'submitting'
                                 : q.component?.component === CANVAS_SLOT &&
@@ -6104,7 +6107,10 @@ function HilCard({
                               true
                             )
                           }
-                          if (action === 'cancel') {
+                          if (
+                            q.component?.plugin === PUBLIC_COMPONENT_PLUGIN &&
+                            action === 'cancel'
+                          ) {
                             void submitAction({ kind: 'cancel' })
                             return
                           }
@@ -7593,10 +7599,15 @@ function InteractionReply({
     const key = question.id || question.header || question.question
     const answer = item.answers[key]?.trim()
     const presented = questionPolicy?.presentQuestion?.(question, localization)
-    const values = expired ? undefined : submittedPluginValues(question, answer)
+    const receipt = expired ? undefined : submittedPluginReceipt(question, answer)
     const replay =
-      values && question.component
-        ? { reference: question.component, data: question.componentData ?? {}, values }
+      receipt && question.component
+        ? {
+            reference: question.component,
+            data: question.componentData ?? {},
+            values: receipt.values,
+            status: receipt.status,
+          }
         : undefined
     return {
       question: presented?.question ?? question.question,
@@ -7613,7 +7624,7 @@ function InteractionReply({
           .includes(questionPolicy?.optionLabel?.(option) ?? option.label),
       })),
       answer: replay
-        ? conversation('reply.submitted')
+        ? conversation(replay.status === 'cancelled' ? 'reply.cancelled' : 'reply.submitted')
         : answer
           ? (questionPolicy?.presentAnswer?.(question, answer, localization) ??
             declarativeAnswer(question, answer, {
@@ -7625,6 +7636,12 @@ function InteractionReply({
     }
   })
   const skipped = !item.freeText && !Object.values(item.answers).some((answer) => answer.trim())
+  const cancelledPluginReply =
+    !expired &&
+    !item.timedOut &&
+    !questionPolicy &&
+    rows.length > 0 &&
+    rows.every((row) => row.replay?.status === 'cancelled')
   return (
     <ExecutionBatch
       label={
@@ -7634,7 +7651,9 @@ function InteractionReply({
             ? title
             : questionPolicy
               ? (replyText ?? title)
-              : conversation(skipped ? 'reply.skippedSummary' : 'reply.confirmedSummary')
+              : cancelledPluginReply
+                ? conversation('reply.cancelled')
+                : conversation(skipped ? 'reply.skippedSummary' : 'reply.confirmedSummary')
       }
       icon={<IconFont type="line-tool-batch-follow-up" className="text-[length:var(--icon-6)]" />}
       expanded={open}
@@ -7705,7 +7724,7 @@ function InteractionReply({
                 reference={row.replay.reference}
                 data={row.replay.data}
                 submittedValues={row.replay.values}
-                status="resolved"
+                status={row.replay.status}
                 onAction={() => undefined}
               />
             )}

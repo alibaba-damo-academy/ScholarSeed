@@ -2242,3 +2242,88 @@ test(
     }
   }
 )
+
+test(
+  'custom plugin declared cancel action responds with values instead of interrupting the turn and replays as cancelled',
+  { timeout: 60_000 },
+  async () => {
+    const server = await servers.create({
+      cacheKey: 'plugin',
+      configFile: false,
+      root: ROOT,
+      plugins: [react()],
+      server: { host: '127.0.0.1', port: 0 },
+    })
+    await server.listen()
+    let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
+    try {
+      browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
+      const page = await browser.newPage()
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      await page.route('**/guest.html?*', (route) => {
+        const lease = new URL(route.request().url()).searchParams.get('lease')
+        return route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: `<button type="button" onclick="parent.postMessage({channel:'${PLUGIN_MESSAGE_CHANNEL}',lease:'${lease}',action:'cancel',values:{selected_ids:['P01','P03']}},'*')">取消复核</button><p id="status"></p><p id="draft"></p><script>
+            const send = payload => parent.postMessage({channel:'${PLUGIN_MESSAGE_CHANNEL}',lease:'${lease}',...payload}, '*');
+            send({phase:'document'});
+            send({phase:'ready'});
+            addEventListener('message', event => {
+              if (!event.data || !event.data.state) return;
+              document.getElementById('status').textContent = event.data.state.status;
+              document.getElementById('draft').textContent = JSON.stringify(event.data.state.draft ?? {});
+            });
+          </script>`,
+        })
+      })
+      await page.goto(
+        new URL(
+          '/components/business/plugin.render.fixture.html?mode=custom-cancel',
+          server.resolvedUrls!.local[0]
+        ).href
+      )
+      await expect.poll(() => page.evaluate('window.fixture.created.length')).toBeGreaterThan(0)
+      await page.evaluate('window.fixture.resolve()')
+      const guest = page.frameLocator('iframe')
+      await expect(guest.locator('#status')).toHaveText('pending')
+
+      await guest.getByRole('button', { name: '取消复核', exact: true }).click()
+
+      await expect(page.getByTestId('turn-activity-trigger')).toContainText('已取消')
+      await page.getByTestId('turn-activity-trigger').click()
+      await expect
+        .poll(() => page.evaluate('window.fixture.created.length'))
+        .toBeGreaterThanOrEqual(2)
+      await page.evaluate('window.fixture.resolve()')
+
+      const reply = page.getByTestId('interaction-reply')
+      await expect(reply).toBeVisible()
+      await expect(reply).toContainText('已取消')
+      const replyText = await reply.textContent()
+      assert.doesNotMatch(replyText ?? '', /selected_ids|"action"/)
+
+      const replayFrame = reply.frameLocator('iframe')
+      await expect(replayFrame.locator('#status')).toHaveText('cancelled')
+      await expect(replayFrame.locator('#draft')).toHaveText('{"selected_ids":["P01","P03"]}')
+
+      const requests = (await page.evaluate('window.fixture.requests')) as Array<
+        Record<string, unknown>
+      >
+      assert.equal(
+        requests.some((request) => request.operation === 'interrupt'),
+        false,
+        'Custom plugin cancel must not interrupt the session'
+      )
+      const responseCall = requests.find((request) => 'answers' in request)
+      assert.ok(responseCall, 'Custom plugin cancel must submit card answers via respond')
+      assert.deepEqual(responseCall.answers, {
+        question: JSON.stringify({ action: 'cancel', values: { selected_ids: ['P01', 'P03'] } }),
+      })
+      assert.deepEqual(errors, [])
+    } finally {
+      await browser?.close()
+      await server.close()
+    }
+  }
+)
