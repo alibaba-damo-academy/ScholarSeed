@@ -142,7 +142,12 @@ from service.chat.runtime.tools import (
 from service.chat.runtime.utils import runtime_failure
 from service.chat.service.cards import CardRegistry
 from service.chat.service.coverage import CitationCoverage
-from service.chat.service.models import ModelService, SessionModelSpec, SessionModelUnavailableError
+from service.chat.service.models import (
+    SUBSCRIPTION_BILLING,
+    ModelService,
+    SessionModelSpec,
+    SessionModelUnavailableError,
+)
 from service.chat.service.publication import PublicationService
 from service.chat.service.recording import RecordingService
 from service.chat.utils import SESSION_FORK_COPIED_FIELD
@@ -451,6 +456,8 @@ class LiveSessionService:
             )
             if expected_model_id and model.key != expected_model_id:
                 raise ValueError(RECONFIGURATION_STALE)
+            if expected_model_id and model.billing == SUBSCRIPTION_BILLING:
+                await self._models.authorize_subscription(model.key, user_id=user_id)
             intent, credential_port = model.runtime_model()
             host = HostWarmupRequest(
                 request_id=request_id,
