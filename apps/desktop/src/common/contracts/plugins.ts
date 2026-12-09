@@ -474,6 +474,109 @@ export interface PluginReference {
   binding?: string
   workbench?: boolean
 }
+export const COMPONENT_CHECK_STAGE = {
+  request: 'request',
+  mount: 'mount',
+  resource: 'resource',
+  script: 'script',
+  readySelector: 'ready_selector',
+  alignment: 'alignment',
+  paint: 'paint',
+  render: 'render',
+} as const
+export type ComponentCheckStage = (typeof COMPONENT_CHECK_STAGE)[keyof typeof COMPONENT_CHECK_STAGE]
+
+export const COMPONENT_RENDER_STATUSES = [
+  'pending',
+  'submitting',
+  'resolved',
+  'cancelled',
+  'stale',
+  'unknown',
+] as const
+export type ComponentRenderStatus = (typeof COMPONENT_RENDER_STATUSES)[number]
+
+const COMPONENT_CHECK_STAGES = new Set<string>(Object.values(COMPONENT_CHECK_STAGE))
+const COMPONENT_RENDER_STATUS_SET = new Set<string>(COMPONENT_RENDER_STATUSES)
+const HOST_ROOT_SELECTOR_PATTERN = /^(?:\*|div)?#root$/i
+export const COMPONENT_CHECK_MAX_ERRORS = 8
+export const COMPONENT_CHECK_HOST_ROOT_ERROR =
+  'readySelector must target a visible element rendered inside #root, not #root itself'
+
+export function isComponentRenderStatus(value: unknown): value is ComponentRenderStatus {
+  return typeof value === 'string' && COMPONENT_RENDER_STATUS_SET.has(value)
+}
+
+export function isHostRootSelector(selector: string): boolean {
+  return selector.split(',').some((part) => HOST_ROOT_SELECTOR_PATTERN.test(part.trim()))
+}
+
+export class ComponentCheckFailure extends Error {
+  readonly stage: ComponentCheckStage
+  readonly detail: string
+  readonly renderErrors: string[]
+
+  constructor(stage: ComponentCheckStage, message: string, renderErrors: string[] = []) {
+    super(message)
+    this.name = 'ComponentCheckFailure'
+    this.stage = stage
+    this.detail = message
+    this.renderErrors = renderErrors
+  }
+}
+
+export interface ComponentCheckFailureBody {
+  stage: ComponentCheckStage
+  message: string
+  renderErrors?: string[]
+}
+
+export function componentCheckFailureBody(error: unknown): ComponentCheckFailureBody {
+  if (error instanceof ComponentCheckFailure) {
+    const message = sanitizePluginDiagnosticText(error.detail, '', PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT)
+    const renderErrors = error.renderErrors
+      .filter((item) => typeof item === 'string' && item.trim())
+      .slice(0, COMPONENT_CHECK_MAX_ERRORS)
+      .map((item) => sanitizePluginDiagnosticText(item, '', PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT))
+    return {
+      stage: error.stage,
+      message: message || 'component verification failed',
+      ...(renderErrors.length ? { renderErrors } : {}),
+    }
+  }
+  if (error && typeof error === 'object') {
+    const candidate = error as Record<string, unknown>
+    const stage: ComponentCheckStage =
+      typeof candidate.stage === 'string' && COMPONENT_CHECK_STAGES.has(candidate.stage)
+        ? (candidate.stage as ComponentCheckStage)
+        : COMPONENT_CHECK_STAGE.render
+    const rawMessage =
+      typeof candidate.detail === 'string'
+        ? candidate.detail
+        : typeof candidate.message === 'string'
+          ? candidate.message
+          : ''
+    const message = rawMessage
+      ? sanitizePluginDiagnosticText(rawMessage, '', PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT)
+      : 'component verification failed'
+    const renderErrors = Array.isArray(candidate.renderErrors)
+      ? candidate.renderErrors
+          .filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
+          .slice(0, COMPONENT_CHECK_MAX_ERRORS)
+          .map((item) => sanitizePluginDiagnosticText(item, '', PLUGIN_DIAGNOSTIC_MESSAGE_LIMIT))
+      : []
+    return {
+      stage,
+      message,
+      ...(renderErrors.length ? { renderErrors } : {}),
+    }
+  }
+  return {
+    stage: COMPONENT_CHECK_STAGE.render,
+    message: 'component verification failed',
+  }
+}
+
 export function componentAction(
   value: unknown,
   lease: string,

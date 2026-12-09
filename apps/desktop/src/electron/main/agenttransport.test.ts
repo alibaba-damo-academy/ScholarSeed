@@ -3,6 +3,7 @@ import { request } from 'node:http'
 import { test } from 'node:test'
 
 import { BrowserSearchError, createAgentTransport as createTransport } from './agenttransport.ts'
+import { COMPONENT_CHECK_STAGE, ComponentCheckFailure } from '../../common/contracts/plugins.ts'
 
 const SCOPE = {
   session_id: 'session',
@@ -1371,6 +1372,127 @@ test('component checks require the host key and return screenshots beyond the br
       screenshot: screenshot.toString('base64'),
     })
     assert.equal(renders, 1)
+  } finally {
+    await transport.close()
+  }
+})
+
+test('component checks return structured diagnostics, log outcomes, and report request errors distinctly', async () => {
+  const logs: string[] = []
+  let mode: 'ready_timeout' | 'host_root' | 'busy' = 'ready_timeout'
+  const gate: { start: () => void; release: () => void } = {
+    start: () => {},
+    release: () => {},
+  }
+  const busyStarted = new Promise<void>((resolve) => {
+    gate.start = resolve
+  })
+  const busyRelease = new Promise<void>((resolve) => {
+    gate.release = resolve
+  })
+  const transport = await createTransport(
+    () => [],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      componentCheckLog: (line) => logs.push(line),
+      componentCheck: async () => {
+        if (mode === 'ready_timeout') {
+          throw new ComponentCheckFailure(
+            COMPONENT_CHECK_STAGE.readySelector,
+            'readySelector ".iac-ready" did not become visible within 10000ms (status=pending, rootChildren=1, roles=alert)',
+            ['TypeError: sample error']
+          )
+        }
+        if (mode === 'host_root') {
+          throw new ComponentCheckFailure(
+            COMPONENT_CHECK_STAGE.request,
+            'readySelector must target a visible element rendered inside #root, not #root itself'
+          )
+        }
+        gate.start()
+        await busyRelease
+        return {
+          receipt: {
+            ok: true,
+            visible: false,
+            focused: false,
+            assertions: [],
+            renderErrors: [],
+            viewport: { width: 900, height: 720 },
+          },
+          screenshot: Buffer.from('png'),
+        }
+      },
+    }
+  )
+  try {
+    const failed = await post(
+      transport.port,
+      transport.key,
+      '{"component":"annotator"}',
+      undefined,
+      '/agent/component-check'
+    )
+    assert.equal(failed.status, 502)
+    assert.deepEqual(JSON.parse(failed.body), {
+      ok: false,
+      error: 'component_render_failed',
+      stage: 'ready_selector',
+      message:
+        'readySelector ".iac-ready" did not become visible within 10000ms (status=pending, rootChildren=1, roles=alert)',
+      renderErrors: ['TypeError: sample error'],
+    })
+
+    mode = 'host_root'
+    const invalid = await post(
+      transport.port,
+      transport.key,
+      '{"component":"annotator"}',
+      undefined,
+      '/agent/component-check'
+    )
+    assert.equal(invalid.status, 400)
+    assert.deepEqual(JSON.parse(invalid.body), {
+      ok: false,
+      error: 'component_render_request_invalid',
+      stage: 'request',
+      message:
+        'readySelector must target a visible element rendered inside #root, not #root itself',
+    })
+
+    mode = 'busy'
+    const first = post(
+      transport.port,
+      transport.key,
+      '{"component":"annotator"}',
+      undefined,
+      '/agent/component-check'
+    )
+    await busyStarted
+    const concurrent = await post(
+      transport.port,
+      transport.key,
+      '{"component":"annotator"}',
+      undefined,
+      '/agent/component-check'
+    )
+    assert.equal(concurrent.status, 503)
+    assert.deepEqual(JSON.parse(concurrent.body), {
+      ok: false,
+      error: 'request_capacity_exhausted',
+    })
+    gate.release()
+    assert.equal((await first).status, 200)
+    assert.ok(logs.some((line) => line.includes('"stage":"ready_selector"')))
+    assert.ok(logs.some((line) => line.includes('"stage":"request"')))
+    assert.ok(logs.some((line) => line.includes('"outcome":"busy"')))
+    assert.ok(logs.some((line) => line.includes('"outcome":"ok"')))
   } finally {
     await transport.close()
   }
