@@ -398,7 +398,11 @@ static BOOL SSPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, 
     return ok ? YES : SSFail(error, saved ?: EIO);
 }
 BOOL SSReadinessPublishBound(NSURL *source, NSURL *target, NSDictionary *binding, BOOL success, NSInteger code, NSError **error) {
-    return SSPublishBound(source, target, binding, success, code, nil, nil, nil, nil, nil, error);
+    NSString *step = success ? @"publish-ready-receipt" : @"publish-failure-receipt";
+    SSPreparationEvent(binding, step, nil, nil);
+    BOOL written = SSPublishBound(source, target, binding, success, code, nil, nil, nil, nil, nil, error);
+    SSPreparationEvent(binding, step, written ? @"ok" : @"failed", !written && error ? *error : nil);
+    return written;
 }
 BOOL SSReadinessPublishOwnerFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger code,
     NSDictionary *sourceCapture, NSDictionary *targetCapture, NSString *candidate, NSDictionary *state, NSError **error) {
@@ -409,7 +413,10 @@ BOOL SSReadinessPublishOwnerFailure(NSURL *source, NSURL *target, NSDictionary *
 }
 BOOL SSReadinessPublishWitness(NSURL *source, NSURL *target, NSDictionary *binding, NSString *preparation, NSError **error) {
     if (!SSBindingValid(binding) || !SSBindingHex(preparation, 64)) return SSFail(error, EINVAL);
-    return SSPublishBound(source, target, binding, YES, 0, nil, nil, nil, preparation, nil, error);
+    SSPreparationEvent(binding, @"publish-witness-receipt", nil, nil);
+    BOOL written = SSPublishBound(source, target, binding, YES, 0, nil, nil, nil, preparation, nil, error);
+    SSPreparationEvent(binding, @"publish-witness-receipt", written ? @"ok" : @"failed", !written && error ? *error : nil);
+    return written;
 }
 BOOL SSReadinessPublishCancellation(NSURL *source, NSURL *target, NSDictionary *binding,
     NSDictionary *expectedSource, NSDictionary *expectedTarget, NSError **error) {

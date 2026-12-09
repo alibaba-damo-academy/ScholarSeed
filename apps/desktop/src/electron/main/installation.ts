@@ -16,7 +16,7 @@ export interface InstallationDiagnostic {
   timeoutMs?: number
   application?: UpdateInstallation['application']
   cancelling?: boolean
-  result?: 'handoff' | 'manual' | 'awaiting-user' | 'cancelled' | 'failed'
+  result?: 'ok' | 'handoff' | 'manual' | 'awaiting-user' | 'cancelled' | 'failed'
 }
 
 /** One macOS preparation attempt. Only the renderer's clock ticks; main owns every transition. */
@@ -57,7 +57,9 @@ export class InstallationProgress {
   }
 
   finish(result: NonNullable<InstallationDiagnostic['result']>): void {
+    if (this.current) this.record('step-end', result)
     this.record('preparation-result', result)
+    this.current = undefined
   }
 
   private record(

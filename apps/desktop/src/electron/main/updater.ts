@@ -60,6 +60,7 @@ import { basename, dirname, join, resolve } from 'path'
 import { physicalFs, removeUpdateArtifact } from './update-files'
 
 import { InstallationProgress } from './installation.ts'
+import { lastUpdateSteps, readFeedbackUpdateLog } from './feedback-log.ts'
 import type { ObservedUpdateLaunch, UpdateLaunchContext } from './relaunch.ts'
 import {
   SquirrelInstallation,
@@ -1021,6 +1022,21 @@ export async function diagnoseUpdate(log: LogSink): Promise<UpdateDiagnosis> {
     server: null,
     mismatches: [],
   }
+  if (process.platform === MACOS_PLATFORM) {
+    try {
+      await syncMacUpdateDiagnostics(log)
+      const handoff = readSquirrelHandoff(squirrelHandoffPath())
+      if (handoff)
+        diagnosis.recordedUpdate = { version: handoff.version, build: handoff.buildNumber }
+      diagnosis.lastSteps = lastUpdateSteps(
+        await readFeedbackUpdateLog(join(desktopHome(), LOGS_DIRNAME, UPDATE_LOG_FILE)),
+        handoff
+      )
+    } catch {
+      // An unreadable handoff cannot identify an earlier native request.
+      diagnosis.lastSteps = []
+    }
+  }
   if (!targetArchType) {
     diagnosis.error = `unsupported desktop target ${process.platform}/${process.arch}`
     return diagnosis
@@ -1401,6 +1417,10 @@ interface UpdateEventFields {
   result?: string
   errorCode?: string
   stage?: string
+  step?: string
+  requestId?: string
+  attemptId?: string
+  reason?: string
   diagnostic?: unknown
   httpStatus?: number
   expectedBytes?: number
@@ -1429,6 +1449,48 @@ export function logUpdateEvent(log: LogSink, fields: UpdateEventFields): void {
   })}\n`
   log(line)
   persistUpdateLog(line)
+}
+
+// Identical background observations must not rotate the original failure out of the log.
+const lastRecoveryObservations = new Map<string, string>()
+
+function recordRecoveryObservation(log: LogSink, fields: UpdateEventFields): void {
+  const key = fields.step ?? fields.event
+  const signature = JSON.stringify(fields)
+  if (lastRecoveryObservations.get(key) === signature) return
+  lastRecoveryObservations.set(key, signature)
+  logUpdateEvent(log, fields)
+}
+
+function beginUpdateStep(
+  log: LogSink,
+  fields: Omit<UpdateEventFields, 'event'> & { step: string },
+  observing = false
+) {
+  const started = Date.now()
+  const start = { ...fields, event: 'step-start' }
+  if (observing) {
+    const key = `start:${fields.step}`
+    const signature = JSON.stringify(start)
+    if (lastRecoveryObservations.get(key) !== signature) {
+      lastRecoveryObservations.set(key, signature)
+      lastRecoveryObservations.delete(fields.step)
+      logUpdateEvent(log, start)
+    }
+  } else logUpdateEvent(log, start)
+  return (result: string, reason?: string) => {
+    if (observing) {
+      recordRecoveryObservation(log, { ...fields, event: 'step-end', result, reason })
+      return
+    }
+    logUpdateEvent(log, {
+      ...fields,
+      event: 'step-end',
+      result,
+      reason,
+      elapsedMs: Date.now() - started,
+    })
+  }
 }
 
 function realpathOrSelf(path: string): string {
@@ -2339,28 +2401,57 @@ export async function inspectMacPreparationHandoff(
     return { verification, publish: () => false }
   }
   if (mode === 'verify') return null
+  let end: ReturnType<typeof beginUpdateStep> | undefined
+  let result = 'failed'
+  let reason: string | undefined
   try {
     const prior = readSquirrelHandoff(path)
+    if (prior && mode === 'prepare')
+      end = beginUpdateStep(log, {
+        phase: 'recovery',
+        step: 'check-previous-handoff',
+        updateId: prior.candidate,
+        requestId: prior.binding?.requestId,
+        stage: prior.state,
+      })
     if (!prior) forgetMacCancellation(path)
-    if (squirrel?.installationRequested) return 'pending'
-    if (macHandoffCommitted() || (prior && mode === 'preserve')) return null
+    if (squirrel?.installationRequested) {
+      result = 'pending'
+      reason = 'installation-requested'
+      return 'pending'
+    }
+    if (macHandoffCommitted() || (prior && mode === 'preserve')) {
+      reason = 'handoff-in-use'
+      return null
+    }
     const readOnly = macInstallationWritability() === 'read-only'
     const startup = prior
       ? await macStartupAdmission(home, log, undefined, mode === 'prepare' && !readOnly)
       : undefined
     const record = startup?.evidence?.record
-    if (startup?.status === 'installing' || startup?.status === 'restoring') return 'pending'
-    if (readOnly) return 'read-only'
+    if (startup?.status === 'installing' || startup?.status === 'restoring') {
+      result = 'pending'
+      reason = startup.status
+      return 'pending'
+    }
+    if (readOnly) {
+      reason = 'read-only-volume'
+      return 'read-only'
+    }
     if (
       prior &&
       (startup?.admission !== 'failed' ||
         !record ||
         startup.evidence?.handoff !== JSON.stringify(prior))
-    )
+    ) {
+      reason = 'previous-record-unconfirmed'
       return null
+    }
     // Admission has already attempted any eligible abandonment. Publication only observes.
     const qualify = record
-      ? await macHandoffReplacement(record, log, false, startup?.reboundPreparation)
+      ? await macHandoffReplacement(record, log, false, startup?.reboundPreparation, (value) => {
+          reason = value
+        })
       : undefined
     const unchanged = (): boolean => {
       try {
@@ -2390,7 +2481,8 @@ export async function inspectMacPreparationHandoff(
       })
       return published
     }
-    const observation = record && unchanged() ? qualify?.() : undefined
+    const snapshotChanged = !!record && !unchanged()
+    const observation = record && !snapshotChanged ? qualify?.() : undefined
     observation?.qualification?.close()
     if (record && (!observation || !unchanged())) {
       if (prior?.nativeRequest && sameSquirrelBinding(prior.binding, prior.nativeRequest.binding)) {
@@ -2401,21 +2493,36 @@ export async function inspectMacPreparationHandoff(
           realpathSync(resolve(dirname(process.execPath), '..', '..')),
           true
         )
-        if (status === 'installing' || status === 'restoring') return 'pending'
+        if (status === 'installing' || status === 'restoring') {
+          result = 'pending'
+          reason = status
+          return 'pending'
+        }
       }
-      logUpdateEvent(log, {
+      reason =
+        snapshotChanged || observation ? 'handoff-changed' : (reason ?? 'replacement-unconfirmed')
+      recordRecoveryObservation(log, {
         phase: 'preparation',
         event: 'retained-handoff',
         result: 'unconfirmed',
+        reason,
+        requestId: prior?.binding?.requestId,
+        updateId: prior?.candidate,
         stage: prior?.state,
         toVersion: prior?.buildNumber,
       })
       return null
     }
+    if (mode === 'observe') lastRecoveryObservations.delete('retained-handoff')
+    reason = undefined
+    result = 'ok'
     return { startup, publish }
   } catch (error) {
+    reason = 'inspection-error'
     log(`[update] macOS preparation handoff unavailable: ${String(error)}\n`)
     return null
+  } finally {
+    end?.(result, reason)
   }
 }
 
@@ -2468,7 +2575,8 @@ async function macHandoffReplacement(
   record: CapturedRecord,
   log: LogSink,
   allowAbandonment: boolean,
-  reboundPreparation?: FinishedSquirrelRequest
+  reboundPreparation?: FinishedSquirrelRequest,
+  report?: (reason: string) => void
 ): Promise<
   () => { replacement: true | SquirrelNativeRequest; qualification?: Qualification } | undefined
 > {
@@ -2510,7 +2618,8 @@ async function macHandoffReplacement(
     application,
     prior,
     'failure',
-    (line) => logUpdateLine(log, line)
+    (line) => logUpdateLine(log, line),
+    report
   )
   if (
     !terminal &&
@@ -2560,63 +2669,111 @@ export function macInstallationRequested(): boolean {
   return process.platform === MACOS_PLATFORM && squirrel?.installationRequested === true
 }
 
-export async function recoverMacPreparation(log: LogSink): Promise<MacStartupAdmission | null> {
+export async function recoverMacPreparation(
+  log: LogSink,
+  observing = false
+): Promise<MacStartupAdmission | null> {
   const installation = squirrel
   if (!macPreparationRecoveryPending() || !installation) return null
   const home = desktopHome()
-  const startup = await macStartupAdmission(home, log)
-  const record = startup.evidence?.record
-  if (startup.admission !== 'failed' || !record) return null
-  const handoff = decodeSquirrelHandoff(record.bytes)
-  if (handoff.state !== 'failed' || handoff.sourcePid !== process.pid) return null
-  const cancelled = handoff.previousAuthorizationCancellation
-    ? await observeMacAuthorizationCancellation(handoff, log, true)
-    : null
-  const outcome = cancelled
-    ? null
-    : await inspectFinishedSquirrelRequest(
-        systemCacheDir(),
-        resolveDesktopConfig(log).bundleId,
-        realpathSync(resolve(dirname(process.execPath), '..', '..')),
-        handoff,
-        'failure',
-        (line) => logUpdateLine(log, line)
-      )
-  if (!cancelled && (!outcome || !sameSquirrelBinding(handoff.binding, outcome.request.binding)))
-    return null
-  const path = squirrelHandoffPath(home)
-  const writer = desktopDirectoryWriter(dirname(path))
-  let qualified = false
-  try {
-    writer.withRecordLock(SQUIRREL_HANDOFF_LOCK, () => {
-      if (
-        installation !== squirrel ||
-        home !== desktopHome() ||
-        !sameRecord(path, record, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()])
-      )
-        return
-      if (cancelled) {
-        qualified = cancelled()
-        return
-      }
-      if (!outcome) return
-      if (outcome.ownerReleased?.(macLaunchObserver?.rootFailureReceipt)) {
-        qualified = true
-        return
-      }
-      const qualification = qualifyMacRetry(outcome.request, outcome.recheck, log)
-      if (!qualification) return
-      qualification.close()
-      qualified = true
-    })
-  } finally {
-    writer.close()
+  const scope = {
+    phase: 'recovery',
+    requestId: installation.requestBinding?.requestId,
+    updateId: installation.requestBinding?.candidate,
   }
-  if (!qualified || !installation.releaseFailedPreparation(handoff)) return null
-  forgetMacCancellation(path)
-  squirrel = null
-  logUpdateLine(log, '[update] terminal native preparation recovered in this session\n')
-  return startup
+  let endStep = beginUpdateStep(log, { ...scope, step: 'read-failed-handoff' }, observing)
+  try {
+    const startup = await macStartupAdmission(home, log)
+    const record = startup.evidence?.record
+    if (startup.admission !== 'failed' || !record) {
+      endStep('failed', !record ? 'missing-handoff-record' : 'admission-unconfirmed')
+      return null
+    }
+    const handoff = decodeSquirrelHandoff(record.bytes)
+    if (handoff.state !== 'failed' || handoff.sourcePid !== process.pid) {
+      endStep(
+        'failed',
+        handoff.state !== 'failed' ? 'handoff-state-changed' : 'different-publisher'
+      )
+      return null
+    }
+    endStep('ok')
+    const fields = {
+      phase: 'recovery',
+      updateId: handoff.candidate,
+      requestId: handoff.binding?.requestId,
+    }
+    endStep = beginUpdateStep(log, { ...fields, step: 'check-native-outcome' }, observing)
+    let nativeReason: string | undefined
+    const cancelled = handoff.previousAuthorizationCancellation
+      ? await observeMacAuthorizationCancellation(handoff, log, true)
+      : null
+    const outcome = cancelled
+      ? null
+      : await inspectFinishedSquirrelRequest(
+          systemCacheDir(),
+          resolveDesktopConfig(log).bundleId,
+          realpathSync(resolve(dirname(process.execPath), '..', '..')),
+          handoff,
+          'failure',
+          (line) => logUpdateLine(log, line),
+          (value) => {
+            nativeReason = value
+          }
+        )
+    if (
+      !cancelled &&
+      (!outcome || !sameSquirrelBinding(handoff.binding, outcome.request.binding))
+    ) {
+      endStep(
+        'failed',
+        !outcome ? (nativeReason ?? 'native-outcome-unconfirmed') : 'request-binding-changed'
+      )
+      return null
+    }
+    endStep('ok')
+    endStep = beginUpdateStep(log, { ...fields, step: 'release-failed-handoff' }, observing)
+    const path = squirrelHandoffPath(home)
+    const writer = desktopDirectoryWriter(dirname(path))
+    let qualified = false
+    try {
+      writer.withRecordLock(SQUIRREL_HANDOFF_LOCK, () => {
+        if (
+          installation !== squirrel ||
+          home !== desktopHome() ||
+          !sameRecord(path, record, TERMINAL_RECORD_LIMITS.handoff, [process.getuid!()])
+        )
+          return
+        if (cancelled) {
+          qualified = cancelled()
+          return
+        }
+        if (!outcome) return
+        if (outcome.ownerReleased?.(macLaunchObserver?.rootFailureReceipt)) {
+          qualified = true
+          return
+        }
+        const qualification = qualifyMacRetry(outcome.request, outcome.recheck, log)
+        if (!qualification) return
+        qualification.close()
+        qualified = true
+      })
+    } finally {
+      writer.close()
+    }
+    if (!qualified || !installation.releaseFailedPreparation(handoff)) {
+      endStep('failed', qualified ? 'installation-changed' : 'release-unconfirmed')
+      return null
+    }
+    forgetMacCancellation(path)
+    squirrel = null
+    logUpdateLine(log, '[update] terminal native preparation recovered in this session\n')
+    endStep('ok')
+    return startup
+  } catch (error) {
+    endStep('failed', 'inspection-error')
+    throw error
+  }
 }
 
 export function macHandoffReady(): boolean {
@@ -2802,7 +2959,8 @@ export async function prepareMacSuccessor(
     progress = new InstallationProgress(
       (value) => onProgress({ ...value, phase: 'preparing' }),
       signal,
-      (event) => logUpdateEvent(log, { ...event, updateId: candidate.id })
+      (event) =>
+        logUpdateEvent(log, { ...event, attemptId: event.updateId, updateId: candidate.id })
     )
     const archive = await revalidateMacArchive(prepared, ready, progress, log, signal)
     checkSelection()
@@ -2850,7 +3008,7 @@ export async function prepareMacSuccessor(
     )
     // Recheck and promote the same standby. A temporary loss of witness connectivity
     // must not dispose the prepared slot or issue another native request.
-    return await retryUpdate(
+    const result = await retryUpdate(
       async () => {
         checkSelection()
         const proof = standby.preparationProof(archive, identity)
@@ -2893,7 +3051,10 @@ export async function prepareMacSuccessor(
       undefined,
       (error) => error instanceof SquirrelPreparationProbeRetry
     )
+    progress.finish('handoff')
+    return result
   } catch (error) {
+    progress?.finish(signal.aborted ? 'cancelled' : 'failed')
     logUpdateLine(log, `[update] successor preparation failed: ${String(error)}\n`)
     if (error instanceof SquirrelPreparationChanged)
       return { ok: false, errorFallback: 'preparation_restart_required' }
@@ -3538,6 +3699,11 @@ export async function stageUpdate(
   } catch (error) {
     return { ok: false, error: String(error), errorOrigin: 'preparation', resumable: false }
   }
+  const macStep = (step: string) =>
+    process.platform === MACOS_PLATFORM
+      ? beginUpdateStep(log, { phase: 'preparation', step, updateId: candidate.id })
+      : undefined
+  let end = macStep('fetch-package-metadata')
   let info: DownloadInfo
   try {
     info = await getDownloadInfo(candidate.id, log, signal, candidate, true)
@@ -3546,7 +3712,9 @@ export async function stageUpdate(
     signal?.throwIfAborted()
     if (retained && stagedInstallerPath(info) === retained.path)
       throw new Error('Successor release identity changed')
+    end?.('ok')
   } catch (error) {
+    end?.(signal?.aborted ? 'cancelled' : 'failed')
     if (error instanceof ActivationCandidateChanged) throw error
     return {
       ok: false,
@@ -3556,9 +3724,12 @@ export async function stageUpdate(
     }
   }
   if (info.artifact_kind === MACOS_UPDATE_ZIP) {
+    end = macStep('check-package-size')
     try {
       assertSquirrelArchiveSize(info.file_size)
+      end?.('ok')
     } catch (error) {
+      end?.('failed')
       if (!(error instanceof UpdateArchiveLimitError)) throw error
       return {
         ok: false,
@@ -3569,6 +3740,7 @@ export async function stageUpdate(
     }
   }
   const destination = stagedInstallerPath(info)
+  end = macStep('prune-update-cache')
   try {
     await discardPreparedApplications(
       log,
@@ -3579,6 +3751,7 @@ export async function stageUpdate(
     await pruneInactiveMacCache(log, signal)
     signal?.throwIfAborted()
   } catch (error) {
+    end?.(signal?.aborted ? 'cancelled' : 'failed')
     return { ok: false, error: String(error), errorOrigin: 'preparation', resumable: false }
   }
   pruneUpdateArtifacts(
@@ -3586,8 +3759,10 @@ export async function stageUpdate(
     log,
     previousReady ? [basename(previousReady.path)] : []
   )
+  end?.('ok')
   onProgress({ phase: 'downloading', percent: 0, receivedBytes: 0 })
   const { download_url, macos_zip_components, ...meta } = info
+  end = macStep('download-archive')
   try {
     const downloadStartedAt = Date.now()
     const report = (percent: number, receivedBytes: number) =>
@@ -3663,8 +3838,11 @@ export async function stageUpdate(
       }
     }
     logTiming(log, `downloaded installer (${info.file_size} bytes)`, downloadStartedAt)
+    end?.('ok')
+    end = undefined
     onProgress({ phase: 'verifying' })
     if (info.artifact_kind !== MACOS_UPDATE_ZIP) {
+      end = macStep('verify-archive')
       const verifyStartedAt = Date.now()
       const actual = await sha512OfFile(destination, signal)
       logTiming(log, `downloaded installer SHA-512 (${info.file_size} bytes)`, verifyStartedAt)
@@ -3672,8 +3850,10 @@ export async function stageUpdate(
         rmSync(destination, { force: true })
         throw new Error('SHA-512 differs from release metadata')
       }
+      end?.('ok')
     }
   } catch (error) {
+    end?.(signal?.aborted ? 'cancelled' : 'failed')
     if (error instanceof ActivationCandidateChanged) throw error
     // 下载失败保留部分文件，「重试下载」才是真的从断点继续而不是从头再来。
     return {
@@ -3690,10 +3870,17 @@ export async function stageUpdate(
       (progress) => onProgress({ ...progress, phase: 'preparing' }),
       signal,
       (event) =>
-        logUpdateEvent(log, { ...event, fromVersion: app.getVersion(), toVersion: meta.version })
+        logUpdateEvent(log, {
+          ...event,
+          attemptId: event.updateId,
+          updateId: meta.id,
+          fromVersion: app.getVersion(),
+          toVersion: meta.version,
+        })
     )
     try {
       if (meta.artifact_kind === MACOS_UPDATE_ZIP) {
+        preparation.step('package')
         const startedAt = Date.now()
         prepared = { receipt: await PreparedArchive.fromReleaseZip(meta, destination, signal) }
         if (retained) {
@@ -3713,7 +3900,9 @@ export async function stageUpdate(
       }
       archive = prepared.receipt.archive
       signal?.throwIfAborted()
+      preparation.finish('ok')
     } catch (error) {
+      preparation.finish(signal?.aborted ? 'cancelled' : 'failed')
       if (prepared?.workspace) await removeUpdateArtifact(prepared.workspace)
       persistUpdateLog(`[update] macOS preparation failed: ${String(error)}\n`)
       if (error instanceof PublishedZipDigestMismatch) {
@@ -4016,11 +4205,12 @@ function newMacInstallation(
   const instance = new SquirrelInstallation(
     port,
     path,
-    (event, errorCode) => {
+    (event, errorCode, requestId) => {
       logUpdateEvent(log, {
         phase: 'macos-install',
         event,
         errorCode,
+        requestId,
         updateId: meta.id,
         toVersion: meta.version,
       })
@@ -4164,6 +4354,8 @@ export async function prepareMacUpdate(
     (event) =>
       logUpdateEvent(log, {
         ...event,
+        updateId: staged.meta.id,
+        attemptId: event.updateId,
         fromVersion: app.getVersion(),
         toVersion: `${staged.meta.version}-${staged.meta.build_number}`,
       })
@@ -4203,11 +4395,12 @@ export async function prepareMacUpdate(
     squirrel ??= new SquirrelInstallation(
       autoUpdater,
       squirrelHandoffPath(),
-      (event, errorCode) => {
+      (event, errorCode, requestId) => {
         logUpdateEvent(log, {
           phase: 'macos-install',
           event,
           errorCode,
+          requestId,
           updateId: staged.meta.id,
           toVersion: staged.meta.version,
         })
@@ -4439,6 +4632,8 @@ export async function installStagedUpdate(
   const installation = new InstallationProgress(onProgress, signal, (event) =>
     logUpdateEvent(log, {
       ...event,
+      updateId: staged.meta.id,
+      attemptId: event.updateId,
       fromVersion: app.getVersion(),
       toVersion: `${staged.meta.version}-${staged.meta.build_number}`,
     })

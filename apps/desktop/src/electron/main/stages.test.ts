@@ -779,6 +779,7 @@ test('a failed successor download preserves the rejected owner and its archive t
   runInNewContext(
     updaterFunctions([
       'stageUpdate',
+      'beginUpdateStep',
       'pruneUpdateArtifacts',
       'discardPreparedApplications',
       'ensureMacUpdateSpace',
@@ -890,6 +891,7 @@ test(
     const stage = runInNewContext(
       updaterFunctions([
         'stageUpdate',
+        'beginUpdateStep',
         'ensureMacUpdateSpace',
         'downloadResumable',
         'sha512OfFile',
@@ -899,6 +901,7 @@ test(
         PreparedArchive,
         PublishedZipDigestMismatch,
         exports: {},
+        app: { getVersion: () => '0.4.1' },
         process,
         MACOS_PLATFORM: 'darwin',
         MACOS_UPDATE_ZIP,
