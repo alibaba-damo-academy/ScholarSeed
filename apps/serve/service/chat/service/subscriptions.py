@@ -8,6 +8,7 @@ import logging
 import re
 import sqlite3
 import time
+from dataclasses import dataclass
 from itertools import groupby
 from typing import Any, Awaitable, Callable, Mapping
 
@@ -160,6 +161,12 @@ def _upstream_error_code(response: httpx.Response) -> str:
     return code if isinstance(code, str) else ""
 
 
+@dataclass(frozen=True)
+class _Directory:
+    selection: dict[str, Any]
+    catalog: dict[str, Any]
+
+
 class SubscriptionService:
     """Compose the existing profile store, OAuth lifecycle and completion bridge."""
 
@@ -203,7 +210,7 @@ class SubscriptionService:
         self._owner_epochs: dict[str, int] = {}
         self._connection_epochs: dict[tuple[str, str], int] = {}
         self._directories: dict[asyncio.Task, tuple[str, str]] = {}
-        self._directory_cache: dict[tuple[str, str, bool], tuple[float, int, int, dict]] = {}
+        self._directory_cache: dict[tuple[str, str, bool], tuple[float, int, int, _Directory]] = {}
         self._inflight: dict[tuple[str, str, bool], asyncio.Task] = {}
         self._sync_failed_at: dict[tuple[str, str], float] = {}
 
@@ -468,8 +475,8 @@ class SubscriptionService:
         """
 
         with self._activities.enter(ActivityDomain.MODEL):
-            directory = await self._fetch_models(owner_id, connection_id, complete=False)
-            snapshot = {"models": directory.get("models") or [], "fetched_at": time.time()}
+            directory = await self._fetch_models(owner_id, connection_id)
+            snapshot = {"models": directory.selection["models"], "fetched_at": time.time()}
             self.profiles.set_directory(connection_id, snapshot, owner_id=owner_id)
             self._directory_cache.pop((owner_id, connection_id, True), None)
             self._directory_cache[(owner_id, connection_id, False)] = (
@@ -478,7 +485,21 @@ class SubscriptionService:
                 self._connection_epochs.get((owner_id, connection_id), 0),
                 directory,
             )
-            return directory
+            return directory.selection
+
+    def cached_catalog(self, owner_id: str, connection_id: str) -> dict[str, Any] | None:
+        """Preload metadata without refreshing an independent connection's credentials."""
+        scope = (owner_id, connection_id)
+        epoch = (self._owner_epochs.get(owner_id, 0), self._connection_epochs.get(scope, 0))
+        candidates = (
+            entry
+            for complete in (True, False)
+            if (entry := self._directory_cache.get((*scope, complete))) is not None
+            and entry[1:3] == epoch
+            and time.monotonic() - entry[0] < SUBSCRIPTION_RUNTIME_CATALOG_CACHE_SECONDS
+        )
+        latest = max(candidates, key=lambda entry: entry[0], default=None)
+        return latest[3].catalog if latest is not None else None
 
     def sync_on_cooldown(self, owner_id: str, connection_id: str) -> bool:
         """上游目录最近失败过 → 后台自愈暂时跳过，避免反复锤一个正在 500 的端点。"""
@@ -507,13 +528,13 @@ class SubscriptionService:
                 or self.credentials.read(owner_id, connection_id).state != CredentialState.CONNECTED
             ):
                 raise OAuthFailure("oauth_connection_changed")
-            return result
+            return result.catalog if complete else result.selection
         finally:
             self._directories.pop(task, None)
 
     async def _models(
         self, owner_id: str, connection_id: str, *, complete: bool = False, fresh: bool = False
-    ) -> dict[str, Any]:
+    ) -> _Directory:
         """带 TTL 缓存的目录读取；瞬态上游失败回落到最近一次成功结果。
 
         renderer 会高频重拉 catalog，每次都打 ``/codex/models`` 既慢又易触发限流 500；
@@ -541,7 +562,7 @@ class SubscriptionService:
             ):
                 return payload
         if fresh:
-            payload = await self._fetch_models(owner_id, connection_id, complete=complete)
+            payload = await self._fetch_models(owner_id, connection_id)
             self._directory_cache[cache_key] = (
                 time.monotonic(),
                 owner_epoch,
@@ -555,7 +576,7 @@ class SubscriptionService:
         if inflight is None:
             inflight = self._activities.spawn(
                 ActivityDomain.MODEL,
-                lambda: self._fetch_models(owner_id, connection_id, complete=complete),
+                lambda: self._fetch_models(owner_id, connection_id),
             )
             self._inflight[cache_key] = inflight
             # 共享拉取任务也登记进 _directories，登出/断开才能一并取消它。
@@ -592,9 +613,7 @@ class SubscriptionService:
         )
         return payload
 
-    async def _fetch_models(
-        self, owner_id: str, connection_id: str, *, complete: bool = False
-    ) -> dict[str, Any]:
+    async def _fetch_models(self, owner_id: str, connection_id: str) -> _Directory:
         with self._activities.enter(ActivityDomain.MODEL):
             profile = self.profile(owner_id, connection_id)
             policy = OAUTH_PROVIDERS[profile[OAUTH_PROVIDER_KEY]]
@@ -741,9 +760,7 @@ class SubscriptionService:
             except (ValueError, KeyError, TypeError):
                 raise OAuthFailure("oauth_models_invalid") from None
             self.profile(owner_id, connection_id)
-            if complete:
-                return payload
-            return {"ok": True, "models": models, "message": ""}
+            return _Directory({"ok": True, "models": models, "message": ""}, payload)
 
     async def validate_models(
         self, owner_id: str, connection_id: str, selected: list[dict]

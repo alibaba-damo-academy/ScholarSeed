@@ -79,7 +79,6 @@ from scholarseed_runtime.contract.mcp import (
     McpConfigurationReceipt,
     McpConfigurationRequest,
 )
-from scholarseed_runtime.contract.model import MODEL_CATALOG_UNAVAILABLE
 from scholarseed_runtime.contract.provider import (
     RUNTIME_HOST_RECONFIGURATION_COMMAND,
     RUNTIME_HOST_WARMUP_COMMAND,
@@ -416,10 +415,8 @@ class CodexRuntimeProvider:
                         CommandState.APPLIED,
                         correlation_id=f"{lease.host_id}:{lease.host.readiness.process_generation}",
                     )
-            except CatalogPreflightError:
-                return CommandReceipt(
-                    command, CommandState.REJECTED, safe_error=MODEL_CATALOG_UNAVAILABLE
-                )
+            except CatalogPreflightError as error:
+                return CommandReceipt(command, CommandState.REJECTED, safe_error=str(error))
             except RetiredExecutionAuthority as error:
                 return CommandReceipt(command, CommandState.REJECTED, safe_error=error.safe_error)
             except _ReleasedWarmupFailure as error:

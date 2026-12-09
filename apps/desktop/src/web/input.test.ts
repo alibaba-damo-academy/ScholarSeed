@@ -403,6 +403,11 @@ test('maps structured Assistant context failures to actionable localized message
 })
 
 test('continuation preparation refusals use preparation feedback instead of activity feedback', () => {
+  assert.equal(
+    turnAdmissionFeedback({ error: 'runtime_model_catalog_unauthorized', preparation_error: true })
+      .key,
+    'models.connectionAuthorizationFailed'
+  )
   for (const error of ['runtime_preparation_default_failed', 'runtime_resource_wait_timeout']) {
     assert.deepEqual(turnAdmissionFeedback({ error, preparation_error: true }), {
       ns: 'components',
