@@ -7,7 +7,7 @@
 
 // Exercise the compiled installRequest signal, with its journal and preferences isolated.
 static NSString *preparationStore;
-#define SSPreparationOpen(label, error) SSPreparationOpenDirectory(preparationStore, error)
+#define SSPreparationOpenForRequest(label, binding, error) SSPreparationOpenDirectory(preparationStore, error)
 #define CFPreferencesSetValue(...) ((void)0)
 #define CFPreferencesSynchronize(...) true
 #define main originalShipItMain
