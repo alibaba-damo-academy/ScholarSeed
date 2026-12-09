@@ -31,7 +31,7 @@ diff --git a/Squirrel/SQRLInstaller.m b/Squirrel/SQRLInstaller.m
 +  return YES;
 +}
 +
-@@ -261,0 +280,30 @@
+@@ -261,0 +280,31 @@
 +- (RACSignal *)normalizeAndVerifyCandidate:(NSURL *)candidate request:(SQRLShipItRequest *)request signature:(SQRLCodeSignature *)signature {
 +	return [RACSignal defer:^{
 +		NSError *error = nil;
@@ -45,6 +45,7 @@ diff --git a/Squirrel/SQRLInstaller.m b/Squirrel/SQRLInstaller.m
 +}
 +
 +- (RACSignal *)prepareCandidateMetadataForRequest:(SQRLShipItRequest *)request candidate:(NSURL *)candidate {
++    SSSetInstallerDiagnosticBinding(self, request.binding);
 +	return [RACSignal defer:^{
 +		// Privileged metadata changes remain behind the existing installation gate.
 +		NSURL *target = request.targetBundleURL;
@@ -97,8 +98,10 @@ diff --git a/Squirrel/SQRLInstaller.m b/Squirrel/SQRLInstaller.m
 +            }, SSAdmissionTimeout) then:^RACSignal *{
 +                return [RACSignal return:candidate];
 +            }];
-@@ -782,0 +842 @@
+@@ -787 +848,2 @@
+-					if (![self takeOwnershipOfFileSecurity:fileSecurity]) {
 +					if (SSPreparationFileSecurityMatches((__bridge CFFileSecurityRef)fileSecurity)) return [RACSignal empty];
++					if (![self takeOwnershipOfFileSecurity:fileSecurity]) {
 diff --git a/Squirrel/ShipIt-main.m b/Squirrel/ShipIt-main.m
 --- a/Squirrel/ShipIt-main.m
 +++ b/Squirrel/ShipIt-main.m

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import asdict
 
 from service.literature.persistence.assets import MaterialAssets
@@ -16,6 +17,7 @@ from service.literature.service.comprehension import (
     extract_asset,
     prepare_reading,
 )
+from service.platform.citations import PdfIndex
 from service.workbench.service.extraction import EXTRACTOR_VERSION, extract
 
 INPUT_LIMIT = 4_100_000
@@ -36,7 +38,13 @@ def cached_material(store: MaterialAssets, revision: str, language: str):
 
 
 def prepare_pdf(
-    payload: bytes, title: str = "", abstract: str = "", language: str = "en", *, database=None
+    payload: bytes,
+    title: str = "",
+    abstract: str = "",
+    language: str = "en",
+    *,
+    database=None,
+    parse_index: Callable[[bytes], PdfIndex] = extract,
 ) -> ReadingInput:
     if database is not None:
         revision = hashlib.sha256(payload).hexdigest()
@@ -57,7 +65,7 @@ def prepare_pdf(
                 language,
                 INPUT_LIMIT,
             )
-    index = extract(payload)
+    index = parse_index(payload)
     return prepare_reading(
         index,
         doc_id=index.revision,

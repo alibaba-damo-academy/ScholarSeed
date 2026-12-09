@@ -4695,7 +4695,10 @@ def _compose_app(
         assistant_invocations, activities=activities, model=direct_model
     )
     review_materials = ReviewMaterials(
-        literature_repository.database, app.state.assistant_actions, activities
+        literature_repository.database,
+        app.state.assistant_actions,
+        activities,
+        parse_index=pdf_indexes.parse_index,
     )
     review_router = register_literature_review_routes(
         app,

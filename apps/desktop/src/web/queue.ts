@@ -68,6 +68,7 @@ const QUEUE_ERROR_MESSAGE_KEYS = {
   windows_sandbox_setup_unknown: 'composer.sandboxUnknown',
   windows_sandbox_tool_access_failed: 'composer.sandboxToolAccessFailed',
   session_model_switch_failed: 'composer.runtimeStartFailed',
+  runtime_session_history_unavailable: 'composer.runtimeHistoryUnavailable',
 } as const
 const QUEUE_ERROR_FALLBACK_MESSAGE_KEYS = {
   queued: 'composer.queueFailed',

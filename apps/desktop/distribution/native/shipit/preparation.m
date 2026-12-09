@@ -446,6 +446,12 @@ BOOL SSPreparationOpen(NSString *label, NSError **error) {
     }
     return opened;
 }
+BOOL SSPreparationOpenForRequest(NSString *label, NSDictionary *binding, NSError **error) {
+    SSPreparationEvent(binding, @"open-preparation-journal", nil, nil);
+    BOOL opened = SSPreparationOpen(label, error);
+    SSPreparationEvent(binding, @"open-preparation-journal", opened ? @"ok" : @"failed", !opened && error ? *error : nil);
+    return opened;
+}
 static BOOL Overlaps(NSString *a, NSString *b) {
     return [a isEqual:b] || [a hasPrefix:[b stringByAppendingString:@"/"]] || [b hasPrefix:[a stringByAppendingString:@"/"]];
 }
@@ -837,7 +843,8 @@ static BOOL DiscardRebuildDirectory(NSDictionary *source, NSDictionary *target, 
   SSPreparationRecord[@"rebuild"] = rebuild;
   return NO;
 }
-NSURL *SSPreparationCopy(NSURL *sourceURL, NSURL *targetURL, NSDictionary *binding, NSError **error) {
+static NSURL *PrepareCandidate(NSURL *sourceURL, NSURL *targetURL, NSDictionary *binding, NSError **error,
+    void (^step)(NSString *)) {
     if (SSPreparationCloseUncertain) { Fail(error, SSPreparationUncertaintyCode()); return nil; }
     if (SSPreparationReadOnly) { Fail(error, EROFS); return nil; }
     if (SSPreparationFD < 0) { Fail(error, EBADF); return nil; }
@@ -889,22 +896,27 @@ NSURL *SSPreparationCopy(NSURL *sourceURL, NSURL *targetURL, NSDictionary *bindi
         }
     }
     if ((same && SSPreparationRecord[@"rebuild"]) || attempt > SSPreparationAttempts) { Fail(error, ELOOP); return nil; }
+    step(@"retire-previous-candidate");
     if (!DiscardRebuildDirectory(source, target, NO, error) || !Discard(source, target, error)) return nil;
     // Persist the owned destination and charge this preparation attempt before copying.
     NSMutableDictionary *record = [@{@"source":source, @"target":target, @"state":SSPreparationCopying, @"attempts":@(attempt), @"terminalVersion":SSPreparationTerminalVersion} mutableCopy];
     if (binding) record[@"binding"] = binding;
+    step(@"register-preparation-directory");
     NSDictionary *directory = RegisterPreparationDirectory(store, record, NO, error);
     if (!directory) return nil;
     // Persistent proof covers the registered parent and the original bundles.
     // A hard identity error must not leave a fully copied application behind.
     NSDictionary *persistent = nil;
     if (binding) {
+        step(@"verify-preparation-identity");
         NSError *identityError = nil;
         persistent = PersistentPreparation(SSPreparationRecord, &identityError);
         if (identityError) { Fail(error, (int)identityError.code); return nil; }
     }
+    step(@"copy-and-sync-candidate");
     NSDictionary *candidate = CopyCandidate(source, target, directory, sourceURL, targetURL, error);
     if (!candidate) return nil;
+    step(@"save-ready-journal");
     SSPreparationRecord[@"persistent"] = persistent;
     // The normal installer still validates the candidate signature after termination.
     SSPreparationRecord[@"candidate"] = candidate;
@@ -916,6 +928,17 @@ NSURL *SSPreparationCopy(NSURL *sourceURL, NSURL *targetURL, NSDictionary *bindi
     }
     NSLog(@"[shipit-preparation] event=ready attempt=%lu", (unsigned long)attempt);
     return [NSURL fileURLWithPath:candidate[@"path"] isDirectory:YES];
+}
+NSURL *SSPreparationCopy(NSURL *sourceURL, NSURL *targetURL, NSDictionary *binding, NSError **error) {
+    __block NSString *current = @"inspect-previous-preparation";
+    SSPreparationEvent(binding, current, nil, nil);
+    NSURL *candidate = PrepareCandidate(sourceURL, targetURL, binding, error, ^(NSString *next) {
+        SSPreparationEvent(binding, current, @"ok", nil);
+        current = next;
+        SSPreparationEvent(binding, current, nil, nil);
+    });
+    SSPreparationEvent(binding, current, candidate ? @"ok" : @"failed", !candidate && error ? *error : nil);
+    return candidate;
 }
 static BOOL ValidatePreparation(NSURL *sourceURL, NSURL *targetURL, NSDictionary *binding, NSError **error) {
     if (SSPreparationCloseUncertain) return Fail(error, SSPreparationUncertaintyCode());
@@ -1614,7 +1637,7 @@ BOOL SSPreparationRecordFailure(NSURL *source, NSURL *actualTarget, NSDictionary
         return RecordFailure(source, actualTarget, binding, ENOENT, SSPreparationWitnessState, error);
     return RecordFailure(source, actualTarget, binding, code, nil, error);
 }
-SSPreparationFailure SSPreparationRecoverFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger *code, NSError **error) {
+static SSPreparationFailure RecoverFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger *code, NSError **error) {
     if (SSPreparationCloseUncertain) { Fail(error, SSPreparationUncertaintyCode()); return SSPreparationFailureInvalid; }
     if (SSPreparationReadOnly) { Fail(error, EROFS); return SSPreparationFailureInvalid; }
     if (!SSRetirementAllows(SSPreparationFD, source, error)) return SSPreparationFailureInvalid;
@@ -1671,6 +1694,13 @@ SSPreparationFailure SSPreparationRecoverFailure(NSURL *source, NSURL *target, N
     }
     if (code) *code = [failure[@"code"] integerValue];
     return SSPreparationFailureRestored;
+}
+SSPreparationFailure SSPreparationRecoverFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger *code, NSError **error) {
+    SSPreparationEvent(binding, @"recover-previous-failure", nil, nil);
+    SSPreparationFailure failure = RecoverFailure(source, target, binding, code, error);
+    BOOL invalid = failure == SSPreparationFailureInvalid;
+    SSPreparationEvent(binding, @"recover-previous-failure", invalid ? @"failed" : @"ok", invalid && error ? *error : nil);
+    return failure;
 }
 BOOL SSPreparationFinishFailure(NSURL *source, NSURL *target, NSDictionary *binding, BOOL authorized,
     BOOL (^running)(void), BOOL (^launch)(void), NSError **error) {

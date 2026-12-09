@@ -1,10 +1,13 @@
 """Private product Bridge operations for the Desktop workbench."""
 
 import base64
+import logging
 import os
 import re
+import time
 from contextlib import asynccontextmanager
 from importlib.metadata import version
+from typing import Any
 
 import httpx
 from fastapi import APIRouter, Request
@@ -29,12 +32,54 @@ from service.platform.bridge import (
 )
 from service.platform.vocabulary import PLUGIN_VERIFY_RENDER_ROUTE
 
+logger = logging.getLogger(__name__)
+
 _COMPONENT_CHECK_ROUTE = "/agent/component-check"
 _COMPONENT_CHECK_TIMEOUT = 37.0
 _COMPONENT_REQUEST_LIMIT = 4 * ((MAX_PACKAGE_BYTES + 2) // 3) + MAX_FILE_BYTES
 _COMPONENT_FIELDS = frozenset(
-    ("archive", "component", "data", "readySelector", "checks", "viewport")
+    ("archive", "component", "data", "readySelector", "checks", "viewport", "status", "draft")
 )
+_COMPONENT_STATUSES = frozenset(
+    ("pending", "submitting", "resolved", "cancelled", "stale", "unknown")
+)
+_COMPONENT_HOST_ROOT_SELECTOR = re.compile(r"^(?:\*|div)?#root$", re.IGNORECASE)
+_COMPONENT_HOST_ROOT_ERROR = (
+    "readySelector must target a visible element rendered inside #root, not #root itself"
+)
+_COMPONENT_BUSY_CODES = frozenset(("component_renderer_busy", "request_capacity_exhausted"))
+_COMPONENT_STAGE_LIMIT = 64
+_COMPONENT_MESSAGE_LIMIT = 512
+_COMPONENT_ERRORS_LIMIT = 8
+
+
+def _is_host_root_selector(selector: str) -> bool:
+    return any(
+        _COMPONENT_HOST_ROOT_SELECTOR.fullmatch(part.strip()) is not None
+        for part in selector.split(",")
+    )
+
+
+def _component_failure_details(outcome: Any) -> dict[str, Any]:
+    if not isinstance(outcome, dict):
+        return {}
+    details: dict[str, Any] = {}
+    stage = outcome.get("stage")
+    if isinstance(stage, str) and stage.strip():
+        details["stage"] = stage.strip()[:_COMPONENT_STAGE_LIMIT]
+    message = outcome.get("message")
+    if isinstance(message, str) and message.strip():
+        details["message"] = message.strip()[:_COMPONENT_MESSAGE_LIMIT]
+    raw_errors = outcome.get("renderErrors")
+    if isinstance(raw_errors, list):
+        errors = [
+            item.strip()[:_COMPONENT_MESSAGE_LIMIT]
+            for item in raw_errors
+            if isinstance(item, str) and item.strip()
+        ][:_COMPONENT_ERRORS_LIMIT]
+        if errors:
+            details["renderErrors"] = errors
+    return details
 
 
 def workbench_tool_router(sessions: SessionService, activities: Activities) -> APIRouter:
@@ -52,6 +97,7 @@ def workbench_tool_router(sessions: SessionService, activities: Activities) -> A
     @router.post(PLUGIN_VERIFY_RENDER_ROUTE)
     async def verify_render(request: Request) -> JSONResponse:
         nonlocal rendering
+        started_at = time.monotonic()
 
         def failure(code: str, status: int, **details) -> JSONResponse:
             return JSONResponse({"ok": False, "error": code, **details}, status)
@@ -61,8 +107,15 @@ def workbench_tool_router(sessions: SessionService, activities: Activities) -> A
         if live is None or grant is None or not live.active_product_turn_id:
             return failure("bridge_access_denied", 403)
         if not configured:
+            logger.warning(
+                "verify_render session_id=%s status=503 error=component_renderer_unavailable",
+                live.id,
+            )
             return failure("component_renderer_unavailable", 503)
         if rendering:
+            logger.warning(
+                "verify_render session_id=%s status=503 error=component_renderer_busy", live.id
+            )
             return failure("component_renderer_busy", 503)
         rendering = True
         try:
@@ -81,6 +134,34 @@ def workbench_tool_router(sessions: SessionService, activities: Activities) -> A
                         or not isinstance(job.get("archive"), str)
                     ):
                         return failure("component_render_request_invalid", 400)
+                    ready_selector = job.get("readySelector")
+                    if isinstance(ready_selector, str) and _is_host_root_selector(ready_selector):
+                        return failure(
+                            "component_render_request_invalid",
+                            400,
+                            stage="request",
+                            message=_COMPONENT_HOST_ROOT_ERROR,
+                        )
+                    if "status" in job and (
+                        not isinstance(job["status"], str)
+                        or job["status"] not in _COMPONENT_STATUSES
+                    ):
+                        return failure(
+                            "component_render_request_invalid",
+                            400,
+                            stage="request",
+                            message=(
+                                "status must be one of pending, submitting, resolved, "
+                                "cancelled, stale, or unknown"
+                            ),
+                        )
+                    if "draft" in job and not isinstance(job["draft"], dict):
+                        return failure(
+                            "component_render_request_invalid",
+                            400,
+                            stage="request",
+                            message="draft must be a JSON object when provided",
+                        )
                     archive = base64.b64decode(job.pop("archive"), validate=True)
                     if len(archive) > MAX_PACKAGE_BYTES:
                         return failure("component_render_request_too_large", 413)
@@ -111,19 +192,73 @@ def workbench_tool_router(sessions: SessionService, activities: Activities) -> A
                             json=job,
                         )
                     outcome = response.json()
-                except (httpx.HTTPError, ValueError):
+                except (httpx.HTTPError, ValueError) as exc:
+                    elapsed_ms = (time.monotonic() - started_at) * 1000
+                    logger.warning(
+                        "verify_render session_id=%s status=503 error=component_renderer_unavailable "
+                        "exc=%s elapsed_ms=%.1f",
+                        live.id,
+                        type(exc).__name__,
+                        elapsed_ms,
+                    )
                     return failure("component_renderer_unavailable", 503)
                 if bridge_caller(request, sessions) is not live:
                     return failure("bridge_access_denied", 403)
+                elapsed_ms = (time.monotonic() - started_at) * 1000
+                details = _component_failure_details(outcome)
+                if response.status_code == 400:
+                    logger.warning(
+                        "verify_render session_id=%s status=400 error=component_render_request_invalid "
+                        "stage=%s message=%s elapsed_ms=%.1f",
+                        live.id,
+                        details.get("stage", "request"),
+                        details.get("message", ""),
+                        elapsed_ms,
+                    )
+                    return failure("component_render_request_invalid", 400, **details)
+                if (
+                    response.status_code == 503
+                    and isinstance(outcome, dict)
+                    and outcome.get("error") in _COMPONENT_BUSY_CODES
+                ):
+                    logger.warning(
+                        "verify_render session_id=%s status=503 error=component_renderer_busy "
+                        "elapsed_ms=%.1f",
+                        live.id,
+                        elapsed_ms,
+                    )
+                    return failure("component_renderer_busy", 503, **details)
                 if response.status_code == 502:
-                    return failure("component_render_failed", 502)
+                    logger.warning(
+                        "verify_render session_id=%s status=502 error=component_render_failed "
+                        "stage=%s message=%s render_errors=%d elapsed_ms=%.1f",
+                        live.id,
+                        details.get("stage", "render"),
+                        details.get("message", ""),
+                        len(details.get("renderErrors", ())),
+                        elapsed_ms,
+                    )
+                    return failure("component_render_failed", 502, **details)
                 if (
                     not response.is_success
                     or not isinstance(outcome, dict)
                     or not isinstance(outcome.get("receipt"), dict)
                     or not isinstance(outcome.get("screenshot"), str)
                 ):
+                    logger.warning(
+                        "verify_render session_id=%s status=503 error=component_renderer_unavailable "
+                        "upstream_status=%d elapsed_ms=%.1f",
+                        live.id,
+                        response.status_code,
+                        elapsed_ms,
+                    )
                     return failure("component_renderer_unavailable", 503)
+                logger.info(
+                    "verify_render session_id=%s status=200 ok=%s elapsed_ms=%.1f",
+                    live.id,
+                    bool(outcome["receipt"].get("ok")),
+                    elapsed_ms,
+                )
                 return JSONResponse(
                     {
                         "ok": True,

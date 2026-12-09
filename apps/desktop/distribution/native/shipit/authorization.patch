@@ -41,11 +41,12 @@
  			return [[self
  				installItemToURL:newTargetURL fromURL:request.targetBundleURL]
  				concat:[RACSignal return:updatedRequest]];
-@@ -339,6 +340,7 @@
+@@ -339,6 +340,8 @@
  
  - (RACSignal *)installRequest:(SQRLShipItRequest *)request {
  	NSParameterAssert(request != nil);
 +    if (!SSBindingValid(request.binding) || !request.installationAuthorized || !request.launchAfterInstallation) return [RACSignal error:[NSError errorWithDomain:NSPOSIXErrorDomain code:EPERM userInfo:nil]];
++    SSSetInstallerDiagnosticBinding(self, request.binding);
  
  	// Resolve the target bundle path exactly once and use the canonical URL for
  	// every step of the install chain. The request is read from disk, so the
@@ -78,7 +79,8 @@
              // the original rollback-first path before asking preparation to read it.
              BOOL targetRunning = NO;
 @@ -131,28 +133,41 @@
-             BOOL openedPreparation = SSPreparationOpen(applicationIdentifier, &openError);
+-            BOOL openedPreparation = SSPreparationOpen(applicationIdentifier, &openError);
++            BOOL openedPreparation = SSPreparationOpenForRequest(applicationIdentifier, request.binding, &openError);
              if (openedPreparation) {
                  NSInteger code = 0;
 -                SSPreparationFailure failure = SSPreparationRecoverFailure(request.updateBundleURL, request.targetBundleURL, &code, &openError);

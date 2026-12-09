@@ -22,6 +22,7 @@ from scholarseed_codex.catalog import CatalogPreflightError
 from scholarseed_codex.command import _finish
 from scholarseed_codex.configuration import native_mcp_configuration
 from scholarseed_codex.control import CodexRuntimeControl
+from scholarseed_codex.diagnostic import THREAD_HISTORY_MISSING_ERROR
 from scholarseed_codex.environment import (
     CODEX_CONFIG_FILENAME,
     CODEX_DISCOVERY_HOME_DIRNAME,
@@ -79,10 +80,10 @@ from scholarseed_runtime.contract.mcp import (
     McpConfigurationReceipt,
     McpConfigurationRequest,
 )
-from scholarseed_runtime.contract.model import MODEL_CATALOG_UNAVAILABLE
 from scholarseed_runtime.contract.provider import (
     RUNTIME_HOST_RECONFIGURATION_COMMAND,
     RUNTIME_HOST_WARMUP_COMMAND,
+    RuntimeHistoryMissingError,
     RuntimeOpenNotAppliedError,
 )
 from scholarseed_runtime.contract.resource import (
@@ -416,10 +417,8 @@ class CodexRuntimeProvider:
                         CommandState.APPLIED,
                         correlation_id=f"{lease.host_id}:{lease.host.readiness.process_generation}",
                     )
-            except CatalogPreflightError:
-                return CommandReceipt(
-                    command, CommandState.REJECTED, safe_error=MODEL_CATALOG_UNAVAILABLE
-                )
+            except CatalogPreflightError as error:
+                return CommandReceipt(command, CommandState.REJECTED, safe_error=str(error))
             except RetiredExecutionAuthority as error:
                 return CommandReceipt(command, CommandState.REJECTED, safe_error=error.safe_error)
             except _ReleasedWarmupFailure as error:
@@ -643,6 +642,14 @@ class CodexRuntimeProvider:
                 raise BaseExceptionGroup(
                     "Runtime opening and resource cleanup failed", [error, cleanup_error]
                 ) from error
+            if (
+                isinstance(request, ResumeSessionRequest)
+                and isinstance(error, AppServerError)
+                and error.method == "thread/resume"
+                and error.safe_error == THREAD_HISTORY_MISSING_ERROR
+                and reservation.slot is None
+            ):
+                raise RuntimeHistoryMissingError(request.binding, reservation_id) from error
             if (
                 isinstance(request, OpenSessionRequest)
                 and isinstance(error, AppServerError)

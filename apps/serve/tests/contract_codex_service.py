@@ -78,6 +78,7 @@ from scholarseed_runtime.contract.history import HistoryEntry, MessagePhase
 from scholarseed_runtime.contract.incident import RuntimeRetryability
 from scholarseed_runtime.contract.input import CollaborationMode, InputItem, InputKind, TurnInput
 from scholarseed_runtime.contract.inventory import SkillAvailability, SkillInventory, SkillView
+from scholarseed_runtime.contract.provider import RuntimeHistoryMissingError
 from scholarseed_runtime.contract.resource import (
     RESOURCE_HOST_CONFIGURATION_CONFLICT,
     ResourcePolicy,
@@ -402,7 +403,9 @@ def fixture_binding(product_session_id: str) -> RuntimeBinding:
 class FakeRuntimeProvider:
     """Deterministic resource SPI fixture: every attachment redeems a distinct grant."""
 
-    descriptor = SimpleNamespace(runtime_id=RUNTIME_ID, capabilities=CapabilitySet())
+    descriptor = SimpleNamespace(
+        runtime_id=RUNTIME_ID, capabilities=CapabilitySet(), unsupported_permission_modes=()
+    )
     resource_policy = ResourcePolicy(wait_seconds=10.0, idle_seconds=1.0)
 
     def __init__(self, factory: Any) -> None:
@@ -3399,6 +3402,99 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.live.runtime_binding = legacy
         self.live.rebind_vendor_thread(legacy.opaque_session_ref)
         return legacy
+
+    async def test_missing_history_on_followup_rebuilds_only_the_old_dialogue(self) -> None:
+        self.assertTrue(await self.live.suspend_runtime())
+        original = self.catalog.runtime_binding(PRODUCT_SESSION_ID)
+        await self.live.record_user_history("old question", turn_id="old", item_id="old")
+        submitted = AsyncMock()
+
+        async def materialize(request):
+            if hasattr(request, "binding"):
+                raise RuntimeHistoryMissingError(request.binding, request.reservation_id)
+            session = FakeRuntimeSession(FakeAdapter(self.skill_file))
+            session.binding = replace(original, opaque_session_ref="rebuilt")
+            submitted.side_effect = session.submit
+            session.submit = submitted
+            return session
+
+        runtime, provider = self.runtime_service(materialize)
+        turns = TurnService(
+            {PRODUCT_SESSION_ID: self.live},
+            self.logger,
+            prepare=self.session_service(runtime).prepare_turn,
+            activities=Activities(),
+        )
+        result, status = await turns.post(
+            PRODUCT_SESSION_ID,
+            {"input": [{"type": "text", "text": "new question"}], "wait": True},
+            side=False,
+        )
+        self.assertEqual(status, 202, result)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(len(provider.resumed), 1)
+        self.assertEqual(len(provider.opened), 1)
+        self.assertNotEqual(provider.opened[0].reservation_id, provider.resumed[0].reservation_id)
+        self.assertEqual(
+            [entry.text for entry in provider.opened[0].initial_history], ["old question"]
+        )
+        self.assertEqual(
+            self.catalog.runtime_binding(PRODUCT_SESSION_ID).opaque_session_ref, "rebuilt"
+        )
+        submitted.assert_awaited_once()
+
+    async def test_missing_history_keeps_empty_transcript_and_unsent_input(self) -> None:
+        self.assertTrue(await self.live.suspend_runtime())
+        original = self.catalog.runtime_binding(PRODUCT_SESSION_ID)
+
+        async def missing(request):
+            raise RuntimeHistoryMissingError(request.binding, request.reservation_id)
+
+        runtime, provider = self.runtime_service(missing)
+        turns = TurnService(
+            {PRODUCT_SESSION_ID: self.live},
+            self.logger,
+            prepare=self.session_service(runtime).prepare_turn,
+            activities=Activities(),
+        )
+        result, _ = await turns.post(
+            PRODUCT_SESSION_ID,
+            {"input": [{"type": "text", "text": "keep this"}], "wait": True},
+            side=False,
+        )
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], runtime_module.SESSION_HISTORY_UNAVAILABLE)
+        self.assertEqual(len(provider.resumed), 1)
+        self.assertEqual(provider.opened, [])
+        self.assertEqual(self.catalog.runtime_binding(PRODUCT_SESSION_ID), original)
+        queued = self.catalog.queued_message(PRODUCT_SESSION_ID, result["turn_id"])
+        self.assertEqual(queued.state, QueuedMessageState.FAILED)
+        self.assertIsNone(queued.operation_seq)
+
+    def test_history_rebuild_claim_blocks_uncertain_turns(self) -> None:
+        original = self.catalog.runtime_binding(PRODUCT_SESSION_ID)
+        self.catalog.enqueue_message(PRODUCT_SESSION_ID, "old", {"text": "started"})
+        self.catalog.begin_queued_submission(PRODUCT_SESSION_ID, "old")
+        self.catalog.fail_queued_submission(
+            PRODUCT_SESSION_ID, "old", unknown=True, safe_error="unknown"
+        )
+        self.catalog.enqueue_message(PRODUCT_SESSION_ID, "next", {"text": "not sent"})
+        self.assertFalse(self.catalog.begin_history_rebuild(original, "next", "blocked"))
+        self.assertEqual(self.catalog.runtime_binding(PRODUCT_SESSION_ID), original)
+
+    def test_history_rebuild_claim_is_exclusive_and_only_exact_attempt_can_release(self) -> None:
+        original = self.catalog.runtime_binding(PRODUCT_SESSION_ID)
+        self.catalog.enqueue_message(PRODUCT_SESSION_ID, "next", {"text": "not sent"})
+        self.catalog.enqueue_message(PRODUCT_SESSION_ID, "later", {"text": "queued"})
+        self.assertTrue(self.catalog.begin_history_rebuild(original, "next", "first"))
+        reopened = SessionCatalogStore(self.database)
+        self.assertFalse(reopened.begin_history_rebuild(original, "next", "second"))
+        self.assertFalse(reopened.restore_rebuild_source(PRODUCT_SESSION_ID, "second"))
+        self.assertTrue(reopened.restore_rebuild_source(PRODUCT_SESSION_ID, "first"))
+        self.assertTrue(reopened.begin_history_rebuild(original, "next", "second"))
+        self.assertTrue(reopened.mark_open_unknown(PRODUCT_SESSION_ID, "second"))
+        self.assertFalse(reopened.begin_history_rebuild(original, "next", "third"))
+        self.assertEqual(reopened.runtime_binding(PRODUCT_SESSION_ID), original)
 
     async def test_legacy_service_tool_profile_opens_new_identity_and_preserves_history(
         self,
@@ -8221,6 +8317,93 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
             )
             owner.close()
 
+    async def test_component_request_accepts_declared_cancel_action_with_values(self) -> None:
+        gate = Activities()
+        runtime, _ = self.runtime_service()
+        service = self.session_service(runtime, activities=gate)
+        owner = gate.enter(ActivityDomain.TURN)
+        self.live.turn_activity = owner
+        reference = {
+            "plugin": "interview-excerpt-review",
+            "component": "review",
+            "fingerprint": "version-one",
+            "binding": "review-binding",
+        }
+        selected_schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["selected_ids"],
+            "properties": {"selected_ids": {"type": "array", "items": {"type": "string"}}},
+        }
+        components = Mock()
+        components.resolve.return_value = reference
+        components.snapshot.return_value = {
+            "descriptor": {
+                "capabilities": ["interaction.answer"],
+                "components": [
+                    {
+                        "id": "review",
+                        "input_schema": {"type": "object"},
+                        "output_schema": selected_schema,
+                        "actions": [
+                            {
+                                "id": "export",
+                                "capability": "interaction.answer",
+                                "input_schema": selected_schema,
+                            },
+                            {
+                                "id": "cancel",
+                                "capability": "interaction.answer",
+                                "input_schema": selected_schema,
+                            },
+                        ],
+                    }
+                ],
+            },
+        }
+        self.live._skills = SimpleNamespace(components=components)
+        command = ComponentInvocation(
+            request_id="review-step-1",
+            slot="interview-excerpt-review.review",
+            data={"topics": ["time-pressure", "team-comm"]},
+            title="Interview review",
+        )
+        waiter = asyncio.create_task(
+            self.live.component_interaction(command, turn_id="review-turn", waiting=True)
+        )
+        try:
+            while not self.catalog.pending_hil(PRODUCT_SESSION_ID):
+                await asyncio.sleep(0)
+            record = self.catalog.pending_hil(PRODUCT_SESSION_ID)[0]
+            invalid_result, invalid_status = await service.respond_hil(
+                PRODUCT_SESSION_ID,
+                record.product_request_id,
+                {
+                    "answers": {
+                        record.product_request_id: json.dumps({"action": "cancel", "values": {}})
+                    }
+                },
+            )
+            self.assertEqual(invalid_status, 409, invalid_result)
+            self.assertFalse(waiter.done())
+            values = {
+                "answers": {
+                    record.product_request_id: json.dumps(
+                        {"action": "cancel", "values": {"selected_ids": ["P01", "P03"]}}
+                    )
+                }
+            }
+            result, status = await service.respond_hil(
+                PRODUCT_SESSION_ID, record.product_request_id, values
+            )
+            self.assertEqual(status, 200, result)
+            self.assertEqual(await waiter, values)
+            components.finish.assert_called_once_with(reference)
+        finally:
+            waiter.cancel()
+            await asyncio.gather(waiter, return_exceptions=True)
+            owner.close()
+
     async def test_independent_installation_still_requires_exact_host_receipt(self) -> None:
         gate = Activities()
         runtime, _ = self.runtime_service()
@@ -9793,6 +9976,117 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         if os.name != "nt":
             (output / "other.lean").symlink_to(sibling / "other.lean")
             self.assertEqual(service.resolve_chat_file_link(session_id, "other.lean"), "other.lean")
+
+    async def test_chat_directory_link_classifies_source_and_pairs_published_snapshot(self) -> None:
+        runtime, _provider = self.runtime_service()
+        service = self.session_service(runtime)
+        session_id = "managed-directory-link"
+        self.catalog.allocate(
+            session_id,
+            OWNER,
+            runtime_id=RUNTIME_ID,
+            runtime_workdir=str(self.workdir),
+            project_path=str(self.workdir),
+            output_root=str(self.workdir),
+            title="创建图像标注检查插件",
+            output_policy=SessionOutputPolicy.MANAGED,
+        )
+        existing_binding = self.catalog.runtime_binding(PRODUCT_SESSION_ID)
+        assert existing_binding is not None
+        self.catalog.begin_open(session_id, "open-directory-link")
+        self.catalog.bind_open(
+            session_id,
+            "open-directory-link",
+            replace(
+                existing_binding,
+                product_session_id=session_id,
+                opaque_session_ref="thread-directory-link",
+            ),
+        )
+        output_dir = self.catalog.prepare_output(session_id, self.workdir)
+        assert output_dir is not None
+        output = Path(output_dir)
+        plugin_dir = output / "image-annotation-check"
+        plugin_dir.mkdir(parents=True)
+        (plugin_dir / "SKILL.md").write_text("# image-annotation-check", encoding="utf-8")
+        (output / "notes.md").write_text("notes", encoding="utf-8")
+
+        canonical_dir = plugin_dir.relative_to(self.workdir).as_posix()
+        canonical_file = (output / "notes.md").relative_to(self.workdir).as_posix()
+        self.assertEqual(
+            service.resolve_chat_file_link(session_id, "image-annotation-check"),
+            canonical_dir,
+        )
+        self.assertEqual(
+            service.resolve_chat_file_link(session_id, canonical_dir),
+            canonical_dir,
+        )
+
+        publications = PublicationService(self.content)
+        (self.root / session_id).mkdir(parents=True, exist_ok=True)
+        publication = publications.publish(
+            PublicationCommand(
+                "",
+                session_id,
+                "turn-plugin",
+                "publish-plugin-source",
+                canonical_dir,
+                ArtifactRole.SUPPORTING,
+            ),
+            provenance={},
+        )
+        projected, _events = publications.project(
+            publication, self.catalog.get(session_id), self.events, self.artifacts
+        )
+        self.assertEqual(projected["kind"], "directory")
+
+        for link in ("image-annotation-check", canonical_dir):
+            with self.subTest(live_link=link):
+                described = service.describe_chat_file_link(session_id, link)
+                self.assertEqual(described["path"], canonical_dir)
+                self.assertEqual(described["kind"], "directory")
+                self.assertEqual(described["root"], str(self.workdir))
+                assert described["directory_artifact"] is not None
+                self.assertEqual(
+                    described["directory_artifact"]["artifact_id"],
+                    projected["artifact_id"],
+                )
+
+        file_described = service.describe_chat_file_link(session_id, "notes.md")
+        self.assertEqual(file_described["path"], canonical_file)
+        self.assertEqual(file_described["kind"], "file")
+        self.assertEqual(file_described["root"], str(self.workdir))
+        self.assertIsNone(file_described["directory_artifact"])
+
+        shutil.rmtree(plugin_dir)
+        (output / "notes.md").unlink()
+
+        for link in ("image-annotation-check", canonical_dir):
+            with self.subTest(missing_dir_link=link):
+                missing_dir = service.describe_chat_file_link(session_id, link)
+                self.assertEqual(missing_dir["path"], canonical_dir)
+                self.assertEqual(missing_dir["kind"], "missing")
+                self.assertIsNone(missing_dir["root"])
+                assert missing_dir["directory_artifact"] is not None
+                self.assertEqual(
+                    missing_dir["directory_artifact"]["artifact_id"],
+                    projected["artifact_id"],
+                )
+
+        missing_file = service.describe_chat_file_link(session_id, canonical_file)
+        self.assertEqual(missing_file["kind"], "missing")
+        self.assertIsNone(missing_file["root"])
+        self.assertIsNone(missing_file["directory_artifact"])
+
+        if os.name != "nt":
+            sibling = output.with_name("external-directory")
+            sibling.mkdir(exist_ok=True)
+            (output / "linked-dir").symlink_to(sibling)
+            symlink_desc = service.describe_chat_file_link(
+                session_id, (output / "linked-dir").relative_to(self.workdir).as_posix()
+            )
+            self.assertEqual(symlink_desc["kind"], "missing")
+            self.assertIsNone(symlink_desc["root"])
 
     async def test_project_cwd_context_reads_latest_title_without_output_path(self) -> None:
         self.live.relocate(cwd=self.workdir, project_path=self.workdir, output_root=self.workdir)

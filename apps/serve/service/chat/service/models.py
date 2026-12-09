@@ -17,6 +17,7 @@ from typing import Any, AsyncIterator, Awaitable, Callable, Mapping
 from urllib.parse import urlparse
 
 from scholarseed_runtime.contract import (
+    MODEL_CATALOG_UNAUTHORIZED,
     ModelCapabilities,
     ModelCatalogEntry,
     ModelConnectionMode,
@@ -34,6 +35,7 @@ from service.chat.service.completions import (
     CHAT_COMPLETIONS_SUFFIX,
     RESPONSES_SUFFIX,
     CompletionBridge,
+    CompletionCredentialError,
 )
 from service.chat.service.probe import list_upstream_models, probe_personal_connection
 from service.chat.service.providers import (
@@ -194,6 +196,10 @@ class SessionModelUnavailableError(ValueError):
     """The durable UI model key can no longer be projected to a runtime connection."""
 
     safe_error = MODEL_UNAVAILABLE_ERROR
+
+
+class SubscriptionAuthorizationError(SessionModelUnavailableError):
+    safe_error = MODEL_CATALOG_UNAUTHORIZED
 
 
 class ModelCatalogDefinitionConflict(SessionModelUnavailableError):
@@ -1037,7 +1043,7 @@ class ModelService:
             raise SessionModelUnavailableError(SUBSCRIPTION_STORAGE_UNAVAILABLE_REASON)
         if self._credential_blocked(row):
             if row.get("billing") == SUBSCRIPTION_BILLING:
-                raise SessionModelUnavailableError(SUBSCRIPTION_CONNECTION_REQUIRED_REASON)
+                raise SubscriptionAuthorizationError(SUBSCRIPTION_CONNECTION_REQUIRED_REASON)
             fallback = self._first_selectable_key(
                 [item for item in models if item.get("billing") != SUBSCRIPTION_BILLING]
             )
@@ -1049,9 +1055,17 @@ class ModelService:
                     fallback,
                 )
                 return fallback
-            if row.get("billing") == SUBSCRIPTION_BILLING:
-                raise SessionModelUnavailableError(SUBSCRIPTION_CONNECTION_REQUIRED_REASON)
         return selected
+
+    async def authorize_subscription(self, model_key: str, *, user_id: str) -> None:
+        """Check the selected credential even when a warm host already has its metadata."""
+        if self._subscriptions is None:
+            raise SessionModelUnavailableError("oauth_service_unavailable")
+        connection, _ = parse_personal_model_key(model_key)
+        try:
+            await self._subscriptions.resolve(self._owner_id(user_id), connection)
+        except CompletionCredentialError as error:
+            raise SubscriptionAuthorizationError(str(error)) from error
 
     def session_spec(
         self,
@@ -1435,7 +1449,12 @@ class ModelService:
             else:
                 required_refs.update((entry.model_ref, entry.approval_model_ref))
         return [
-            row
+            (
+                {**row, OPTIONAL_PRELOAD_KEY: True}
+                if row.get("billing") == SUBSCRIPTION_BILLING
+                and row.get("profile_id") != selected_row.get("profile_id")
+                else row
+            )
             for row in scoped
             if not row.get(OPTIONAL_PRELOAD_KEY)
             or (
@@ -1605,7 +1624,7 @@ class ModelService:
             )
             return SessionModelUnavailableError(error)
 
-        def validate(phase: CatalogValidationPhase) -> None:
+        def validate(phase: CatalogValidationPhase) -> dict[str, ModelCatalogEntry]:
             current_config = self._config()
             current_document = self._profiles.list(owner_id=owner_id)
             current_row = next(
@@ -1630,6 +1649,63 @@ class ModelService:
                 raise rejected(
                     CatalogValidationReason.REQUIRED_MODELS_CHANGED, phase, MODEL_CATALOG_STALE
                 )
+            return current_rows
+
+        def native_definitions(
+            connection_id: str, payload: dict[str, Any]
+        ) -> dict[str, dict[str, Any]]:
+            source = payload.get("models")
+            required = required_native_models[connection_id]
+            if not isinstance(source, list) or (not source and required):
+                raise rejected(
+                    (
+                        CatalogValidationReason.EMPTY_MODELS
+                        if isinstance(source, list)
+                        else CatalogValidationReason.INVALID_MODELS
+                    ),
+                    CatalogValidationPhase.PAYLOAD,
+                    MODEL_CATALOG_UNAVAILABLE,
+                    connection_id=connection_id,
+                    received_count=len(source) if isinstance(source, list) else None,
+                )
+            definitions: dict[str, dict[str, Any]] = {}
+            for row_index, row in enumerate(source):
+                if (
+                    not isinstance(row, dict)
+                    or not isinstance(row.get("slug"), str)
+                    or not row["slug"]
+                ):
+                    raise rejected(
+                        CatalogValidationReason.INVALID_MODEL,
+                        CatalogValidationPhase.PAYLOAD,
+                        MODEL_CATALOG_UNAVAILABLE,
+                        connection_id=connection_id,
+                        row_index=row_index,
+                        received_count=len(source),
+                    )
+                model_ref = row["slug"]
+                previous = definitions.setdefault(model_ref, row)
+                if previous != row:
+                    raise rejected(
+                        CatalogValidationReason.CONFLICTING_MODEL,
+                        CatalogValidationPhase.PAYLOAD,
+                        f"{MODEL_CATALOG_CONFLICT}: {model_ref}",
+                        connection_id=connection_id,
+                        model_ref=model_ref,
+                        row_index=row_index,
+                        received_count=len(source),
+                    )
+            missing = required.difference(definitions)
+            if missing:
+                raise rejected(
+                    CatalogValidationReason.MISSING_MODELS,
+                    CatalogValidationPhase.PAYLOAD,
+                    MODEL_CATALOG_UNAVAILABLE,
+                    connection_id=connection_id,
+                    received_count=len(source),
+                    missing_count=len(missing),
+                )
+            return definitions
 
         async def read() -> dict[str, Any]:
             validate(CatalogValidationPhase.BEFORE_FETCH)
@@ -1640,67 +1716,35 @@ class ModelService:
                     CatalogValidationPhase.BEFORE_FETCH,
                     MODEL_CATALOG_UNAVAILABLE,
                 )
-            payloads = await asyncio.gather(
-                *(
-                    subscriptions.catalog(owner_id, connection_id)
-                    for connection_id in native_connections
-                )
+            selected_connection = selected_row.get("profile_id")
+            selected_payload = (
+                await subscriptions.catalog(owner_id, selected_connection)
+                if selected_connection in native_connections
+                else None
             )
+            current_rows = validate(CatalogValidationPhase.AFTER_FETCH)
             rows: dict[str, dict[str, Any]] = {}
             extra_rows: dict[str, dict[str, Any]] = {}
             conflicting_extras: set[str] = set()
-            for connection_id, payload in zip(native_connections, payloads, strict=True):
-                source = payload.get("models")
-                required = required_native_models[connection_id]
-                if not isinstance(source, list) or (not source and required):
-                    raise rejected(
-                        (
-                            CatalogValidationReason.EMPTY_MODELS
-                            if isinstance(source, list)
-                            else CatalogValidationReason.INVALID_MODELS
-                        ),
-                        CatalogValidationPhase.PAYLOAD,
-                        MODEL_CATALOG_UNAVAILABLE,
-                        connection_id=connection_id,
-                        received_count=len(source) if isinstance(source, list) else None,
-                    )
-                definitions: dict[str, dict[str, Any]] = {}
-                for row_index, row in enumerate(source):
-                    if (
-                        not isinstance(row, dict)
-                        or not isinstance(row.get("slug"), str)
-                        or not row["slug"]
+            for connection_id in native_connections:
+                if connection_id == selected_connection:
+                    payload = selected_payload
+                else:
+                    if any(
+                        current_rows.get(row["key"]) != self._catalog_entry(row)
+                        for row in frozen_rows
+                        if row.get("profile_id") == connection_id
                     ):
-                        raise rejected(
-                            CatalogValidationReason.INVALID_MODEL,
-                            CatalogValidationPhase.PAYLOAD,
-                            MODEL_CATALOG_UNAVAILABLE,
-                            connection_id=connection_id,
-                            row_index=row_index,
-                            received_count=len(source),
-                        )
-                    model_ref = row["slug"]
-                    previous = definitions.setdefault(model_ref, row)
-                    if previous != row:
-                        raise rejected(
-                            CatalogValidationReason.CONFLICTING_MODEL,
-                            CatalogValidationPhase.PAYLOAD,
-                            f"{MODEL_CATALOG_CONFLICT}: {model_ref}",
-                            connection_id=connection_id,
-                            model_ref=model_ref,
-                            row_index=row_index,
-                            received_count=len(source),
-                        )
-                missing = required.difference(definitions)
-                if missing:
-                    raise rejected(
-                        CatalogValidationReason.MISSING_MODELS,
-                        CatalogValidationPhase.PAYLOAD,
-                        MODEL_CATALOG_UNAVAILABLE,
-                        connection_id=connection_id,
-                        received_count=len(source),
-                        missing_count=len(missing),
-                    )
+                        continue
+                    payload = subscriptions.cached_catalog(owner_id, connection_id)
+                if payload is None:
+                    continue
+                try:
+                    definitions = native_definitions(connection_id, payload)
+                except SessionModelUnavailableError:
+                    if connection_id == selected_connection:
+                        raise
+                    continue
                 rows.update(
                     {
                         model_ref: copy.deepcopy(definitions[model_ref])
@@ -1718,7 +1762,6 @@ class ModelService:
                     if model_ref not in conflicting_extras
                 }
             )
-            validate(CatalogValidationPhase.AFTER_FETCH)
             return {"models": [rows[model_ref] for model_ref in sorted(rows)]}
 
         async def resolve(owner: str, connection: str) -> dict[str, Any]:

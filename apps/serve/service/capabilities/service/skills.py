@@ -491,9 +491,58 @@ class SkillCatalog:
         locale: str | None = None,
     ) -> list[dict[str, Any]]:
         mcp_tools = frozenset(str(value) for value in available_mcp_tools)
-        errors = {
-            str(error.path.expanduser().resolve()): error.message for error in inventory.errors
+        errors = self._inventory_errors(inventory)
+        skills = self._matching_skills(inventory, state, surface, script_path)
+        rows: list[dict[str, Any]] = []
+        for skill in skills:
+            rows.append(
+                self._payload(
+                    skill,
+                    state,
+                    mcp_tools=mcp_tools,
+                    inventory_errors=errors,
+                    runtime_revision=inventory.revision,
+                    authenticated=self._authenticated(user_id),
+                    locale=locale,
+                )
+            )
+        return sorted(rows, key=lambda row: (str(row["category"]), str(row["name"])))
+
+    def admission(
+        self, inventory: SkillInventory, state: SkillProductState, script: Path, *, user_id: str
+    ) -> dict[str, Any] | None:
+        skills = self._matching_skills(inventory, state, None, script)
+        if not skills:
+            return None
+        if len(skills) > 1:
+            # Aliased manifests can share a directory. Preserve catalog precedence.
+            return next(
+                iter(self.payloads(inventory, state, script_path=script, user_id=user_id)), None
+            )
+        skill = skills[0]
+        return {
+            **self._availability(
+                skill,
+                state,
+                mcp_tools=frozenset(),
+                inventory_errors=self._inventory_errors(inventory),
+                authenticated=self._authenticated(user_id),
+                plugin_error=self._plugin_error(skill),
+            ),
+            "builtin": self.source(self.manifest(skill.path)) == SKILL_SOURCE_BUILTIN,
         }
+
+    @staticmethod
+    def _inventory_errors(inventory: SkillInventory) -> dict[str, str]:
+        return {str(error.path.expanduser().resolve()): error.message for error in inventory.errors}
+
+    def _matching_skills(
+        self,
+        inventory: SkillInventory,
+        state: SkillProductState,
+        surface: str | None,
+        script_path: Path | None,
+    ) -> list[SkillView]:
         skills = [
             skill
             for skill in self.surface_skills(inventory, surface)
@@ -511,20 +560,7 @@ class SkillCatalog:
             skills = next(
                 (by_directory[p] for p in (script, *script.parents) if p in by_directory), []
             )
-        rows: list[dict[str, Any]] = []
-        for skill in skills:
-            rows.append(
-                self._payload(
-                    skill,
-                    state,
-                    mcp_tools=mcp_tools,
-                    inventory_errors=errors,
-                    runtime_revision=inventory.revision,
-                    authenticated=self._authenticated(user_id),
-                    locale=locale,
-                )
-            )
-        return sorted(rows, key=lambda row: (str(row["category"]), str(row["name"])))
+        return skills
 
     def supports_surface(self, surface: str) -> bool:
         return surface in self._presentation.surfaces
@@ -698,6 +734,59 @@ class SkillCatalog:
     def manifest(self, path: Path) -> Path:
         return self._manifest(path)
 
+    def _availability(
+        self,
+        skill: SkillView,
+        state: SkillProductState,
+        *,
+        mcp_tools: frozenset[str],
+        inventory_errors: Mapping[str, str],
+        authenticated: bool,
+        plugin_error: str,
+    ) -> dict[str, Any]:
+        dependencies = [
+            self._dependency_payload(
+                dependency,
+                mcp_tools=mcp_tools,
+            )
+            for dependency in skill.dependencies
+        ]
+        dependency_state = self._aggregate_dependency_state(dependencies)
+        runtime_error = plugin_error or inventory_errors.get(
+            str(self.manifest(skill.path).expanduser().resolve()), ""
+        )
+        product_enabled = self.required(skill.name) or skill.name not in state.disabled_skills
+        runtime_enabled = (
+            not plugin_error and skill.enabled and skill.availability == SkillAvailability.AVAILABLE
+        )
+        requires_login = self.requires_login(skill)
+        login_available = not requires_login or authenticated
+        active = (
+            product_enabled
+            and runtime_enabled
+            and login_available
+            and dependency_state == SKILL_DEPENDENCY_READY
+        )
+        unavailable_reason = self._unavailable_reason(
+            product_enabled=product_enabled,
+            runtime_enabled=runtime_enabled,
+            runtime_error=runtime_error,
+            dependencies=dependencies,
+        )
+        if product_enabled and not login_available:
+            unavailable_reason = SKILL_LOGIN_REQUIRED_REASON
+        return {
+            "name": skill.name,
+            "active": active,
+            "enabled": product_enabled,
+            "requires_login": requires_login,
+            "dependency_status": dependency_state,
+            "unavailable_reason": unavailable_reason,
+            "dependencies": dependencies,
+            "runtime_enabled": runtime_enabled,
+            "runtime_availability": skill.availability.value,
+        }
+
     def _payload(
         self,
         skill: SkillView,
@@ -729,38 +818,15 @@ class SkillCatalog:
         )
         attribution = read_attribution(directory, skill.name)
         fingerprint = self._fingerprint(directory)
-        dependencies = [
-            self._dependency_payload(
-                dependency,
-                mcp_tools=mcp_tools,
-            )
-            for dependency in skill.dependencies
-        ]
-        dependency_state = self._aggregate_dependency_state(dependencies)
         plugin_error = self._plugin_error(skill)
-        runtime_error = plugin_error or inventory_errors.get(
-            str(manifest.expanduser().resolve()), ""
+        availability = self._availability(
+            skill,
+            state,
+            mcp_tools=mcp_tools,
+            inventory_errors=inventory_errors,
+            authenticated=authenticated,
+            plugin_error=plugin_error,
         )
-        product_enabled = self.required(skill.name) or skill.name not in state.disabled_skills
-        runtime_enabled = (
-            not plugin_error and skill.enabled and skill.availability == SkillAvailability.AVAILABLE
-        )
-        requires_login = self.requires_login(skill)
-        login_available = not requires_login or authenticated
-        active = (
-            product_enabled
-            and runtime_enabled
-            and login_available
-            and dependency_state == SKILL_DEPENDENCY_READY
-        )
-        unavailable_reason = self._unavailable_reason(
-            product_enabled=product_enabled,
-            runtime_enabled=runtime_enabled,
-            runtime_error=runtime_error,
-            dependencies=dependencies,
-        )
-        if product_enabled and not login_available:
-            unavailable_reason = SKILL_LOGIN_REQUIRED_REASON
         version = str(metadata.get("version") or hub_record.get("version") or "").strip()
         if not plugin_error and self._plugin_declared(skill):
             version = str(self._json_file(directory / PLUGIN_DESCRIPTOR).get("version") or "")
@@ -811,7 +877,6 @@ class SkillCatalog:
         )
         return {
             "id": f"{source}:{skill.name}",
-            "name": skill.name,
             "version": version,
             "fingerprint": fingerprint,
             "description": description,
@@ -834,18 +899,11 @@ class SkillCatalog:
             "installationSource": installation_source,
             **attribution,
             "updated_at": self._mtime(manifest),
-            "active": active,
-            "enabled": product_enabled,
-            "requires_login": requires_login,
+            **availability,
             "builtin": source == SKILL_SOURCE_BUILTIN,
             "imported": source == SKILL_SOURCE_USER,
             "removable": self.removable(manifest),
             "toggleable": self.toggleable(skill),
-            "dependency_status": dependency_state,
-            "unavailable_reason": unavailable_reason,
-            "dependencies": dependencies,
-            "runtime_enabled": runtime_enabled,
-            "runtime_availability": skill.availability.value,
             "runtime_revision": runtime_revision,
             "display_name": display_name,
             "display_names": display_names or None,
