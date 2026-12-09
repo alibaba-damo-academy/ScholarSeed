@@ -83,12 +83,36 @@ class PdfParserContracts(unittest.TestCase):
         process.__exit__.assert_called_once_with(None, None, None)
         process.kill.assert_not_called()
 
+    def test_material_index_matches_in_process_extraction(self) -> None:
+        with patch.object(indexing.subprocess, "Popen", wraps=indexing.subprocess.Popen) as launch:
+            parsed = self.indexes.parse_index(self.document.payload)
+        self.assertEqual(parsed, extraction.extract(self.document.payload))
+        launch.assert_called_once()
+
     def test_parser_success_protocol_is_decoded(self) -> None:
         returncode, output = self.indexes._run_parser(self.document.payload, (), PROCESS_TIMEOUT)
         self.assertEqual(returncode, 0)
         result = self.indexes._parser_result(returncode, output)
         self.assertTrue(result["ok"])
         self.assertEqual(result["index"]["page_count"], 2)
+
+    def test_material_parse_preserves_extraction_limits(self) -> None:
+        output = BytesIO()
+        with (
+            TextIOWrapper(output, encoding=TEST_ENCODING) as stdout,
+            patch.object(parser.sys, "stdout", stdout),
+            patch.object(parser.sys, "stdin", Mock(buffer=BytesIO(b""))),
+            patch.object(parser.sys, "argv", [indexing.PARSER_MODULE]),
+            patch.object(parser, "extract", side_effect=ValueError("pdf_too_many_pages")),
+        ):
+            code = parser.main()
+            stdout.flush()
+            response = output.getvalue()
+        with patch.object(self.indexes, "_run_parser", return_value=(code, response)):
+            with self.assertRaisesRegex(ValueError, "^pdf_too_many_pages$"):
+                self.indexes.parse_index(self.document.payload)
+        with self.assertRaisesRegex(ValueError, PARSER_ERROR):
+            self.indexes._parser_result(code, response)
 
     def test_main_writes_unicode_success_as_utf8_under_legacy_stdout(self) -> None:
         index = extraction.extract(self.document.payload)
