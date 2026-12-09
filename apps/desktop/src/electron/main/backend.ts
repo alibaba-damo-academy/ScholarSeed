@@ -1256,7 +1256,7 @@ export function startBackend(log: LogSink, options: BackendStartOptions = {}): B
               navigationEnabled: productConfig.features.browserAgentNavigation,
               workbench: options.workbenchToolAction,
               componentCheck: options.componentCheck,
-              componentCheckLog: log,
+              componentCheckLog: persist,
             }
           )
         : null
