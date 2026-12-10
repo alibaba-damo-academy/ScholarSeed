@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 	"unsafe"
 )
 
@@ -523,6 +524,92 @@ func TestSandboxMetadataPreparation(t *testing.T) {
 	}
 }
 
+func TestSandboxLogArchiveReviewChecksRemainingPolicy(t *testing.T) {
+	f := sandboxMetadataTestFixture(t)
+	before := f.changes[1].before
+	before.acl = sandboxTestAppendACE(t, before.acl, "S-1-5-21-1-2-3-1003", 0, 0, toolReadExecute)
+	acl, err := sandboxMaintenanceACL(before, f.user, f.group, false, sandboxLogArchiveACL)
+	if err != nil || acl != nil {
+		t.Fatalf("archive review returned a write plan or failed: %v", err)
+	}
+	before.acl = sandboxTestAppendACE(t, before.acl, f.group, 0, 0, toolFullAccess)
+	_, err = sandboxMaintenanceACL(before, f.user, f.group, false, sandboxLogArchiveACL)
+	var check *sandboxCheckError
+	if !errors.As(err, &check) || check.rule != sandboxRuleGroupMask {
+		t.Fatalf("archive review lost the later group policy violation: %v", err)
+	}
+}
+
+func TestSandboxDailyLogPreparation(t *testing.T) {
+	for _, active := range []bool{false, true} {
+		t.Run(fmt.Sprintf("active=%t", active), func(t *testing.T) {
+			f := sandboxMetadataTestFixture(t)
+			log := f.changes[1]
+			acl, err := sandboxAppendDirectoryGrant(log.before.acl, "S-1-5-21-1-2-3-1003", toolReadExecute)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sandboxMetadataTestACL(t, log.handle, acl)
+			before, err := sandboxObjectSnapshot(log.handle, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = f.closeLog(); err != nil {
+				t.Fatal(err)
+			}
+			if err = f.closeDir(); err != nil {
+				t.Fatal(err)
+			}
+			current := filepath.Join(filepath.Dir(f.log), "sandbox."+time.Now().UTC().Format(time.DateOnly)+".log")
+			if active {
+				if err = os.Rename(f.log, current); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for range 2 {
+				if err = sandboxPrepareMetadata(f.home, f.user, f.group); err != nil {
+					t.Fatalf("prepare: %+v (%v)", SandboxDiagnostic(sandboxFailure(sandboxStageMetadata, err)), errors.Unwrap(errors.Unwrap(err)))
+				}
+			}
+			preserved := f.log
+			if active {
+				archives, err := filepath.Glob(current + ".recovered-*.log")
+				if err != nil || len(archives) != 1 {
+					t.Fatalf("unexpected archives %v: %v", archives, err)
+				}
+				preserved = archives[0]
+				if data, err := os.ReadFile(current); err != nil || len(data) != 0 {
+					t.Fatalf("expected fresh current log: %v", err)
+				}
+			}
+			data, err := os.ReadFile(preserved)
+			if err != nil || string(data) != sandboxMetadataFixtureContent {
+				t.Fatalf("original log was not preserved: %v", err)
+			}
+			file, err := os.Open(preserved)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			after, err := sandboxObjectSnapshot(syscall.Handle(file.Fd()), false)
+			if err != nil || before.fingerprint() != after.fingerprint() {
+				t.Fatalf("original file identity or permissions changed: %v", err)
+			}
+			writer, err := os.OpenFile(current, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+			if err != nil {
+				t.Fatalf("open active log for append: %v", err)
+			}
+			_, writeErr := writer.WriteString("next setup\n")
+			if err := errors.Join(writeErr, writer.Close()); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := os.ReadFile(current); err != nil || string(got) != "next setup\n" {
+				t.Fatalf("active log did not accept new diagnostics: %v", err)
+			}
+		})
+	}
+}
+
 func TestSandboxBinRejectsGroupWrite(t *testing.T) {
 	user := metadataTestUser(t)
 	group := "S-1-5-21-1-2-3-1002"
@@ -567,6 +654,7 @@ const sandboxMetadataFixtureContent = "metadata fixture\n"
 // Native fixtures deliberately change security after planning, without a global
 // syscall hook or a race whose timing decides whether the regression runs.
 type sandboxMetadataFixture struct {
+	closeDir               func() error
 	closeLog               func() error
 	home, user, group, log string
 	changes                []sandboxMetadataChange
@@ -595,7 +683,9 @@ func sandboxMetadataTestFixture(t *testing.T) sandboxMetadataFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { syscall.CloseHandle(dir) })
+	dirFile := os.NewFile(uintptr(dir), target)
+	fixture.closeDir = dirFile.Close
+	t.Cleanup(func() { dirFile.Close() })
 	before, err := sandboxSnapshot(dir)
 	if err != nil {
 		t.Fatal(err)

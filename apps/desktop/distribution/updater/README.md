@@ -23,7 +23,9 @@ reported as unsupported without redirecting to that default.
 
 Before secret ownership recovery, the original coordinator qualifies the profile,
 product directory and Home, and prepares the direct `.sandbox` metadata directory
-and at most 90 strict `sandbox.YYYY-MM-DD.log` entries. It also prepares only the
+and its active UTC daily log. Historical daily logs are left to native retention.
+Pre-existing future daily logs are also checked before they can become active
+across midnight. The 90-entry bound applies to current and future daily logs. It also prepares only the
 `.sandbox-bin` directory, since elevated setup cannot create it beneath the
 original user’s private Home. Binary descendants remain untouched; existing native
 bin-group access must remain read/execute only. Official elevated setup opens
@@ -35,9 +37,15 @@ existing private descriptor. Existing native-group rights are validated but neve
 expanded; credentials and other descendants are not traversed. On direct daily
 logs owned by the original user, recovery removes explicit read/execute grants
 for Windows logon SIDs outside the current token. Current logon grants and all
-other retained ACEs keep their original bytes. Reparse points, hardlinked logs,
-other unknown principals, deny rules and changes to object identity, Owner or
-security control fail closed. Each object is pinned and checked before and after
+other retained ACEs keep their original bytes. For the active log alone, an
+unrecognized principal on an original-user-owned single-link file with only
+ordinary allow entries can trigger rollover. The coordinator prepares and checks
+a fresh empty file in the qualified directory, then renames the pinned original
+to a unique `.recovered-*.log` sibling and installs the fresh file. Neither rename
+replaces an existing name. The original retains its contents and permissions
+and remains eligible for the native logger's normal retention policy.
+Reparse points, hardlinked active logs, deny rules and changes to object identity,
+Owner or security control fail closed. Each object is pinned and checked before and after
 a handle-based write that preserves file contents and ownership. Tests cover an unprotected unrelated descendant to detect unintended
 inheritance propagation. The elevated recovery worker does not perform this
 metadata maintenance.
