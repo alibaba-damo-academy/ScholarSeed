@@ -359,7 +359,28 @@ func sandboxPrepareMetadata(home, user, group string, readers ...string) (failur
 		return err
 	}
 	if rollover != nil {
-		return sandboxRotateDailyLog(dir, activePath, user, group, *rollover, readers...)
+		// Keep MAXIMUM_ALLOWED for non-propagating ACL maintenance. Its DELETE
+		// access can conflict with child renames on Windows Server 2019.
+		maintained, err := sandboxSnapshot(dir)
+		if err != nil {
+			return err
+		}
+		if err := directory.Close(); err != nil {
+			return err
+		}
+		parent, err := sandboxOpen(target, toolReadControl|syscall.FILE_LIST_DIRECTORY)
+		if err != nil {
+			return err
+		}
+		defer syscall.CloseHandle(parent)
+		current, err := sandboxSnapshot(parent)
+		if err != nil {
+			return err
+		}
+		if current.fingerprint() != maintained.fingerprint() {
+			return sandboxCheckFailure(sandboxRuleDrift, errors.New("daily log directory changed before rollover"))
+		}
+		return sandboxRotateDailyLog(parent, activePath, user, group, *rollover, readers...)
 	}
 	return nil
 }
