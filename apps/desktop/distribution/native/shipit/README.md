@@ -42,6 +42,9 @@ When another update is requested during recovery, `previousBuild` identifies
 the retained build and `requestedBuild` identifies the new target when known.
 `candidate-deferred` records a check that found a target while installation
 blocked its selection. `start-deferred` records whether a preparation click was queued or refused.
+For a failed handoff, the release step records which check ran and whether desktop
+ownership, the handoff bytes, the native retry proof or the cancellation evidence
+changed. Native qualification failures include the numeric system code when available.
 The recovery probe distinguishes a matching running helper, unavailable process
 evidence, a different native request, and a missing or unreadable failure receipt.
 An unmatched source with an unconfirmed earlier failure records
@@ -870,9 +873,12 @@ malformed roots or records refuse without native exceptions or evidence mutation
 The independent CLI handles terminal recovery only; orphan recovery and orphan
 intents require the signed App entry. Probe limits and schema come from the terminal
 protocol owner, while storage-identity schema is independent of intent schema.
-Before storage admission, repair begin/completed/failed diagnostics use the OS log
-with selection presence and successful request/build identifiers, not private paths
-or a product log that would require opening a profile.
+Before storage admission, the signed repair entry writes to the macOS system log
+under `ScholarSeedStartup`. Each repair step emits a start and an end with a
+matching sequence number within the process. The end includes its result and
+duration. The request ID is included once identified. Filter by process ID and
+request ID to follow signature checks, native qualification and retirement,
+desktop record retirement, and the final launch preparation.
 
 `compilation.cjs` owns shared repair flags, frameworks and support units; both native
 modules and recovery tools fingerprint that recipe. Native contracts directly cover

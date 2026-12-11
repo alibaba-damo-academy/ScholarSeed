@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import {
   applyTerminalRecovery,
   pendingOrphanRecovery,
+  type RepairPhase,
   type TerminalRestorationRuntime,
   type TerminalRestorationOptions,
 } from './restoration.ts'
@@ -270,9 +271,71 @@ export async function planInstalledUpdate(
   }
 }
 
+const REPAIR_REQUEST_ID = /^[a-f0-9]{64}$/
+
+type RepairStep =
+  | RepairPhase
+  | 'check-repair-scope'
+  | 'verify-repair-application'
+  | 'read-repair-records'
+  | 'check-repair-evidence'
+  | 'verify-restored-application'
+  | 'resolve-launch-executable'
+
+export type RepairStepEvent = { step: RepairStep; sequence: number; requestId?: string } & (
+  { event: 'step-start' } | { event: 'step-end'; result: 'ok' | 'failed'; elapsedMs: number }
+)
+
 export async function repairInstalledUpdate(
   scope: UpdateRepairScope,
-  runtime: TerminalRestorationRuntime
+  runtime: TerminalRestorationRuntime,
+  report?: (event: RepairStepEvent) => void
+) {
+  let active: RepairStep | undefined
+  let started = 0
+  let sequence = 0
+  const selected = scope.selectedRequestId ?? scope.resumeRequestId
+  let requestId = selected && REPAIR_REQUEST_ID.test(selected) ? selected : undefined
+  const emit = (event: RepairStepEvent) => {
+    try {
+      report?.(event)
+    } catch {
+      // Diagnostics must never change the recovery decision.
+    }
+  }
+  const end = (result: 'ok' | 'failed') => {
+    if (active)
+      emit({
+        event: 'step-end',
+        step: active,
+        sequence,
+        requestId,
+        result,
+        elapsedMs: Math.max(0, Date.now() - started),
+      })
+  }
+  const begin = (step: RepairStep, confirmedRequest?: string) => {
+    end('ok')
+    if (confirmedRequest && REPAIR_REQUEST_ID.test(confirmedRequest)) requestId = confirmedRequest
+    active = step
+    started = Date.now()
+    emit({ event: 'step-start', step, sequence: ++sequence, requestId })
+  }
+  begin('check-repair-scope')
+  try {
+    const result = await repairInstallation(scope, runtime, begin)
+    end('ok')
+    return result
+  } catch (error) {
+    end('failed')
+    throw error
+  }
+}
+
+async function repairInstallation(
+  scope: UpdateRepairScope,
+  runtime: TerminalRestorationRuntime,
+  begin: (step: RepairStep, requestId?: string) => void
 ) {
   if (
     runtime.platform !== 'darwin' ||
@@ -303,6 +366,7 @@ export async function repairInstalledUpdate(
   } catch (error) {
     throw new Error('ERR_UPDATE_REPAIR_SCOPE', { cause: error })
   }
+  begin('verify-repair-application')
   if (scope.automatic)
     await verifyRepairApplication(
       scope.repairApplication,
@@ -311,6 +375,7 @@ export async function repairInstalledUpdate(
       runtime
     )
   else await runtime.verifyApplication(scope.repairApplication, scope.bundleId, scope.expectedTeam)
+  begin('read-repair-records')
   const common = {
     application: scope.application,
     coordinator: scope.coordinator,
@@ -399,11 +464,15 @@ export async function repairInstalledUpdate(
       ...(scope.selection ? { selection: scope.selection } : {}),
     }
   }
+  begin('check-repair-evidence', options.requestId)
   const result = await applyTerminalRecovery(options, runtime, {
+    onPhase: begin,
     requireIntent: resuming,
     automatic: scope.automatic,
   })
+  begin('verify-restored-application')
   await runtime.verifyApplication(scope.application, scope.bundleId, scope.expectedTeam)
+  begin('resolve-launch-executable')
   return {
     ...result,
     executable: await repairExecutable(result.startup.application),

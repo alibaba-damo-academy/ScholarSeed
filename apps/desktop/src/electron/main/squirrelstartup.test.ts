@@ -1266,14 +1266,33 @@ test(
     assert.equal(await inspectSquirrelIdle(directory, bundle, application, current), true)
     assert.equal(await inspectSquirrelIdle(directory, bundle, application, current), true)
     assert.deepEqual([readFileSync(state), readFileSync(ack)], original)
-    for (const patch of [
-      { bundleIdentifier: 'other.bundle' },
-      { binding: { ...native.binding, requestId: 'f'.repeat(64) } },
-      { targetBundleURL: pathToFileURL(source).href },
-      { updateBundleURL: pathToFileURL(application).href },
-    ]) {
+    for (const [patch, reason] of [
+      [{ bundleIdentifier: 'other.bundle' }, 'native-bundle-mismatch'],
+      [
+        { binding: { ...native.binding, requestId: 'f'.repeat(64) } },
+        'native-request-binding-mismatch',
+      ],
+      [{ targetBundleURL: pathToFileURL(source).href }, 'native-target-path-mismatch'],
+      [{ updateBundleURL: pathToFileURL(application).href }, 'native-source-owner-mismatch'],
+    ] as const) {
       await writeFile(state, JSON.stringify({ ...request, ...patch }))
-      assert.equal(await inspectSquirrelIdle(directory, bundle, application, current), false)
+      const reasons: string[] = []
+      assert.equal(
+        await inspectSquirrelIdle(
+          directory,
+          bundle,
+          application,
+          current,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          (value) => reasons.push(value)
+        ),
+        false
+      )
+      assert.deepEqual(reasons, [reason])
     }
     await writeFile(state, original[0])
     const inspectOrphan = (candidate: string, observed: boolean) =>
