@@ -220,6 +220,7 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
   let prepares = 0
   let announcedKey: string | null = null
   const timers: number[] = []
+  const observations: Record<string, unknown>[] = []
   const platformPolicy = backgroundPreparationPolicy(platform)
   assert.ok(platformPolicy)
   const policy = { ...platformPolicy, coalesceMs: 0, intervalMs: 0 }
@@ -299,6 +300,8 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
       macPreparationReady: () => true,
       updateLaneUnsupported: () => false,
       archType: () => 'windows-amd64',
+      recordRecoveryObservation: (_log: unknown, event: Record<string, unknown>) =>
+        observations.push(event),
       logUpdateEvent: () => {},
     },
     updateChecks: {
@@ -343,8 +346,21 @@ async function harness(platform: 'win32' | 'darwin' = 'win32') {
     counts: () => ({ prepares }),
     schedule: () => runInNewContext('armBackgroundUpdateCheck()', context),
     timers,
+    observations,
   }
 }
+
+test('a newer macOS build seen during restart is recorded without replacing the active update', async () => {
+  const h = await harness('darwin')
+  h.context.updateRestartRequested = true
+  const next = { ...first, id: 'next', build_number: '202610162235' }
+  h.check(next)
+  assert.equal(h.snapshot().candidate?.id, first.id)
+  assert.equal(h.observations.length, 1)
+  assert.equal(h.observations[0].previousBuild, first.build_number)
+  assert.equal(h.observations[0].requestedBuild, next.build_number)
+  assert.equal(h.observations[0].reason, 'restart-requested')
+})
 
 test('a manual preview check reports an unreadable policy without retrying the failed read', async () => {
   const h = await harness()
@@ -707,6 +723,33 @@ test('an invalidated check cannot publish a failure or delay the next check afte
   assert.equal(requests, 2)
   assert.equal(h.snapshot(), fresh)
   assert.equal(context.updateCheckRetryAt, 0)
+})
+
+test('an active native preparation remains observable while it owns the update', async () => {
+  const h = await harness('darwin')
+  h.context.updater.macHandoffCommitted = () => true
+  h.context.updateSnapshot = {
+    ...h.context.updateSnapshot,
+    phase: 'failed',
+    errorOrigin: 'preparation',
+    errorFallback: 'activation_pending',
+  }
+  h.schedule()
+  assert.equal(h.timers.length, 1)
+  assert.ok(h.timers[0] > 0)
+})
+
+test('an identified journal conflict stops the periodic timer until an explicit recheck', async () => {
+  const h = await harness('darwin')
+  h.context.updateSnapshot = {
+    ...h.context.updateSnapshot,
+    phase: 'failed',
+    errorOrigin: 'preparation',
+    errorFallback: 'preparation_repair_required',
+  }
+  h.context.updater.macPreparationRecoveryPending = () => true
+  h.schedule()
+  assert.equal(h.timers.length, 0)
 })
 
 test('periodic checks stay armed for failed preparation but stop after installation handoff', async () => {
@@ -1076,6 +1119,8 @@ for (const enabled of [false, true]) {
     context.loadRendererPreferences = () => ({ autoDownloadUpdates: enabled })
     h.schedule()
     h.check(newer)
+    assert.equal(context.updatePreparation.latest?.id, newer.id)
+    assert.equal(context.updatePreparation.running, false)
     assert.equal(h.timers.length, 0)
     assert.equal(context.updateSnapshot.latestCandidate, undefined)
     context.updater.canPrepareMacSuccessor = () => true

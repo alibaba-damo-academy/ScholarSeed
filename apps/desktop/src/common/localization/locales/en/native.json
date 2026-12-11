@@ -60,6 +60,8 @@
   },
   "admissionRecovery": {
     "resumeRetirement": "A manual cleanup of an old update was interrupted. Resume that cleanup and reopen your workspace?",
+    "confirmRepairFolders": "Repair the failed update using this installed app, data folder, profile and workspace?",
+    "repairUpdate": "Repair update",
     "resumeRepair": "Resume cleanup",
     "repairStopped": "Repair could not reopen ScholarSeed",
     "repairReportDetail": "The report tells ScholarSeed support your app version, platform and architecture, which repair stage was reached, whether any changes were made or committed, and the error codes.",

@@ -1391,6 +1391,7 @@ for (const windows of [false, true]) {
         WindowsHandoffCancelled,
         WindowsHandoffExitUnconfirmed,
         updater: {
+          recordRecoveryObservation: () => {},
           ActivationCandidateChanged,
           isCurrentPreviewResult: () => true,
           updateCandidateEligible: () => true,

@@ -165,6 +165,8 @@
     "installationInProgress": "An update is being installed. ScholarSeed will exit to let installation finish. Please open it again shortly.",
     "installationFailed": "Update installation failed. Quit and reopen ScholarSeed. If it still cannot start, reinstall the latest version and include update diagnostics in your feedback.",
     "activationPending": "Waiting for the previous update to finish. ScholarSeed will check its status automatically.",
+    "getRepairInstaller": "Get the repair installer",
+    "preparationRepairRequired": "The previous update has an incomplete installation record. Download the latest official Mac installer, quit ScholarSeed, then open ScholarSeed from the disk image to run the repair.",
     "activationRecoveryRequired": "ScholarSeed paused this update while it checks the previous installation. You can report the issue from here.",
     "reportIssue": "Report update issue",
     "handoffReport": "ScholarSeed paused my update because it could not confirm the previous installation (activation_recovery_required).",

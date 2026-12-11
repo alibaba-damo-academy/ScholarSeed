@@ -107,6 +107,7 @@ export interface UpdateRepairScope {
   expectedTeam: string
   selection?: TerminalRestorationOptions['selection']
   recovery?: 'orphan' | 'retire'
+  selectedRequestId?: string
   resumeRequestId?: string
   automatic?: true
 }
@@ -186,6 +187,20 @@ export async function verifyRepairApplication(
     product.release_lane !== 'distribution'
   )
     throw new Error('ERR_UPDATE_REPAIR_CAPABILITY')
+}
+
+/** An installer image may be opened after preparation failed, before Desktop
+ * persisted its restart context. Discovery only selects a request for consent. */
+export function failedImageRequest(home: string, uid: number): string | undefined {
+  let record
+  try {
+    record = captureRecord(squirrelHandoffRecordPath(home), TERMINAL_RECORD_LIMITS.handoff, [uid])
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw error
+  }
+  const handoff = decodeSquirrelHandoff(record.bytes)
+  return handoff.state === 'failed' ? handoff.binding?.requestId : undefined
 }
 
 export async function planInstalledUpdate(
@@ -306,6 +321,11 @@ export async function repairInstalledUpdate(
     { ...common, selection: scope.selection },
     runtime.uid
   )
+  if (
+    scope.selectedRequestId &&
+    (options || !scope.selection || !scope.automatic || scope.recovery === 'retire')
+  )
+    throw new Error('ERR_UPDATE_REPAIR_STATE')
   const resuming = options !== null
   if (scope.resumeRequestId !== undefined && options?.requestId !== scope.resumeRequestId)
     throw new Error('ERR_UPDATE_REPAIR_STATE')
@@ -346,9 +366,16 @@ export async function repairInstalledUpdate(
       )
         throw new Error('ERR_UPDATE_REPAIR_STATE', { cause: error })
     }
+    if (scope.selectedRequestId && (context || !handoffBytes))
+      throw new Error('ERR_UPDATE_REPAIR_STATE')
     let transaction
     if (handoffBytes) {
       const handoff = decodeSquirrelHandoff(handoffBytes)
+      if (
+        scope.selectedRequestId &&
+        (handoff.state !== 'failed' || handoff.binding?.requestId !== scope.selectedRequestId)
+      )
+        throw new Error('ERR_UPDATE_REPAIR_STATE')
       const binding =
         scope.recovery === 'retire' ? retirementOperation(handoffBytes) : handoff.binding
       if (

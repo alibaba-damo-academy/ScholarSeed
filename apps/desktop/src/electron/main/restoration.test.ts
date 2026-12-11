@@ -29,6 +29,7 @@ import {
 } from './restoration.ts'
 import {
   repairInstalledUpdate,
+  failedImageRequest,
   planInstalledUpdate,
   updateRepairTarget,
   updateRepairSelection,
@@ -41,7 +42,9 @@ import { updateLaunchContextPath } from './relaunch.ts'
 import { squirrelHandoffRecordPath } from './squirrel.ts'
 
 const macosTest = process.platform === 'darwin' ? test : test.skip
-const { metadata } = createRequire(import.meta.url)('../../../distribution/native/shipit/artifact.cjs')
+const { metadata } = createRequire(import.meta.url)(
+  '../../../distribution/native/shipit/artifact.cjs'
+)
 
 function retirementReceipt(
   helper: string,
@@ -970,6 +973,40 @@ macosTest(
     assert.equal(readFileSync(project, 'utf8'), 'existing research data')
     assert.equal(existsSync(current.handoff), false)
     assert.equal(existsSync(current.contextPath), false)
+  }
+)
+
+macosTest(
+  'image discovery pins a failed handoff before repairing the selected original folders',
+  async (context) => {
+    const current = orphanFixture(context)
+    unlinkSync(current.contextPath)
+    const { home, userData, workspace } = current.selection
+    const handoff = JSON.parse(readFileSync(current.handoff, 'utf8'))
+    handoff.state = 'failed'
+    writeFileSync(current.handoff, JSON.stringify(handoff))
+    const request = failedImageRequest(home, current.runtime.uid)
+    assert.equal(request, handoff.binding.requestId)
+    const scope = {
+      ...current.scope,
+      automatic: true as const,
+      selection: { home, userData, workspace },
+    }
+    await assert.rejects(
+      repairInstalledUpdate({ ...scope, selectedRequestId: 'unrelated' }, current.runtime),
+      /ERR_UPDATE_REPAIR_STATE/
+    )
+    assert.equal(current.events.includes('native-repair'), false)
+    const result = await repairInstalledUpdate(
+      { ...scope, selectedRequestId: request },
+      current.runtime
+    )
+    assert.equal(result.outcome, 'recovered')
+    assert.deepEqual(
+      [result.startup.home, result.startup.userData, result.startup.workspace],
+      [home, userData, workspace]
+    )
+    assert.equal(failedImageRequest(home, current.runtime.uid), undefined)
   }
 )
 

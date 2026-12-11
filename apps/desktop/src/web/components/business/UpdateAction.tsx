@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { updateCandidateKey, type UpdateSnapshot } from '../../../common/contracts/updates'
+import { OFFICIAL_SITE_URL } from '../../account'
 import { Feedback } from './Feedback'
 import {
   matchesRestartConfirmation,
@@ -38,6 +39,16 @@ export function UpdateRecoveryFeedback(
   const [open, setOpen] = useState(false)
   return (
     <>
+      {window.scholarseed?.platform === 'darwin' && (
+        <Button
+          {...props}
+          variant="outline"
+          data-testid="update-repair-installer"
+          onClick={() => void window.scholarseed.openExternal(OFFICIAL_SITE_URL)}
+        >
+          {t('update.getRepairInstaller')}
+        </Button>
+      )}
       <Button
         {...props}
         variant="outline"

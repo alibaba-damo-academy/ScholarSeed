@@ -1,5 +1,12 @@
 #import <Foundation/Foundation.h>
 
+// Stable refusal reasons for read-only retry inspection.
+extern NSString * const SSPreparationRetryDomain;
+typedef NS_ENUM(NSInteger, SSPreparationRetryReason) {
+    SSPreparationOtherRequest = 1,
+    SSPreparationMissingPublication,
+};
+
 // The installer holds SSCleanupOpen's lock as well for the complete lifecycle.
 BOOL SSPreparationOpen(NSString *label, NSError **error);
 BOOL SSPreparationOpenForRequest(NSString *label, NSDictionary *binding, NSError **error);

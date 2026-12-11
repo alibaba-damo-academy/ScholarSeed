@@ -266,6 +266,14 @@ static SSBridgeHolder *BridgeLookup(napi_env environment, napi_callback_info inf
     return holder;
 }
 
+static const char *ObservationCode(NSError *error) {
+    if ([error.domain isEqual:SSPreparationRetryDomain]) {
+        if (error.code == SSPreparationOtherRequest) return "ERR_TERMINAL_OTHER_REQUEST";
+        if (error.code == SSPreparationMissingPublication) return "ERR_TERMINAL_MISSING_PUBLICATION";
+    }
+    return "ERR_TERMINAL_OBSERVATION";
+}
+
 static napi_value BridgeObserveCall(napi_env environment, napi_callback_info info) {
     @autoreleasepool {
         pthread_mutex_lock(&SSBridgeMutex);
@@ -278,7 +286,7 @@ static napi_value BridgeObserveCall(napi_env environment, napi_callback_info inf
                 return BridgeFail(environment, "ERR_TERMINAL_OBSERVATION", ESTALE);
             NSError *failure = nil;
             NSDictionary *proof = BridgeObserve(holder, &failure);
-            if (!proof) return BridgeFail(environment, holder.state == SSBridgeUncertain ? "ERR_TERMINAL_RELEASE" : "ERR_TERMINAL_OBSERVATION",
+            if (!proof) return BridgeFail(environment, holder.state == SSBridgeUncertain ? "ERR_TERMINAL_RELEASE" : ObservationCode(failure),
                 holder.state == SSBridgeUncertain ? holder.uncertaintyCode ?: EIO : (int)failure.code ?: EIO);
             NSData *bytes = [NSJSONSerialization dataWithJSONObject:@{@"schema":@1, @"mode":@"inspect", @"proof":proof} options:NSJSONWritingSortedKeys error:NULL];
             napi_value result;
@@ -320,7 +328,7 @@ static napi_value BridgeRepairCall(napi_env environment, napi_callback_info info
       if (!holder || !holder.orphan || holder.planning || holder.state != SSBridgeObserved || SSBridgeActive != holder || holder.generation != SSBridgeGeneration)
         return BridgeFail(environment, "ERR_TERMINAL_HANDLE", ESTALE);
       NSError *failure = nil;
-      if (!BridgeObserve(holder, &failure)) return BridgeFail(environment, holder.state == SSBridgeUncertain ? "ERR_TERMINAL_RELEASE" : "ERR_TERMINAL_OBSERVATION", (int)failure.code ?: EIO);
+      if (!BridgeObserve(holder, &failure)) return BridgeFail(environment, holder.state == SSBridgeUncertain ? "ERR_TERMINAL_RELEASE" : ObservationCode(failure), (int)failure.code ?: EIO);
       NSURL *source = [NSURL fileURLWithPath:holder.config[@"source"]], *target = [NSURL fileURLWithPath:holder.config[@"target"]];
       NSData *stateBytes = [[NSData alloc] initWithBase64EncodedString:holder.baseline[@"stateBytes"] options:0];
       NSMutableDictionary *request = [[NSJSONSerialization JSONObjectWithData:stateBytes options:NSJSONReadingMutableContainers error:NULL] mutableCopy];
@@ -396,6 +404,7 @@ static napi_value BridgeOpen(napi_env environment, napi_callback_info info) {
                 code = "ERR_TERMINAL_OBSERVATION";
                 holder.baseline = BridgeObserve(holder, &failure);
                 ready = holder.baseline != nil;
+                if (!ready) code = ObservationCode(failure);
             }
             napi_value result;
             if (ready) {

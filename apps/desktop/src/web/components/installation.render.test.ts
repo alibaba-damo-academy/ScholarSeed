@@ -407,6 +407,35 @@ test('both update entry points explain native preparation disk pressure and retr
   }
 })
 
+test('a conflicting Mac journal offers the official repair installer in About and the update panel', async () => {
+  for (const query of ['', '?about']) {
+    await withFixture(async (page) => {
+      await page.evaluate(() => {
+        Reflect.set(window.scholarseed, 'platform', 'darwin')
+        Reflect.set(window.scholarseed, 'openExternal', (url: string) =>
+          Reflect.set(window, 'repairUrl', url)
+        )
+        Reflect.get(window, 'updateFixture').publish({
+          phase: 'failed',
+          errorOrigin: 'preparation',
+          errorFallback: 'preparation_repair_required',
+        })
+      })
+      if (!query) await page.getByTestId('activity-update').click()
+      const repair = page.getByTestId('update-repair-installer')
+      await expect(repair).toHaveAccessibleName('获取修复安装包')
+      await page.evaluate(() => Reflect.get(window, 'updateFixture').language('en'))
+      await expect(repair).toHaveAccessibleName('Get the repair installer')
+      await repair.click()
+      assert.equal(
+        await page.evaluate(() => Reflect.get(window, 'repairUrl')),
+        'https://scholarseed.damo.alibaba.com'
+      )
+      await expect(page.getByTestId('update-recovery-feedback')).toBeVisible()
+    }, query)
+  }
+})
+
 test('active native installation shows a waiting status without retry or feedback on both surfaces', async () => {
   for (const query of ['', '?about']) {
     await withFixture(async (page) => {

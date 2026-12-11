@@ -69,6 +69,7 @@ async function launch(
   options: {
     imageTarget?: string
     imageMode?: 'orphan' | 'retire'
+    failedSelection?: boolean
     hasInstalledContext?: boolean
     unreadableIntent?: boolean
     confirmRetirement?: boolean
@@ -105,6 +106,11 @@ async function launch(
     },
     updateLaunchContextPath: () => '/context.json',
     existsSync: () => options.hasInstalledContext === true,
+    failedImageRequest: () => (options.failedSelection ? 'selected' : undefined),
+    confirmImageSelection: async () => {
+      actions.push('confirm-folders')
+      return options.confirmRetirement === true
+    },
     confirmImageRetirement: async (target: string) => {
       actions.push(`confirm-retirement:${target}`)
       return options.confirmRetirement === true
@@ -257,6 +263,18 @@ test('an existing retirement requires confirmation and resumes only its original
   assert.deepEqual(declined.actions, [`confirm-retirement:${imageTarget}`, 'exit:0'])
 })
 
+test('an image with only a failed handoff confirms the selected folders before maintenance', async () => {
+  const imageTarget = '/Applications/ScholarSeed.app'
+  const declined = await launch({ imageTarget, failedSelection: true })
+  assert.deepEqual(declined.actions, ['select', 'confirm-folders', 'exit:0'])
+  const confirmed = await launch({ imageTarget, failedSelection: true, confirmRetirement: true })
+  assert.deepEqual(confirmed.actions, [
+    'select',
+    'confirm-folders',
+    `repair:${imageTarget}:orphan:automatic`,
+  ])
+})
+
 test('a refused orphan resume offers a report and exits before profile startup', async () => {
   const imageTarget = '/Applications/ScholarSeed.app'
   const failed = await launch({ imageTarget, imageMode: 'orphan', error: 'repair' })
@@ -281,12 +299,10 @@ test('an ordinary installed launch and an image with no pending recovery use sta
     { imageTarget: '/Applications/ScholarSeed.app' },
   ]) {
     const current = await launch(options)
-    assert.deepEqual(current.actions.slice(0, 4), [
-      'observe',
-      'select',
-      'admission:/default:false',
-      'reclamation',
-    ])
+    assert.deepEqual(
+      current.actions.slice(options.imageTarget ? 1 : 0, options.imageTarget ? 5 : 4),
+      ['observe', 'select', 'admission:/default:false', 'reclamation']
+    )
     assert.equal(current.scope.startupAdmissionResolved, true)
   }
 })

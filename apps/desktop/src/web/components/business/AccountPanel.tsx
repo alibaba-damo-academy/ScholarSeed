@@ -89,6 +89,7 @@ import {
   accountFailureText,
   apiKeyDisplayName,
   accountBase,
+  OFFICIAL_SITE_URL,
   accountMe,
   changePhone,
   createApiKey,
@@ -241,7 +242,6 @@ const FILE_VERSION_ADVANCED_CONFIGURATION_ENABLED = false
 const CONTACT_MAIL = 'info.scholarseed@list.alibaba-inc.com'
 // 官网营销页融合挂在账号服务根路径（同 origin），所以官网与用户手册地址从 serve 下发的
 // account_base_url 派生；下发为空（未配地址）时回落到发行配置里的同一地址。
-const SITE_FALLBACK_BASE_URL = 'https://scholarseed.damo.alibaba.com'
 const MANUAL_PAGE_PATH = '/docs.html'
 const MAIL_COPIED_HINT_MS = 1600
 const PROJECT_OPERATION_FAILED = 'content_operation_failed'
@@ -729,7 +729,7 @@ function AboutPage(): React.JSX.Element {
   const update = useUpdateState()
   const [diagnosis, setDiagnosis] = React.useState<RendererUpdateDiagnosis | null>(null)
   const [mailCopied, setMailCopied] = React.useState(false)
-  const [siteBase, setSiteBase] = React.useState(() => accountBase() || SITE_FALLBACK_BASE_URL)
+  const [siteBase, setSiteBase] = React.useState(() => accountBase() || OFFICIAL_SITE_URL)
 
   React.useEffect(() => {
     let cancelled = false
@@ -966,7 +966,10 @@ function AboutPage(): React.JSX.Element {
     phase === 'restarting'
   ) {
     versionControl = <Spinner size="sm" />
-  } else if (failure?.fallback === 'activation_recovery_required') {
+  } else if (
+    failure?.fallback === 'activation_recovery_required' ||
+    failure?.fallback === 'preparation_repair_required'
+  ) {
     versionControl = <UpdateRecoveryFeedback size="sm" />
   } else if (action !== 'none') {
     let actionLabel: string = t('update.check')

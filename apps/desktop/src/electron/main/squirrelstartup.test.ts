@@ -73,6 +73,19 @@ test('superseded recovery scopes helpers to the installed and bound candidate ap
     '/cache/candidate/Contents/ShipIt',
   ]
   const canonical = async (path: string) => path
+  for (const [processes, expected] of [
+    [`501 ${helpers[0]}`, 'native-helper-running'],
+    ['invalid inventory', 'native-helper-status-unconfirmed'],
+  ]) {
+    const reasons: string[] = []
+    assert.equal(
+      await squirrelHelpersAbsent(processes, 501, helpers, canonical, false, (r) =>
+        reasons.push(r)
+      ),
+      false
+    )
+    assert.deepEqual(reasons, [expected])
+  }
   for (const owner of [0, 501]) {
     assert.equal(
       await squirrelHelpersAbsent(

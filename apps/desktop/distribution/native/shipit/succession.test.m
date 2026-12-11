@@ -191,7 +191,7 @@ int main(int argc, const char **argv) {
     TrustRefusals();
     PublishedConflict();
     for (NSString *name in @[@"cleanup-history-auto", @"cleanup-history-repair", @"cleanup-awaiting-launch", @"cleanup-pending", @"cleanup-race",
-        @"machine", @"repair-resume", @"source-live", @"candidate-live", @"source-link", @"candidate-link", @"signature", @"target-race", @"journal-race", @"ownership", @"archive-link", @"archive-corrupt", @"save", @"same-binding", @"different-target", @"new-protocol", @"unversioned-persistent", @"partial-archive"]) {
+        @"machine", @"repair-resume", @"source-live", @"candidate-live", @"source-link", @"candidate-link", @"signature", @"target-race", @"journal-race", @"ownership", @"archive-link", @"archive-corrupt", @"save", @"same-binding", @"different-target", @"new-protocol", @"interrupted-auto", @"interrupted-repair", @"interrupted-changed-parent", @"interrupted-source-live", @"unversioned-persistent", @"partial-archive"]) {
       NSString *fixture = Directory([Root stringByAppendingPathComponent:name]);
       NSString *store = Directory([fixture stringByAppendingPathComponent:@"preparation"]);
       NSString *cleanup = Directory([fixture stringByAppendingPathComponent:@"cleanup"]);
@@ -218,20 +218,24 @@ int main(int argc, const char **argv) {
       assert(SSPreparationRecordFailure(source, target, binding, ETIMEDOUT, NULL));
       SSPreparationClose();
       NSMutableDictionary *journal = [NSPropertyListSerialization propertyListWithData:Bytes(store) options:NSPropertyListMutableContainers format:NULL error:NULL];
-      if (![name isEqual:@"new-protocol"]) {
+      BOOL interrupted = [name hasPrefix:@"interrupted-"];
+      if (!interrupted && ![name isEqual:@"new-protocol"]) {
         [journal[@"record"] removeObjectForKey:@"terminalVersion"];
         if ([name isEqual:@"unversioned-persistent"]) journal[@"record"][@"persistent"] = journal[@"record"][@"persistent"] ?: @{};
         else [journal[@"record"] removeObjectForKey:@"persistent"];
       }
+      if ([name isEqual:@"interrupted-changed-parent"]) journal[@"record"][@"persistent"][@"parent"] = @"different";
       if ([name isEqual:@"ownership"]) journal[@"record"][@"ownership"] = @YES;
       Write(store, journal);
       NSString *oldDirectory = candidate.path.stringByDeletingLastPathComponent;
       if (![name isEqual:@"candidate-live"]) assert([Manager removeItemAtPath:oldDirectory error:NULL]);
-      if (![name isEqual:@"source-live"]) assert([Manager removeItemAtPath:source.path.stringByDeletingLastPathComponent error:NULL]);
+      if (![name isEqual:@"source-live"] && ![name isEqual:@"interrupted-source-live"]) assert([Manager removeItemAtPath:source.path.stringByDeletingLastPathComponent error:NULL]);
       if ([name isEqual:@"source-link"]) assert(symlink(next.path.stringByDeletingLastPathComponent.fileSystemRepresentation, source.path.stringByDeletingLastPathComponent.fileSystemRepresentation) == 0);
       if ([name isEqual:@"candidate-link"]) assert(symlink(next.path.stringByDeletingLastPathComponent.fileSystemRepresentation, oldDirectory.fileSystemRepresentation) == 0);
-      assert([Manager moveItemAtPath:target.path toPath:[target.path stringByAppendingString:@".previous"] error:NULL]);
-      Bundle(target.path);
+      if (!interrupted) {
+        assert([Manager moveItemAtPath:target.path toPath:[target.path stringByAppendingString:@".previous"] error:NULL]);
+        Bundle(target.path);
+      }
       NSData *before = Bytes(store);
       NSString *archive = [store stringByAppendingPathComponent:[NSString stringWithFormat:@"superseded-%@.plist", SSObservationDigest(before)]];
       if ([name isEqual:@"archive-link"]) assert(symlink([store stringByAppendingPathComponent:@"journal.plist"].fileSystemRepresentation, archive.fileSystemRepresentation) == 0);
@@ -262,7 +266,7 @@ int main(int argc, const char **argv) {
         Check(!SSPreparationOrphanPlan(next, target, nextBinding, state, NULL), @"repair planning refuses unfinished cleanup transactions");
       }
       BOOL recovered;
-      BOOL nativeRepair = [@[@"machine", @"repair-resume", @"cleanup-history-repair"] containsObject:name];
+      BOOL nativeRepair = [@[@"machine", @"repair-resume", @"cleanup-history-repair", @"interrupted-repair"] containsObject:name];
       if (nativeRepair) {
         NSURL *state = UnauthorizedRequest(fixture, next, target, nextBinding);
         SSPreparationActivity (^idle)(void) = ^SSPreparationActivity {return SSPreparationActivityAbsent;};
@@ -300,7 +304,7 @@ int main(int argc, const char **argv) {
         Check(![Manager fileExistsAtPath:state.path], @"native repair consumes the exact unauthorized pending request");
         Check(SSPreparationOrphanSnapshot(next, target, nextBinding, state, proof, idle, NULL) != nil, @"native proof survives complete retirement for Desktop WAL continuation");
       } else recovered = SSPreparationReconcile(next, target, nextBinding, verify, NULL);
-      BOOL success = [@[@"cleanup-history-auto", @"cleanup-history-repair", @"machine", @"repair-resume", @"partial-archive"] containsObject:name];
+      BOOL success = [name isEqual:@"interrupted-auto"] || [name isEqual:@"interrupted-repair"] || [@[@"cleanup-history-auto", @"cleanup-history-repair", @"machine", @"repair-resume", @"partial-archive"] containsObject:name];
       Check(recovered == success, [name stringByAppendingString:@" reconciliation result"]);
       if (cleanupBefore) {
         Check([Bytes(cleanup) isEqual:cleanupBefore], @"succession preserves the original cleanup journal bytes");
@@ -311,9 +315,15 @@ int main(int argc, const char **argv) {
       if (success) {
         Check(verifications == ([name isEqual:@"repair-resume"] ? 2u : 1u), @"fresh request trust is verified before retirement");
         Check([[NSData dataWithContentsOfFile:archive] isEqual:before], @"retirement retains the exact legacy journal bytes");
+        if ([name isEqual:@"interrupted-repair"]) {
+          Check(SSPreparationRecoverFailure(next, target, nextBinding, NULL, NULL) == SSPreparationFailureInvalid,
+            @"repair fences the pending source as well as the historical source");
+          next = Bundle([fixture stringByAppendingPathComponent:@"cache/update.fresh/ScholarSeed.app"]);
+          nextBinding = Binding(@"d");
+        }
         Check(SSPreparationRecoverFailure(next, target, nextBinding, NULL, NULL) == SSPreparationFailureNone, @"retirement does not grant installation or replay the old failure");
         SSPreparationClose(); assert(SSPreparationOpenDirectory(store, NULL));
-        if (cleanupBefore) {
+        if (cleanupBefore || interrupted) {
           Bundle(source.path);
           Check(!SSPreparationCopy(source, target, binding, NULL), @"the retired preparation cannot replay after reopening");
         }
