@@ -61,6 +61,25 @@ export async function confirmImageRetirement(target: string): Promise<boolean> {
   return answer.response === 0
 }
 
+export async function confirmImageSelection(
+  target: string,
+  selection: { home: string; userData: string; workspace: string }
+): Promise<boolean> {
+  await app.whenReady()
+  const text = startupAdmissionText()
+  const answer = await dialog.showMessageBox({
+    type: 'question',
+    title: text.title,
+    message: text.confirmRepairFolders,
+    detail: [target, selection.home, selection.userData, selection.workspace].join('\n'),
+    buttons: [text.repairUpdate, text.quit],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+  })
+  return answer.response === 0
+}
+
 export async function reportImageRepairFailure(
   error: unknown,
   baseUrl: string,

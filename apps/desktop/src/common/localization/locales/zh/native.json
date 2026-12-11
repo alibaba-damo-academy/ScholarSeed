@@ -60,6 +60,8 @@
   },
   "admissionRecovery": {
     "resumeRetirement": "上次手动清理旧更新记录时操作中断。要继续完成上次清理并打开原工作区吗？",
+    "confirmRepairFolders": "使用下面的已安装应用、数据目录、用户配置目录和工作区修复上次更新？",
+    "repairUpdate": "修复更新",
     "resumeRepair": "继续上次清理",
     "repairStopped": "这次修复未能重新打开书深",
     "repairReportDetail": "报告会向书深支持团队提供应用版本、系统平台与架构、修复停在哪一步、是否已修改或提交更新记录，以及错误代码。",

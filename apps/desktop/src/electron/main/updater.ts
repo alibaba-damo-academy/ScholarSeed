@@ -1420,6 +1420,8 @@ interface UpdateEventFields {
   step?: string
   requestId?: string
   attemptId?: string
+  previousBuild?: string
+  requestedBuild?: string
   reason?: string
   diagnostic?: unknown
   httpStatus?: number
@@ -1454,7 +1456,7 @@ export function logUpdateEvent(log: LogSink, fields: UpdateEventFields): void {
 // Identical background observations must not rotate the original failure out of the log.
 const lastRecoveryObservations = new Map<string, string>()
 
-function recordRecoveryObservation(log: LogSink, fields: UpdateEventFields): void {
+export function recordRecoveryObservation(log: LogSink, fields: UpdateEventFields): void {
   const key = fields.step ?? fields.event
   const signature = JSON.stringify(fields)
   if (lastRecoveryObservations.get(key) === signature) return
@@ -2406,14 +2408,20 @@ export async function inspectMacPreparationHandoff(
   let reason: string | undefined
   try {
     const prior = readSquirrelHandoff(path)
-    if (prior && mode === 'prepare')
-      end = beginUpdateStep(log, {
-        phase: 'recovery',
-        step: 'check-previous-handoff',
-        updateId: prior.candidate,
-        requestId: prior.binding?.requestId,
-        stage: prior.state,
-      })
+    if (prior && (mode === 'prepare' || mode === 'preserve' || mode === 'observe'))
+      end = beginUpdateStep(
+        log,
+        {
+          phase: 'recovery',
+          step: 'check-previous-handoff',
+          updateId: prior.candidate,
+          requestId: prior.binding?.requestId,
+          stage: prior.state,
+          previousBuild: prior.buildNumber,
+          requestedBuild: candidate?.build_number,
+        },
+        mode === 'observe'
+      )
     if (!prior) forgetMacCancellation(path)
     if (squirrel?.installationRequested) {
       result = 'pending'
@@ -2421,6 +2429,7 @@ export async function inspectMacPreparationHandoff(
       return 'pending'
     }
     if (macHandoffCommitted() || (prior && mode === 'preserve')) {
+      result = 'pending'
       reason = 'handoff-in-use'
       return null
     }
@@ -2501,15 +2510,18 @@ export async function inspectMacPreparationHandoff(
       }
       reason =
         snapshotChanged || observation ? 'handoff-changed' : (reason ?? 'replacement-unconfirmed')
+      if (reason === 'native-helper-running') result = 'pending'
       recordRecoveryObservation(log, {
         phase: 'preparation',
         event: 'retained-handoff',
-        result: 'unconfirmed',
+        result: result === 'pending' ? 'pending' : 'unconfirmed',
         reason,
         requestId: prior?.binding?.requestId,
         updateId: prior?.candidate,
         stage: prior?.state,
         toVersion: prior?.buildNumber,
+        previousBuild: prior?.buildNumber,
+        requestedBuild: candidate?.build_number,
       })
       return null
     }
@@ -2671,13 +2683,16 @@ export function macInstallationRequested(): boolean {
 
 export async function recoverMacPreparation(
   log: LogSink,
-  observing = false
+  observing = false,
+  requestedBuild?: string,
+  repairRequired?: () => void
 ): Promise<MacStartupAdmission | null> {
   const installation = squirrel
   if (!macPreparationRecoveryPending() || !installation) return null
   const home = desktopHome()
   const scope = {
     phase: 'recovery',
+    requestedBuild,
     requestId: installation.requestBinding?.requestId,
     updateId: installation.requestBinding?.candidate,
   }
@@ -2700,6 +2715,8 @@ export async function recoverMacPreparation(
     endStep('ok')
     const fields = {
       phase: 'recovery',
+      requestedBuild,
+      previousBuild: handoff.buildNumber,
       updateId: handoff.candidate,
       requestId: handoff.binding?.requestId,
     }
@@ -2726,7 +2743,7 @@ export async function recoverMacPreparation(
       (!outcome || !sameSquirrelBinding(handoff.binding, outcome.request.binding))
     ) {
       endStep(
-        'failed',
+        !outcome && nativeReason === 'native-helper-running' ? 'pending' : 'failed',
         !outcome ? (nativeReason ?? 'native-outcome-unconfirmed') : 'request-binding-changed'
       )
       return null
@@ -2736,6 +2753,7 @@ export async function recoverMacPreparation(
     const path = squirrelHandoffPath(home)
     const writer = desktopDirectoryWriter(dirname(path))
     let qualified = false
+    let reason = 'handoff-changed'
     try {
       writer.withRecordLock(SQUIRREL_HANDOFF_LOCK, () => {
         if (
@@ -2745,6 +2763,7 @@ export async function recoverMacPreparation(
         )
           return
         if (cancelled) {
+          reason = 'authorization-cancellation-changed'
           qualified = cancelled()
           return
         }
@@ -2753,7 +2772,9 @@ export async function recoverMacPreparation(
           qualified = true
           return
         }
-        const qualification = qualifyMacRetry(outcome.request, outcome.recheck, log)
+        const qualification = qualifyMacRetry(outcome.request, outcome.recheck, log, (detail) => {
+          reason = detail
+        })
         if (!qualification) return
         qualification.close()
         qualified = true
@@ -2762,7 +2783,12 @@ export async function recoverMacPreparation(
       writer.close()
     }
     if (!qualified || !installation.releaseFailedPreparation(handoff)) {
-      endStep('failed', qualified ? 'installation-changed' : 'release-unconfirmed')
+      endStep('failed', qualified ? 'installation-changed' : reason)
+      if (
+        !qualified &&
+        (reason === 'journal-request-mismatch' || reason === 'journal-publication-missing')
+      )
+        repairRequired?.()
       return null
     }
     forgetMacCancellation(path)
@@ -4121,7 +4147,8 @@ async function abandonMacPreparation(
 function qualifyMacRetry(
   failure: SquirrelNativeRequest,
   recheck: (stateSha256: string) => boolean,
-  log: LogSink
+  log: LogSink,
+  refused?: (reason: string) => void
 ): Qualification | undefined {
   const { bundleId } = resolveDesktopConfig(log)
   const { nativeState, cleanup, preparation } = repairNativePaths(
@@ -4147,7 +4174,10 @@ function qualifyMacRetry(
         binding: failure.binding,
       })
     )
-    if (!holder) return undefined
+    if (!holder) {
+      refused?.('native-observer-unavailable')
+      return undefined
+    }
     const { proof } = JSON.parse(holder.observe())
     if (
       proof?.kind === 'terminal-failure-observation' &&
@@ -4159,7 +4189,15 @@ function qualifyMacRetry(
       holder = undefined
       return qualified
     }
+    refused?.('native-proof-changed')
   } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ERR_TERMINAL_OTHER_REQUEST') refused?.('journal-request-mismatch')
+    else if (code === 'ERR_TERMINAL_MISSING_PUBLICATION') refused?.('journal-publication-missing')
+    else
+      refused?.(
+        code === 'ERR_TERMINAL_OPEN' ? 'native-journal-open-failed' : 'native-observation-refused'
+      )
     if ((error as NodeJS.ErrnoException).code === 'ERR_TERMINAL_RELEASE') throw error
   } finally {
     holder?.close()

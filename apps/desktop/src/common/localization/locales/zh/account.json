@@ -165,6 +165,8 @@
     "installationInProgress": "更新正在安装。书深将自动退出以完成安装，请稍候再打开。",
     "installationFailed": "更新安装失败。请退出并重新打开书深；若仍无法启动，请重新安装最新版本，并在反馈中附上更新诊断日志。",
     "activationPending": "正在等待上一次更新完成，书深会自动检查安装状态。",
+    "getRepairInstaller": "获取修复安装包",
+    "preparationRepairRequired": "上一次更新留下的安装记录不完整。请下载最新的官方 Mac 安装包，退出书深，再打开磁盘映像中的书深进行修复。",
     "activationRecoveryRequired": "书深尚未确认上一次安装的结果，已暂停本次更新。你可以在这里反馈问题。",
     "reportIssue": "反馈更新问题",
     "handoffReport": "书深因无法确认上一次安装结果，已暂停我的更新（activation_recovery_required）。",

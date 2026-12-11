@@ -181,7 +181,8 @@ function squirrelProcessPaths(
   processes: string,
   uid: number,
   executables: readonly string[],
-  refuseUnboundHelpers = false
+  refuseUnboundHelpers = false,
+  knownHelperRunning?: () => void
 ): Set<string> | null {
   if (!processes.trim() || !executables.length || executables.some((path) => !isAbsolute(path)))
     return null
@@ -192,8 +193,11 @@ function squirrelProcessPaths(
     if (!match) return null
     if (![0, uid].includes(Number(match[1]))) continue
     const path = match[2]
+    if (executables.includes(path)) {
+      knownHelperRunning?.()
+      return null
+    }
     if (refuseUnboundHelpers && basename(path) === SHIPIT_NAME) return null
-    if (executables.includes(path)) return null
     if (!isAbsolute(path)) {
       if (basename(path) === SHIPIT_NAME) return null
       continue
@@ -208,17 +212,30 @@ export async function squirrelHelpersAbsent(
   uid: number,
   executables: readonly string[],
   canonicalize: (path: string) => Promise<string> = realpath,
-  refuseUnboundHelpers = false
+  refuseUnboundHelpers = false,
+  report?: (reason: string) => void
 ): Promise<boolean> {
-  const paths = squirrelProcessPaths(processes, uid, executables, refuseUnboundHelpers)
-  if (!paths) return false
+  let reason = 'native-helper-status-unconfirmed'
+  const paths = squirrelProcessPaths(processes, uid, executables, refuseUnboundHelpers, () => {
+    reason = 'native-helper-running'
+  })
+  if (!paths) {
+    report?.(reason)
+    return false
+  }
   for (const path of paths) {
     try {
       const canonical = await canonicalize(path)
-      if (!isAbsolute(canonical) || executables.includes(canonical)) return false
+      if (!isAbsolute(canonical) || executables.includes(canonical)) {
+        report?.(isAbsolute(canonical) ? 'native-helper-running' : reason)
+        return false
+      }
     } catch {
       // A vanished or unreadable helper cannot be classified as another app's.
-      if (basename(path) === SHIPIT_NAME) return false
+      if (basename(path) === SHIPIT_NAME) {
+        report?.(reason)
+        return false
+      }
     }
   }
   return true
@@ -258,8 +275,13 @@ export async function inspectSquirrelIdle(
     observedLaunch(source: string, target: string, alternate: boolean): boolean
   },
   missingAcknowledgement?: () => boolean,
-  retainCancellationScope?: (check: () => boolean) => void
+  retainCancellationScope?: (check: () => boolean) => void,
+  report?: (reason: string) => void
 ): Promise<boolean> {
+  const refused = (reason: string): false => {
+    report?.(reason)
+    return false
+  }
   if (requiredOutcome === false) requiredOutcome = undefined
   if (requiredOutcome === true) requiredOutcome = 'cancelled-preparation'
   if (requiredOutcome === 'restored') requiredOutcome = 'failed-installation'
@@ -360,7 +382,7 @@ export async function inspectSquirrelIdle(
       native?.source.path
     )
     const before = snapshot()
-    if (requiredOutcome && (!before.bytes || !native)) return false
+    if (requiredOutcome && (!before.bytes || !native)) return refused('missing-native-state')
     const options = {
       timeout: PROBE_TIMEOUT_MS,
       maxBuffer: PROBE_MAX_BYTES,
@@ -369,7 +391,14 @@ export async function inspectSquirrelIdle(
     const helpersAbsent = async () => {
       const processes = await run('/bin/ps', ['-ww', '-axo', 'uid=,comm='], options)
       // Without a bound candidate, a user/root ShipIt may belong to this update.
-      return squirrelHelpersAbsent(processes.stdout, uid, executables, undefined, handoff === null)
+      return squirrelHelpersAbsent(
+        processes.stdout,
+        uid,
+        executables,
+        undefined,
+        handoff === null,
+        report
+      )
     }
     if (!(await helpersAbsent())) return false
     if (verifyReplacement) await verifyReplacement(target)
@@ -389,9 +418,10 @@ export async function inspectSquirrelIdle(
       )
         return false
       if (native) {
+        if (!sameSquirrelBinding(request.binding, native.binding))
+          return refused('native-request-binding-mismatch')
+        if (source !== native.source.path) return refused('native-source-path-mismatch')
         if (
-          !sameSquirrelBinding(request.binding, native.binding) ||
-          source !== native.source.path ||
           ((requiredOutcome === 'cancelled-preparation' ||
             requiredOutcome === 'failed-preparation') &&
             (request.installationAuthorized || request.launchAfterInstallation)) ||
@@ -401,7 +431,7 @@ export async function inspectSquirrelIdle(
             request.installationAuthorized !== request.launchAfterInstallation) ||
           (request.installationAuthorized && !request.launchAfterInstallation)
         )
-          return false
+          return refused('native-installation-flags-mismatch')
         // Keep the historical failure bound to the original target.
         terminal =
           missingAcknowledgement ??
@@ -424,19 +454,22 @@ export async function inspectSquirrelIdle(
           return false
         terminal = () => orphanedLaunch.observedLaunch(source, target, alternate)
       }
-      if (!replacementStable() || !(await terminal()) || !replacementStable()) return false
+      if (!replacementStable()) return refused('installed-app-changed')
+      if (!(await terminal())) return refused('native-terminal-proof-unconfirmed')
+      if (!replacementStable()) return refused('installed-app-changed')
     }
     // Both branches retain native records. A failed request is terminal evidence,
     // not an invitation to replay installation or delete an unresolved request.
-    if (!(await helpersAbsent()) || (terminal && !(await terminal()))) return false
+    if (!(await helpersAbsent())) return false
+    if (terminal && !(await terminal())) return refused('native-terminal-proof-changed')
     const after = snapshot()
-    return (
+    const stable =
       before.identity === after.identity &&
       replacementStable() &&
       (before.bytes === null ? after.bytes === null : !!after.bytes?.equals(before.bytes))
-    )
+    return stable || refused('native-snapshot-changed')
   } catch {
-    return false
+    return refused('native-inspection-unavailable')
   }
 }
 
@@ -561,7 +594,16 @@ export async function inspectFinishedSquirrelRequest(
       const owners = [0, uid]
       const statePath = join(owner, SHIPIT_STATE)
       const ackPath = join(dirname(nativeRequest.source.path), TERMINAL_ACK)
-      const state = captureRecord(statePath, PROBE_MAX_BYTES, owners)
+      let state: CapturedRecord
+      try {
+        state = captureRecord(statePath, PROBE_MAX_BYTES, owners)
+      } catch (error) {
+        return unavailable(
+          (error as NodeJS.ErrnoException).code === 'ENOENT'
+            ? 'missing-native-state'
+            : 'native-state-unreadable'
+        )
+      }
       const readAcknowledgement = () => {
         try {
           return captureRecord(ackPath, TERMINAL_ACK_LIMIT, owners)
@@ -570,7 +612,16 @@ export async function inspectFinishedSquirrelRequest(
           throw error
         }
       }
-      const ack = readAcknowledgement()
+      let ack: CapturedRecord | null
+      try {
+        ack = readAcknowledgement()
+      } catch (error) {
+        return unavailable(
+          (error as NodeJS.ErrnoException).code === 'ENOENT'
+            ? 'missing-failure-receipt'
+            : 'failure-receipt-unreadable'
+        )
+      }
       const acknowledgementMissing = () => readAcknowledgement() === null
       let cancellationScope: (() => boolean) | undefined
       if (!validSquirrelBinding(nativeRequest.binding))
@@ -581,6 +632,7 @@ export async function inspectFinishedSquirrelRequest(
         binding: nativeRequest.binding,
         nativeRequest,
       }
+      let idleReason = 'native-idle-or-outcome-unconfirmed'
       if (
         !(await inspectSquirrelIdle(
           cache,
@@ -593,10 +645,13 @@ export async function inspectFinishedSquirrelRequest(
           ack ? undefined : acknowledgementMissing,
           (check) => {
             cancellationScope = check
+          },
+          (reason) => {
+            idleReason = reason
           }
         ))
       )
-        return unavailable('native-idle-or-outcome-unconfirmed')
+        return unavailable(idleReason)
       const recheck = (stateSha256?: string): boolean => {
         try {
           return (
