@@ -12,6 +12,7 @@ import shutil
 import stat
 import struct
 import sys
+import tempfile
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
@@ -94,6 +95,15 @@ DIRECTORY_MODE = 0o700
 DIRECTORY_PATH_INVALID = "filesystem_directory_path_invalid"
 DIRECTORY_EXISTS_ERROR = "ERR_LEASE_EXISTS"
 FILE_PUBLICATION_CONFLICT = "filesystem_publication_conflict"
+WORKSPACE_ROOT_PROBE_PREFIX = ".scholarseed-workspace-probe-"
+WORKSPACE_ROOT_PROBE_FILE = ".probe"
+WORKSPACE_ROOT_LOCATION_ERROR = "workspace_root_in_installation"
+
+
+class WorkspaceRootLocationError(ValueError):
+    """Raised when a candidate workspace root points into an application installation."""
+
+
 TREE_ENTRY_LIMIT = 262_144
 COPY_CHUNK_BYTES = 1024 * 1024
 FILE_ATTRIBUTE_DIRECTORY = 0x00000010
@@ -551,6 +561,85 @@ def grant_current_user_directory_access(path: Path) -> None:
         if security_descriptor:
             _KERNEL32.LocalFree(security_descriptor)
         directory.close()
+
+
+def _normalized_comparison_parts(path: Path) -> tuple[str, ...]:
+    if os.name == WINDOWS_PLATFORM:
+        text = str(path).removeprefix(WINDOWS_PATH_PREFIX)
+        return Path(ntpath.normcase(ntpath.normpath(text))).parts
+    return path.parts
+
+
+def _path_within(candidate: Path, ancestor: Path) -> bool:
+    candidate_parts = _normalized_comparison_parts(candidate)
+    ancestor_parts = _normalized_comparison_parts(ancestor)
+    return (
+        len(candidate_parts) >= len(ancestor_parts)
+        and candidate_parts[: len(ancestor_parts)] == ancestor_parts
+    )
+
+
+def verify_workspace_root_access(
+    path: Path,
+    *,
+    forbidden_roots: tuple[Path, ...] = (),
+) -> Path:
+    """Validate that a candidate project workspace root exists, is outside
+    protected installation roots, and allows creating projects plus setting
+    current-user directory access on Windows without modifying the parent ACL.
+    """
+
+    expanded = path.expanduser()
+    if not expanded.exists() or not expanded.is_dir():
+        raise FileNotFoundError(str(expanded))
+    if os.name == WINDOWS_PLATFORM:
+        pinned = expanded.absolute()
+        with closing(
+            open_directory(
+                canonical_root(pinned), (), final_access=READ_CONTROL | WRITE_DAC | SYNCHRONIZE
+            )
+        ):
+            pass
+        resolved = pinned.resolve()
+    else:
+        resolved = expanded.resolve()
+        with closing(open_directory(canonical_root(resolved), ())):
+            pass
+    for forbidden in forbidden_roots:
+        expanded_forbidden = forbidden.expanduser()
+        ancestor = (
+            expanded_forbidden.resolve()
+            if expanded_forbidden.exists()
+            else expanded_forbidden.absolute()
+        )
+        if _path_within(resolved, ancestor):
+            raise WorkspaceRootLocationError(WORKSPACE_ROOT_LOCATION_ERROR)
+    probe = Path(tempfile.mkdtemp(prefix=WORKSPACE_ROOT_PROBE_PREFIX, dir=resolved))
+    try:
+        grant_current_user_directory_access(probe)
+        with closing(open_directory(canonical_root(probe), ())) as handle:
+            descriptor = handle.open(
+                WORKSPACE_ROOT_PROBE_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            )
+            try:
+                pass
+            finally:
+                os.close(descriptor)
+            try:
+                handle.unlink(WORKSPACE_ROOT_PROBE_FILE)
+            except FileNotFoundError:
+                pass
+    finally:
+        probe_file = probe / WORKSPACE_ROOT_PROBE_FILE
+        try:
+            probe_file.unlink()
+        except OSError:
+            pass
+        try:
+            probe.rmdir()
+        except OSError:
+            pass
+    return resolved
 
 
 def _windows_disposition(flags: int) -> int:
@@ -1634,6 +1723,7 @@ __all__ = [
     "NONBLOCK",
     "DirectoryHandle",
     "DirectoryRole",
+    "WorkspaceRootLocationError",
     "account_directory",
     "canonical_root",
     "copy_tree",
@@ -1649,6 +1739,7 @@ __all__ = [
     "restrict_private_directory",
     "set_marker",
     "stable_read_matches",
+    "verify_workspace_root_access",
 ]
 
 

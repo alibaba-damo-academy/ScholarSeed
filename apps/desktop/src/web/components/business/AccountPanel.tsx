@@ -503,13 +503,24 @@ function siteHostLabel(base: string): string {
   }
 }
 
+const WORKSPACE_ROOT_PERMISSION_DENIED_ERROR = 'workspace_root_permission_denied'
+const WORKSPACE_ROOT_IN_INSTALLATION_ERROR = 'workspace_root_in_installation'
+
+type WorkspaceRootNotice = 'failed' | 'permission_denied' | 'in_installation' | null
+
+function workspaceRootFailureNotice(error?: string): Exclude<WorkspaceRootNotice, null> {
+  if (error === WORKSPACE_ROOT_IN_INSTALLATION_ERROR) return 'in_installation'
+  if (error === WORKSPACE_ROOT_PERMISSION_DENIED_ERROR) return 'permission_denied'
+  return 'failed'
+}
+
 export function DataStoragePage(): React.JSX.Element {
   const { t } = useTranslation('components')
   const isWindows = window.scholarseed.platform === 'win32'
   const [storage, setStorage] = React.useState<StorageConfig | null>(null)
   const [workspace, setWorkspace] = React.useState<WorkspaceRootState | null>(null)
   const [rootBusy, setRootBusy] = React.useState(false)
-  const [rootNotice, setRootNotice] = React.useState<'restart' | 'failed' | null>(null)
+  const [rootNotice, setRootNotice] = React.useState<WorkspaceRootNotice>(null)
   const [homePhase, setHomePhase] = React.useState<'loading' | 'ready' | 'error'>('loading')
   const [workspacePhase, setWorkspacePhase] = React.useState<'loading' | 'ready' | 'error'>(
     'loading'
@@ -574,9 +585,9 @@ export function DataStoragePage(): React.JSX.Element {
       if (result.ok && result.state) {
         setWorkspace(result.state)
         setWorkspacePhase('ready')
-        setRootNotice(result.state.restartRequired ? 'restart' : null)
+        setRootNotice(null)
       } else {
-        setRootNotice('failed')
+        setRootNotice(workspaceRootFailureNotice(result.error))
       }
     } catch {
       if (mounted.current && generation === workspaceGeneration.current) setRootNotice('failed')
@@ -695,25 +706,17 @@ export function DataStoragePage(): React.JSX.Element {
             {t('accountPanel.storage.changeContainerRoot')}
           </Button>
         </div>
-        <div className={STORAGE_FOOTNOTE_CLASS_NAME}>
-          <p data-testid="storage-install-time-note">
-            {isWindows
-              ? t('accountPanel.storage.dataHomeFixedNote')
-              : storage?.canChangeDataHome
-                ? t('accountPanel.storage.installTimeNoteMac')
-                : t('accountPanel.storage.installTimeNoteWin')}
-          </p>
-          {rootNotice === 'restart' ? (
-            <p data-testid="storage-container-root-restart">
-              {t('accountPanel.storage.containerRootRestart')}
-            </p>
-          ) : null}
-          {rootNotice === 'failed' ? (
+        {rootNotice ? (
+          <div className={STORAGE_FOOTNOTE_CLASS_NAME}>
             <p data-testid="storage-container-root-failed">
-              {t('accountPanel.storage.containerRootFailed')}
+              {rootNotice === 'in_installation'
+                ? t('accountPanel.storage.containerRootInInstallation')
+                : rootNotice === 'permission_denied'
+                  ? t('accountPanel.storage.containerRootPermissionDenied')
+                  : t('accountPanel.storage.containerRootFailed')}
             </p>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
     </SettingsPage>
   )
@@ -1646,7 +1649,7 @@ const RESET_BUTTON_CLASS_NAME =
 const RESET_ACTIONS_CLASS_NAME =
   'flex justify-end gap-[var(--space-2)] px-[var(--space-5)] pb-[var(--space-5)] pt-[var(--space-2)]'
 const STORAGE_FOOTNOTE_CLASS_NAME =
-  'space-y-[var(--space-1)] py-[var(--space-3)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)] [overflow-wrap:anywhere]'
+  'space-y-[var(--space-1)] py-[var(--space-3)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--error-text-primary)] [overflow-wrap:anywhere]'
 const PERMISSION_CARD_CLASS_NAME = SECURITY_CARD_CLASS_NAME
 const PREFERENCE_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} grid gap-[14px] px-[18px] py-[16px]`
 const PERMISSION_ROW_CLASS_NAME =

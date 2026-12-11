@@ -115,6 +115,7 @@ def create_chat_app(
     runtime_discovery: RuntimeDiscovery | None = None,
     runtime_descriptors: Callable[[], AbstractContextManager[tuple[int, ...]]] | None = None,
     output_run_starts: Callable[[str, str, tuple[str, ...]], dict[str, float]] | None = None,
+    workspace_root_validator: Callable[[Path], Path] | None = None,
 ) -> FastAPI:
     """Create the Service-owned product shell around typed Codex sessions."""
 
@@ -529,6 +530,7 @@ def create_chat_app(
         subscriptions=subscriptions,
         settings=settings_service,
         runtime=runtime_service,
+        workspace_root_validator=workspace_root_validator,
     )
     mount_mcp_routes(app, mcp_service)
     connector_service = ConnectorService(

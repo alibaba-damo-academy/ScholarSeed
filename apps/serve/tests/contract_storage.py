@@ -20,6 +20,7 @@ from service.platform.storage import (
     NOFOLLOW,
     NONBLOCK,
     FilePublicationConflict,
+    WorkspaceRootLocationError,
     filesystem_path,
     grant_current_user_directory_access,
     open_directory,
@@ -27,6 +28,7 @@ from service.platform.storage import (
     publish_exact_bytes,
     restrict_private_directory,
     stable_read_matches,
+    verify_workspace_root_access,
 )
 
 PAYLOAD = b"storage-contract"
@@ -1047,6 +1049,68 @@ class StorageContract(unittest.TestCase):
             child = target / "artifact.md"
             child.write_text("host-readable", encoding="utf-8")
             self.assertEqual(child.read_text(encoding="utf-8"), "host-readable")
+
+    def test_verify_workspace_root_access_accepts_writable_directory_without_residue(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve() / "projects"
+            root.mkdir()
+            verified = verify_workspace_root_access(root)
+            self.assertEqual(verified, root)
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_verify_workspace_root_access_rejects_missing_and_file_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            with self.assertRaises(FileNotFoundError):
+                verify_workspace_root_access(base / "missing")
+            regular_file = base / "file.txt"
+            regular_file.write_text("not a dir", encoding="utf-8")
+            with self.assertRaises(FileNotFoundError):
+                verify_workspace_root_access(regular_file)
+
+    def test_verify_workspace_root_access_rejects_installation_root_and_descendants(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            install = base / "Scholarseed"
+            nested = install / "projects"
+            sibling = base / "Scholarseed-projects"
+            nested.mkdir(parents=True)
+            sibling.mkdir()
+            for blocked in (install, nested):
+                with self.assertRaises(WorkspaceRootLocationError):
+                    verify_workspace_root_access(blocked, forbidden_roots=(install,))
+            self.assertEqual(
+                verify_workspace_root_access(sibling, forbidden_roots=(install,)),
+                sibling,
+            )
+
+    def test_verify_workspace_root_access_rejects_windows_acl_denial_and_cleans_probe(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            target = Path(temporary).resolve() / "restricted"
+            target.mkdir()
+            with (
+                patch.object(
+                    storage,
+                    "grant_current_user_directory_access",
+                    side_effect=PermissionError(None, "Windows filesystem error 5", None, 5),
+                ),
+                self.assertRaises(PermissionError),
+            ):
+                verify_workspace_root_access(target)
+            self.assertEqual(list(target.iterdir()), [])
+
+    def test_verify_workspace_root_access_rejects_readonly_directory(self) -> None:
+        if os.name == storage.WINDOWS_PLATFORM or (hasattr(os, "geteuid") and os.geteuid() == 0):
+            self.skipTest("POSIX non-root chmod test")
+        with tempfile.TemporaryDirectory() as temporary:
+            readonly = Path(temporary).resolve() / "readonly"
+            readonly.mkdir()
+            os.chmod(readonly, 0o555)
+            try:
+                with self.assertRaises(PermissionError):
+                    verify_workspace_root_access(readonly)
+            finally:
+                os.chmod(readonly, 0o700)
 
     def test_windows_cross_api_change_time_difference_is_not_source_change(self) -> None:
         handle = _identity()
