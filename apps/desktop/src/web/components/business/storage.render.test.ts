@@ -207,7 +207,9 @@ test(
       await expect(page.getByTestId('storage-container-root-change')).toBeDisabled()
       releaseWrite!()
       await expect(page.getByTestId('storage-container-root-value')).toHaveValue('/fixture/chosen')
-      await expect(page.getByTestId('storage-container-root-restart')).toBeVisible()
+      await expect(page.getByTestId('storage-install-time-note')).toHaveCount(0)
+      await expect(page.getByTestId('storage-container-root-restart')).toHaveCount(0)
+      await expect(page.getByTestId('storage-container-root-failed')).toHaveCount(0)
       await expect(page.getByTestId('storage-container-root-change')).toBeEnabled()
       await expect(page.getByTestId('account-settings-storage')).toContainText('Data storage')
       await page.screenshot({

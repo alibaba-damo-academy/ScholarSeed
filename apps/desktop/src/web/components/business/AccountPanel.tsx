@@ -506,11 +506,9 @@ function siteHostLabel(base: string): string {
 const WORKSPACE_ROOT_PERMISSION_DENIED_ERROR = 'workspace_root_permission_denied'
 const WORKSPACE_ROOT_IN_INSTALLATION_ERROR = 'workspace_root_in_installation'
 
-type WorkspaceRootNotice = 'restart' | 'failed' | 'permission_denied' | 'in_installation' | null
+type WorkspaceRootNotice = 'failed' | 'permission_denied' | 'in_installation' | null
 
-function workspaceRootFailureNotice(
-  error?: string
-): Exclude<WorkspaceRootNotice, 'restart' | null> {
+function workspaceRootFailureNotice(error?: string): Exclude<WorkspaceRootNotice, null> {
   if (error === WORKSPACE_ROOT_IN_INSTALLATION_ERROR) return 'in_installation'
   if (error === WORKSPACE_ROOT_PERMISSION_DENIED_ERROR) return 'permission_denied'
   return 'failed'
@@ -587,7 +585,7 @@ export function DataStoragePage(): React.JSX.Element {
       if (result.ok && result.state) {
         setWorkspace(result.state)
         setWorkspacePhase('ready')
-        setRootNotice(result.state.restartRequired ? 'restart' : null)
+        setRootNotice(null)
       } else {
         setRootNotice(workspaceRootFailureNotice(result.error))
       }
@@ -708,22 +706,8 @@ export function DataStoragePage(): React.JSX.Element {
             {t('accountPanel.storage.changeContainerRoot')}
           </Button>
         </div>
-        <div className={STORAGE_FOOTNOTE_CLASS_NAME}>
-          <p data-testid="storage-install-time-note">
-            {isWindows
-              ? t('accountPanel.storage.dataHomeFixedNote')
-              : storage?.canChangeDataHome
-                ? t('accountPanel.storage.installTimeNoteMac')
-                : t('accountPanel.storage.installTimeNoteWin')}
-          </p>
-          {rootNotice === 'restart' ? (
-            <p data-testid="storage-container-root-restart">
-              {t('accountPanel.storage.containerRootRestart')}
-            </p>
-          ) : null}
-          {rootNotice === 'failed' ||
-          rootNotice === 'permission_denied' ||
-          rootNotice === 'in_installation' ? (
+        {rootNotice ? (
+          <div className={STORAGE_FOOTNOTE_CLASS_NAME}>
             <p data-testid="storage-container-root-failed">
               {rootNotice === 'in_installation'
                 ? t('accountPanel.storage.containerRootInInstallation')
@@ -731,8 +715,8 @@ export function DataStoragePage(): React.JSX.Element {
                   ? t('accountPanel.storage.containerRootPermissionDenied')
                   : t('accountPanel.storage.containerRootFailed')}
             </p>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
     </SettingsPage>
   )
@@ -1665,7 +1649,7 @@ const RESET_BUTTON_CLASS_NAME =
 const RESET_ACTIONS_CLASS_NAME =
   'flex justify-end gap-[var(--space-2)] px-[var(--space-5)] pb-[var(--space-5)] pt-[var(--space-2)]'
 const STORAGE_FOOTNOTE_CLASS_NAME =
-  'space-y-[var(--space-1)] py-[var(--space-3)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--text-tertiary)] [overflow-wrap:anywhere]'
+  'space-y-[var(--space-1)] py-[var(--space-3)] text-[length:var(--font-body-lv1)] font-[var(--fw-regular)] leading-[var(--lh-body-lv1)] text-[var(--error-text-primary)] [overflow-wrap:anywhere]'
 const PERMISSION_CARD_CLASS_NAME = SECURITY_CARD_CLASS_NAME
 const PREFERENCE_CARD_CLASS_NAME = `${SETTINGS_CARD_CLASS_NAME} grid gap-[14px] px-[18px] py-[16px]`
 const PERMISSION_ROW_CLASS_NAME =
