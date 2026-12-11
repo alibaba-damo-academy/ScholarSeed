@@ -7548,6 +7548,7 @@ async function performUpdateRepair(
   automatic?: true,
   selectedRequestId?: string
 ): Promise<void> {
+  const reports: Promise<void>[] = []
   await reportMacRepair('begin', Boolean(selection))
   try {
     const result = await repairInstalledUpdate(
@@ -7560,11 +7561,16 @@ async function performUpdateRepair(
         selectedRequestId,
         automatic,
       },
-      repairRuntime()
+      repairRuntime(),
+      (step) => {
+        reports.push(reportMacRepair(step, Boolean(selection)).catch(() => {}))
+      }
     )
+    await Promise.all(reports)
     await reportMacRepair('completed', Boolean(selection), result)
     relaunchRepairedUpdate(result)
   } catch (error) {
+    await Promise.all(reports)
     await reportMacRepair('failed', Boolean(selection), undefined, error)
     throw error
   }

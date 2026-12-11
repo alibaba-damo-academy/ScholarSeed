@@ -286,7 +286,7 @@ export async function inspectSquirrelIdle(
   if (requiredOutcome === true) requiredOutcome = 'cancelled-preparation'
   if (requiredOutcome === 'restored') requiredOutcome = 'failed-installation'
   if (process.platform !== 'darwin' || !process.getuid || !/^[A-Za-z0-9.-]+$/.test(bundle))
-    return false
+    return refused('native-inspection-scope-invalid')
   const uid = process.getuid()
   const alternate = handoff?.alternate ?? orphanedLaunch?.alternate ?? false
   const directory = join(cache, squirrelJobLabel(bundle, alternate))
@@ -326,9 +326,9 @@ export async function inspectSquirrelIdle(
     }
   }
   try {
-    if ((await realpath(cache)) !== cache) return false
+    if ((await realpath(cache)) !== cache) return refused('native-cache-path-changed')
     const target = await realpath(application)
-    if (target !== application) return false
+    if (target !== application) return refused('installed-app-path-changed')
     const replacement = captureDirectory(target)
     const contents = captureDirectory(squirrelBundleContentsPath(target))
     const replacementStable = () =>
@@ -376,7 +376,7 @@ export async function inspectSquirrelIdle(
         !sameSquirrelBinding(handoff?.binding, native.binding) ||
         native.binding.candidate !== handoff?.candidate)
     )
-      return false
+      return refused('handoff-native-request-mismatch')
     const executables = await squirrelHelperPaths(
       await realpath(join(target, ...SHIPIT_EXECUTABLE)),
       native?.source.path
@@ -404,19 +404,18 @@ export async function inspectSquirrelIdle(
     if (verifyReplacement) await verifyReplacement(target)
     let terminal: (() => boolean | Promise<boolean>) | undefined
     if (before.bytes) {
-      if (!native && !orphanedLaunch) return false
+      if (!native && !orphanedLaunch) return refused('native-request-unbound')
       const conversion = run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], options)
       conversion.child.stdin?.end(before.bytes)
       const request = JSON.parse((await conversion).stdout)
       const source = resolve(fileURLToPath(request.updateBundleURL))
-      if (
-        request.bundleIdentifier !== bundle ||
-        dirname(dirname(source)) !== directory ||
-        !validSquirrelBinding(request.binding) ||
-        !SHIPIT_REQUEST_FLAGS.every((key) => typeof request[key] === 'boolean') ||
-        resolve(fileURLToPath(request.targetBundleURL)) !== target
-      )
-        return false
+      if (request.bundleIdentifier !== bundle) return refused('native-bundle-mismatch')
+      if (dirname(dirname(source)) !== directory) return refused('native-source-owner-mismatch')
+      if (!validSquirrelBinding(request.binding)) return refused('invalid-request-binding')
+      if (!SHIPIT_REQUEST_FLAGS.every((key) => typeof request[key] === 'boolean'))
+        return refused('native-request-flags-invalid')
+      if (resolve(fileURLToPath(request.targetBundleURL)) !== target)
+        return refused('native-target-path-mismatch')
       if (native) {
         if (!sameSquirrelBinding(request.binding, native.binding))
           return refused('native-request-binding-mismatch')
