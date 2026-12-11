@@ -60,7 +60,8 @@ test(
       page.on('pageerror', (error) => errors.push(error.message))
       let readFailure = false
       let writes = 0
-      let failWrite = false
+      let writeStatus = 200
+      let writeErrorDetail: string | null = null
       let releaseWrite: (() => void) | undefined
       let holdWrite = false
       let holdRead = false
@@ -84,11 +85,13 @@ test(
           return
         }
         await route.fulfill({
-          status: writing ? (failWrite ? 503 : 200) : readFailure ? 503 : 200,
+          status: writing ? writeStatus : readFailure ? 503 : 200,
           contentType: 'application/json',
           body: JSON.stringify(
             writing
-              ? { ...WORKSPACE, configured: '/fixture/chosen', restartRequired: true }
+              ? writeStatus >= 400
+                ? { detail: writeErrorDetail ?? 'failed' }
+                : { ...WORKSPACE, configured: '/fixture/chosen', restartRequired: true }
               : WORKSPACE
           ),
         })
@@ -173,21 +176,39 @@ test(
       await page.evaluate(() =>
         (window as unknown as { storageFixture: Fixture }).storageFixture.picker('select')
       )
-      failWrite = true
+      writeStatus = 503
+      writeErrorDetail = null
       await page.getByTestId('storage-container-root-change').click()
       await expect.poll(() => writes).toBe(1)
       await expect(page.getByTestId('storage-container-root-change')).toBeEnabled()
       await expect(page.getByTestId('storage-container-root-value')).toHaveValue(WORKSPACE.root)
-      failWrite = false
-      holdWrite = true
+      await expect(page.getByTestId('storage-container-root-failed')).toContainText('无效或不可用')
+      writeStatus = 422
+      writeErrorDetail = 'workspace_root_permission_denied'
       await page.getByTestId('storage-container-root-change').click()
       await expect.poll(() => writes).toBe(2)
+      await expect(page.getByTestId('storage-container-root-failed')).toContainText(
+        '缺少完整读写或权限管理权限'
+      )
+      writeStatus = 422
+      writeErrorDetail = 'workspace_root_in_installation'
+      await page.getByTestId('storage-container-root-change').click()
+      await expect.poll(() => writes).toBe(3)
+      await expect(page.getByTestId('storage-container-root-failed')).toContainText('软件安装目录')
+      await page.getByTestId('fixture-english').click()
+      await expect(page.getByTestId('storage-container-root-failed')).toContainText(
+        'app installation directory'
+      )
+      writeStatus = 200
+      writeErrorDetail = null
+      holdWrite = true
+      await page.getByTestId('storage-container-root-change').click()
+      await expect.poll(() => writes).toBe(4)
       await expect(page.getByTestId('storage-container-root-change')).toBeDisabled()
       releaseWrite!()
       await expect(page.getByTestId('storage-container-root-value')).toHaveValue('/fixture/chosen')
       await expect(page.getByTestId('storage-container-root-restart')).toBeVisible()
       await expect(page.getByTestId('storage-container-root-change')).toBeEnabled()
-      await page.getByTestId('fixture-english').click()
       await expect(page.getByTestId('account-settings-storage')).toContainText('Data storage')
       await page.screenshot({
         path: path.join(tmpdir(), 'storage-render-ready-english.png'),

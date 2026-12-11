@@ -2479,6 +2479,8 @@ declare module 'i18next' {
                 "changeContainerRoot": "更改",
                 "containerRootRestart": "已记录新的项目根路径，重启应用后对新项目生效。",
                 "containerRootFailed": "更改失败：所选目录无效或不可用。",
+                "containerRootPermissionDenied": "更改失败：当前账号对该目录缺少完整读写或权限管理权限，请选择其他普通文件夹。",
+                "containerRootInInstallation": "更改失败：不能将软件安装目录设为项目根路径，请选择其他普通文件夹。",
                 "firstLaunchTitle": "选择数据存放位置",
                 "firstLaunchDescription": "书深会把文献中心、凭证、记忆、技能、日志与运行组件放在该位置（数 GB）。默认使用用户目录下的 .scholarseed；如需放到其他位置，可现在一次性选定，之后运行期不可更改。",
                 "firstLaunchDefault": "使用默认位置",

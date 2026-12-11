@@ -503,13 +503,26 @@ function siteHostLabel(base: string): string {
   }
 }
 
+const WORKSPACE_ROOT_PERMISSION_DENIED_ERROR = 'workspace_root_permission_denied'
+const WORKSPACE_ROOT_IN_INSTALLATION_ERROR = 'workspace_root_in_installation'
+
+type WorkspaceRootNotice = 'restart' | 'failed' | 'permission_denied' | 'in_installation' | null
+
+function workspaceRootFailureNotice(
+  error?: string
+): Exclude<WorkspaceRootNotice, 'restart' | null> {
+  if (error === WORKSPACE_ROOT_IN_INSTALLATION_ERROR) return 'in_installation'
+  if (error === WORKSPACE_ROOT_PERMISSION_DENIED_ERROR) return 'permission_denied'
+  return 'failed'
+}
+
 export function DataStoragePage(): React.JSX.Element {
   const { t } = useTranslation('components')
   const isWindows = window.scholarseed.platform === 'win32'
   const [storage, setStorage] = React.useState<StorageConfig | null>(null)
   const [workspace, setWorkspace] = React.useState<WorkspaceRootState | null>(null)
   const [rootBusy, setRootBusy] = React.useState(false)
-  const [rootNotice, setRootNotice] = React.useState<'restart' | 'failed' | null>(null)
+  const [rootNotice, setRootNotice] = React.useState<WorkspaceRootNotice>(null)
   const [homePhase, setHomePhase] = React.useState<'loading' | 'ready' | 'error'>('loading')
   const [workspacePhase, setWorkspacePhase] = React.useState<'loading' | 'ready' | 'error'>(
     'loading'
@@ -576,7 +589,7 @@ export function DataStoragePage(): React.JSX.Element {
         setWorkspacePhase('ready')
         setRootNotice(result.state.restartRequired ? 'restart' : null)
       } else {
-        setRootNotice('failed')
+        setRootNotice(workspaceRootFailureNotice(result.error))
       }
     } catch {
       if (mounted.current && generation === workspaceGeneration.current) setRootNotice('failed')
@@ -708,9 +721,15 @@ export function DataStoragePage(): React.JSX.Element {
               {t('accountPanel.storage.containerRootRestart')}
             </p>
           ) : null}
-          {rootNotice === 'failed' ? (
+          {rootNotice === 'failed' ||
+          rootNotice === 'permission_denied' ||
+          rootNotice === 'in_installation' ? (
             <p data-testid="storage-container-root-failed">
-              {t('accountPanel.storage.containerRootFailed')}
+              {rootNotice === 'in_installation'
+                ? t('accountPanel.storage.containerRootInInstallation')
+                : rootNotice === 'permission_denied'
+                  ? t('accountPanel.storage.containerRootPermissionDenied')
+                  : t('accountPanel.storage.containerRootFailed')}
             </p>
           ) : null}
         </div>
