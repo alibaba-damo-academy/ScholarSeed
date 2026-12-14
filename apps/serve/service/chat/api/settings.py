@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -16,7 +17,9 @@ from service.chat.constants import (
     RUNTIME_CAPABILITY_UNAVAILABLE,
     RUNTIME_PERMISSION_MODE_UNSUPPORTED,
     WORKFLOW_CAPABILITY_UNAVAILABLE_ERROR,
+    WORKSPACE_ROOT_IN_INSTALLATION_ERROR,
     WORKSPACE_ROOT_NOT_FOUND_ERROR,
+    WORKSPACE_ROOT_PERMISSION_DENIED_ERROR,
 )
 from service.chat.runtime.composition import LiveSessionService
 from service.chat.runtime.projection import (
@@ -48,6 +51,10 @@ from service.identity.utils import (
     request_owner_id,
     request_user_id,
     require_host_process,
+)
+from service.platform.storage import (
+    WorkspaceRootLocationError,
+    verify_workspace_root_access,
 )
 from service.settings.connections import UnknownProfileError
 
@@ -127,6 +134,7 @@ def mount_setting_routes(
     settings: SettingsService,
     runtime: LiveSessionService,
     subscriptions: SubscriptionService | None = None,
+    workspace_root_validator: Callable[[Path], Path] | None = None,
 ) -> None:
     """Mount model selection and global-setting transport endpoints."""
 
@@ -151,12 +159,25 @@ def mount_setting_routes(
         已开会话与已投影的资料树对不上账。
         """
 
+        validator = workspace_root_validator or verify_workspace_root_access
         raw = request.root.strip()
         if raw:
-            target = Path(raw).expanduser()
-            if not target.is_dir():
-                raise HTTPException(422, WORKSPACE_ROOT_NOT_FOUND_ERROR)
-            raw = str(target.resolve())
+            try:
+                raw = str(validator(Path(raw)))
+            except (FileNotFoundError, NotADirectoryError) as error:
+                raise HTTPException(422, WORKSPACE_ROOT_NOT_FOUND_ERROR) from error
+            except WorkspaceRootLocationError as error:
+                LOGGER.warning(
+                    "workspace_root_rejected reason=%s", WORKSPACE_ROOT_IN_INSTALLATION_ERROR
+                )
+                raise HTTPException(422, WORKSPACE_ROOT_IN_INSTALLATION_ERROR) from error
+            except OSError as error:
+                LOGGER.warning(
+                    "workspace_root_rejected reason=%s error_type=%s",
+                    WORKSPACE_ROOT_PERMISSION_DENIED_ERROR,
+                    type(error).__name__,
+                )
+                raise HTTPException(422, WORKSPACE_ROOT_PERMISSION_DENIED_ERROR) from error
         configured = settings.set_workspace_root(raw)
         effective = str(getattr(app.state, "workspace", ""))
         return {

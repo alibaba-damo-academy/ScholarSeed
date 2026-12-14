@@ -1874,6 +1874,10 @@ def test_update_evidence() -> None:
                 '[shipit-step] {"phase":"shipit","step":"copy-and-sync-candidate",'
                 '"event":"step-end","result":"failed","requestId":"request-1",'
                 '"errorDomain":"NSPOSIXErrorDomain","errorCode":70}\n'
+                '{"phase":"recovery","event":"candidate-deferred","result":"pending",'
+                '"previousRequestId":"' + "a" * 64 + '",'
+                '"previousBuild":"202612091957","requestedBuild":"202612101431",'
+                '"reason":"restart-requested"}\n'
             )
         (root / "components.log").write_text("component cache hit\n", encoding="utf-8")
         with gzip.open(root / "update.log.1.gz", "wb") as rotated:
@@ -1915,6 +1919,17 @@ def test_update_evidence() -> None:
             ),
         )
         summary = json.loads(entries["feedback/update-summary.json"])
+        check(
+            "deferred updates retain both builds and the reason",
+            any(
+                event.get("event") == "candidate-deferred"
+                and event.get("previousRequestId") == "a" * 64
+                and event.get("previousBuild") == "202612091957"
+                and event.get("requestedBuild") == "202612101431"
+                and event.get("reason") == "restart-requested"
+                for event in summary["events"]
+            ),
+        )
         check(
             "native preparation failure retains step, request and error domain",
             any(

@@ -184,7 +184,7 @@ function fixture(
       reportReply = reply
     },
     repairDiagnostic: exports.reportMacRepair as (
-      stage: string,
+      progress: string | object,
       hasSelection: boolean,
       result?: object,
       failure?: unknown
@@ -222,15 +222,31 @@ test('repair entry diagnostics use only the OS logger and allowlisted fields bef
     home: '/private/home',
   })
   await current.repairDiagnostic('failed', false, undefined, new Error('/private/home/secret'))
+  await current.repairDiagnostic(
+    {
+      event: 'step-end',
+      step: 'qualification',
+      sequence: 4,
+      requestId: 'b'.repeat(64),
+      result: 'failed',
+      elapsedMs: 20,
+      home: '/private/home',
+    },
+    true
+  )
   const records = current.systemLogs.map((args) => JSON.parse(args.at(-1)!))
   assert.deepEqual(
     records.map((record) => record.stage),
-    ['begin', 'completed', 'failed']
+    ['begin', 'completed', 'failed', 'step-end']
   )
   assert.equal(records[0].hasSelection, true)
   assert.equal(records[1].requestId, 'a'.repeat(64))
   assert.equal(records[1].targetBuild, '202611101000')
   assert.equal(records[2].error, undefined)
+  assert.equal(records[3].step, 'qualification')
+  assert.equal(records[3].sequence, 4)
+  assert.equal(records[3].elapsedMs, 20)
+  assert.equal(records[3].result, 'failed')
   assert.equal(JSON.stringify(records).includes('/private/home'), false)
   assert.deepEqual(current.actions, [])
   assert.equal(current.dialogs.length, 0)

@@ -7,6 +7,7 @@ import { startupAdmissionText } from './localization'
 import { redactDiagnosticError } from './redaction'
 import { repairFailureEvidence } from './restoration.ts'
 import { sendFeedbackForm } from './submission.ts'
+import type { RepairStepEvent } from './repair.ts'
 import type { SquirrelStartupStatus } from './squirrelstartup'
 
 const ACTION = { retry: 0, copy: 1, quit: 2 } as const
@@ -55,6 +56,25 @@ export async function confirmImageRetirement(target: string): Promise<boolean> {
     detail: target,
     buttons: [text.resumeRepair, text.quit],
     defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  })
+  return answer.response === 0
+}
+
+export async function confirmImageSelection(
+  target: string,
+  selection: { home: string; userData: string; workspace: string }
+): Promise<boolean> {
+  await app.whenReady()
+  const text = startupAdmissionText()
+  const answer = await dialog.showMessageBox({
+    type: 'question',
+    title: text.title,
+    message: text.confirmRepairFolders,
+    detail: [target, selection.home, selection.userData, selection.workspace].join('\n'),
+    buttons: [text.repairUpdate, text.quit],
+    defaultId: 1,
     cancelId: 1,
     noLink: true,
   })
@@ -142,20 +162,23 @@ function notifyMacRefusal(status: SquirrelStartupStatus): Promise<void> {
 }
 
 export async function reportMacRepair(
-  stage: 'begin' | 'completed' | 'failed',
+  progress: 'begin' | 'completed' | 'failed' | RepairStepEvent,
   hasSelection: boolean,
   result?: { requestId: string; targetBuild: string },
   failure?: unknown
 ): Promise<void> {
   if (process.platform !== MACOS_PLATFORM) return
+  const step = typeof progress === 'object' ? progress : undefined
   const diagnostic = JSON.stringify({
     component: SYSTEM_LOG_TAG,
     event: 'update-repair',
-    stage,
+    stage: step?.event ?? progress,
     timestamp: new Date().toISOString(),
     pid: process.pid,
     version: app.getVersion(),
     hasSelection,
+    ...(step ? { step: step.step, sequence: step.sequence, requestId: step.requestId } : {}),
+    ...(step?.event === 'step-end' ? { result: step.result, elapsedMs: step.elapsedMs } : {}),
     ...(result ? { requestId: result.requestId, targetBuild: result.targetBuild } : {}),
     ...(failure === undefined ? {} : { repair: imageRepairEvidence(failure) }),
   })

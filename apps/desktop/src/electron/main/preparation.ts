@@ -85,7 +85,7 @@ export interface PreparationDecision {
 }
 export interface PreparationAdmission {
   version: number
-  pending: { candidate: LatestVersionMeta; since: number } | null
+  pending: { candidate: LatestVersionMeta; since: number; manual?: true } | null
   inFlight: { candidateId: string; generation: number; startedAt: number } | null
   lastSuccess: { candidateId: string; at: number } | null
   retry: { at: number; failures: number }
@@ -117,7 +117,9 @@ function validAdmission(value: PreparationAdmission): boolean {
     validTime(value.recovery?.at) &&
     validTime(value.recovery?.interruptions) &&
     (value.pending === null ||
-      (typeof value.pending?.candidate?.id === 'string' && validTime(value.pending.since))) &&
+      (typeof value.pending?.candidate?.id === 'string' &&
+        validTime(value.pending.since) &&
+        (value.pending.manual === undefined || value.pending.manual === true))) &&
     (value.inFlight === null ||
       (typeof value.inFlight?.candidateId === 'string' &&
         validTime(value.inFlight.generation) &&
@@ -344,6 +346,40 @@ export class UpdatePreparation {
     return true
   }
 
+  deferManual(candidate: LatestVersionMeta): boolean {
+    if (
+      !this.policy ||
+      this.stopped ||
+      this.committed ||
+      !this.load() ||
+      !this.flushTerminal() ||
+      !this.flushObservation()
+    )
+      return false
+    const pending = this.admission.pending
+    if (
+      pending &&
+      !samePreviewArtifact(pending.candidate, candidate) &&
+      !advancesArtifact(pending.candidate, candidate)
+    )
+      return false
+    if (pending?.manual && samePreviewArtifact(pending.candidate, candidate)) return true
+    return this.checkpoint(this.desired ?? candidate, this.generation, this.completed, {
+      ...this.admission,
+      pending: { candidate, since: pending?.since ?? this.now(), manual: true },
+    })
+  }
+
+  resumeDeferred(candidate: LatestVersionMeta): boolean {
+    if (this.worker || this.committed || this.stopped || !this.load()) return false
+    const pending = this.admission.pending
+    return (
+      !!pending?.manual &&
+      samePreviewArtifact(candidate, pending.candidate) &&
+      this.request(candidate)
+    )
+  }
+
   observe(candidate: LatestVersionMeta): void {
     if (this.stopped || this.committed) return
     if (!this.load() || !this.flushTerminal()) return
@@ -360,6 +396,17 @@ export class UpdatePreparation {
           ? this.admission.pending
           : {
               candidate,
+              ...(this.admission.pending?.manual &&
+              (samePreviewArtifact(this.admission.pending.candidate, candidate) ||
+                isNewerRelease(
+                  {
+                    version: this.admission.pending.candidate.version,
+                    buildNumber: this.admission.pending.candidate.build_number,
+                  },
+                  { version: candidate.version, buildNumber: candidate.build_number }
+                ))
+                ? { manual: true as const }
+                : {}),
               since:
                 this.pendingObservation?.pending?.since ??
                 this.admission.pending?.since ??

@@ -654,8 +654,35 @@ static BOOL LegacyOrphanRecord(NSDictionary *record) {
       [[record[@"directory"][@"path"] lastPathComponent] hasPrefix:SSPreparationPrefix] &&
       [record[@"candidate"][@"path"] isEqual:[record[@"directory"][@"path"] stringByAppendingPathComponent:[record[@"source"][@"path"] lastPathComponent]]];
 }
+// A preparation may stop between persisting its failure and publishing the
+// terminal receipt. Retire only the exact surviving installation when both
+// old payloads are gone. The caller rechecks this under both journal locks.
+static BOOL InterruptedOrphan(NSDictionary *record, NSError **error) {
+  if (![record[@"terminalVersion"] isEqual:SSPreparationTerminalVersion] ||
+      record[@"failure"][@"publication"] || ![record[@"persistent"] isKindOfClass:NSDictionary.class]) return NO;
+  NSMutableDictionary *shape = [record mutableCopy];
+  [shape removeObjectsForKeys:@[@"terminalVersion", @"persistent"]];
+  if (!LegacyOrphanRecord(shape) || ![record[@"candidate"][@"parent"] isEqual:record[@"directory"][@"item"]] ||
+      ![Capture(record[@"target"][@"path"], YES) isEqual:record[@"target"]] ||
+      PreparedCandidateState(record) != SSPreparedCandidateMissingDirectory ||
+      !AbsentPath(record[@"source"][@"path"], error)) return NO;
+  NSDictionary *target = record[@"target"], *persistent = record[@"persistent"];
+  if (![persistent[@"target"] isKindOfClass:NSDictionary.class]) return NO;
+  NSString *parent = [record[@"directory"][@"path"] stringByDeletingLastPathComponent];
+  if (![PersistentDirectory(parent, record[@"directory"][@"parent"], @"directory", @"parent", error)
+      isEqual:persistent[@"parent"]]) return NO;
+  for (NSString *part in @[@"parent", @"item", @"contents"]) {
+    NSString *path = target[@"path"];
+    if ([part isEqual:@"parent"]) path = path.stringByDeletingLastPathComponent;
+    if ([part isEqual:@"contents"]) path = [path stringByAppendingPathComponent:@"Contents"];
+    if (![PersistentDirectory(path, target[part], @"target", part, error) isEqual:persistent[@"target"][part]]) return NO;
+  }
+  return !SSPreparationCloseUncertain;
+}
 static BOOL OrphanRecord(NSDictionary *record, BOOL published, NSError **error) {
   if (![record isKindOfClass:NSDictionary.class]) return NO;
+  if (![record[@"failure"] isKindOfClass:NSDictionary.class]) return NO;
+  if (record[@"terminalVersion"] && !record[@"failure"][@"publication"]) return InterruptedOrphan(record, error);
   if (published && record[@"terminalVersion"]) {
     if (!PublishedFailure(record) || [record[@"failure"][@"code"] longLongValue] == 0) return NO;
     NSDictionary *source = record[@"source"];
@@ -1432,12 +1459,12 @@ static NSDictionary *OrphanObservation(NSURL *source, NSURL *target, NSDictionar
       ![legacy isKindOfClass:NSDictionary.class] ||
       (!legacy[@"terminalVersion"] && !LegacyOrphanRecord(legacy))) { Fail(error, EINVAL); return nil; }
   if (!OrphanRecord(legacy, YES, error)) return OrphanRefused(error, @"historical-transaction", ESTALE);
-  BOOL published = legacy[@"terminalVersion"] != nil;
+  BOOL versioned = legacy[@"terminalVersion"] != nil;
   if (SSPreparationRecord) {
     if (![currentJournal[@"data"] isEqual:journalBytes] || (expected && ![currentJournal[@"snapshot"] isEqual:expected[@"journal"]])) return OrphanRefused(error, @"original-journal", ESTALE);
   } else if (!expected || [journal[@"record"] count] ||
       !ArchiveMatches(journalBytes, SSPreparationSupersededPrefix, error) ||
-      (published && ![SSRetirementRead(SSPreparationFD, error) containsObject:OrphanRetirement(legacy, journalBytes)]))
+      (versioned && ![SSRetirementRead(SSPreparationFD, error) containsObject:OrphanRetirement(legacy, journalBytes)]))
     return OrphanRefused(error, @"archived-journal", ESTALE);
   NSDictionary *sourceCapture = source.isFileURL && !source.host.length ? Capture(source.path, YES) : nil;
   NSDictionary *targetCapture = target.isFileURL && !target.host.length ? Capture(target.path, YES) : nil;
@@ -1452,7 +1479,7 @@ static NSDictionary *OrphanObservation(NSURL *source, NSURL *target, NSDictionar
   int stateError = errno;
   NSData *stateBytes = expected ? ProofBytes(expected[@"stateBytes"]) : observedState[@"data"];
   if (!observedState && (stateError != ENOENT || SSPreparationRecord || !expected || !ArchiveMatches(stateBytes, SSPreparationStatePrefix, error))) return OrphanRefused(error, @"archived-state", ESTALE);
-  if (!observedState && published && ![SSRetirementRead(SSPreparationFD, error)
+  if (!observedState && versioned && ![SSRetirementRead(SSPreparationFD, error)
       containsObject:UnstartedRetirement(binding, journalBytes, stateBytes, sourceCapture[@"path"], targetCapture[@"path"])])
     return OrphanRefused(error, @"archived-state-retirement", ESTALE);
   if (observedState && expected && (![observedState[@"data"] isEqual:stateBytes] || ![observedState[@"snapshot"] isEqual:expected[@"state"]])) return OrphanRefused(error, @"original-state", ESTALE);
@@ -1466,7 +1493,7 @@ static NSDictionary *OrphanObservation(NSURL *source, NSURL *target, NSDictionar
     NSURL *url = [value isKindOfClass:NSString.class] ? [NSURL URLWithString:value] : nil;
     if (!url.isFileURL || url.host.length || ![Capture(url.path, YES) isEqual:pair[1]]) { Fail(error, ESTALE); return nil; }
   }
-  if (published && !OrphanRetirementsFit(
+  if (versioned && !OrphanRetirementsFit(
       OrphanRetirement(legacy, journalBytes),
       UnstartedRetirement(binding, journalBytes, stateBytes, sourceCapture[@"path"], targetCapture[@"path"]), error))
     return OrphanRefused(error, @"retirement-capacity", errno ?: EIO);
@@ -1542,6 +1569,8 @@ static id FailureAcknowledgement(NSURL *source, NSURL *target, NSDictionary *bin
     return ack;
 }
 
+NSString * const SSPreparationRetryDomain = @"SSPreparationRetry";
+
 static NSDictionary *FailureSnapshot(NSURL *source, NSURL *target, NSDictionary *binding,
     NSURL *state, SSPreparationActivity (^activity)(void), BOOL retry, NSError **error) {
     if (SSPreparationCloseUncertain) { Fail(error, SSPreparationUncertaintyCode()); return nil; }
@@ -1556,6 +1585,18 @@ static NSDictionary *FailureSnapshot(NSURL *source, NSURL *target, NSDictionary 
     NSDictionary *observedState = ObserveState(state, error);
     id request = observedState ? [NSJSONSerialization JSONObjectWithData:observedState[@"data"] options:0 error:NULL] : nil;
     if (!qualification || ![journal[@"snapshot"] isEqual:SSPreparationObservation]) { Fail(error, ESTALE); return nil; }
+    if (retry && SSBindingValid(binding) && SSBindingValid(SSPreparationRecord[@"binding"]) &&
+        [request isKindOfClass:NSDictionary.class] && [binding isEqual:request[@"binding"]] &&
+        SSObservationInteger(failure[@"code"])) {
+        SSPreparationRetryReason reason = 0;
+        if (![binding[@"requestId"] isEqual:SSPreparationRecord[@"binding"][@"requestId"]]) reason = SSPreparationOtherRequest;
+        else if ([binding isEqual:SSPreparationRecord[@"binding"]] && SSPreparationRecord[@"terminalVersion"] && !failure[@"publication"])
+            reason = SSPreparationMissingPublication;
+        if (reason) {
+            if (error) *error = [NSError errorWithDomain:SSPreparationRetryDomain code:reason userInfo:nil];
+            return nil;
+        }
+    }
     if (!SSBindingValid(binding) || ![binding isEqual:SSPreparationRecord[@"binding"]] ||
         !SSObservationInteger(failure[@"code"]) || SSPreparationRecord[@"ownership"] || Overlaps(source.path, target.path) ||
         !StrictCapture(SSPreparationRecord[@"source"], YES) || !StrictCapture(SSPreparationRecord[@"target"], YES) ||
@@ -1637,7 +1678,7 @@ BOOL SSPreparationRecordFailure(NSURL *source, NSURL *actualTarget, NSDictionary
         return RecordFailure(source, actualTarget, binding, ENOENT, SSPreparationWitnessState, error);
     return RecordFailure(source, actualTarget, binding, code, nil, error);
 }
-static SSPreparationFailure RecoverFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger *code, NSError **error) {
+static SSPreparationFailure RecoverFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger *code, NSError **error, const char **reason) {
     if (SSPreparationCloseUncertain) { Fail(error, SSPreparationUncertaintyCode()); return SSPreparationFailureInvalid; }
     if (SSPreparationReadOnly) { Fail(error, EROFS); return SSPreparationFailureInvalid; }
     if (!SSRetirementAllows(SSPreparationFD, source, error)) return SSPreparationFailureInvalid;
@@ -1654,6 +1695,7 @@ static SSPreparationFailure RecoverFailure(NSURL *source, NSURL *target, NSDicti
     }
     if (![[@(sourceParent) stringByAppendingPathComponent:source.lastPathComponent] isEqual:SSPreparationRecord[@"source"][@"path"]]) {
         if (FailurePublished()) return SSPreparationFailureNone;
+        *reason = "previous-source-differs-failure-unconfirmed";
         Fail(error, ECANCELED); return SSPreparationFailureInvalid;
     }
     if (![(binding ?: @{}) isEqual:(SSPreparationRecord[@"binding"] ?: @{})]) { Fail(error, ESTALE); return SSPreparationFailureInvalid; }
@@ -1697,9 +1739,10 @@ static SSPreparationFailure RecoverFailure(NSURL *source, NSURL *target, NSDicti
 }
 SSPreparationFailure SSPreparationRecoverFailure(NSURL *source, NSURL *target, NSDictionary *binding, NSInteger *code, NSError **error) {
     SSPreparationEvent(binding, @"recover-previous-failure", nil, nil);
-    SSPreparationFailure failure = RecoverFailure(source, target, binding, code, error);
+    const char *reason = NULL;
+    SSPreparationFailure failure = RecoverFailure(source, target, binding, code, error, &reason);
     BOOL invalid = failure == SSPreparationFailureInvalid;
-    SSPreparationEvent(binding, @"recover-previous-failure", invalid ? @"failed" : @"ok", invalid && error ? *error : nil);
+    SSPreparationEventWithReason(binding, @"recover-previous-failure", invalid ? @"failed" : @"ok", invalid && error ? *error : nil, reason, reason ? SSPreparationRecord[@"binding"] : nil);
     return failure;
 }
 BOOL SSPreparationFinishFailure(NSURL *source, NSURL *target, NSDictionary *binding, BOOL authorized,

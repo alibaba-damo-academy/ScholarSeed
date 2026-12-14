@@ -369,6 +369,7 @@ from service.platform.storage import (
     open_directory,
     prepare_private_directory,
     restrict_private_directory,
+    verify_workspace_root_access,
 )
 from service.platform.toolchain import COMPILER_VERSION_PATTERN
 from service.platform.vocabulary import BRIDGE_ROUTE_PREFIX
@@ -533,6 +534,27 @@ def _packaged_config_installation() -> InstallationBinding | None:
     if root is None or source != root.joinpath(*PACKAGED_SEED_PARTS):
         return None
     return InstallationBinding(str(root), PACKAGED_SEED_PARTS[:-1])
+
+
+def _packaged_macos_installation_root() -> Path | None:
+    if sys.platform != "darwin":
+        return None
+    for candidate in (Path(__file__).resolve(), Path(sys.executable).resolve()):
+        parts = candidate.parts
+        for index in range(len(parts) - 1):
+            if parts[index].endswith(".app") and parts[index + 1] == "Contents":
+                return Path(*parts[: index + 1])
+    return None
+
+
+def _packaged_installation_roots() -> tuple[Path, ...]:
+    windows_root = _packaged_windows_installation_root()
+    if windows_root is not None:
+        return (Path(str(windows_root)),)
+    macos_root = _packaged_macos_installation_root()
+    if macos_root is not None:
+        return (macos_root,)
+    return ()
 
 
 def _managed_tex_cache_root(value: str) -> str | None:
@@ -3887,6 +3909,7 @@ def _compose_app(
             return {}
         return schedule_store.starts_for_sessions(project.id, owner, session_ids)
 
+    installation_roots = _packaged_installation_roots()
     app = create_chat_app(
         workspace,
         settings=settings,
@@ -3901,6 +3924,9 @@ def _compose_app(
         notifications=changes,
         runtime_descriptors=runtime_descriptors,
         output_run_starts=output_run_starts,
+        workspace_root_validator=lambda candidate: verify_workspace_root_access(
+            candidate, forbidden_roots=installation_roots
+        ),
     )
 
     def memory_document_directory(owner: str, namespace: str) -> Path | None:

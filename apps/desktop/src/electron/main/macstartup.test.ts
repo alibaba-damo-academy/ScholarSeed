@@ -2071,7 +2071,10 @@ test('a cold start and a new publication recheck the persisted pre-launch author
   }
   writeFileSync(fixture.path, JSON.stringify(failedInSession))
   let released = false
+  const diagnostics: Array<{ step: string; event: string; reason?: string; stage?: string }> = []
   Object.assign(startup.updaterScope, {
+    logUpdateEvent: (_log: unknown, fields: (typeof diagnostics)[number]) =>
+      diagnostics.push(fields),
     squirrel: {
       committed: true,
       failedPreparation: true,
@@ -2089,6 +2092,11 @@ test('a cold start and a new publication recheck the persisted pre-launch author
   })
   assert.ok(await startup.updaterScope.exports.recoverMacPreparation(() => {}))
   assert.equal(released, true)
+  const end = diagnostics.find(
+    (entry) => entry.step === 'release-failed-handoff' && entry.event === 'step-end'
+  )
+  assert.equal(end?.stage, 'release-failed-preparation')
+  assert.equal(end.reason, 'authorization-cancellation-confirmed')
   assert.equal(startup.updaterScope.squirrel, null)
 
   valid = false

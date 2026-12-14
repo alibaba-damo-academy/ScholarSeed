@@ -1326,6 +1326,8 @@
       "changeContainerRoot": "Change",
       "containerRootRestart": "New project root path recorded; it applies to new projects after restarting the app.",
       "containerRootFailed": "Change failed: the selected directory is invalid or unusable.",
+      "containerRootPermissionDenied": "Change failed: the current account lacks full read/write or permission access to this folder. Choose another regular folder.",
+      "containerRootInInstallation": "Change failed: the app installation directory cannot be used as the project root path. Choose another regular folder.",
       "firstLaunchTitle": "Choose where your data lives",
       "firstLaunchDescription": "ScholarSeed keeps the Literature Center, credentials, memory, skills, logs and runtime components here (several GB). The default is .scholarseed in your home directory; you may pick another location once now — it cannot be changed at runtime afterwards.",
       "firstLaunchDefault": "Use default location",

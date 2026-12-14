@@ -251,8 +251,12 @@ contract('retry needs terminal publication and an idle ShipIt while the restored
     target: capture(retry.target, false),
     binding: retry.binding,
   })
+  record.binding = { ...retry.binding, requestId: 'e'.repeat(64) }
   plist(journalPath, journal)
-  assert.throws(() => qualify(retry), { code: 'ERR_TERMINAL_OBSERVATION' })
+  assert.throws(() => qualify(retry), { code: 'ERR_TERMINAL_OTHER_REQUEST' })
+  record.binding = retry.binding
+  plist(journalPath, journal)
+  assert.throws(() => qualify(retry), { code: 'ERR_TERMINAL_MISSING_PUBLICATION' })
   record.failure.publication = {
     schema: '1',
     source: record.source,

@@ -5,6 +5,7 @@ import { retryUpdate, transientUpdateFailure } from './retry.ts'
 import { listenForSetupExit, setupExitPipe } from './overinstall.ts'
 import { ADOPTION_STAGE, reportAdoptionFailure, type AdoptionStage } from './adoption.ts'
 import {
+  failedImageRequest,
   updateRepairTarget,
   updateRepairSelection,
   updateRepairMode,
@@ -353,6 +354,7 @@ import {
   recoverStartupAdmission,
   reportMacRepair,
   confirmImageRetirement,
+  confirmImageSelection,
   reportImageRepairFailure,
 } from './admission'
 import * as updater from './updater'
@@ -1305,8 +1307,12 @@ const updateChecks = new UpdateChecks(async (isActive) => {
       if (updater.macSourceVerificationPending(blocked.candidate)) pendingSource = blocked.candidate
       else await checkMacRestartReadiness(blocked.candidate)
     } else {
-      if (updater.macPreparationRecoveryPending())
-        await updater.recoverMacPreparation(pushLog, true)
+      if (updater.macPreparationRecoveryPending()) {
+        await updater.recoverMacPreparation(pushLog, true, blocked.candidate?.build_number, () => {
+          if (canObserveHandoff())
+            publishUpdateSnapshot({ ...blocked, errorFallback: 'preparation_repair_required' })
+        })
+      }
       const handoff = canObserveHandoff()
         ? await updater.inspectMacPreparationHandoff(pushLog, 'observe', blocked.candidate)
         : undefined
@@ -1899,8 +1905,36 @@ function publishUpdateCheckResult(result: UpdateCheckResult): UpdateSnapshot {
     installationBlocksUpdateCheck() ||
     snapshot.phase === 'manual' ||
     updateHandoffBlocked(snapshot.errorFallback)
-  )
+  ) {
+    if (process.platform === MACOS_PLATFORM && result.has_update && result.latest) {
+      if (
+        preparationPolicy &&
+        snapshot.candidate &&
+        (snapshot.phase === 'ready' ||
+          snapshot.errorFallback === 'activation_pending' ||
+          snapshot.errorFallback === 'activation_recovery_required' ||
+          snapshot.errorFallback === 'preparation_repair_required') &&
+        advancesArtifact(snapshot.candidate, result.latest)
+      ) {
+        // Persist the offer without starting a worker while the old handoff owns installation.
+        updatePreparation.observe(result.latest)
+        latestUpdateCandidate = updatePreparation.latest
+      }
+      updater.recordRecoveryObservation(pushLog, {
+        phase: 'recovery',
+        event: 'candidate-deferred',
+        result: 'pending',
+        updateId: result.latest.id,
+        previousBuild: snapshot.candidate?.build_number,
+        requestedBuild: result.latest.build_number,
+        stage: snapshot.phase,
+        reason:
+          snapshot.errorFallback ??
+          (updateRestartRequested ? 'restart-requested' : 'installation-in-progress-or-retained'),
+      })
+    }
     return snapshot
+  }
   const latest = result.has_update ? result.latest : null
   if (latest) {
     // Installation requires an explicit retry. Periodic checks may discover a
@@ -1941,7 +1975,9 @@ function publishUpdateCheckResult(result: UpdateCheckResult): UpdateSnapshot {
       updatePreparation.observe(sameReadyBuild ? ready : latest)
       latestUpdateCandidate = updatePreparation.latest
       const enabled = loadRendererPreferences().autoDownloadUpdates
-      const started = updatePreparation.background(enabled)
+      const started =
+        (process.platform === MACOS_PLATFORM && updatePreparation.resumeDeferred(latest)) ||
+        updatePreparation.background(enabled)
       const current = currentUpdateSnapshot()
       const nextBackgroundPreparationAt = updatePreparation.nextBackgroundAt
       const decision = updatePreparation.decision(enabled)
@@ -2646,7 +2682,15 @@ const updatePreparation = new UpdatePreparation(
         !macShutdownReady &&
         updater.macPreparationRecoveryPending()
       ) {
-        const recovered = await updater.recoverMacPreparation(pushLog)
+        let repairRequired = false
+        const recovered = await updater.recoverMacPreparation(
+          pushLog,
+          false,
+          candidate.build_number,
+          () => {
+            repairRequired = true
+          }
+        )
         if (recovered) macStartupDecision = recovered
         if (!isCurrent()) return false
         if (!recovered) {
@@ -2656,7 +2700,9 @@ const updatePreparation = new UpdatePreparation(
             phase: 'failed',
             candidate,
             errorOrigin: 'preparation',
-            errorFallback: 'activation_recovery_required',
+            errorFallback: repairRequired
+              ? 'preparation_repair_required'
+              : 'activation_recovery_required',
             installation: undefined,
           })
           return false
@@ -5844,6 +5890,35 @@ function registerIpcHandlers(developerToolsEnabled: boolean): void {
         updateInstallationInProgress ||
         updateRestartRequested
       ) {
+        if (
+          process.platform === MACOS_PLATFORM &&
+          requestedCandidate &&
+          requestedCandidate.id === id
+        ) {
+          const deferred =
+            !previewPolicyChanging &&
+            !macMaintenanceUncertain &&
+            (updateRestartRequested ||
+              updateInstallationInProgress ||
+              snapshot.errorFallback === 'activation_pending' ||
+              (snapshot.phase === 'ready' &&
+                requestedCandidate !== source &&
+                updater.macHandoffCommitted())) &&
+            updatePreparation.deferManual(requestedCandidate)
+          updater.recordRecoveryObservation(pushLog, {
+            phase: 'recovery',
+            event: 'start-deferred',
+            result: deferred ? 'pending' : 'refused',
+            updateId: requestedCandidate.id,
+            previousBuild: source?.build_number,
+            requestedBuild: requestedCandidate.build_number,
+            stage: snapshot.phase,
+            reason:
+              snapshot.errorFallback ??
+              (updateRestartRequested ? 'restart-requested' : 'candidate-not-active'),
+          })
+          if (deferred) return { ok: false, deferred: true }
+        }
         return { ok: false, error: 'update candidate is no longer active' }
       }
       if (requestedCandidate === source) {
@@ -7084,6 +7159,7 @@ function armBackgroundUpdateCheck(): void {
   backgroundUpdateTimer = null
   if (!backgroundUpdateTimerStarted || backgroundUpdateTimerStopped) return
   const snapshot = currentUpdateSnapshot()
+  if (snapshot.errorFallback === 'preparation_repair_required') return
   const now = Date.now()
   if (snapshot.candidate)
     nextPeriodicUpdateCheckAt = Math.min(
@@ -7100,6 +7176,7 @@ function armBackgroundUpdateCheck(): void {
   let recoveringPreparation =
     !macShutdownReady &&
     (snapshot.errorFallback === 'preparation_probe_unavailable' ||
+      (snapshot.errorOrigin === 'preparation' && snapshot.errorFallback === 'activation_pending') ||
       updater.macPreparationRecoveryPending())
   let source: LatestVersionMeta | undefined
   if (updater.macHandoffCommitted() && !recoveringPreparation) {
@@ -7172,7 +7249,24 @@ function runBackgroundUpdateCheck(): void {
         !updatePreparation.running &&
         updater.macPreparationRecoveryPending()
       ) {
-        const recovered = await updater.recoverMacPreparation(pushLog)
+        const before = currentUpdateSnapshot()
+        const recovered =
+          before.errorFallback === 'preparation_repair_required'
+            ? null
+            : await updater.recoverMacPreparation(
+                pushLog,
+                true,
+                result.latest?.build_number,
+                () => {
+                  if (updateChecks.isCurrent(result) && currentUpdateSnapshot() === before)
+                    publishUpdateSnapshot({
+                      ...before,
+                      phase: 'failed',
+                      errorOrigin: 'preparation',
+                      errorFallback: 'preparation_repair_required',
+                    })
+                }
+              )
         if (!updateChecks.isCurrent(result)) return
         if (recovered) {
           macStartupDecision = recovered
@@ -7411,7 +7505,13 @@ function relaunchRepairedUpdate(result: Awaited<ReturnType<typeof repairInstalle
 }
 
 function pendingImageRepair():
-  | { target: string; mode: ReturnType<typeof updateRepairMode>; requestId?: string }
+  | {
+      target: string
+      mode: ReturnType<typeof updateRepairMode>
+      requestId?: string
+      selectedRequestId?: string
+      selection?: ReturnType<typeof updateRepairSelection>
+    }
   | { error: unknown }
   | null {
   const application = applicationBundle(app.getPath('exe'))
@@ -7426,12 +7526,18 @@ function pendingImageRepair():
       userInfo().uid
     )
     if (intent?.recovery) return { target, mode: intent.recovery, requestId: intent.requestId }
+    if (existsSync(updateLaunchContextPath(coordinator, target))) return { target, mode: 'orphan' }
+    const { home, userData, workspace } = selectStorage(
+      resolveProductConfig(pushLog).credentialProfile.sessionNamespace,
+      storageNative
+    )
+    const selectedRequestId = failedImageRequest(home, userInfo().uid)
+    return selectedRequestId
+      ? { target, mode: 'orphan', selection: { home, userData, workspace }, selectedRequestId }
+      : null
   } catch (error) {
     return { error }
   }
-  return existsSync(updateLaunchContextPath(coordinator, target))
-    ? { target, mode: 'orphan' }
-    : null
 }
 
 async function performUpdateRepair(
@@ -7439,8 +7545,10 @@ async function performUpdateRepair(
   recovery: ReturnType<typeof updateRepairMode>,
   selection: ReturnType<typeof updateRepairSelection>,
   resumeRequestId?: string,
-  automatic?: true
+  automatic?: true,
+  selectedRequestId?: string
 ): Promise<void> {
+  const reports: Promise<void>[] = []
   await reportMacRepair('begin', Boolean(selection))
   try {
     const result = await repairInstalledUpdate(
@@ -7450,13 +7558,19 @@ async function performUpdateRepair(
         selection,
         recovery,
         resumeRequestId,
+        selectedRequestId,
         automatic,
       },
-      repairRuntime()
+      repairRuntime(),
+      (step) => {
+        reports.push(reportMacRepair(step, Boolean(selection)).catch(() => {}))
+      }
     )
+    await Promise.all(reports)
     await reportMacRepair('completed', Boolean(selection), result)
     relaunchRepairedUpdate(result)
   } catch (error) {
+    await Promise.all(reports)
     await reportMacRepair('failed', Boolean(selection), undefined, error)
     throw error
   }
@@ -7476,12 +7590,17 @@ async function startDesktop(): Promise<void> {
           app.exit(0)
           return
         }
+        if (image.selection && !(await confirmImageSelection(image.target, image.selection))) {
+          app.exit(0)
+          return
+        }
         await performUpdateRepair(
           image.target,
           image.mode,
-          undefined,
+          image.selection,
           image.requestId,
-          image.mode === 'orphan' ? true : undefined
+          image.mode === 'orphan' ? true : undefined,
+          image.selectedRequestId
         )
       } catch (error) {
         const config = resolveProductConfig(pushLog)

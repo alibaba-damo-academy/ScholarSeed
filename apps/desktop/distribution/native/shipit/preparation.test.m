@@ -176,6 +176,12 @@ static void CheckRebuild(NSString *root, BOOL failCopy, BOOL interruptSwitch) {
     NSInteger code = 0;
     Check(SSPreparationRecoverFailure(source, target, binding, &code, NULL) == SSPreparationFailureRestored && code != 0,
           @"reopened preparation proves the unchanged installed application after an interrupted or failed rebuild");
+    NSURL *otherSource = [[source URLByDeletingLastPathComponent] URLByAppendingPathComponent:@"different-source.app"];
+    NSDictionary *beforeOverlap = Journal(store);
+    NSError *overlapError = nil;
+    Check(SSPreparationRecoverFailure(otherSource, target, binding, &code, &overlapError) == SSPreparationFailureInvalid &&
+          overlapError.code == ECANCELED && [beforeOverlap isEqual:Journal(store)],
+          @"a different source cannot retire an unpublished failure");
     __block NSUInteger launches = 0;
     for (NSUInteger replay = 0; replay < 2; replay++) {
       assert(SSPreparationFinishFailure(source, target, binding, YES, ^BOOL { return NO; }, ^BOOL { launches++; return YES; }, NULL));

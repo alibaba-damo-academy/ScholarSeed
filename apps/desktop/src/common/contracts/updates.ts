@@ -199,6 +199,7 @@ const INSTALL_FALLBACK_HANDOFF_ACTIONS = {
   activation_candidate_changed: undefined,
   activation_pending: 'none',
   activation_recovery_required: 'none',
+  preparation_repair_required: 'none',
   preparation_unverified: undefined,
   activation_authorization_required: undefined,
 } as const satisfies Record<string, UpdateHandoffAction | undefined>
@@ -328,6 +329,7 @@ export interface UpdateStepObservation {
 }
 
 export interface StartUpdateResult {
+  deferred?: true
   ok: boolean
   cancelled?: boolean
   mode?: 'auto' | 'manual'

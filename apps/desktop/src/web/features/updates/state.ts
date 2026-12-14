@@ -288,7 +288,7 @@ export async function runLatestUpdateAction(
         state.latestCandidate.sha512
       )
       if (response.ok) result = 'prepared'
-      else if (!response.cancelled)
+      else if (!response.cancelled && !response.deferred)
         result = { origin: 'preparation', fallback: response.errorFallback, rolledBack: false }
     }
   } catch {
@@ -534,6 +534,8 @@ export function updateFailureText(
     return accountText('update.preflightStorageFull')
   if (failure.fallback === UPDATE_PREFLIGHT_FAILURE.importStoreUnavailable)
     return accountText('update.preflightImportStoreUnavailable')
+  if (failure.fallback === 'preparation_repair_required')
+    return accountText('update.preparationRepairRequired')
   if (failure.fallback === 'activation_recovery_required')
     return accountText('update.activationRecoveryRequired')
   if (failure.fallback === 'activation_candidate_changed')
