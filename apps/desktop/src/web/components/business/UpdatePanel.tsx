@@ -323,7 +323,8 @@ export function UpdatePanel({
           {primaryLabel}
         </UpdateAction>
       )}
-      {failure?.fallback === 'activation_recovery_required' && (
+      {(failure?.fallback === 'activation_recovery_required' ||
+        failure?.fallback === 'preparation_repair_required') && (
         <UpdateRecoveryFeedback className={actionClassName} />
       )}
     </>

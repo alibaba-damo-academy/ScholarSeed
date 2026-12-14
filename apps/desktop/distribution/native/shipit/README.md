@@ -38,6 +38,19 @@ update path** reads the retained log tail for the selected handoff and reports
 the latest observed steps. A start without an end has an unknown outcome.
 Recovery continues to validate the native request and its terminal evidence.
 
+When another update is requested during recovery, `previousBuild` identifies
+the retained build and `requestedBuild` identifies the new target when known.
+`candidate-deferred` records a check that found a target while installation
+blocked its selection. `start-deferred` records whether a preparation click was queued or refused.
+For a failed handoff, the release step records which check ran and whether desktop
+ownership, the handoff bytes, the native retry proof or the cancellation evidence
+changed. Native qualification failures include the numeric system code when available.
+The recovery probe distinguishes a matching running helper, unavailable process
+evidence, a different native request, and a missing or unreadable failure receipt.
+An unmatched source with an unconfirmed earlier failure records
+`previous-source-differs-failure-unconfirmed` alongside the native error code and
+the validated historical `previousRequestId` when the IDs differ.
+
 `artifact.cjs` places the exact helper, framework and license/build evidence in the output
 App before the existing signing pass. Source, patch, header, executable and
 signature-independent code digests are frozen and checked again on the packaged
@@ -615,7 +628,15 @@ the old and new application trees for activity, and verifies the selected
 installed app and pending source. It archives the exact journal and request
 bytes and records both source retirements before removing the pending request.
 The existing Desktop intent resumes with the same archives and retirement
-entries. The automatic legacy supersession path still uses its legacy predicate.
+entries.
+
+Both the installer and the independent repair tool can retire an interrupted
+terminal publication when the journal describes a failed, ready preparation,
+both old payloads are absent, and the installed application, its Contents and
+the private staging parent retain their recorded filesystem identities. They
+recheck the evidence under both journal locks and archive the original bytes.
+Repair also retires the pending unauthorized source. A later installation uses
+a freshly checked offer and its own authorization.
 
 **current (source)**: before installation authorization, ShipIt may supersede an
 exactly qualified legacy failed preparation while handling a fresh request. This
@@ -759,7 +780,14 @@ durable record remains in place until normal guarded replacement.
 Manual and scheduled preparation inspect the retained request before staging the
 next download. A live matching request shows a wait status. An unresolved request
 pauses preparation and offers a prefilled feedback form in the update panel and
-About settings. Subsequent checks observe the request again. Replacing a proven
+About settings. A newer listing can be checkpointed while the old request is
+active. A deferred manual download is consumed once after a fresh eligible
+listing, including after restart. The native retry observer distinguishes a
+conflicting request ID and missing terminal publication. Either condition stops
+the periodic timer and offers the official Mac installer in About and the update
+panel. Opening the image with a failed handoff but no restart context asks the
+user to confirm the selected storage folders and pins that request ID before
+entering the existing signed repair flow. Replacing a proven
 failed request requires a fresh check under the handoff lock at publication.
 
 The signed maintenance entry accepts an explicit target. Opening the app on the official
@@ -845,9 +873,12 @@ malformed roots or records refuse without native exceptions or evidence mutation
 The independent CLI handles terminal recovery only; orphan recovery and orphan
 intents require the signed App entry. Probe limits and schema come from the terminal
 protocol owner, while storage-identity schema is independent of intent schema.
-Before storage admission, repair begin/completed/failed diagnostics use the OS log
-with selection presence and successful request/build identifiers, not private paths
-or a product log that would require opening a profile.
+Before storage admission, the signed repair entry writes to the macOS system log
+under `ScholarSeedStartup`. Each repair step emits a start and an end with a
+matching sequence number within the process. The end includes its result and
+duration. The request ID is included once identified. Filter by process ID and
+request ID to follow signature checks, native qualification and retirement,
+desktop record retirement, and the final launch preparation.
 
 `compilation.cjs` owns shared repair flags, frameworks and support units; both native
 modules and recovery tools fingerprint that recipe. Native contracts directly cover

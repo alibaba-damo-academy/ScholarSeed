@@ -244,6 +244,8 @@ export function setAccountBase(url: string): void {
   baseUrl = (url || '').replace(/\/+$/, '')
 }
 
+export const OFFICIAL_SITE_URL = 'https://scholarseed.damo.alibaba.com'
+
 export function accountBase(): string {
   return baseUrl
 }

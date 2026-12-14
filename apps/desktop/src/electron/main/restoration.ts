@@ -140,8 +140,9 @@ const REPAIR_PHASES = [
   'intent',
   'native-retirement',
   'desktop-retirement',
+  'release-qualification',
 ] as const
-type RepairPhase = (typeof REPAIR_PHASES)[number]
+export type RepairPhase = (typeof REPAIR_PHASES)[number]
 const DIAGNOSTIC_CODES = new Set<string>([...RESTORATION_CODES, ...INSPECTION_ERROR_CODES])
 const NATIVE_DIAGNOSTIC_CODES = new Set([
   'ERR_TERMINAL_ABANDON',
@@ -492,7 +493,15 @@ function validateSelection(
 export async function applyTerminalRecovery(
   options: TerminalRestorationOptions,
   runtime: TerminalRestorationRuntime,
-  { requireIntent, automatic }: { requireIntent?: boolean; automatic?: true } = {}
+  {
+    requireIntent,
+    automatic,
+    onPhase,
+  }: {
+    requireIntent?: boolean
+    automatic?: true
+    onPhase?: (phase: RepairPhase) => void
+  } = {}
 ) {
   if (runtime.platform !== 'darwin' || !Number.isSafeInteger(runtime.uid) || runtime.uid < 0)
     throw new TerminalRestorationError('unsupported_platform')
@@ -672,6 +681,10 @@ export async function applyTerminalRecovery(
   let failure: unknown
   let releaseUncertain = false
   let phase: RepairPhase = 'directories'
+  const enterPhase = (next: RepairPhase) => {
+    phase = next
+    onPhase?.(next)
+  }
   let result:
     | {
         schema: number
@@ -695,6 +708,7 @@ export async function applyTerminalRecovery(
       }
     | undefined
   try {
+    enterPhase('directories')
     const launchDirectory = dirname(contextPath)
     let needsLaunchDirectory = false
     if (!contextRecord && options.selection) {
@@ -730,7 +744,7 @@ export async function applyTerminalRecovery(
       : tools.native.pin(dirname(options.handoff), false)
     if (handoffPin !== undefined) pins.push(handoffPin)
     recordLock = acquireUpdateLaunchRecordLock(tools.native, contextPin)
-    phase = 'qualification'
+    enterPhase('qualification')
     if (contextRequest) {
       verifyRepairContext()
       checkContextRequest(!!intent)
@@ -873,7 +887,7 @@ export async function applyTerminalRecovery(
       }
     }
     await verifySignature()
-    phase = 'intent'
+    enterPhase('intent')
     const intentBytes = originalIntent?.bytes ?? Buffer.from(canonical(intent) + '\n')
     const intentSha256 = digest(intentBytes)
     if (intentBytes.length > INTENT_BYTES) throw new TerminalRestorationError('invalid_intent')
@@ -958,14 +972,14 @@ export async function applyTerminalRecovery(
     writesStarted = true
     verifyNative()
     if (options.recovery !== undefined && !contextRequest?.authorized) {
-      phase = 'native-retirement'
+      enterPhase('native-retirement')
       if (typeof qualification.repair !== 'function')
         throw new TerminalRestorationError('qualification_refused')
       nativeRetirementStarted = true
       qualification.repair()
       verifyNative()
     }
-    phase = 'desktop-retirement'
+    enterPhase('desktop-retirement')
     marker('context', true)
     if (
       contextRecord &&
@@ -983,13 +997,13 @@ export async function applyTerminalRecovery(
     validateRecords()
     await verifySignature()
     if (options.recovery === 'orphan' && !contextRequest?.authorized) {
-      phase = 'native-retirement'
+      enterPhase('native-retirement')
       if (typeof qualification.repair !== 'function')
         throw new TerminalRestorationError('qualification_refused')
       qualification.repair()
       verifyNative()
     }
-    phase = 'desktop-retirement'
+    enterPhase('desktop-retirement')
     marker('handoff', true)
     if (
       handoffRecord &&
@@ -1046,6 +1060,7 @@ export async function applyTerminalRecovery(
   }
   if (!releaseUncertain) {
     try {
+      if (!failure) enterPhase('release-qualification')
       if (recordLock !== undefined) tools.native.release(recordLock)
       while (pins.length) tools.native.release(pins.pop())
       domains?.close()

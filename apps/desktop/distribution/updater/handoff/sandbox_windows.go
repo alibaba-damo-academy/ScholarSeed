@@ -49,6 +49,7 @@ const (
 	sandboxRepairACL
 	sandboxProfileACL
 	sandboxSharedReadACL
+	sandboxLogArchiveACL
 )
 
 type sandboxAncestor struct {

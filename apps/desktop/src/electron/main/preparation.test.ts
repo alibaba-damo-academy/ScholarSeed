@@ -30,6 +30,41 @@ function deferred() {
   return { promise, resolve }
 }
 
+test('a deferred click survives restart and consumes the freshly listed successor once', async () => {
+  let saved: PreparationCheckpoint | null = null
+  const attempts: string[] = []
+  const first = release('202612101001')
+  const next = release('202612101002')
+  const create = () =>
+    new UpdatePreparation(
+      async ({ candidate, origin }) => {
+        attempts.push(candidate.id + '/' + origin)
+        return true
+      },
+      {
+        load: () => saved,
+        save: (value) => {
+          saved = value
+        },
+        failed: (error) => {
+          throw error
+        },
+      },
+      TEST_POLICY
+    )
+  const old = create()
+  assert.ok(old.deferManual(first))
+  assert.ok(old.deferManual(first))
+  assert.deepEqual(attempts, [])
+  const restarted = create()
+  restarted.observe(next)
+  assert.equal(restarted.resumeDeferred(first), false)
+  assert.ok(restarted.resumeDeferred(next))
+  await restarted.settled()
+  assert.equal(restarted.resumeDeferred(next), false)
+  assert.deepEqual(attempts, [next.id + '/manual'])
+})
+
 test('archive limits block the same candidate across backoff and restart but allow newer builds', async () => {
   let checkpoint: PreparationCheckpoint | null = null
   let now = 1_000

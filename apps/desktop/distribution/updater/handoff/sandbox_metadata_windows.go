@@ -50,6 +50,11 @@ func sandboxBinACL(before sandboxSecurity, user string) ([]byte, error) {
 }
 
 func sandboxMaintenanceACL(before sandboxSecurity, user, group string, directory bool, mode sandboxACLMode, readers ...string) ([]byte, error) {
+	// Archive review never produces a writable ACL for the old file.
+	archiveReview := mode == sandboxLogArchiveACL
+	if archiveReview {
+		mode = sandboxAncestorACL
+	}
 	// Keep the write plan separate from the ACL used to review the native
 	// group's existing RWX/DELETE allowance. Retained entries stay byte-exact.
 	original := before.acl
@@ -100,6 +105,10 @@ func sandboxMaintenanceACL(before sandboxSecurity, user, group string, directory
 			}
 		}
 		if !recognized {
+			if archiveReview && !directory && before.owner == user && access&^uint32(toolFullAccess) == 0 {
+				position += size
+				continue
+			}
 			// Only a direct daily log owned by the original user may drop
 			// an explicit RX grant for a logon outside the current token.
 			if directory || mode != sandboxAncestorACL || before.owner != user ||
@@ -141,6 +150,9 @@ func sandboxMaintenanceACL(before sandboxSecurity, user, group string, directory
 	}
 	if err := validateSandboxACL(normalized, user, group, mode, readers...); err != nil {
 		return nil, err
+	}
+	if archiveReview {
+		return nil, nil
 	}
 	if sufficient {
 		return retained, nil
@@ -295,9 +307,15 @@ func sandboxPrepareMetadata(home, user, group string, readers ...string) (failur
 	if err != nil {
 		return err
 	}
+	today := "sandbox." + time.Now().UTC().Format(time.DateOnly) + ".log"
+	var rollover *sandboxMetadataChange
+	var activePath string
 	logCount := 0
 	for _, entry := range entries {
-		if !sandboxMetadataLog(entry.Name()) {
+		// Future-dated entries may become active across UTC midnight. Historical
+		// entries are only retention candidates for the native rolling logger.
+		base := strings.ToLower(entry.Name())
+		if base < today || !sandboxMetadataLog(base) {
 			continue
 		}
 		object = sandboxObjectLog
@@ -320,13 +338,51 @@ func sandboxPrepareMetadata(home, user, group string, readers ...string) (failur
 		}
 		acl, err := sandboxMetadataACL(before, user, group, false, readers...)
 		if err != nil {
+			var check *sandboxCheckError
+			if base == today && rollover == nil && before.owner == user && errors.As(err, &check) && check.rule == sandboxRulePrincipal {
+				// Check every remaining ACE before preserving the old object.
+				_, err = sandboxMaintenanceACL(before, user, group, false, sandboxLogArchiveACL, readers...)
+				if err == nil {
+					defer syscall.CloseHandle(handle)
+					rollover = &sandboxMetadataChange{handle: handle, before: before, object: sandboxObjectLog}
+					activePath = filepath.Join(target, entry.Name())
+					continue
+				}
+			}
 			syscall.CloseHandle(handle)
 			return err
 		}
 
 		changes = append(changes, sandboxMetadataChange{handle, before, acl, false, sandboxObjectLog})
 	}
-	return sandboxMetadataApply(home, user, group, changes, readers...)
+	if err := sandboxMetadataApply(home, user, group, changes, readers...); err != nil {
+		return err
+	}
+	if rollover != nil {
+		// Keep MAXIMUM_ALLOWED for non-propagating ACL maintenance. Its DELETE
+		// access can conflict with child renames on Windows Server 2019.
+		maintained, err := sandboxSnapshot(dir)
+		if err != nil {
+			return err
+		}
+		if err := directory.Close(); err != nil {
+			return err
+		}
+		parent, err := sandboxOpen(target, toolReadControl|syscall.FILE_LIST_DIRECTORY)
+		if err != nil {
+			return err
+		}
+		defer syscall.CloseHandle(parent)
+		current, err := sandboxSnapshot(parent)
+		if err != nil {
+			return err
+		}
+		if current.fingerprint() != maintained.fingerprint() {
+			return sandboxCheckFailure(sandboxRuleDrift, errors.New("daily log directory changed before rollover"))
+		}
+		return sandboxRotateDailyLog(parent, activePath, user, group, *rollover, readers...)
+	}
+	return nil
 }
 
 // Native elevated setup cannot create this sibling beneath the original user's

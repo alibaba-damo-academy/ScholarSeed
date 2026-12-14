@@ -844,6 +844,7 @@ test('update preparation and activation failures use current-language resources 
     ['preparation_read_only_volume', 'preparationReadOnlyVolume', 'preparation'],
     ['activation_candidate_changed', 'activationCandidateChanged', 'check'],
     ['activation_unavailable', 'activationUnavailable', 'install'],
+    ['preparation_repair_required', 'preparationRepairRequired', 'preparation'],
     ['activation_recovery_required', 'activationRecoveryRequired', 'install'],
     ['preparation_unverified', 'preparationUnverified', 'install'],
     ['activation_authorization_required', 'activationAuthorizationRequired', 'install'],
