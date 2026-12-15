@@ -115,7 +115,9 @@ import {
 import { retryMacCleanup } from './squirrelcleanup.ts'
 import {
   decideUpdateRecovery,
+  macPreparationBlock,
   macRestartFailure,
+  type MacPreparationBlock,
   type MacRestartReadiness,
   type PreparationPublication,
 } from './recovery.ts'
@@ -2377,7 +2379,7 @@ export async function inspectMacPreparationHandoff(
   log: LogSink,
   mode: 'prepare' | 'observe' | 'preserve' | 'verify',
   candidate?: LatestVersionMeta
-): Promise<MacPreparationHandoff | 'pending' | 'probe-unavailable' | 'read-only' | null> {
+): Promise<MacPreparationHandoff | MacPreparationBlock | 'probe-unavailable' | 'read-only'> {
   const home = desktopHome()
   const path = squirrelHandoffPath(home)
   if (mode === 'prepare' && candidate && squirrel?.authorizationCancelled) {
@@ -2520,15 +2522,18 @@ export async function inspectMacPreparationHandoff(
           realpathSync(resolve(dirname(process.execPath), '..', '..')),
           true
         )
-        if (status === 'installing' || status === 'restoring') {
+        if ((status === 'installing' || status === 'restoring') && unchanged()) {
           result = 'pending'
           reason = status
           return 'pending'
         }
       }
       reason =
-        snapshotChanged || observation ? 'handoff-changed' : (reason ?? 'replacement-unconfirmed')
-      if (reason === 'native-helper-running') result = 'pending'
+        snapshotChanged || observation || !unchanged()
+          ? 'handoff-changed'
+          : (reason ?? 'replacement-unconfirmed')
+      const block = macPreparationBlock(reason)
+      if (block === 'pending') result = 'pending'
       recordRecoveryObservation(log, {
         phase: 'preparation',
         event: 'retained-handoff',
@@ -2542,7 +2547,7 @@ export async function inspectMacPreparationHandoff(
         previousBuild: prior?.buildNumber,
         requestedBuild: candidate?.build_number,
       })
-      return null
+      return block
     }
     if (mode === 'observe') lastRecoveryObservations.delete('retained-handoff')
     reason = undefined
@@ -2703,9 +2708,8 @@ export function macInstallationRequested(): boolean {
 export async function recoverMacPreparation(
   log: LogSink,
   observing = false,
-  requestedBuild?: string,
-  repairRequired?: () => void
-): Promise<MacStartupAdmission | null> {
+  requestedBuild?: string
+): Promise<MacStartupAdmission | MacPreparationBlock> {
   const installation = squirrel
   if (!macPreparationRecoveryPending() || !installation) return null
   const home = desktopHome()
@@ -2762,11 +2766,12 @@ export async function recoverMacPreparation(
       !cancelled &&
       (!outcome || !sameSquirrelBinding(handoff.binding, outcome.request.binding))
     ) {
-      endStep(
-        !outcome && nativeReason === 'native-helper-running' ? 'pending' : 'failed',
-        !outcome ? (nativeReason ?? 'native-outcome-unconfirmed') : 'request-binding-changed'
-      )
-      return null
+      const reason = outcome
+        ? 'request-binding-changed'
+        : (nativeReason ?? 'native-outcome-unconfirmed')
+      const block = macPreparationBlock(reason)
+      endStep(block === 'pending' ? 'pending' : 'failed', reason)
+      return block
     }
     endStep(
       'ok',
@@ -2829,12 +2834,7 @@ export async function recoverMacPreparation(
     if (qualified) stage = 'release-failed-preparation'
     if (!qualified || !installation.releaseFailedPreparation(handoff)) {
       endStep('failed', qualified ? 'installation-changed' : reason, { stage, errorCode })
-      if (
-        !qualified &&
-        (reason === 'journal-request-mismatch' || reason === 'journal-publication-missing')
-      )
-        repairRequired?.()
-      return null
+      return qualified ? null : macPreparationBlock(reason)
     }
     forgetMacCancellation(path)
     squirrel = null
