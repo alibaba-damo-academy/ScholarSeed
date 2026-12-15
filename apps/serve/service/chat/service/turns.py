@@ -106,6 +106,7 @@ from service.chat.runtime.activation import (
     SessionActivationError,
     session_open_retry_error,
 )
+from service.chat.runtime.evidence import TRACE_CHECKPOINT_FAILED, TraceCheckpointError
 from service.chat.runtime.interaction import PRODUCT_USER_INPUT_METHOD
 from service.chat.runtime.live import (
     PENDING_HIL_BLOCKER,
@@ -251,6 +252,7 @@ TURN_RESULT_SAFE_ERRORS = ACTIVATION_SAFE_ERRORS | frozenset(
         RESOURCE_BASELINE_FAILED,
         RESOURCE_BASELINE_PERMISSION_DENIED,
         SESSION_MODEL_SWITCH_FAILED,
+        TRACE_CHECKPOINT_FAILED,
         CredentialAdmissionError.code,
         ASSISTANT_CONTEXT_UNAVAILABLE,
         *(f"assistant_context_{kind.value}" for kind in AssistantContextFailureKind),
@@ -1272,7 +1274,7 @@ class TurnService:
         except Exception as exc:
             error = (
                 exc.safe_error
-                if isinstance(exc, SessionActivationError)
+                if isinstance(exc, (SessionActivationError, TraceCheckpointError))
                 else (
                     CredentialAdmissionError.code
                     if isinstance(exc, CredentialAdmissionError)
