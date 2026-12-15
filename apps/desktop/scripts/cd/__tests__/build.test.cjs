@@ -736,16 +736,19 @@ test('data location is runtime read-only; container root is the only runtime-mut
   const aboutPage = ACCOUNT_PANEL_SOURCE.match(/function AboutPage\(\)[\s\S]*?\nfunction /)
   assert.ok(aboutPage, 'AboutPage function not found')
   assert.doesNotMatch(aboutPage[0], /storageConfig|commitDataHome|pickDir|dataHome/)
-  // 「数据存储」页：home 行只读（无更改按钮）+ 安装期说明；容器根行可改 + 重启/失败提示。
+  // Storage shows a read-only data home with platform-specific guidance.
+  // The container root can be changed, and its description explains when changes apply.
   const storagePage = ACCOUNT_PANEL_SOURCE.match(/function DataStoragePage\(\)[\s\S]*?\nfunction /)
   assert.ok(storagePage, 'DataStoragePage function not found')
   assert.match(storagePage[0], /data-testid="storage-data-home"/)
-  assert.match(storagePage[0], /t\('accountPanel\.storage\.dataHomeDescription'\)/)
+  assert.match(
+    storagePage[0],
+    /isWindows\s*\?\s*t\('accountPanel\.storage\.dataHomeDescriptionWindows'\)\s*:\s*t\('accountPanel\.storage\.dataHomeDescription'\)/
+  )
   assert.doesNotMatch(storagePage[0], /commitDataHome/)
-  assert.match(storagePage[0], /t\('accountPanel\.storage\.installTimeNoteWin'\)/)
   assert.match(storagePage[0], /data-testid="storage-container-root-change"/)
   assert.match(storagePage[0], /saveWorkspaceRoot\(picked\)/)
-  assert.match(storagePage[0], /data-testid="storage-container-root-restart"/)
+  assert.match(storagePage[0], /t\('accountPanel\.storage\.containerRootDescription'\)/)
   assert.match(storagePage[0], /data-testid="storage-container-root-failed"/)
   // 首启一次性「高级」入口：独立组件，四条件门控 + storageFirstLaunchSeen 消费一次。
   const FIRST_LAUNCH_SOURCE = fs.readFileSync(
@@ -808,7 +811,10 @@ test('discovery keeps newer builds available without discarding a macOS ready pa
   }).outputText
   let snapshot
   let installing = false
+  const macOS = 'darwin'
   const publish = runInNewContext(`${code}\npublishUpdateCheckResult`, {
+    process: { platform: macOS },
+    MACOS_PLATFORM: macOS,
     previewPolicyChanging: false,
     updateChecks: { isCurrent: () => true },
     updater: { isCurrentPreviewResult: () => true },
