@@ -3403,6 +3403,79 @@ class CodexServiceContract(unittest.IsolatedAsyncioTestCase):
         self.live.rebind_vendor_thread(legacy.opaque_session_ref)
         return legacy
 
+    async def _trace_restart_fixture(
+        self,
+    ) -> tuple[TurnService, SessionService, FakeRuntimeProvider, AsyncMock]:
+        self.adapter.history = (
+            HistoryEntry("user", "old question", "old", "old-user"),
+            HistoryEntry("assistant", "old answer", "old", "old-assistant"),
+        )
+        self.live.retarget_environment({"MODEL_FIXTURE": "old"})
+        resumed = FakeRuntimeSession(self.adapter)
+        resumed.submit = AsyncMock(wraps=resumed.submit)
+        runtime, provider = self.runtime_service(AsyncMock(return_value=resumed))
+        service = self.session_service(runtime)
+        turns = TurnService(
+            {PRODUCT_SESSION_ID: self.live},
+            self.logger,
+            prepare=service.prepare_turn,
+            activities=Activities(),
+        )
+        return turns, service, provider, resumed.submit
+
+    async def test_trace_recovery_allows_followup_on_the_original_session(self) -> None:
+        turns, service, provider, submitted = await self._trace_restart_fixture()
+        with patch("damoatrace.recording.writer.EvidenceWriter.emit", side_effect=TimeoutError()):
+            self.live._trace.resource("granted")
+        self.live._trace.resource("recovered")
+        result, status = await turns.post(
+            PRODUCT_SESSION_ID,
+            {"input": [{"type": "text", "text": "followup"}], "wait": True},
+            side=False,
+        )
+        self.assertEqual(status, 202, result)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(len(provider.resumed), 1)
+        self.assertEqual(provider.opened, [])
+        submitted.assert_awaited_once()
+        texts = [item.get("text") for item in service.history(PRODUCT_SESSION_ID)["turns"]]
+        self.assertEqual(texts[:2], ["old question", "old answer"])
+        self.assertEqual(texts.count("followup"), 1)
+
+    async def test_trace_checkpoint_blocks_until_recovery_then_resends_once(self) -> None:
+        turns, service, provider, submitted = await self._trace_restart_fixture()
+        with (
+            patch("damoatrace.recording.writer.EvidenceWriter.checkpoint", side_effect=OSError()),
+            patch.object(self.runtime_session, "commit_suspend") as commit,
+        ):
+            result, _ = await turns.post(
+                PRODUCT_SESSION_ID,
+                {"input": [{"type": "text", "text": "retry me"}], "wait": True},
+                side=False,
+            )
+            self.assertEqual(result["error"], "runtime_trace_checkpoint_failed", result)
+            message_id = result["turn_id"]
+            receipt, status = await turns.send_queued(PRODUCT_SESSION_ID, message_id)
+            self.assertEqual(status, 202, receipt)
+            await asyncio.wait_for(self.live.resource_task, 2)
+            queued = self.catalog.queued_message(PRODUCT_SESSION_ID, message_id)
+            self.assertEqual(queued.state, QueuedMessageState.FAILED)
+            self.assertEqual(queued.safe_error, "runtime_trace_checkpoint_failed")
+            self.assertIsNone(queued.operation_seq)
+            commit.assert_not_awaited()
+            submitted.assert_not_awaited()
+            self.assertEqual(provider.resumed, [])
+        receipt, status = await turns.send_queued(PRODUCT_SESSION_ID, message_id)
+        self.assertEqual(status, 202, receipt)
+        await asyncio.wait_for(self.live.resource_task, 2)
+        self.assertEqual(len(provider.resumed), 1)
+        self.assertEqual(provider.opened, [])
+        submitted.assert_awaited_once()
+        self.assertEqual(submitted.await_args.args[0].command_id, message_id)
+        texts = [item.get("text") for item in service.history(PRODUCT_SESSION_ID)["turns"]]
+        self.assertEqual(texts[:2], ["old question", "old answer"])
+        self.assertEqual(texts.count("retry me"), 1)
+
     async def test_missing_history_on_followup_rebuilds_only_the_old_dialogue(self) -> None:
         self.assertTrue(await self.live.suspend_runtime())
         original = self.catalog.runtime_binding(PRODUCT_SESSION_ID)
