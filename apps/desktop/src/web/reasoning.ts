@@ -12,10 +12,11 @@ const REASONING_KEYS = {
   xhigh: { key: 'reasoning.xhigh', compactKey: 'reasoning.xhighShort' },
   max: { key: 'reasoning.max', compactKey: 'reasoning.maxShort' },
   ultra: { key: 'reasoning.ultra', compactKey: 'reasoning.ultraShort' },
+  persistent: { key: 'reasoning.persistent', compactKey: 'reasoning.persistentShort' },
 } as const
 /**
  * Strength order used to pick the lowest declared level. Mirrors the backend's
- * REASONING_EFFORT_LEVELS (service/inference/reasoning.py) — one order, both ends.
+ * REASONING_EFFORT_LEVELS (service/settings/capabilities.py) — one order, both ends.
  */
 const EFFORT_STRENGTH_ORDER = Object.keys(REASONING_KEYS)
 
