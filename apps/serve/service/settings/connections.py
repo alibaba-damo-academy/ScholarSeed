@@ -26,7 +26,9 @@ from service.settings.capabilities import (
     MAX_OUTPUT_TOKENS_KEY,
     MODALITY_KINDS,
     REASONING_EFFORT_LEVELS,
+    REASONING_EFFORTS_KEY,
     modality_flags,
+    subscription_efforts,
     vendor_capability_hint,
 )
 from service.settings.oauth import OAUTH_PROVIDERS
@@ -243,7 +245,9 @@ def _selected_models(profile: Mapping[str, Any]) -> list[dict[str, Any]]:
         seen_ids.add(model_id)
         model: dict[str, Any] = {MODEL_ID_KEY: model_id, MODEL_LABEL_KEY: label}
         if isinstance(entry, Mapping):
-            _apply_declared_capability(model, entry, model_id)
+            _apply_declared_capability(
+                model, entry, model_id, subscription=is_oauth_connection(profile)
+            )
             # 读取即重建条目, 所以隐藏标记必须在这里显式承接: 漏掉它的话每次 _read 都会把
             # 用户关掉的模型悄悄放回模型菜单。
             if bool(entry.get(MODEL_HIDDEN_KEY)):
@@ -253,15 +257,21 @@ def _selected_models(profile: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 def _apply_declared_capability(
-    model: dict[str, Any], entry: Mapping[str, Any], model_id: str
+    model: dict[str, Any], entry: Mapping[str, Any], model_id: str, *, subscription: bool
 ) -> None:
     """把用户对该模型的能力声明写进落盘条目；没声明的字段不落盘（区别于声明为 0）。"""
 
-    efforts = _declared_str_list(
-        entry, "reasoning_efforts", model_id, REASONING_EFFORT_LEVELS, "reasoning effort"
+    # Older clients can echo unfiltered directory metadata when saving a selection.
+    raw_efforts = entry.get(REASONING_EFFORTS_KEY)
+    efforts = (
+        subscription_efforts(raw_efforts)
+        if subscription and isinstance(raw_efforts, list)
+        else _declared_str_list(
+            entry, REASONING_EFFORTS_KEY, model_id, REASONING_EFFORT_LEVELS, "reasoning effort"
+        )
     )
-    if efforts is not None:
-        model["reasoning_efforts"] = efforts
+    if efforts:
+        model[REASONING_EFFORTS_KEY] = efforts
     modalities = _declared_str_list(
         entry, INPUT_MODALITIES_KEY, model_id, MODALITY_KINDS, "input modality"
     )

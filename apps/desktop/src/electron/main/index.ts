@@ -404,7 +404,12 @@ import { DiagnosticLog, isRendererDiagnostic } from './logfile'
 import { AsyncFileLog } from './logging'
 import { advancesArtifact, backgroundPreparationPolicy, UpdatePreparation } from './preparation.ts'
 import { nextUpdateCheckAt, UpdateChecks } from './checks.ts'
-import { decideUpdateRecovery, macRestartFailure, type MacRestartReadiness } from './recovery.ts'
+import {
+  decideUpdateRecovery,
+  macRestartFailure,
+  type MacPreparationBlock,
+  type MacRestartReadiness,
+} from './recovery.ts'
 import { retryableSquirrelObservation } from './squirrel.ts'
 import {
   IMPORT_PICKER_TARGET,
@@ -1307,15 +1312,15 @@ const updateChecks = new UpdateChecks(async (isActive) => {
       if (updater.macSourceVerificationPending(blocked.candidate)) pendingSource = blocked.candidate
       else await checkMacRestartReadiness(blocked.candidate)
     } else {
-      if (updater.macPreparationRecoveryPending()) {
-        await updater.recoverMacPreparation(pushLog, true, blocked.candidate?.build_number, () => {
-          if (canObserveHandoff())
-            publishUpdateSnapshot({ ...blocked, errorFallback: 'preparation_repair_required' })
-        })
-      }
-      const handoff = canObserveHandoff()
-        ? await updater.inspectMacPreparationHandoff(pushLog, 'observe', blocked.candidate)
+      const recovered = updater.macPreparationRecoveryPending()
+        ? await updater.recoverMacPreparation(pushLog, true, blocked.candidate?.build_number)
         : undefined
+      const handoff =
+        recovered === null || typeof recovered === 'string'
+          ? recovered
+          : canObserveHandoff()
+            ? await updater.inspectMacPreparationHandoff(pushLog, 'observe', blocked.candidate)
+            : undefined
       if (handoff !== undefined && canObserveHandoff()) {
         const decision = decideUpdateRecovery({
           owner: handoff,
@@ -1334,6 +1339,8 @@ const updateChecks = new UpdateChecks(async (isActive) => {
         ) {
           publishUpdateSnapshot({ ...blocked, errorFallback: decision.errorFallback })
         }
+        // An explicit check can enter or leave repair without a background poll to reset the timer.
+        if (currentUpdateSnapshot() !== blocked) armBackgroundUpdateCheck()
       }
     }
   }
@@ -2676,45 +2683,32 @@ const updatePreparation = new UpdatePreparation(
         runBackgroundUpdateCheck()
         return true
       }
+      let block: MacPreparationBlock | undefined
       if (
         !attempt.verifySource &&
         !completeUpdateLaunch &&
         !macShutdownReady &&
         updater.macPreparationRecoveryPending()
       ) {
-        let repairRequired = false
         const recovered = await updater.recoverMacPreparation(
           pushLog,
           false,
-          candidate.build_number,
-          () => {
-            repairRequired = true
-          }
+          candidate.build_number
         )
-        if (recovered) macStartupDecision = recovered
         if (!isCurrent()) return false
-        if (!recovered) {
-          record('finish', 'failed')
-          publishUpdateSnapshot({
-            ...currentUpdateSnapshot(),
-            phase: 'failed',
-            candidate,
-            errorOrigin: 'preparation',
-            errorFallback: repairRequired
-              ? 'preparation_repair_required'
-              : 'activation_recovery_required',
-            installation: undefined,
-          })
-          return false
-        }
+        if (recovered && typeof recovered === 'object') macStartupDecision = recovered
+        else block = recovered
       }
       if (attempt.verifySource && (completeUpdateLaunch || macShutdownReady)) return false
       const mode = completeUpdateLaunch || macShutdownReady ? 'preserve' : 'prepare'
-      const handoff = await updater.inspectMacPreparationHandoff(
-        pushLog,
-        attempt.verifySource ? 'verify' : mode,
-        candidate
-      )
+      const handoff =
+        block === undefined
+          ? await updater.inspectMacPreparationHandoff(
+              pushLog,
+              attempt.verifySource ? 'verify' : mode,
+              candidate
+            )
+          : block
       if (!isCurrent()) return false
       if (
         handoff === 'probe-unavailable' &&
@@ -7243,32 +7237,33 @@ function runBackgroundUpdateCheck(): void {
     .run()
     .then(async (result) => {
       if (!updateChecks.isCurrent(result)) return
+      const before = currentUpdateSnapshot()
       if (
         !completeUpdateLaunch &&
         !macShutdownReady &&
         !updatePreparation.running &&
+        !updateHandoffBlocked(before.errorFallback) &&
         updater.macPreparationRecoveryPending()
       ) {
-        const before = currentUpdateSnapshot()
-        const recovered =
-          before.errorFallback === 'preparation_repair_required'
-            ? null
-            : await updater.recoverMacPreparation(
-                pushLog,
-                true,
-                result.latest?.build_number,
-                () => {
-                  if (updateChecks.isCurrent(result) && currentUpdateSnapshot() === before)
-                    publishUpdateSnapshot({
-                      ...before,
-                      phase: 'failed',
-                      errorOrigin: 'preparation',
-                      errorFallback: 'preparation_repair_required',
-                    })
-                }
-              )
-        if (!updateChecks.isCurrent(result)) return
-        if (recovered) {
+        const recovered = await updater.recoverMacPreparation(
+          pushLog,
+          true,
+          result.latest?.build_number
+        )
+        if (!updateChecks.isCurrent(result) || currentUpdateSnapshot() !== before) return
+        if (typeof recovered === 'string') {
+          const decision = decideUpdateRecovery({
+            owner: recovered,
+            successorEligibility: 'unrejected',
+          })
+          if (decision.action === 'hold')
+            publishUpdateSnapshot({
+              ...before,
+              phase: 'failed',
+              errorOrigin: 'preparation',
+              errorFallback: decision.errorFallback,
+            })
+        } else if (recovered) {
           macStartupDecision = recovered
           if (
             !preparationPolicy &&

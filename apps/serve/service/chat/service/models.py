@@ -82,6 +82,7 @@ from service.settings.capabilities import (
     modality_flags,
     option_payload,
     reasoning_option,
+    subscription_efforts,
     unverified_reason,
     vendor_capability_hint,
 )
@@ -2005,6 +2006,10 @@ def _subscription_directory_capability(native: Mapping[str, Any]) -> dict[str, A
     if modalities and all(modality in MODALITY_KINDS for modality in modalities):
         out.update({INPUT_MODALITIES_KEY: modalities, **modality_flags(modalities)})
     efforts = native.get(REASONING_EFFORTS_KEY)
+    # Older snapshots may contain levels that the current client cannot select.
+    if isinstance(efforts, list):
+        efforts = subscription_efforts(efforts)
+    default = str(native.get("reasoning_effort") or "").strip().lower()
     options = native.get(REASONING_OPTIONS_KEY)
     if efforts is not None:
         out[REASONING_EFFORTS_KEY] = efforts
@@ -2012,11 +2017,10 @@ def _subscription_directory_capability(native: Mapping[str, Any]) -> dict[str, A
         out[REASONING_OPTIONS_KEY] = options
     elif isinstance(efforts, list):
         option: dict[str, Any] = {"kind": EFFORT_FORM, "values": efforts}
-        default = str(native.get("reasoning_effort") or "")
         if default in efforts:
             option["default"] = default
         out[REASONING_OPTIONS_KEY] = [option] if efforts else []
-    out["reasoning_effort"] = native.get("reasoning_effort", "")
+    out["reasoning_effort"] = default if default in (efforts or ()) else ""
     return out
 
 

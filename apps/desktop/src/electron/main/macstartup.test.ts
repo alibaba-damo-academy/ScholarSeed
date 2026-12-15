@@ -28,7 +28,7 @@ import ts from 'typescript'
 import { assertUpdateSpace } from './download.ts'
 import { InstallationProgress } from './installation.ts'
 import { readRecord, writeJson } from './journal.ts'
-import { decideUpdateRecovery } from './recovery.ts'
+import { decideUpdateRecovery, macPreparationBlock } from './recovery.ts'
 import { ActivationCandidateChanged } from './update-authorization.ts'
 import { retryUpdate } from './retry.ts'
 import { repairNativePaths } from './repair.ts'
@@ -333,6 +333,7 @@ function harness(home: string, recordPath: string, channel: string, platform = '
     squirrel: null as { committed: boolean } | null,
     readReadyState: () => null,
     decideUpdateRecovery,
+    macPreparationBlock,
     rejections,
     unpublishedRejections: new rejections.UnpublishedRejections(),
     previewCandidateAllowed: () => true,
@@ -536,6 +537,100 @@ async function restoredRecord(home: string, bytes: string) {
     acknowledgement,
     state,
   }
+}
+
+for (const [code, block, fallback] of [
+  ['ERR_TERMINAL_OTHER_REQUEST', 'repair-required', 'preparation_repair_required'],
+  ['ERR_TERMINAL_MISSING_PUBLICATION', 'repair-required', 'preparation_repair_required'],
+  ['ERR_TERMINAL_OPEN', null, 'activation_recovery_required'],
+  ['native-helper-running', 'pending', 'activation_pending'],
+  ['native-helper-status-unconfirmed', null, 'activation_recovery_required'],
+] as const) {
+  test(
+    `a reopened failed preparation preserves the native refusal: ${code}`,
+    { skip: MACOS_CONTEXT_FIXTURE_SKIP },
+    async (context) => {
+      const { home, path, states } = await records(context)
+      const { handoff, state, acknowledgement } = await restoredRecord(home, states.failed)
+      const request = JSON.parse(readFileSync(state, 'utf8'))
+      writeFileSync(
+        state,
+        JSON.stringify({
+          ...request,
+          installationAuthorized: false,
+          launchAfterInstallation: false,
+        })
+      )
+      const publisher = spawn('/usr/bin/true')
+      await once(publisher, 'exit')
+      const failed = JSON.stringify({ ...handoff, state: 'failed', sourcePid: publisher.pid })
+      writeFileSync(path, failed)
+      const receipt = readFileSync(acknowledgement)
+      const { updaterScope } = harness(home, path, 'release')
+      let closed = 0
+      const helper = code.startsWith('native-helper-')
+      if (helper) {
+        updaterScope.inspectFinishedSquirrelRequest = async (...args) => {
+          args[6]?.(code)
+          return null
+        }
+      }
+      Object.assign(updaterScope, {
+        abandonedSquirrelRequest,
+        repairNativePaths,
+        macLaunchObserver: {
+          open: () => ({
+            observe: () => {
+              throw Object.assign(new Error('native refusal'), { code })
+            },
+            close: () => closed++,
+          }),
+        },
+      })
+      for (const mode of ['prepare', 'observe'] as const) {
+        const owner = await updaterScope.exports.inspectMacPreparationHandoff(() => {}, mode)
+        assert.deepEqual(decideUpdateRecovery({ owner, successorEligibility: 'unrejected' }), {
+          action: 'hold',
+          errorFallback: fallback,
+        })
+        assert.equal(readFileSync(path, 'utf8'), failed)
+        assert.deepEqual(readFileSync(acknowledgement), receipt)
+      }
+      if (code === 'ERR_TERMINAL_OTHER_REQUEST') {
+        const inspection = context.mock.method(
+          updaterScope,
+          'inspectSquirrelStartup',
+          async (...args: Parameters<typeof inspectSquirrelStartup>) => {
+            if (args[4]) {
+              writeFileSync(path + '.replacement', failed)
+              renameSync(path + '.replacement', path)
+            }
+            return inspectSquirrelStartup(...args)
+          }
+        )
+        assert.equal(
+          await updaterScope.exports.inspectMacPreparationHandoff(() => {}, 'observe'),
+          null
+        )
+        inspection.mock.restore()
+      }
+      const live = JSON.stringify({ ...handoff, state: 'failed', sourcePid: process.pid })
+      writeFileSync(path, live)
+      const installation = { committed: true, failedPreparation: true }
+      Object.assign(updaterScope, {
+        squirrel: installation,
+        SQUIRREL_HANDOFF_LOCK: 'fixture',
+        desktopDirectoryWriter: () => ({
+          withRecordLock: (_lock: string, operation: () => void) => operation(),
+          close() {},
+        }),
+      })
+      assert.equal(await updaterScope.exports.recoverMacPreparation(() => {}), block)
+      assert.equal(updaterScope.squirrel, installation)
+      assert.equal(readFileSync(path, 'utf8'), live)
+      assert.equal(closed, helper ? 0 : code === 'ERR_TERMINAL_OTHER_REQUEST' ? 4 : 3)
+    }
+  )
 }
 
 for (const [remounted, delayed] of [
@@ -1243,7 +1338,7 @@ for (const next of [
         assert.equal(scope.squirrel, release)
         published = true
         const recovered = await scope.exports.recoverMacPreparation(() => {})
-        assert.ok(recovered)
+        assert.ok(recovered && typeof recovered === 'object')
         assert.equal(scope.squirrel, null)
         decision = recovered
       }

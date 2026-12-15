@@ -274,6 +274,15 @@ class TraceRecordingError(OSError):
     """Identify diagnostic recording failures separately from business persistence."""
 
 
+class TraceCheckpointError(RuntimeError):
+    """The current suspension checkpoint could not be persisted."""
+
+    safe_error = TRACE_CHECKPOINT_FAILED
+
+    def __init__(self) -> None:
+        super().__init__(self.safe_error)
+
+
 class SessionTrace:
     """Append metadata and, only with session consent, bounded public observations."""
 
@@ -393,20 +402,27 @@ class SessionTrace:
         )
 
     def checkpoint(self, generation: int, watermark: int) -> None:
-        if self._failure_count:
-            raise RuntimeError(TRACE_CHECKPOINT_FAILED)
-        self._emit(
-            kind=TraceKind.MODE_TRANSITION,
-            name=TRACE_RESOURCE_CHECKPOINT,
-            attributes={"attachment_generation": generation, "watermark": watermark},
-        )
-        if self._failure_count or self._writer is None:
-            raise RuntimeError(TRACE_CHECKPOINT_FAILED)
+        with self._recording.guard if self._recording else nullcontext(), self._lock:
+            # Prior gaps stay visible, but only a new failure invalidates this marker.
+            failures = self._failure_count
+            self._emit(
+                kind=TraceKind.MODE_TRANSITION,
+                name=TRACE_RESOURCE_CHECKPOINT,
+                attributes={
+                    "attachment_generation": generation,
+                    "watermark": watermark,
+                    "prior_recording_failures": failures,
+                },
+            )
+            writer = self._writer
+            if self._failure_count != failures or writer is None:
+                raise TraceCheckpointError()
+        # The writer takes its own file lock. Never hold the shared recording guard over fsync.
         try:
-            self._writer.checkpoint()
+            writer.checkpoint()
         except TRACE_FAILURES as failure:
             self._capture_failure(failure)
-            raise RuntimeError(TRACE_CHECKPOINT_FAILED) from failure
+            raise TraceCheckpointError() from failure
 
     def _runtime_name(self, suffix: str) -> str:
         return f"{self.runtime_id}.{suffix}"

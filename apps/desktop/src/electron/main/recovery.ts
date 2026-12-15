@@ -23,10 +23,21 @@ export function macRestartFailure(
   return 'activation_recovery_required'
 }
 
+// A refusal never releases the handoff. Only specific native evidence can
+// distinguish a running helper or a journal conflict from an unknown outcome.
+export type MacPreparationBlock = 'pending' | 'repair-required' | null
+
+export function macPreparationBlock(reason: string | undefined): MacPreparationBlock {
+  if (reason === 'native-helper-running') return 'pending'
+  if (reason === 'journal-request-mismatch' || reason === 'journal-publication-missing')
+    return 'repair-required'
+  return null
+}
+
 type RecoveryOwner = PreparationPublication | 'retained' | 'released'
 type SuccessorEligibility = 'rejected' | 'unrejected'
 type RecoveryInput<T extends RecoveryOwner, E extends SuccessorEligibility> = {
-  owner: T | 'pending' | 'probe-unavailable' | 'read-only' | null
+  owner: T | MacPreparationBlock | 'probe-unavailable' | 'read-only'
   successorEligibility: E
 }
 type Hold = {
@@ -35,6 +46,7 @@ type Hold = {
     UpdateInstallFallback,
     | 'activation_recovery_required'
     | 'activation_pending'
+    | 'preparation_repair_required'
     | 'preparation_probe_unavailable'
     | 'preparation_read_only_volume'
   >
@@ -58,6 +70,8 @@ export function decideUpdateRecovery({
 }: RecoveryInput<RecoveryOwner, SuccessorEligibility>): Hold | Check | Prepare<RecoveryOwner> {
   if (owner === null) return { action: 'hold', errorFallback: 'activation_recovery_required' }
   if (owner === 'pending') return { action: 'hold', errorFallback: 'activation_pending' }
+  if (owner === 'repair-required')
+    return { action: 'hold', errorFallback: 'preparation_repair_required' }
   if (owner === 'read-only')
     return { action: 'hold', errorFallback: 'preparation_read_only_volume' }
   if (owner === 'probe-unavailable')

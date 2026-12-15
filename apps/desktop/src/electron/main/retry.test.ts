@@ -128,10 +128,12 @@ test('checks resample blocked preparation without downloading or abandoning the 
   }
   let inspection:
     | 'pending'
+    | 'repair-required'
     | 'probe-unavailable'
     | null
     | (PreparationPublication & { verification?: { meta: LatestVersionMeta } }) = 'pending'
   let retryingSource = false
+  let live = false
   let reads = 0
   const run = runInNewContext(workerSource('updateChecks'), {
     decideUpdateRecovery,
@@ -151,6 +153,7 @@ test('checks resample blocked preparation without downloading or abandoning the 
     updateRestartRequested: false,
     updateInstallationInProgress: false,
     macMaintenanceUncertain: false,
+    armBackgroundUpdateCheck: () => {},
     publishUpdateSnapshot: (next: UpdateSnapshot) => {
       snapshot = next
     },
@@ -159,7 +162,8 @@ test('checks resample blocked preparation without downloading or abandoning the 
     app: { getVersion: () => '0.4.0' },
     updater: {
       checkForUpdate: async () => ({ has_update: true, latest: newer }),
-      macPreparationRecoveryPending: () => false,
+      macPreparationRecoveryPending: () => live,
+      recoverMacPreparation: async () => inspection,
       macSourceVerificationPending: () => retryingSource,
       observeMacSourceVerification: (candidate: LatestVersionMeta) => {
         assert.equal(candidate, first)
@@ -180,7 +184,21 @@ test('checks resample blocked preparation without downloading or abandoning the 
   })
   await run(() => true)
   assert.equal(snapshot.errorFallback, 'activation_pending')
+  inspection = 'repair-required'
+  await run(() => true)
+  assert.equal(snapshot.errorFallback, 'preparation_repair_required')
+  live = true
+  inspection = 'pending'
+  await run(() => true)
+  assert.equal(snapshot.errorFallback, 'activation_pending')
+  inspection = 'repair-required'
+  await run(() => true)
+  assert.equal(snapshot.errorFallback, 'preparation_repair_required')
   inspection = null
+  await run(() => true)
+  assert.equal(snapshot.errorFallback, 'activation_recovery_required')
+  assert.equal(reads, 2, 'a live owner refusal must not fall through to a second inspection')
+  live = false
   await run(() => true)
   assert.equal(snapshot.errorFallback, 'activation_recovery_required')
   inspection = { publish: () => assert.fail('an observation must not publish') }
@@ -212,7 +230,7 @@ test('checks resample blocked preparation without downloading or abandoning the 
   }
   await run(() => true)
   assert.equal(snapshot.errorFallback, 'activation_recovery_required')
-  assert.equal(reads, 6)
+  assert.equal(reads, 7)
 })
 
 async function harness(platform: 'win32' | 'darwin' = 'win32') {
@@ -741,15 +759,32 @@ test('an active native preparation remains observable while it owns the update',
 
 test('an identified journal conflict stops the periodic timer until an explicit recheck', async () => {
   const h = await harness('darwin')
-  h.context.updateSnapshot = {
-    ...h.context.updateSnapshot,
+  const context = Object.assign(h.context, {
+    completeUpdateLaunch: undefined,
+    decideUpdateRecovery,
+    updateHandoffAction,
+  })
+  context.updateSnapshot = {
+    ...context.updateSnapshot,
     phase: 'failed',
     errorOrigin: 'preparation',
-    errorFallback: 'preparation_repair_required',
+    errorFallback: 'activation_pending',
   }
-  h.context.updater.macPreparationRecoveryPending = () => true
+  let inspection = 'repair-required'
+  Object.assign(context.updater, {
+    checkForUpdate: async () => ({ has_update: false, latest: null }),
+    inspectMacPreparationHandoff: async () => inspection,
+  })
+  const check = runInNewContext(workerSource('updateChecks'), context)
   h.schedule()
-  assert.equal(h.timers.length, 0)
+  assert.ok(context.backgroundUpdateTimer)
+  await check(() => true)
+  assert.equal(h.snapshot().errorFallback, 'preparation_repair_required')
+  assert.equal(context.backgroundUpdateTimer, null)
+  inspection = 'pending'
+  await check(() => true)
+  assert.equal(h.snapshot().errorFallback, 'activation_pending')
+  assert.ok(context.backgroundUpdateTimer)
 })
 
 test('periodic checks stay armed for failed preparation but stop after installation handoff', async () => {
@@ -1078,6 +1113,49 @@ test('a temporarily unreadable downloaded owner keeps a periodic check without p
   assert.equal(nextTick, undefined)
 })
 
+for (const [outcome, fallback] of [
+  ['pending', 'activation_pending'],
+  ['repair-required', 'preparation_repair_required'],
+  ['replaced', 'preparation_failed'],
+] as const) {
+  test(`background macOS recovery respects the current preparation: ${outcome}`, async () => {
+    const h = await harness('darwin')
+    const context = Object.assign(h.context, {
+      updateChecks: new UpdateChecks(async () => ({ has_update: false, latest: null })),
+      completeUpdateLaunch: undefined,
+      UPDATE_CHECK_JITTER: 0,
+      decideUpdateRecovery,
+    })
+    context.updateSnapshot = {
+      ...h.snapshot(),
+      phase: 'failed',
+      errorOrigin: 'preparation',
+      errorFallback: 'preparation_failed',
+    }
+    let attempts = 0
+    Object.assign(context.updater, {
+      macHandoffCommitted: () => true,
+      macPreparationRecoveryPending: () => true,
+      recoverMacPreparation: async () => {
+        attempts++
+        if (outcome === 'replaced') {
+          context.updateSnapshot = { ...context.updateSnapshot, candidate: newer }
+          return 'repair-required'
+        }
+        return outcome
+      },
+    })
+    const before = h.counts().prepares
+    runInNewContext('runBackgroundUpdateCheck()', context)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    assert.equal(attempts, 1)
+    assert.equal(h.snapshot().candidate, outcome === 'replaced' ? newer : first)
+    assert.equal(h.snapshot().errorFallback, fallback)
+    assert.equal(h.counts().prepares, before)
+    assert.equal(h.timers.length, outcome === 'repair-required' ? 0 : 1)
+  })
+}
+
 test('an invalidated background poll cannot replace a newer macOS startup decision after recovery', async () => {
   const h = await harness('darwin')
   const checks = new UpdateChecks(async () => ({ has_update: false, latest: null }))
@@ -1099,7 +1177,7 @@ test('an invalidated background poll cannot replace a newer macOS startup decisi
       await new Promise<void>((resolve) => {
         resume = resolve
       })
-      return 'old'
+      return { admission: 'failed' }
     },
   })
   runInNewContext('runBackgroundUpdateCheck()', context)
