@@ -666,6 +666,10 @@ for (const outcome of [
   'manual-blocked',
   'background-blocked',
   'native-active',
+  'journal-conflict',
+  'live-active',
+  'live-conflict',
+  'live-blocked',
   'missing-receipt',
   'probe-unavailable',
   'storage-exhausted',
@@ -681,6 +685,7 @@ for (const outcome of [
     const manual =
       outcome === 'manual-ready' ||
       outcome === 'manual-blocked' ||
+      outcome.startsWith('live-') ||
       outcome === 'storage-exhausted' ||
       outcome === 'private-copy-changed'
     let staged = 0
@@ -735,7 +740,14 @@ for (const outcome of [
           return { ok: true, ready: { meta: release } }
         },
         observeRetainedMacPreparation: () => null,
+        recoverMacPreparation: async () => {
+          if (outcome === 'live-active') return 'pending'
+          if (outcome === 'live-conflict') return 'repair-required'
+          return null
+        },
         inspectMacPreparationHandoff: async (_log: unknown, mode: string) => {
+          assert.ok(!outcome.startsWith('live-'))
+          if (outcome === 'journal-conflict') return 'repair-required'
           if (outcome === 'verification-terminal')
             return mode === 'verify' ? null : { publish: () => true }
           if (outcome.endsWith('-blocked')) return null
@@ -781,7 +793,8 @@ for (const outcome of [
           return ready
         },
         macPreparationRecoveryPending: () =>
-          request !== undefined && outcome === 'private-copy-changed',
+          outcome.startsWith('live-') ||
+          (request !== undefined && outcome === 'private-copy-changed'),
       },
     })
     const pending = worker({
@@ -827,13 +840,21 @@ for (const outcome of [
       assert.equal(staged, 0)
       return
     }
-    if (outcome.endsWith('-blocked') || outcome === 'native-active') {
+    if (
+      outcome.endsWith('-blocked') ||
+      outcome.endsWith('-active') ||
+      outcome.endsWith('-conflict')
+    ) {
       assert.equal(await pending, false)
       assert.equal(staged, 0)
       assert.equal(request, undefined)
       assert.equal(
         snapshots.at(-1)?.errorFallback,
-        outcome === 'native-active' ? 'activation_pending' : 'activation_recovery_required'
+        outcome.endsWith('-active')
+          ? 'activation_pending'
+          : outcome.endsWith('-conflict')
+            ? 'preparation_repair_required'
+            : 'activation_recovery_required'
       )
       return
     }

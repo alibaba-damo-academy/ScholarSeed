@@ -251,20 +251,37 @@ class TraceEvidenceContract(unittest.TestCase):
         self.assertEqual(len(checkpoints), 1)
         self.assertEqual(checkpoints[0]["attributes"]["watermark"], 11)
 
-    def test_write_failure_is_not_erased_by_a_later_success(self) -> None:
+    def test_recovered_checkpoint_records_the_earlier_gap(self) -> None:
         with patch.object(EvidenceWriter, "emit", side_effect=OSError("disk full")):
             self.trace.resource("granted")
         self.trace.resource("later-success")
-        with self.assertRaisesRegex(RuntimeError, "checkpoint"):
-            self.trace.checkpoint(1, 9)
+        self.trace.checkpoint(1, 9)
+        rows = TraceStore(self.root, trace_file=self.trace.path, offline=True).all_events()
+        self.assertEqual(rows[-1]["attributes"]["prior_recording_failures"], 1)
+        self.assertEqual(rows[-1]["attributes"]["evidence_completeness"], "partial")
 
-    def test_flush_failure_prevents_current_and_future_checkpoints(self) -> None:
+    def test_checkpoint_requires_a_new_marker_before_flushing(self) -> None:
+        with (
+            patch.object(EvidenceWriter, "emit", side_effect=OSError("disk full")),
+            patch.object(EvidenceWriter, "checkpoint") as flush,
+        ):
+            for _ in range(2):
+                with self.assertRaisesRegex(RuntimeError, "runtime_trace_checkpoint_failed"):
+                    self.trace.checkpoint(1, 9)
+            flush.assert_not_called()
+        self.trace.checkpoint(1, 9)
+        rows = TraceStore(self.root, trace_file=self.trace.path, offline=True).all_events()
+        self.assertEqual(rows[-1]["attributes"]["prior_recording_failures"], 2)
+
+    def test_checkpoint_retries_fsync_until_it_succeeds(self) -> None:
         self.trace.resource("granted")
-        with patch.object(EvidenceWriter, "checkpoint", side_effect=OSError("fsync failed")):
-            with self.assertRaises(RuntimeError):
+        with patch.object(
+            EvidenceWriter, "checkpoint", side_effect=[OSError("fsync failed"), None]
+        ) as flush:
+            with self.assertRaisesRegex(RuntimeError, "runtime_trace_checkpoint_failed"):
                 self.trace.checkpoint(1, 9)
-        with self.assertRaises(RuntimeError):
-            self.trace.checkpoint(1, 10)
+            self.trace.checkpoint(1, 9)
+            self.assertEqual(flush.call_count, 2)
 
     def test_authoritative_product_outcomes_preserve_status(self) -> None:
         for kind, _, _ in OUTCOMES:

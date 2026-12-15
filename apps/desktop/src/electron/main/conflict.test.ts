@@ -32,7 +32,11 @@ import { redactDiagnosticError } from './redaction.ts'
 import { samePreviewArtifact } from './preview.ts'
 import { UpdatePreparation } from './preparation.ts'
 import { acquireDirectoryWriter } from './writer.ts'
-import { updateHandoffAction, type LatestVersionMeta, type UpdateSnapshot } from '../../common/contracts/updates.ts'
+import {
+  updateHandoffAction,
+  type LatestVersionMeta,
+  type UpdateSnapshot,
+} from '../../common/contracts/updates.ts'
 import type * as Updater from './updater.ts'
 
 interface RejectedFixtureExports {
@@ -849,6 +853,7 @@ test('concurrent conflict recoveries share a reset and block rechecking until th
   let snapshot: UpdateSnapshot = { phase: 'ready', candidate, currentVersion: '0.2.0' }
   let checks = 0
   let invalidations = 0
+  let closes = 0
   const logs: string[] = []
   const context = {
     updateChecks: { invalidate: () => invalidations++ },
@@ -861,7 +866,7 @@ test('concurrent conflict recoveries share a reset and block rechecking until th
       snapshot = next
     },
     app: { getVersion: () => '0.2.0' },
-    windowsPrepared: {},
+    windowsPrepared: { update: { close: async () => closes++ } },
     latestUpdateCandidate: candidate,
     lastPreparationDeferral: 'old',
     nextPreparationRetryAt: 1,
@@ -878,6 +883,7 @@ test('concurrent conflict recoveries share a reset and block rechecking until th
   await blocked
   assert.equal(invalidations, 1)
   assert.equal(checks, 0)
+  assert.equal(closes, 0)
   assert.equal(snapshot.errorOrigin, 'install')
   assert.equal(snapshot.errorFallback, 'activation_recovery_required')
   assert.equal(snapshot.candidate, undefined)
@@ -889,6 +895,7 @@ test('concurrent conflict recoveries share a reset and block rechecking until th
   await retry
   assert.equal(invalidations, 2)
   assert.equal(checks, 1)
+  assert.equal(closes, 1)
   assert.equal(snapshot.errorFallback, 'activation_candidate_changed')
   assert.equal(context.windowsPrepared, null)
   assert.deepEqual(prepared, [candidate.id])
@@ -1033,6 +1040,7 @@ for (const outcome of ['ready', 'withdrawn', 'native-changed', 'unsafe-policy'] 
     const context = {
       app: { getVersion: () => '0.2.0' },
       macShutdownReady: false,
+      windowsPrepared: null,
       updateChecks: { invalidate() {} },
       updatePreparation: {
         reset: async () => {},

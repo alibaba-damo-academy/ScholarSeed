@@ -27,7 +27,7 @@ from service.chat.service.transport import retryable_connect_failure, transport_
 from service.platform.activity import Activities, ActivityDomain, ActivityLease
 from service.platform.egress import outbound
 from service.settings.authorization import BrowserAuthorization
-from service.settings.capabilities import INPUT_MODALITIES_KEY, MODALITY_KINDS
+from service.settings.capabilities import INPUT_MODALITIES_KEY, MODALITY_KINDS, subscription_efforts
 from service.settings.connections import (
     CONNECTION_OWNER_KEY,
     ENABLED_KEY,
@@ -723,6 +723,14 @@ class SubscriptionService:
                     if not isinstance(model_id, str) or not model_id:
                         continue
                     levels = row.get("supported_reasoning_levels")
+                    efforts = (
+                        subscription_efforts(
+                            [level.get("effort") for level in levels if isinstance(level, dict)]
+                        )
+                        if isinstance(levels, list)
+                        else None
+                    )
+                    default = str(row.get("default_reasoning_level") or "").strip().lower()
                     modalities = row.get(INPUT_MODALITIES_KEY)
                     declared_modalities = (
                         list(
@@ -739,17 +747,8 @@ class SubscriptionService:
                         {
                             "id": model_id,
                             "label": str(row.get("display_name") or model_id),
-                            "reasoning_efforts": (
-                                [
-                                    level["effort"]
-                                    for level in levels
-                                    if isinstance(level, dict)
-                                    and isinstance(level.get("effort"), str)
-                                ]
-                                if isinstance(levels, list)
-                                else None
-                            ),
-                            "reasoning_effort": str(row.get("default_reasoning_level") or ""),
+                            "reasoning_efforts": efforts,
+                            "reasoning_effort": default if default in (efforts or ()) else "",
                             **(
                                 {INPUT_MODALITIES_KEY: declared_modalities}
                                 if declared_modalities

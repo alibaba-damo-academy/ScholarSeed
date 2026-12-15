@@ -1016,10 +1016,80 @@ class SubscriptionContract(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.bridge.registration_count(), 2)
         self.assertEqual(set(self.bridge._upstreams), {other.bridge_id})
 
+    async def test_directory_efforts_round_trip_through_selection_and_menu(self):
+        directory = copy.deepcopy(UPSTREAM_MODELS_PAYLOAD)
+        directory["models"].extend(
+            [
+                {
+                    "slug": "new-model",
+                    "visibility": "list",
+                    "supported_reasoning_levels": [
+                        {"effort": "high"},
+                        {"effort": "persistent"},
+                        {"effort": "future"},
+                        {"effort": " HIGH "},
+                    ],
+                    "default_reasoning_level": "persistent",
+                },
+                {
+                    "slug": "future-model",
+                    "visibility": "list",
+                    "supported_reasoning_levels": [{"effort": "future"}],
+                    "default_reasoning_level": "future",
+                },
+            ]
+        )
+        self.reinstall(lambda request: httpx.Response(200, json=directory))
+        connection = await self.connected()
+        candidates = (await self.subscriptions.sync_directory(OWNER, connection))["models"]
+        async with self.settings_client() as client:
+            for selection in (candidates[1:2], candidates):
+                response = await client.put(
+                    f"/api/serve/model-profiles/{connection}", json={"selected_models": selection}
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                profiles = (await client.get("/api/serve/model-profiles")).json()["profiles"]
+                saved = profiles[0]["selected_models"]
+                self.assertEqual([row["id"] for row in saved], [row["id"] for row in selection])
+        self.assertEqual(saved[0]["reasoning_efforts"], ["low", "high"])
+        self.assertEqual(saved[1]["reasoning_efforts"], ["high", "persistent"])
+        self.assertNotIn("reasoning_efforts", saved[2])
+        self.assertEqual(candidates[2]["reasoning_efforts"], [])
+        self.assertEqual(candidates[2]["reasoning_effort"], "")
+        self.assertEqual(self.subscriptions.cached_catalog(OWNER, connection), directory)
+        with patch("service.chat.service.models.load_builtin_work_config", return_value={}):
+            catalog = await self.models.catalog(user_id=OWNER)
+            menu = {row["model_id"]: row for row in catalog["available_models"]}
+            self.assertEqual(set(menu), {MODEL, "new-model", "future-model"})
+            self.assertEqual(menu["new-model"]["reasoning_options"][0]["default"], "persistent")
+            self.assertEqual(menu["future-model"]["reasoning_options"], [])
+            key = personal_model_key(connection, "new-model")
+            await self.models.validate_effort(key, "persistent", user_id=OWNER)
+            with self.assertRaises(SessionModelUnavailableError):
+                await self.models.validate_effort(key, "future", user_id=OWNER)
+
+    async def test_stale_subscription_selection_does_not_reject_the_model(self):
+        connection = await self.connected()
+        stale = {"id": MODEL, "reasoning_efforts": ["low", "future"]}
+        result = await self.models.save_profile(
+            {**self.values, "selected_models": [stale]}, connection, user_id=OWNER
+        )
+        self.assertEqual(result["profile"]["selected_models"][0]["reasoning_efforts"], ["low"])
+
+    async def test_existing_directory_snapshot_excludes_unknown_efforts(self):
+        connection = await self.connected()
+        row = {"id": MODEL, "reasoning_efforts": ["future", "low"], "reasoning_effort": "future"}
+        self.profiles.set_directory(connection, {"models": [row]}, owner_id=OWNER)
+        with patch("service.chat.service.models.load_builtin_work_config", return_value={}):
+            menu = (await self.models.catalog(user_id=OWNER))["available_models"][0]
+            self.assertEqual(menu["reasoning_efforts"], ["low"])
+            self.assertEqual(menu["reasoning_effort"], "")
+            self.assertEqual(menu["reasoning_options"], [{"kind": "effort", "values": ["low"]}])
+
     async def test_oauth_selected_effort_reaches_outbound_responses_request(self):
         directory = copy.deepcopy(UPSTREAM_MODELS_PAYLOAD)
         directory["models"][0]["supported_reasoning_levels"].extend(
-            {"effort": effort} for effort in ("xhigh", "max", "ultra")
+            {"effort": effort} for effort in ("xhigh", "max", "ultra", "persistent")
         )
         self.reinstall(lambda request: httpx.Response(200, json=directory))
         connection = await self.connected()
@@ -1051,6 +1121,7 @@ class SubscriptionContract(unittest.IsolatedAsyncioTestCase):
                 for selected, native, expected, wire_log in (
                     ("low", "high", "low", "low"),
                     ("high", "low", "high", "high"),
+                    ("persistent", "low", "persistent", "persistent"),
                     ("ultra", "xhigh", "xhigh", "xhigh"),
                     ("ultra", "max", "max", "max"),
                     ("ultra", "unrecognized-effort", "unrecognized-effort", "-"),
@@ -1085,9 +1156,9 @@ class SubscriptionContract(unittest.IsolatedAsyncioTestCase):
                         self.assertNotIn("unrecognized-effort", reasoning_log)
                         self.assertFalse(sent[-1]["store"])
                         self.assertTrue(sent[-1]["stream"])
-            self.assertEqual(len(sent), 5)
+            self.assertEqual(len(sent), 6)
             finished = [event for event in diagnostics if event["phase"] == "finished"]
-            self.assertEqual(len(finished), 5)
+            self.assertEqual(len(finished), 6)
 
     async def test_tool_free_inference_crosses_bridge_without_unsupported_output_budget(self):
         connection = await self.connected()
@@ -2353,7 +2424,7 @@ class SubscriptionContract(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIsNone(self.profiles.profile(connection, owner_id=OWNER))
 
-    async def test_http_routes_use_authenticated_owner_and_guard_browser_login(self):
+    def settings_client(self):
         app = FastAPI()
         app.state.auth_enabled = True
 
@@ -2369,9 +2440,10 @@ class SubscriptionContract(unittest.IsolatedAsyncioTestCase):
             runtime=SimpleNamespace(),
             subscriptions=self.subscriptions,
         )
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app), base_url="http://test"
-        ) as client:
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test")
+
+    async def test_http_routes_use_authenticated_owner_and_guard_browser_login(self):
+        async with self.settings_client() as client:
             created = await client.post(
                 "/api/serve/model-profiles", json={**self.values, "owner_id": OTHER}
             )
