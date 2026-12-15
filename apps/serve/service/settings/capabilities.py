@@ -35,7 +35,17 @@ TOGGLE_FORM = "toggle"
 REASONING_FORMS = (EFFORT_FORM, BUDGET_FORM, TOGGLE_FORM)
 # 档位全集取厂商官方页与 Codex/OpenAI 枚举的并集：全集一旦小于实际存在的档位，声明了
 # 高档位的模型就会在过滤时被静默丢掉（proposal 70 时代 xhigh 的真实故障）。
-REASONING_EFFORT_LEVELS = ("none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra")
+REASONING_EFFORT_LEVELS = (
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+    "ultra",
+    "persistent",
+)
 CAPABILITY_PROVENANCE_USER = "user-declared"
 CAPABILITY_PROVENANCES = (
     "vendor-doc",
@@ -93,6 +103,13 @@ CAPABILITY_HINT_KEY = "capability_hint"
 UNVERIFIED_SUFFIX = "unverified"
 IMAGE_MODALITY = "image"
 PDF_MODALITY = "pdf"
+
+
+def subscription_efforts(values: list[Any]) -> list[str]:
+    """Keep supported directory values in provider order, including an explicit empty list."""
+
+    levels = (value.strip().lower() for value in values if isinstance(value, str))
+    return list(dict.fromkeys(level for level in levels if level in REASONING_EFFORT_LEVELS))
 
 
 class CapabilitySchemaError(ValueError):
